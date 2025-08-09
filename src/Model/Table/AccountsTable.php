@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Model\Table;
+
+use Cake\ORM\Query\SelectQuery;
+use Cake\ORM\RulesChecker;
+use Cake\ORM\Table;
+use Cake\Validation\Validator;
+
+/**
+ * Accounts Model
+ *
+ * @property \App\Model\Table\AdminsTable&\Cake\ORM\Association\HasOne $Admins
+ * @property \App\Model\Table\GuardiansTable&\Cake\ORM\Association\HasOne $Guardians
+ * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\HasOne $Participants
+ * @property \App\Model\Table\SupportWorkersTable&\Cake\ORM\Association\HasOne $SupportWorkers
+ * @property \App\Model\Table\PhotosTable&\Cake\ORM\Association\HasMany $Photos
+ * @property \App\Model\Table\ProgressUpdatesTable&\Cake\ORM\Association\HasMany $ProgressUpdates
+ *
+ * @method \App\Model\Entity\Account newEmptyEntity()
+ * @method \App\Model\Entity\Account newEntity(array $data, array $options = [])
+ * @method array<\App\Model\Entity\Account> newEntities(array $data, array $options = [])
+ * @method \App\Model\Entity\Account get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
+ * @method \App\Model\Entity\Account findOrCreate($search, ?callable $callback = null, array $options = [])
+ * @method \App\Model\Entity\Account patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
+ * @method array<\App\Model\Entity\Account> patchEntities(iterable $entities, array $data, array $options = [])
+ * @method \App\Model\Entity\Account|false save(\Cake\Datasource\EntityInterface $entity, array $options = [])
+ * @method \App\Model\Entity\Account saveOrFail(\Cake\Datasource\EntityInterface $entity, array $options = [])
+ * @method iterable<\App\Model\Entity\Account>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Account>|false saveMany(iterable $entities, array $options = [])
+ * @method iterable<\App\Model\Entity\Account>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Account> saveManyOrFail(iterable $entities, array $options = [])
+ * @method iterable<\App\Model\Entity\Account>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Account>|false deleteMany(iterable $entities, array $options = [])
+ * @method iterable<\App\Model\Entity\Account>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Account> deleteManyOrFail(iterable $entities, array $options = [])
+ *
+ * @mixin \Cake\ORM\Behavior\TimestampBehavior
+ */
+class AccountsTable extends Table
+{
+    /**
+     * Initialize method
+     *
+     * @param array<string, mixed> $config The configuration for the Table.
+     * @return void
+     */
+    public function initialize(array $config): void
+    {
+        parent::initialize($config);
+
+        $this->setTable('accounts');
+        $this->setDisplayField('email');
+        $this->setPrimaryKey('id');
+
+        $this->addBehavior('Timestamp');
+
+        $this->hasOne('Admins', [
+            'foreignKey' => 'account_id',
+        ]);
+        $this->hasOne('Guardians', [
+            'foreignKey' => 'account_id',
+        ]);
+        $this->hasOne('Participants', [
+            'foreignKey' => 'account_id',
+        ]);
+        $this->hasOne('SupportWorkers', [
+            'foreignKey' => 'account_id',
+        ]);
+        $this->hasMany('Photos', [
+            'foreignKey' => 'account_id',
+        ]);
+        $this->hasMany('ProgressUpdates', [
+            'foreignKey' => 'account_id',
+        ]);
+    }
+
+    /**
+     * Default validation rules.
+     *
+     * @param \Cake\Validation\Validator $validator Validator instance.
+     * @return \Cake\Validation\Validator
+     */
+    public function validationDefault(Validator $validator): Validator
+    {
+        $validator
+            ->email('email')
+            ->requirePresence('email', 'create')
+            ->notEmptyString('email')
+            ->add('email', 'unique', ['rule' => 'validateUnique', 'provider' => 'table']);
+
+        $validator
+            ->scalar('password')
+            ->maxLength('password', 255)
+            ->requirePresence('password', 'create')
+            ->notEmptyString('password');
+
+        $validator
+            ->scalar('role')
+            ->requirePresence('role', 'create')
+            ->notEmptyString('role');
+
+        $validator
+            ->boolean('is_active')
+            ->notEmptyString('is_active');
+
+        return $validator;
+    }
+
+    /**
+     * Returns a rules checker object that will be used for validating
+     * application integrity.
+     *
+     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
+     * @return \Cake\ORM\RulesChecker
+     */
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->add($rules->isUnique(['email']), ['errorField' => 'email']);
+
+        return $rules;
+    }
+}

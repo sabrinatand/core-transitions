@@ -1,0 +1,101 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Model\Table;
+
+use Cake\ORM\Query\SelectQuery;
+use Cake\ORM\RulesChecker;
+use Cake\ORM\Table;
+use Cake\Validation\Validator;
+
+/**
+ * NdisGoals Model
+ *
+ * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\BelongsTo $Participants
+ *
+ * @method \App\Model\Entity\NdisGoal newEmptyEntity()
+ * @method \App\Model\Entity\NdisGoal newEntity(array $data, array $options = [])
+ * @method array<\App\Model\Entity\NdisGoal> newEntities(array $data, array $options = [])
+ * @method \App\Model\Entity\NdisGoal get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
+ * @method \App\Model\Entity\NdisGoal findOrCreate($search, ?callable $callback = null, array $options = [])
+ * @method \App\Model\Entity\NdisGoal patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
+ * @method array<\App\Model\Entity\NdisGoal> patchEntities(iterable $entities, array $data, array $options = [])
+ * @method \App\Model\Entity\NdisGoal|false save(\Cake\Datasource\EntityInterface $entity, array $options = [])
+ * @method \App\Model\Entity\NdisGoal saveOrFail(\Cake\Datasource\EntityInterface $entity, array $options = [])
+ * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal>|false saveMany(iterable $entities, array $options = [])
+ * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal> saveManyOrFail(iterable $entities, array $options = [])
+ * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal>|false deleteMany(iterable $entities, array $options = [])
+ * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal> deleteManyOrFail(iterable $entities, array $options = [])
+ *
+ * @mixin \Cake\ORM\Behavior\TimestampBehavior
+ */
+class NdisGoalsTable extends Table
+{
+    /**
+     * Initialize method
+     *
+     * @param array<string, mixed> $config The configuration for the Table.
+     * @return void
+     */
+    public function initialize(array $config): void
+    {
+        parent::initialize($config);
+
+        $this->setTable('ndis_goals');
+        $this->setDisplayField('title');
+        $this->setPrimaryKey('id');
+
+        $this->addBehavior('Timestamp');
+
+        $this->belongsTo('Participants', [
+            'foreignKey' => 'participant_id',
+            'joinType' => 'INNER',
+        ]);
+    }
+
+    /**
+     * Default validation rules.
+     *
+     * @param \Cake\Validation\Validator $validator Validator instance.
+     * @return \Cake\Validation\Validator
+     */
+    public function validationDefault(Validator $validator): Validator
+    {
+        $validator
+            ->notEmptyString('participant_id');
+
+        $validator
+            ->scalar('title')
+            ->maxLength('title', 200)
+            ->requirePresence('title', 'create')
+            ->notEmptyString('title');
+
+        $validator
+            ->scalar('description')
+            ->allowEmptyString('description');
+
+        $validator
+            ->scalar('status')
+            ->notEmptyString('status');
+
+        $validator
+            ->date('target_date')
+            ->allowEmptyDate('target_date');
+
+        return $validator;
+    }
+
+    /**
+     * Returns a rules checker object that will be used for validating
+     * application integrity.
+     *
+     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
+     * @return \Cake\ORM\RulesChecker
+     */
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
+
+        return $rules;
+    }
+}
