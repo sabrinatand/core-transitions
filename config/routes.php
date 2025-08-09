@@ -56,7 +56,7 @@ return function (RouteBuilder $routes): void {
          * to use (in this case, templates/Pages/home.php)...
          */
         $builder->connect('/', ['controller' => 'Pages', 'action' => 'display', 'home']);
-
+        $builder->connect('/home', ['controller' => 'Pages', 'action' => 'display', 'home']);
         /*
          * ...and connect the rest of 'Pages' controller's URLs.
          */
