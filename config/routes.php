@@ -57,6 +57,9 @@ return function (RouteBuilder $routes): void {
          */
         $builder->connect('/', ['controller' => 'Pages', 'action' => 'display', 'home']);
         $builder->connect('/home', ['controller' => 'Pages', 'action' => 'display', 'home']);
+        $builder->connect('/login',  ['controller' => 'Accounts', 'action' => 'login']);
+        $builder->connect('/logout', ['controller' => 'Accounts', 'action' => 'logout']);
+
         /*
          * ...and connect the rest of 'Pages' controller's URLs.
          */
