@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 namespace App\Controller;
-
+use Authentication\PasswordHasher\DefaultPasswordHasher;
 /**
  * Accounts Controller
  *
@@ -15,6 +15,13 @@ class AccountsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Renders view
      */
+
+    public function beforeFilter(\Cake\Event\EventInterface $event)
+    {
+        parent::beforeFilter($event);
+
+        $this->Authentication->addUnauthenticatedActions(['add','index','delete']);
+    }
     public function index()
     {
         $query = $this->Accounts->find();
@@ -36,6 +43,47 @@ class AccountsController extends AppController
         $this->set(compact('account'));
     }
 
+
+    public function login()
+    {
+        $this->request->allowMethod(['get','post']);
+        $result = $this->Authentication->getResult();
+
+        if ($result && $result->isValid()) {
+            $identity = $this->Authentication->getIdentity();
+
+            $redirect = $this->request->getQuery('redirect');
+            if (!empty($redirect)) {
+                return $this->redirect($redirect);
+            }
+
+            $role = $identity->get('role');
+            return $this->redirect($this->targetByRole($role));
+        }
+
+        if ($this->request->is('post') && (!$result || !$result->isValid())) {
+            $this->Flash->error('Invalid email or password');
+        }
+    }
+
+    public function logout()
+    {
+        $this->Authentication->logout();
+        return $this->redirect('/login');
+    }
+
+    private function targetByRole(string $role): array
+    {
+        return match (strtolower($role)) {
+            'admin'         => ['controller' => 'Pages', 'action' => 'display', 'home_admins'],
+            'guardian'      => ['controller' => 'Pages', 'action' => 'display', 'home_guardians'],
+            'participant'   => ['controller' => 'Pages', 'action' => 'display', 'home_participants'],
+            'supportworker' => ['controller' => 'Pages', 'action' => 'display', 'home_supportWorkers'],
+            default         => ['controller' => 'Pages', 'action' => 'display', 'home'],
+        };
+    }
+
+
     /**
      * Add method
      *
@@ -46,6 +94,11 @@ class AccountsController extends AppController
         $account = $this->Accounts->newEmptyEntity();
         if ($this->request->is('post')) {
             $account = $this->Accounts->patchEntity($account, $this->request->getData());
+            //use hash
+            if (!empty($account->password)) {
+                $hasher = new DefaultPasswordHasher();
+                $account->password = $hasher->hash($account->password);
+            }
             if ($this->Accounts->save($account)) {
                 $this->Flash->success(__('The account has been saved.'));
 
@@ -68,6 +121,14 @@ class AccountsController extends AppController
         $account = $this->Accounts->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $account = $this->Accounts->patchEntity($account, $this->request->getData());
+            //hash
+            if (!empty($account->password)) {
+                $hasher = new DefaultPasswordHasher();
+                $account->password = $hasher->hash($account->password);
+            } else {
+                unset($account->password);
+            }
+
             if ($this->Accounts->save($account)) {
                 $this->Flash->success(__('The account has been saved.'));
 
