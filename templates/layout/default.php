@@ -41,6 +41,11 @@ $cakeDescription = 'CORE Transitions';
         <div class="top-nav-links">
             <a target="_blank" rel="noopener" href="https://book.cakephp.org/5/">Documentation</a>
             <a target="_blank" rel="noopener" href="https://api.cakephp.org/">API</a>
+            <?= $this->Html->link(
+                'Logout',
+                ['controller' => 'Accounts', 'action' => 'logout'],
+                ['class' => 'btn btn-danger', 'confirm' => 'Are you sure you want to log out?']
+            ) ?>
         </div>
     </nav>
     <main class="main">
