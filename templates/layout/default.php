@@ -39,8 +39,6 @@ $cakeDescription = 'CORE Transitions';
             <a href="<?= $this->Url->build('/') ?>">CORE TRANSITIONS</a>
         </div>
         <div class="top-nav-links">
-            <a target="_blank" rel="noopener" href="https://book.cakephp.org/5/">Documentation</a>
-            <a target="_blank" rel="noopener" href="https://api.cakephp.org/">API</a>
             <?= $this->Html->link(
                 'Logout',
                 ['controller' => 'Accounts', 'action' => 'logout'],
