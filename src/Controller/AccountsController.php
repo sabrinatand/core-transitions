@@ -46,14 +46,19 @@ class AccountsController extends AppController
 
     public function login()
     {
-        $this->request->allowMethod(['get','post']);
+        $this->request->allowMethod(['get', 'post']);
         $result = $this->Authentication->getResult();
 
         if ($result && $result->isValid()) {
             $identity = $this->Authentication->getIdentity();
+            if (empty($identity->get('is_active'))) {
+                $this->Authentication->logout();
+                $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
+                return $this->redirect(['action' => 'login']);
+            }
 
             $redirect = $this->request->getQuery('redirect');
-            if (!empty($redirect)) {
+            if (is_string($redirect) && strlen($redirect) > 0 && $redirect[0] === '/') {
                 return $this->redirect($redirect);
             }
 
@@ -61,10 +66,23 @@ class AccountsController extends AppController
             return $this->redirect($this->targetByRole($role));
         }
 
-        if ($this->request->is('post') && (!$result || !$result->isValid())) {
-            $this->Flash->error('Invalid email or password');
+        if ($this->request->is('post')) {
+            $email = (string)$this->request->getData('email');
+            if ($email !== '') {
+                $user = $this->fetchTable('Accounts')
+                    ->find()
+                    ->select(['id', 'is_active'])
+                    ->where(['email' => $email])
+                    ->first();
+                if ($user && empty($user->is_active)) {
+                    $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
+                    return;
+                }
+            }
+            $this->Flash->error(__('Invalid email or password'));
         }
     }
+
 
     public function logout()
     {
@@ -158,4 +176,18 @@ class AccountsController extends AppController
 
         return $this->redirect(['action' => 'index']);
     }
+    public function toggleActive($id)
+    {
+        $this->request->allowMethod(['post']);
+        $account = $this->Accounts->get($id);
+        $account->is_active = (int)!$account->is_active;
+
+        if ($this->Accounts->save($account)) {
+            $this->Flash->success(__('Account #{0} is now {1}.', $id, $account->is_active ? 'Active' : 'Inactive'));
+        } else {
+            $this->Flash->error(__('Failed to update active state for Account #{0}.', $id));
+        }
+        return $this->redirect($this->referer(['action' => 'index'], true));
+    }
+
 }
