@@ -95,7 +95,8 @@ class AccountsTable extends Table
         $validator
             ->scalar('role')
             ->requirePresence('role', 'create')
-            ->notEmptyString('role');
+            ->notEmptyString('role')
+            ->inList('role', ['admin','guardian','participant','supportworker'], 'Invalid role selected.');
 
         $validator
             ->boolean('is_active')

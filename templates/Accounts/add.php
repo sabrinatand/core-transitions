@@ -19,7 +19,17 @@
                 <?php
                     echo $this->Form->control('email');
                     echo $this->Form->control('password');
-                    echo $this->Form->control('role');
+                    echo $this->Form->control('role', [
+                        'type' => 'select',
+                        'label' => __('Role'),
+                        'empty' => __('-- Select role --'),
+                        'options' => [
+                            'admin' => __('Admin'),
+                            'guardian' => __('Guardian'),
+                            'participant' => __('Participant'),
+                            'supportworker' => __('Support Worker'),
+                        ],
+                    ]);
                     echo $this->Form->control('is_active');
                 ?>
             </fieldset>
