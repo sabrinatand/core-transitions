@@ -20,7 +20,7 @@ class AccountsController extends AppController
     {
         parent::beforeFilter($event);
 
-        $this->Authentication->addUnauthenticatedActions(['add','index','delete']);
+        $this->Authentication->addUnauthenticatedActions(['add','index','delete','toggleActive','view']);
     }
     public function index()
     {
@@ -58,10 +58,16 @@ class AccountsController extends AppController
             }
 
             $redirect = $this->request->getQuery('redirect');
-            if (is_string($redirect) && strlen($redirect) > 0 && $redirect[0] === '/') {
+            $useRedirect = is_string($redirect)
+                && strlen($redirect) > 0
+                && $redirect[0] === '/'
+                && $redirect !== '/'
+                && stripos($redirect, '/accounts/login') !== 0
+                && stripos($redirect, '/users/login') !== 0;
+
+            if ($useRedirect) {
                 return $this->redirect($redirect);
             }
-
             $role = $identity->get('role');
             return $this->redirect($this->targetByRole($role));
         }
