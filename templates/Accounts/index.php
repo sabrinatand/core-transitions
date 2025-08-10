@@ -21,11 +21,19 @@
                 </tr>
             </thead>
             <tbody>
+            <?php
+            $roleLabels = [
+                'admin' => 'Admin',
+                'guardian' => 'Guardian',
+                'participant' => 'Participant',
+                'supportworker' => 'Support Worker',
+            ];
+            ?>
                 <?php foreach ($accounts as $account): ?>
                 <tr>
                     <td><?= $this->Number->format($account->id) ?></td>
                     <td><?= h($account->email) ?></td>
-                    <td><?= h($account->role) ?></td>
+                    <td><?= h($roleLabels[$account->role] ?? $account->role) ?></td>
                     <td><?= h($account->is_active) ?></td>
                     <td><?= h($account->created) ?></td>
                     <td><?= h($account->modified) ?></td>
