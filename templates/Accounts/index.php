@@ -34,12 +34,16 @@
                     <td><?= $this->Number->format($account->id) ?></td>
                     <td><?= h($account->email) ?></td>
                     <td><?= h($roleLabels[$account->role] ?? $account->role) ?></td>
-                    <td><?= h($account->is_active) ?></td>
+                    <td><?= $this->Form->postLink(
+                            $account->is_active ? __('inActive') : __('Active'),
+                            ['action' => 'toggleActive', $account->id],
+                            ['class' => 'button button-small']
+                        ) ?>
+                    </td>
                     <td><?= h($account->created) ?></td>
                     <td><?= h($account->modified) ?></td>
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $account->id]) ?>
-                        <?= $this->Html->link(__('Edit'), ['action' => 'edit', $account->id]) ?>
                         <?= $this->Form->postLink(
                             __('Delete'),
                             ['action' => 'delete', $account->id],
