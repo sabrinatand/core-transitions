@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- 主机： 127.0.0.1
--- 生成日期： 2025-08-10 18:59:56
+-- 生成日期： 2025-08-10 19:49:15
 -- 服务器版本： 10.4.32-MariaDB
 -- PHP 版本： 8.2.12
 
@@ -43,8 +43,9 @@ CREATE TABLE `accounts` (
 --
 
 INSERT INTO `accounts` (`id`, `email`, `password`, `role`, `is_super_admin`, `is_active`, `created`, `modified`) VALUES
-(7, 'zhangluhann@gmail.com', '$2y$10$I2mkXCBivUElqLuI5kZt2O.cuGgk.IaKcjhPbQI7tJINqB59mIRJe', 'supportworker', 0, 0, '2025-08-10 15:16:51', '2025-08-10 15:55:46'),
-(8, 'zluh0001@student.monash.edu', '$2y$10$L9r0jnkxA18e4SUU/I1GZ.enrnXz9zaNLD6YdT.BKVPmaOxcmnc7O', 'admin', 1, 0, '2025-08-10 15:40:58', '2025-08-11 02:44:36');
+(9, 'zhangluhann@gmail.com', '$2y$10$GENgvGkf.CjPN0GQm.fAgO75AKnGdJt9E241xMR3jUJissXP2rb3W', 'admin', 0, 1, '2025-08-10 17:23:06', '2025-08-11 03:33:04'),
+(10, 'test@gmail.com', '$2y$10$5cirs0xgo7hbgIV5L2zfcO9UPZIAB7ZXbNGlGRvrq2f/JQP9rces.', 'participant', 0, 1, '2025-08-10 17:24:49', '2025-08-10 17:24:49'),
+(11, 'zluh0001@student.monash.edu', '$2y$10$R2w5pA1C32idn1h2zFo0COKpCxSAJvs4e8L7UdIJDeU0FPBgKjLgq', 'admin', 1, 1, '2025-08-10 17:32:29', '2025-08-11 03:33:11');
 
 -- --------------------------------------------------------
 
@@ -405,7 +406,7 @@ ALTER TABLE `support_workers`
 -- 使用表AUTO_INCREMENT `accounts`
 --
 ALTER TABLE `accounts`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- 使用表AUTO_INCREMENT `activities`
