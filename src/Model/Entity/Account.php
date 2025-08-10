@@ -47,6 +47,7 @@ class Account extends Entity
         'support_worker' => true,
         'photos' => true,
         'progress_updates' => true,
+        'is_super_admin' => true,
     ];
 
     /**

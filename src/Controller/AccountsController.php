@@ -168,6 +168,12 @@ class AccountsController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
         $account = $this->Accounts->get($id);
+
+        if (!empty($account->is_super_admin)) {
+            $this->Flash->error(__('Super Admin cannot be deleted.'));
+            return $this->redirect(['action' => 'index']);
+        }
+
         if ($this->Accounts->delete($account)) {
             $this->Flash->success(__('The account has been deleted.'));
         } else {
@@ -176,6 +182,8 @@ class AccountsController extends AppController
 
         return $this->redirect(['action' => 'index']);
     }
+
+
     public function toggleActive($id)
     {
         $this->request->allowMethod(['post']);

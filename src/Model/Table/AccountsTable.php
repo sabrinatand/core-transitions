@@ -7,6 +7,10 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use Cake\Event\EventInterface;
+use Cake\Datasource\EntityInterface;
+use ArrayObject;
+
 
 /**
  * Accounts Model
@@ -118,4 +122,14 @@ class AccountsTable extends Table
 
         return $rules;
     }
+
+    public function beforeDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        if (!empty($entity->is_super_admin)) {
+            $event->stopPropagation();
+            $event->setResult(false);
+            return;
+        }
+    }
+
 }
