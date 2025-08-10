@@ -11,7 +11,6 @@
         <table>
             <thead>
                 <tr>
-                    <th><?= $this->Paginator->sort('id') ?></th>
                     <th><?= $this->Paginator->sort('email') ?></th>
                     <th><?= $this->Paginator->sort('role') ?></th>
                     <th><?= $this->Paginator->sort('is_active') ?></th>
@@ -31,7 +30,6 @@
             ?>
                 <?php foreach ($accounts as $account): ?>
                 <tr>
-                    <td><?= $this->Number->format($account->id) ?></td>
                     <td><?= h($account->email) ?></td>
                     <td><?= h($roleLabels[$account->role] ?? $account->role) ?></td>
                     <td><?= $this->Form->postLink(
@@ -44,15 +42,15 @@
                     <td><?= h($account->modified) ?></td>
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $account->id]) ?>
-                        <?php if ($account->role !== 'super_admin'): ?>
-                            <?= $this->Form->postLink(
-                                __('Delete'),
-                                ['action' => 'delete', $account->id],
-                                [
-                                    'method' => 'delete',
-                                    'confirm' => __('Are you sure you want to delete # {0}?', $account->id),
-                                ]
-                            ) ?>
+                        <?php if (empty($account->is_super_admin)): ?>
+                        <?= $this->Form->postLink(
+                            __('Delete'),
+                            ['action' => 'delete', $account->id],
+                            [
+                                'method' => 'delete',
+                                'confirm' => __('Are you sure you want to delete "{0}" ?', $account->email),
+                            ]
+                        ) ?>
                         <?php endif; ?>
                     </td>
                 </tr>
