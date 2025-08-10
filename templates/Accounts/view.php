@@ -27,22 +27,6 @@
                     <td><?= h($account->role) ?></td>
                 </tr>
                 <tr>
-                    <th><?= __('Admin') ?></th>
-                    <td><?= $account->hasValue('admin') ? $this->Html->link($account->admin->first_name, ['controller' => 'Admins', 'action' => 'view', $account->admin->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Guardian') ?></th>
-                    <td><?= $account->hasValue('guardian') ? $this->Html->link($account->guardian->name, ['controller' => 'Guardians', 'action' => 'view', $account->guardian->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Participant') ?></th>
-                    <td><?= $account->hasValue('participant') ? $this->Html->link($account->participant->first_name, ['controller' => 'Participants', 'action' => 'view', $account->participant->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Support Worker') ?></th>
-                    <td><?= $account->hasValue('support_worker') ? $this->Html->link($account->support_worker->first_name, ['controller' => 'SupportWorkers', 'action' => 'view', $account->support_worker->id]) : '' ?></td>
-                </tr>
-                <tr>
                     <th><?= __('Id') ?></th>
                     <td><?= $this->Number->format($account->id) ?></td>
                 </tr>
