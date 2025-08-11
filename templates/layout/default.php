@@ -28,15 +28,27 @@ $cakeDescription = 'CORE Transitions';
     <?= $this->Html->meta('icon') ?>
 
     <?= $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake']) ?>
-
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
     <?= $this->fetch('script') ?>
 </head>
+
 <body>
     <nav class="top-nav">
         <div class="top-nav-title">
             <a href="<?= $this->Url->build('/') ?>">CORE TRANSITIONS</a>
+        </div>
+        <div class="top-nav-links">
+            <?= $this->Html->link(
+                'Home',
+                ['controller' => 'Pages', 'action' => 'display', 'home']
+            ) ?>
+        </div>
+        <div class="top-nav-links">
+            <?= $this->Html->link(
+                'Accounts',
+                ['controller' => 'Accounts', 'action' => 'index'],
+            ) ?>
         </div>
         <div class="top-nav-links">
             <?= $this->Html->link(
