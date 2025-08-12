@@ -14,8 +14,8 @@
  * @var \App\View\AppView $this
  */
 
-$this->Html->css(['normalize.min', 'navbar'], ['block' => true]); // requires /webroot/css/navbar.css
-$this->Html->script(['navbar'], ['block' => true]);               // requires /webroot/js/navbar.js
+$this->Html->css(['normalize.min', 'navbar', 'forms'], ['block' => true]); // + forms.css
+$this->Html->script(['navbar', 'show-password'], ['block' => true]);       // + show-password.js
 $cakeDescription = 'CORE Transitions';
 ?>
 <!doctype html>

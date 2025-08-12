@@ -1,0 +1,26 @@
+.form-hint {
+    margin-top: 0.25rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+    color: #555;
+}
+
+/* Show-password checkbox layout */
+.pw-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: .35rem 0 0.75rem 0;
+}
+.pw-toggle-row input[type="checkbox"] {
+    inline-size: 1rem;
+    block-size: 1rem;
+}
+
+/* Visually hidden but accessible */
+.visually-hidden {
+    position: absolute !important;
+    width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
+    border: 0; white-space: nowrap;
+}
