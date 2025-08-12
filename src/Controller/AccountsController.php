@@ -20,7 +20,7 @@ class AccountsController extends AppController
     {
         parent::beforeFilter($event);
 
-        $this->Authentication->addUnauthenticatedActions(['add','index','delete','toggleActive','view']);
+      //  $this->Authentication->addUnauthenticatedActions(['add','index','delete','toggleActive','view']);
     }
     public function index()
     {
