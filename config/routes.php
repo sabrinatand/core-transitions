@@ -65,6 +65,15 @@ return function (RouteBuilder $routes): void {
          */
         $builder->connect('/pages/*', 'Pages::display');
 
+        // Forgot-password page
+        $builder->connect('/forgot-password', 'Accounts::forgotPassword');
+        // Reset with token in URL path
+        $builder->connect(
+            '/reset-password/{token}',
+            ['controller' => 'Accounts', 'action' => 'resetPassword']
+        )->setPass(['token'])
+            ->setPatterns(['token' => '[0-9a-f]{64}']);
+
         /*
          * Connect catchall routes for all controllers.
          *

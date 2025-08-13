@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace App\Controller;
 use Authentication\PasswordHasher\DefaultPasswordHasher;
+use Cake\Event\EventInterface;
+use Cake\I18n\FrozenTime;
+use Cake\Mailer\Mailer;
+use Cake\Routing\Router;
 /**
  * Accounts Controller
  *
@@ -16,11 +20,20 @@ class AccountsController extends AppController
      * @return \Cake\Http\Response|null|void Renders view
      */
 
-    public function beforeFilter(\Cake\Event\EventInterface $event)
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Accounts = $this->fetchTable('Accounts');
+        $this->loadComponent('Flash');
+        $this->viewBuilder()->setHelpers(['Url']);
+    }
+
+    public function beforeFilter(EventInterface $event): void
     {
         parent::beforeFilter($event);
 
-      //  $this->Authentication->addUnauthenticatedActions(['add','index','delete','toggleActive','view']);
+        $this->Authentication->addUnauthenticatedActions(['forgotPassword', 'resetPassword', 'login']);
+
     }
     public function index()
     {
@@ -129,10 +142,10 @@ class AccountsController extends AppController
         if ($this->request->is('post')) {
             $account = $this->Accounts->patchEntity($account, $this->request->getData());
             //use hash
-            if (!empty($account->password)) {
-                $hasher = new DefaultPasswordHasher();
-                $account->password = $hasher->hash($account->password);
-            }
+//            if (!empty($account->password)) {
+//                $hasher = new DefaultPasswordHasher();
+//                $account->password = $hasher->hash($account->password);
+//            }
             if ($this->Accounts->save($account)) {
                 $this->Flash->success(__('The account has been saved.'));
 
@@ -153,19 +166,14 @@ class AccountsController extends AppController
     public function edit($id = null)
     {
         $account = $this->Accounts->get($id, contain: []);
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $account = $this->Accounts->patchEntity($account, $this->request->getData());
-            //hash
-            if (!empty($account->password)) {
-                $hasher = new DefaultPasswordHasher();
-                $account->password = $hasher->hash($account->password);
-            } else {
-                unset($account->password);
+        if ($this->request->is(['patch','post','put'])) {
+            $data = $this->request->getData();
+            if (empty($data['password'])) {
+                unset($data['password']);
             }
-
+            $account = $this->Accounts->patchEntity($account, $data);
             if ($this->Accounts->save($account)) {
                 $this->Flash->success(__('The account has been saved.'));
-
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The account could not be saved. Please, try again.'));
@@ -212,6 +220,114 @@ class AccountsController extends AppController
             $this->Flash->error(__('Failed to update active state for Account #{0}.', $id));
         }
         return $this->redirect($this->referer(['action' => 'index'], true));
+    }
+
+    public function forgotPassword()
+    {
+        if ($this->request->is('post')) {
+            if (!$this->Recaptcha->verify()) {
+                $this->Flash->error(__('reCAPTCHA verification failed. Please try again.'));
+                return $this->redirect(['action' => 'forgotPassword']);
+            }
+
+            // accept 'email' (view) or legacy 'email_address'
+            $raw = $this->request->getData('email') ?? $this->request->getData('email_address') ?? '';
+            $email = is_array($raw) ? '' : trim($raw);
+
+            if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $this->Flash->error(__('Please enter a valid email.'));
+                return $this->redirect(['action' => 'forgotPassword']);
+            }
+
+            $account = $this->Accounts->find()->where(['email' => $email])->first();
+
+            // Always return generic success to avoid enumeration
+            $this->Flash->success(__('If your email is registered, a reset link has been sent.'));
+            if (!$account) {
+                return $this->redirect(['action' => 'login']);
+            }
+
+            // throttle re-requests within 5 minutes
+            if ($account->reset_token_expiry !== null
+                && $account->reset_token_expiry instanceof \DateTimeInterface
+                && $account->reset_token_expiry > new FrozenTime('-5 minutes')) {
+                return $this->redirect(['action' => 'login']);
+            }
+
+            $token = bin2hex(random_bytes(32)); // 64 hex chars
+            $account->reset_token = $token;
+            $account->reset_token_expiry = new FrozenTime('+15 minutes');
+            $this->Accounts->save($account);
+
+            $resetLink = Router::url([
+                'controller' => 'Accounts',
+                'action' => 'resetPassword',
+                'token' => $token,
+            ], true);
+
+            try {
+                $mailer = new Mailer('default');
+                $mailer->setTo($account->email)
+                    ->setSubject('Password Reset Request')
+                    ->setEmailFormat('html')
+                    ->setViewVars(['account' => $account, 'resetLink' => $resetLink]);
+                $mailer->viewBuilder()->setTemplate('password_reset')->setLayout('default');
+                $mailer->deliver();
+            } catch (\Throwable $e) {
+                $this->log('Password reset email failed: ' . $e->getMessage(), 'error');
+            }
+
+            return $this->redirect(['action' => 'login']);
+        }
+
+        $this->set('title', 'Forgot password');
+        return $this->render('forgot_password');
+    }
+
+    public function resetPassword(?string $token = null)
+    {
+        if (!$token) {
+            $this->Flash->error(__('Invalid password reset link.'));
+            return $this->redirect(['action' => 'forgotPassword']);
+        }
+
+        $account = $this->Accounts->find()
+            ->where(['reset_token' => $token])
+            ->andWhere(['reset_token_expiry >=' => FrozenTime::now()])
+            ->first();
+
+        if (!$account) {
+            $this->set('expired', true);
+            return $this->render('reset_password');
+        }
+
+        if ($this->request->is(['post','put','patch'])) {
+            $data = $this->request->getData();
+
+            if (($data['password'] ?? '') !== ($data['confirm_password'] ?? '')) {
+                $this->Flash->error(__('Passwords do not match. Please try again.'));
+                return $this->redirect($this->request->getRequestTarget());
+            }
+
+            $account = $this->Accounts->patchEntity($account, $data, [
+                'validate' => 'passwordReset',
+                'accessibleFields' => ['password' => true],
+            ]);
+
+            if ($this->Accounts->save($account)) {
+                $account->reset_token = null;
+                $account->reset_token_expiry = null;
+                $this->Accounts->save($account);
+
+                $this->Flash->success(__('Password reset successfully, please login.'));
+                return $this->redirect(['action' => 'login']);
+            }
+
+            $this->Flash->error(__('Password reset failed, please try again.'));
+        }
+
+        $this->set('expired', false);
+        return $this->render('reset_password');
     }
 
 }
