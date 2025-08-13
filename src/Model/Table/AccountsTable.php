@@ -85,16 +85,17 @@ class AccountsTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->email('email')
+            ->email('email', false, __('Please enter a valid email.'))
             ->requirePresence('email', 'create')
-            ->notEmptyString('email')
+            ->notEmptyString('email', __('Email is required.'))
             ->add('email', 'unique', ['rule' => 'validateUnique', 'provider' => 'table']);
 
         $validator
             ->scalar('password')
-            ->maxLength('password', 255)
+            ->maxLength('password', 20)
+            ->minLength('password', 8, __('Password must be at least 8 characters.'))
             ->requirePresence('password', 'create')
-            ->notEmptyString('password');
+            ->notEmptyString('password', __('Password is required.'));
 
         $validator
             ->scalar('role')
