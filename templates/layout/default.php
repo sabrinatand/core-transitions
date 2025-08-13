@@ -31,26 +31,37 @@ $cakeDescription = 'CORE Transitions';
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<?= $this->element('navbar', [
-    'brand' => 'CORE Transitions',
-    'links' => [
-        ['label' => 'Home',      'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', 'display']],
-        ['label' => 'Accounts',  'url' => ['controller' => 'Accounts', 'action' => 'index'],             'match' => ['Accounts', null]],
-        ['label' => 'Goals',     'url' => ['controller' => 'NdisGoals',    'action' => 'index'],             'match' => ['Goals', null]],
-    ],
-    // Logout as POST with confirm
-    'authLinks' => [[
-        'label'   => 'Logout',
-        'url'     => ['controller' => 'Accounts', 'action' => 'logout'],
-        'method'  => 'post',
-        'confirm' => 'Are you sure you want to log out?'
-    ]],
-]) ?>
+<?php
+$controller = $this->request->getParam('controller');
+$action = $this->request->getParam('action');
 
-<main id="main" class="main-content" tabindex="-1">
+if (!($controller === 'Accounts' && $action === 'login')) {
+    echo $this->element('navbar', [
+        'brand' => 'CORE Transitions',
+        'links' => [
+            ['label' => 'Home',      'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', 'display']],
+            ['label' => 'Accounts',  'url' => ['controller' => 'Accounts', 'action' => 'index'],             'match' => ['Accounts', null]],
+            ['label' => 'Goals',     'url' => ['controller' => 'NdisGoals',    'action' => 'index'],             'match' => ['Goals', null]],
+        ],
+        'authLinks' => [[
+            'label'   => 'Logout',
+            'url'     => ['controller' => 'Accounts', 'action' => 'logout'],
+            'method'  => 'post',
+            'confirm' => 'Are you sure you want to log out?'
+        ]],
+    ]);
+}
+?>
+
+<?php
+$isLogin = (bool)$this->fetch('isLoginPage');
+?>
+<main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
     <?= $this->Flash->render() ?>
     <?= $this->fetch('content') ?>
-    <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
+    <?php if (!$isLogin): ?>
+        <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
+    <?php endif; ?>
 </main>
 </body>
 </html>
