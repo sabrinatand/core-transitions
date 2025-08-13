@@ -47,32 +47,39 @@ class AccountsController extends AppController
     public function login()
     {
         $this->request->allowMethod(['get', 'post']);
-        $result = $this->Authentication->getResult();
-
-        if ($result && $result->isValid()) {
-            $identity = $this->Authentication->getIdentity();
-            if (empty($identity->get('is_active'))) {
-                $this->Authentication->logout();
-                $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
-                return $this->redirect(['action' => 'login']);
-            }
-
-            $redirect = $this->request->getQuery('redirect');
-            $useRedirect = is_string($redirect)
-                && strlen($redirect) > 0
-                && $redirect[0] === '/'
-                && $redirect !== '/'
-                && stripos($redirect, '/accounts/login') !== 0
-                && stripos($redirect, '/users/login') !== 0;
-
-            if ($useRedirect) {
-                return $this->redirect($redirect);
-            }
-            $role = $identity->get('role');
-            return $this->redirect($this->targetByRole($role));
-        }
 
         if ($this->request->is('post')) {
+            if (!$this->Recaptcha->verify()) {
+                $this->Flash->error(__('Please verify that you are not a robot.'));
+                return;
+            }
+
+            $result = $this->Authentication->getResult();
+            if ($result && $result->isValid()) {
+                $identity = $this->Authentication->getIdentity();
+
+                if (empty($identity->get('is_active'))) {
+                    $this->Authentication->logout();
+                    $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
+                    return $this->redirect(['action' => 'login']);
+                }
+
+                $redirect = $this->request->getQuery('redirect');
+                $useRedirect = is_string($redirect)
+                    && strlen($redirect) > 0
+                    && $redirect[0] === '/'
+                    && $redirect !== '/'
+                    && stripos($redirect, '/accounts/login') !== 0
+                    && stripos($redirect, '/users/login') !== 0;
+
+                if ($useRedirect) {
+                    return $this->redirect($redirect);
+                }
+
+                $role = (string)$identity->get('role');
+                return $this->redirect($this->targetByRole($role));
+            }
+
             $email = (string)$this->request->getData('email');
             if ($email !== '') {
                 $user = $this->fetchTable('Accounts')
@@ -85,9 +92,12 @@ class AccountsController extends AppController
                     return;
                 }
             }
+
             $this->Flash->error(__('Invalid email or password'));
+            return;
         }
     }
+
 
 
     public function logout()
