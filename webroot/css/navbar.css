@@ -1,14 +1,49 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap');
+
 :root {
-    --sidebar-bg: #0b172a;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol", sans-serif;
+    --font-heading: "Poppins", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    --sidebar-bg: #775922;
     --sidebar-fg: #ffffff;
-    --sidebar-accent: #7dd3fc;
+    --sidebar-accent: #BB8D3B;
     --focus-ring: 2px solid #ffd166;
+    --line-body: 1.6;
+    --line-heading: 1.25;
 }
+html { font-size: 12px; }
 
 body {
+    font-family: var(--font-body);
+    line-height: var(--line-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: #2B2B2B;
     margin: 0;
     display: flex;
     min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6,
+.heading, .sidebar__brand, .navbar-brand {
+    font-family: var(--font-heading);
+    line-height: var(--line-heading);
+    letter-spacing: 0.2px;
+}
+h1 { font-weight: 700; font-size: clamp(2rem, 1.6rem + 1.2vw, 2.5rem); }
+h2 { font-weight: 700; font-size: clamp(1.5rem, 1.3rem + 0.6vw, 2rem); }
+h3 { font-weight: 600; font-size: 1.25rem; }
+strong, b { font-weight: 600; }
+
+button, input, select, textarea, .sidebar__link, .btn {
+    font-family: var(--font-body);
+    font-weight: 500;
+}
+
+:focus-visible { outline: 2px solid #C9AE7A; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce){
+    * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 .skip-link {
@@ -93,3 +128,4 @@ body {
         padding: 1rem;
     }
 }
+
