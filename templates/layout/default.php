@@ -37,7 +37,6 @@ $cakeDescription = 'CORE Transitions';
         ['label' => 'Home',      'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', 'display']],
         ['label' => 'Accounts',  'url' => ['controller' => 'Accounts', 'action' => 'index'],             'match' => ['Accounts', null]],
         ['label' => 'Goals',     'url' => ['controller' => 'NdisGoals',    'action' => 'index'],             'match' => ['Goals', null]],
-        ['label' => 'About us',    'url' => ['controller' => 'Pages',   'action' => 'aboutUs'],             'match' => ['Badges', null]],
     ],
     // Logout as POST with confirm
     'authLinks' => [[
