@@ -50,8 +50,7 @@ $cakeDescription = 'CORE Transitions';
 <main id="main" class="main-content" tabindex="-1">
     <?= $this->Flash->render() ?>
     <?= $this->fetch('content') ?>
+    <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
 </main>
-
-<footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
 </body>
 </html>
