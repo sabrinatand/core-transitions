@@ -5,10 +5,9 @@
 use Cake\Core\Configure;
 
 $this->assign('title', 'Login');
-
-
 $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
 ?>
+<h1>LOGIN</h1>
 
 <?= $this->Html->script(
     'https://www.google.com/recaptcha/api.js?hl=' . h($lang),
@@ -19,14 +18,14 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
 
 <?= $this->Form->control('email', [
     'required' => true,
-    'label' => __('Email'),
+    'label' => __('Email*'),
     'autocomplete' => 'username',
 ]) ?>
 
 <?= $this->Form->control('password', [
     'required' => true,
     'type' => 'password',
-    'label' => __('Password'),
+    'label' => __('Password*'),
     'autocomplete' => 'current-password',
 ]) ?>
 
