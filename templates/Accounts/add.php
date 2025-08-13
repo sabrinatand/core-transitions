@@ -5,12 +5,11 @@
  */
 ?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Html->link(__('List Accounts'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
+<!--    <aside class="column">-->
+<!--        <div class="side-nav">-->
+<!--            <h4 class="heading">--><?php //= __('Actions') ?><!--</h4>-->
+<!--        </div>-->
+<!--    </aside>-->
     <div class="column column-80">
         <div class="accounts form content">
             <?= $this->Form->create($account) ?>
@@ -33,7 +32,15 @@
                     echo $this->Form->control('is_active');
                 ?>
             </fieldset>
-            <?= $this->Form->button(__('Submit')) ?>
+            <div style="display: flex; gap: 10px;">
+                <?= $this->Form->button(__('Submit')) ?>
+                <?= $this->Html->link(
+                    __('Back'),
+                    ['action' => 'index'],
+                    ['class' => 'button']
+                ) ?>
+            </div>
+
             <?= $this->Form->end() ?>
         </div>
     </div>

@@ -15,7 +15,6 @@
                     <th><?= $this->Paginator->sort('role') ?></th>
                     <th><?= $this->Paginator->sort('is_active') ?></th>
                     <th><?= $this->Paginator->sort('created') ?></th>
-                    <th><?= $this->Paginator->sort('modified') ?></th>
                     <th class="actions"><?= __('Actions') ?></th>
                 </tr>
             </thead>
@@ -39,7 +38,6 @@
                         ) ?>
                     </td>
                     <td><?= h($account->created) ?></td>
-                    <td><?= h($account->modified) ?></td>
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $account->id]) ?>
                         <?php if (empty($account->is_super_admin)): ?>
