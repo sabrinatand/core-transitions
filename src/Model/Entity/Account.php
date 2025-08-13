@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Entity;
 
 use Cake\ORM\Entity;
+use Authentication\PasswordHasher\DefaultPasswordHasher;
 
 /**
  * Account Entity
@@ -41,6 +42,8 @@ class Account extends Entity
         'is_active' => true,
         'created' => true,
         'modified' => true,
+        'reset_token' => true,
+        'reset_token_expiry' => true,
         'admin' => true,
         'guardian' => true,
         'participant' => true,
@@ -58,4 +61,12 @@ class Account extends Entity
     protected array $_hidden = [
         'password',
     ];
+
+    protected function _setPassword(?string $password): ?string
+    {
+        if ($password === null || $password === '') {
+            return null;
+        }
+        return (new DefaultPasswordHasher())->hash($password);
+    }
 }

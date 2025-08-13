@@ -29,6 +29,13 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
     'autocomplete' => 'current-password',
 ]) ?>
 
+<?= $this->Html->link(
+    'Forgot your password?',
+    '/forgot-password',
+    ['class' => 'text-danger small']
+) ?>
+
+
 <?php
 
 $this->Form->unlockField('g-recaptcha-response');

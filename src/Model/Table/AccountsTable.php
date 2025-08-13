@@ -132,4 +132,19 @@ class AccountsTable extends Table
         }
     }
 
+    public function validationPasswordReset(Validator $validator): Validator
+    {
+        $validator
+            ->requirePresence('password')
+            ->notEmptyString('password', 'Please enter a password')
+            ->minLength('password', 8, 'Use at least 8 characters.');
+
+        $validator->add('confirm_password', 'match', [
+            'rule' => ['compareWith', 'password'],
+            'message' => 'Passwords do not match.',
+        ])->notEmptyString('confirm_password', 'Please confirm your password');
+
+        return $validator;
+    }
+
 }
