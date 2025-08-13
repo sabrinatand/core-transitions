@@ -1,11 +1,11 @@
 -- phpMyAdmin SQL Dump
--- version 5.2.1
+-- version 5.2.2
 -- https://www.phpmyadmin.net/
 --
--- 主机： 127.0.0.1
--- 生成日期： 2025-08-10 19:49:15
--- 服务器版本： 10.4.32-MariaDB
--- PHP 版本： 8.2.12
+-- Host: localhost
+-- Generation Time: Aug 13, 2025 at 01:36 PM
+-- Server version: 11.7.2-MariaDB
+-- PHP Version: 8.4.5
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -18,19 +18,21 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- 数据库： `team009-app_fit3048`
+-- Database: `team009-app_fit3048`
 --
 
 -- --------------------------------------------------------
 
 --
--- 表的结构 `accounts`
+-- Table structure for table `accounts`
 --
 
 CREATE TABLE `accounts` (
   `id` bigint(20) UNSIGNED NOT NULL,
   `email` varchar(180) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `reset_token` char(64) CHARACTER SET ascii COLLATE ascii_general_ci DEFAULT NULL,
+  `reset_token_expiry` datetime DEFAULT NULL,
   `role` enum('participant','supportworker','guardian','admin') NOT NULL,
   `is_super_admin` tinyint(1) NOT NULL DEFAULT 0,
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
@@ -39,18 +41,20 @@ CREATE TABLE `accounts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- 转存表中的数据 `accounts`
+-- Dumping data for table `accounts`
 --
 
-INSERT INTO `accounts` (`id`, `email`, `password`, `role`, `is_super_admin`, `is_active`, `created`, `modified`) VALUES
-(9, 'zhangluhann@gmail.com', '$2y$10$GENgvGkf.CjPN0GQm.fAgO75AKnGdJt9E241xMR3jUJissXP2rb3W', 'admin', 0, 1, '2025-08-10 17:23:06', '2025-08-11 03:33:04'),
-(10, 'test@gmail.com', '$2y$10$5cirs0xgo7hbgIV5L2zfcO9UPZIAB7ZXbNGlGRvrq2f/JQP9rces.', 'participant', 0, 1, '2025-08-10 17:24:49', '2025-08-10 17:24:49'),
-(11, 'zluh0001@student.monash.edu', '$2y$10$R2w5pA1C32idn1h2zFo0COKpCxSAJvs4e8L7UdIJDeU0FPBgKjLgq', 'admin', 1, 1, '2025-08-10 17:32:29', '2025-08-11 03:33:11');
+INSERT INTO `accounts` (`id`, `email`, `password`, `reset_token`, `reset_token_expiry`, `role`, `is_super_admin`, `is_active`, `created`, `modified`) VALUES
+(9, 'zhangluhann@gmail.com', '$2y$10$GENgvGkf.CjPN0GQm.fAgO75AKnGdJt9E241xMR3jUJissXP2rb3W', NULL, NULL, 'admin', 0, 1, '2025-08-10 17:23:06', '2025-08-11 03:33:04'),
+(10, 'test@gmail.com', '$2y$10$5cirs0xgo7hbgIV5L2zfcO9UPZIAB7ZXbNGlGRvrq2f/JQP9rces.', NULL, NULL, 'participant', 0, 1, '2025-08-10 17:24:49', '2025-08-10 17:24:49'),
+(11, 'zluh0001@student.monash.edu', '$2y$10$R2w5pA1C32idn1h2zFo0COKpCxSAJvs4e8L7UdIJDeU0FPBgKjLgq', NULL, NULL, 'admin', 1, 1, '2025-08-10 17:32:29', '2025-08-11 03:33:11'),
+(12, 'leoy01101@gmail.com', '$2y$12$cLeWbE.BbkjjGK2j2kgPTeUCmdgjFDIde3P3hnOguUJBJxjokNJsC', NULL, NULL, 'admin', 0, 1, '2025-08-13 12:15:13', '2025-08-13 13:12:35'),
+(13, 'leoy0110@gmail.com', '$2y$12$K8Lx3KLqsKneaIeiFIBAIuUP6nZken7rKeDw49tkuBgFDt31lLQQC', NULL, NULL, 'admin', 0, 1, '2025-08-13 13:16:07', '2025-08-13 13:16:07');
 
 -- --------------------------------------------------------
 
 --
--- 表的结构 `activities`
+-- Table structure for table `activities`
 --
 
 CREATE TABLE `activities` (
@@ -69,7 +73,7 @@ CREATE TABLE `activities` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `admins`
+-- Table structure for table `admins`
 --
 
 CREATE TABLE `admins` (
@@ -84,7 +88,7 @@ CREATE TABLE `admins` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `badges`
+-- Table structure for table `badges`
 --
 
 CREATE TABLE `badges` (
@@ -99,7 +103,7 @@ CREATE TABLE `badges` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `guardians`
+-- Table structure for table `guardians`
 --
 
 CREATE TABLE `guardians` (
@@ -114,7 +118,7 @@ CREATE TABLE `guardians` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `messages`
+-- Table structure for table `messages`
 --
 
 CREATE TABLE `messages` (
@@ -133,7 +137,7 @@ CREATE TABLE `messages` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `milestones`
+-- Table structure for table `milestones`
 --
 
 CREATE TABLE `milestones` (
@@ -150,7 +154,7 @@ CREATE TABLE `milestones` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `ndis_goals`
+-- Table structure for table `ndis_goals`
 --
 
 CREATE TABLE `ndis_goals` (
@@ -167,7 +171,7 @@ CREATE TABLE `ndis_goals` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `participants`
+-- Table structure for table `participants`
 --
 
 CREATE TABLE `participants` (
@@ -185,7 +189,7 @@ CREATE TABLE `participants` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `participant_rewards`
+-- Table structure for table `participant_rewards`
 --
 
 CREATE TABLE `participant_rewards` (
@@ -200,7 +204,7 @@ CREATE TABLE `participant_rewards` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `participant_support_workers`
+-- Table structure for table `participant_support_workers`
 --
 
 CREATE TABLE `participant_support_workers` (
@@ -216,7 +220,7 @@ CREATE TABLE `participant_support_workers` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `photos`
+-- Table structure for table `photos`
 --
 
 CREATE TABLE `photos` (
@@ -234,7 +238,7 @@ CREATE TABLE `photos` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `progress_updates`
+-- Table structure for table `progress_updates`
 --
 
 CREATE TABLE `progress_updates` (
@@ -251,7 +255,7 @@ CREATE TABLE `progress_updates` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `rewards`
+-- Table structure for table `rewards`
 --
 
 CREATE TABLE `rewards` (
@@ -267,7 +271,7 @@ CREATE TABLE `rewards` (
 -- --------------------------------------------------------
 
 --
--- 表的结构 `support_workers`
+-- Table structure for table `support_workers`
 --
 
 CREATE TABLE `support_workers` (
@@ -280,18 +284,19 @@ CREATE TABLE `support_workers` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- 转储表的索引
+-- Indexes for dumped tables
 --
 
 --
--- 表的索引 `accounts`
+-- Indexes for table `accounts`
 --
 ALTER TABLE `accounts`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `email` (`email`);
+  ADD UNIQUE KEY `email` (`email`),
+  ADD KEY `idx_accounts_reset_token` (`reset_token`);
 
 --
--- 表的索引 `activities`
+-- Indexes for table `activities`
 --
 ALTER TABLE `activities`
   ADD PRIMARY KEY (`id`),
@@ -301,27 +306,27 @@ ALTER TABLE `activities`
   ADD KEY `fk_act_sw` (`support_worker_id`);
 
 --
--- 表的索引 `admins`
+-- Indexes for table `admins`
 --
 ALTER TABLE `admins`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `account_id` (`account_id`);
 
 --
--- 表的索引 `badges`
+-- Indexes for table `badges`
 --
 ALTER TABLE `badges`
   ADD PRIMARY KEY (`id`);
 
 --
--- 表的索引 `guardians`
+-- Indexes for table `guardians`
 --
 ALTER TABLE `guardians`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `account_id` (`account_id`);
 
 --
--- 表的索引 `messages`
+-- Indexes for table `messages`
 --
 ALTER TABLE `messages`
   ADD PRIMARY KEY (`id`),
@@ -330,28 +335,28 @@ ALTER TABLE `messages`
   ADD KEY `idx_msg_participant` (`participant_id`);
 
 --
--- 表的索引 `milestones`
+-- Indexes for table `milestones`
 --
 ALTER TABLE `milestones`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_ms_goal` (`goal_id`);
 
 --
--- 表的索引 `ndis_goals`
+-- Indexes for table `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_goals_participant` (`participant_id`);
 
 --
--- 表的索引 `participants`
+-- Indexes for table `participants`
 --
 ALTER TABLE `participants`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `account_id` (`account_id`);
 
 --
--- 表的索引 `participant_rewards`
+-- Indexes for table `participant_rewards`
 --
 ALTER TABLE `participant_rewards`
   ADD PRIMARY KEY (`id`),
@@ -359,7 +364,7 @@ ALTER TABLE `participant_rewards`
   ADD KEY `fk_pr_participant` (`participant_id`);
 
 --
--- 表的索引 `participant_support_workers`
+-- Indexes for table `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
   ADD PRIMARY KEY (`id`),
@@ -367,7 +372,7 @@ ALTER TABLE `participant_support_workers`
   ADD KEY `fk_psw_support_worker` (`support_worker_id`);
 
 --
--- 表的索引 `photos`
+-- Indexes for table `photos`
 --
 ALTER TABLE `photos`
   ADD PRIMARY KEY (`id`),
@@ -375,7 +380,7 @@ ALTER TABLE `photos`
   ADD KEY `idx_photos_account` (`account_id`);
 
 --
--- 表的索引 `progress_updates`
+-- Indexes for table `progress_updates`
 --
 ALTER TABLE `progress_updates`
   ADD PRIMARY KEY (`id`),
@@ -385,119 +390,119 @@ ALTER TABLE `progress_updates`
   ADD KEY `fk_pu_account` (`account_id`);
 
 --
--- 表的索引 `rewards`
+-- Indexes for table `rewards`
 --
 ALTER TABLE `rewards`
   ADD PRIMARY KEY (`id`),
   ADD KEY `fk_rewards_milestone` (`milestone_id`);
 
 --
--- 表的索引 `support_workers`
+-- Indexes for table `support_workers`
 --
 ALTER TABLE `support_workers`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `account_id` (`account_id`);
 
 --
--- 在导出的表使用AUTO_INCREMENT
+-- AUTO_INCREMENT for dumped tables
 --
 
 --
--- 使用表AUTO_INCREMENT `accounts`
+-- AUTO_INCREMENT for table `accounts`
 --
 ALTER TABLE `accounts`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
 
 --
--- 使用表AUTO_INCREMENT `activities`
+-- AUTO_INCREMENT for table `activities`
 --
 ALTER TABLE `activities`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `admins`
+-- AUTO_INCREMENT for table `admins`
 --
 ALTER TABLE `admins`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `badges`
+-- AUTO_INCREMENT for table `badges`
 --
 ALTER TABLE `badges`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `guardians`
+-- AUTO_INCREMENT for table `guardians`
 --
 ALTER TABLE `guardians`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `messages`
+-- AUTO_INCREMENT for table `messages`
 --
 ALTER TABLE `messages`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `milestones`
+-- AUTO_INCREMENT for table `milestones`
 --
 ALTER TABLE `milestones`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `ndis_goals`
+-- AUTO_INCREMENT for table `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `participants`
+-- AUTO_INCREMENT for table `participants`
 --
 ALTER TABLE `participants`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `participant_rewards`
+-- AUTO_INCREMENT for table `participant_rewards`
 --
 ALTER TABLE `participant_rewards`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `participant_support_workers`
+-- AUTO_INCREMENT for table `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `photos`
+-- AUTO_INCREMENT for table `photos`
 --
 ALTER TABLE `photos`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `progress_updates`
+-- AUTO_INCREMENT for table `progress_updates`
 --
 ALTER TABLE `progress_updates`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `rewards`
+-- AUTO_INCREMENT for table `rewards`
 --
 ALTER TABLE `rewards`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 使用表AUTO_INCREMENT `support_workers`
+-- AUTO_INCREMENT for table `support_workers`
 --
 ALTER TABLE `support_workers`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
--- 限制导出的表
+-- Constraints for dumped tables
 --
 
 --
--- 限制表 `activities`
+-- Constraints for table `activities`
 --
 ALTER TABLE `activities`
   ADD CONSTRAINT `fk_act_goal` FOREIGN KEY (`goal_id`) REFERENCES `ndis_goals` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -506,19 +511,19 @@ ALTER TABLE `activities`
   ADD CONSTRAINT `fk_act_sw` FOREIGN KEY (`support_worker_id`) REFERENCES `support_workers` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
--- 限制表 `admins`
+-- Constraints for table `admins`
 --
 ALTER TABLE `admins`
   ADD CONSTRAINT `fk_admins_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `guardians`
+-- Constraints for table `guardians`
 --
 ALTER TABLE `guardians`
   ADD CONSTRAINT `fk_guardians_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `messages`
+-- Constraints for table `messages`
 --
 ALTER TABLE `messages`
   ADD CONSTRAINT `fk_msg_participant` FOREIGN KEY (`participant_id`) REFERENCES `participants` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
@@ -526,46 +531,46 @@ ALTER TABLE `messages`
   ADD CONSTRAINT `fk_msg_sender` FOREIGN KEY (`sender_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `milestones`
+-- Constraints for table `milestones`
 --
 ALTER TABLE `milestones`
   ADD CONSTRAINT `fk_ms_goal` FOREIGN KEY (`goal_id`) REFERENCES `ndis_goals` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `ndis_goals`
+-- Constraints for table `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
   ADD CONSTRAINT `fk_goals_participant` FOREIGN KEY (`participant_id`) REFERENCES `participants` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `participants`
+-- Constraints for table `participants`
 --
 ALTER TABLE `participants`
   ADD CONSTRAINT `fk_participants_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `participant_rewards`
+-- Constraints for table `participant_rewards`
 --
 ALTER TABLE `participant_rewards`
   ADD CONSTRAINT `fk_pr_participant` FOREIGN KEY (`participant_id`) REFERENCES `participants` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_pr_reward` FOREIGN KEY (`reward_id`) REFERENCES `rewards` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `participant_support_workers`
+-- Constraints for table `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
   ADD CONSTRAINT `fk_psw_participant` FOREIGN KEY (`participant_id`) REFERENCES `participants` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_psw_support_worker` FOREIGN KEY (`support_worker_id`) REFERENCES `support_workers` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `photos`
+-- Constraints for table `photos`
 --
 ALTER TABLE `photos`
   ADD CONSTRAINT `fk_photos_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_photos_activity` FOREIGN KEY (`activity_id`) REFERENCES `activities` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `progress_updates`
+-- Constraints for table `progress_updates`
 --
 ALTER TABLE `progress_updates`
   ADD CONSTRAINT `fk_pu_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -574,13 +579,13 @@ ALTER TABLE `progress_updates`
   ADD CONSTRAINT `fk_pu_participant` FOREIGN KEY (`participant_id`) REFERENCES `participants` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- 限制表 `rewards`
+-- Constraints for table `rewards`
 --
 ALTER TABLE `rewards`
   ADD CONSTRAINT `fk_rewards_milestone` FOREIGN KEY (`milestone_id`) REFERENCES `milestones` (`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 --
--- 限制表 `support_workers`
+-- Constraints for table `support_workers`
 --
 ALTER TABLE `support_workers`
   ADD CONSTRAINT `fk_sw_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
