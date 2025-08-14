@@ -38,6 +38,11 @@ class AppView extends View
     public function initialize(): void
     {
         parent::initialize();
+        $this->loadHelper('Html');
+        $this->loadHelper('Form');
+        $this->loadHelper('Url');
+        $this->loadHelper('Flash');
+        $this->loadHelper('Authentication.Identity');
         $this->loadHelper('Recaptcha.Recaptcha');
     }
 }
