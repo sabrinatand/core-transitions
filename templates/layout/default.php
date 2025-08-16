@@ -44,6 +44,7 @@ $menus = [
     'supportworker' => [
         ['label' => 'Home',      'url' => ['controller' => 'Pages',       'action' => 'display', 'home_supportWorkers'], 'match' => ['Pages', null]],
         ['label' => 'Activities', 'url' => ['controller' => 'Activities',  'action' => 'index'],                        'match' => ['Activities', null]],
+        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
         ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
         ['label' => 'Milestones',   'url' => ['controller' => 'Milestones','action' => 'index'],                    'match' => ['Milestones', null]],
     ],
