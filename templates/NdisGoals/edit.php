@@ -23,7 +23,6 @@
                         echo '<div style="padding:6px 0;font-weight:600;">' . h($label) . '</div>';
                         echo $this->Form->hidden('participant_id', ['value' => $ndisGoal->participant_id]);
                     } else {
-                        // 其他角色可编辑
                         echo $this->Form->control('participant_id', ['options' => $participants, 'label' => __('Participant')]);
                     }
 
@@ -36,12 +35,25 @@
             <div style="margin-top: 20px;">
                 <?= $this->Form->button(__('Submit')) ?>
                 <?php
-                $backUrl = $this->request->getQuery('redirect')
-                    ?: $this->request->referer(true)
-                        ?: ['action' => 'index'];
+                $current = $this->request->getRequestTarget();
+                $backUrl = null;
+                $redir = $this->request->getQuery('redirect');
+                if (is_string($redir) && $redir !== '' && $redir !== $current) {
+                    $backUrl = $redir;
+                }
+                if ($backUrl === null) {
+                    $ref = $this->request->referer(true);
+                    if (is_string($ref) && $ref !== '' && $ref !== $current) {
+                        $backUrl = $ref;
+                    }
+                }
+                if ($backUrl === null) {
+                    $backUrl = ['controller' => 'NdisGoals', 'action' => 'index'];
+                }
                 ?>
                 <?= $this->Html->link(__('Back'), $backUrl, ['class' => 'button']) ?>
             </div>
+
             <?= $this->Form->end() ?>
         </div>
     </div>
