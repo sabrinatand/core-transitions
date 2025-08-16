@@ -88,10 +88,10 @@ class NdisGoalsController extends AppController
 
             $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
             if ($this->NdisGoals->save($ndisGoal)) {
-                $this->Flash->success(__('The ndis goal has been saved.'));
+                $this->Flash->success(__('Goal updated successfully.'));
                 return $this->redirect($backUrl);
             }
-            $this->Flash->error(__('The ndis goal could not be saved. Please, try again.'));
+            $this->Flash->error(__('The ndis goal could not be updated. Please, try again.'));
         }
 
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
