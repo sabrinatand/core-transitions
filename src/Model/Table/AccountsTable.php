@@ -58,15 +58,19 @@ class AccountsTable extends Table
 
         $this->hasOne('Admins', [
             'foreignKey' => 'account_id',
+            'dependent' => true
         ]);
         $this->hasOne('Guardians', [
             'foreignKey' => 'account_id',
+            'dependent' => true
         ]);
         $this->hasOne('Participants', [
             'foreignKey' => 'account_id',
+            'dependent' => true
         ]);
         $this->hasOne('SupportWorkers', [
             'foreignKey' => 'account_id',
+            'dependent' => true
         ]);
         $this->hasMany('Photos', [
             'foreignKey' => 'account_id',

@@ -139,13 +139,38 @@ class AccountsController extends AppController
     public function add()
     {
         $account = $this->Accounts->newEmptyEntity();
+
         if ($this->request->is('post')) {
-            $account = $this->Accounts->patchEntity($account, $this->request->getData());
+            $data = $this->request->getData();
+            $role = strtolower((string)($data['role'] ?? ''));
+
+            $map = [
+                'participant'   => ['alias' => 'Participants',   'prop' => 'participant'],
+                'guardian'      => ['alias' => 'Guardians',      'prop' => 'guardian'],
+                'supportworker' => ['alias' => 'SupportWorkers', 'prop' => 'support_worker'],
+                'admin'         => ['alias' => 'Admins',         'prop' => 'admin'],
+            ];
+
+            $associated = [];
+            if (isset($map[$role])) {
+                $prop  = $map[$role]['prop'];
+                $alias = $map[$role]['alias'];
+                $associated[] = $alias;
+
+
+                if (!array_key_exists($prop, $data)) {
+                    $data[$prop] = [];
+                }
+            }
+
+            $account = $this->Accounts->patchEntity($account, $data, [
+                'associated' => $associated
+            ]);
 
             if ($account->hasErrors()) {
                 $this->Flash->error(__('Please fix the errors below. The account can not be created.'));
             } else {
-                if ($this->Accounts->save($account)) {
+                if ($this->Accounts->save($account, ['associated' => $associated])) {
                     $this->Flash->success(__('The account has been saved.'));
                     return $this->redirect(['action' => 'index']);
                 }
@@ -154,6 +179,7 @@ class AccountsController extends AppController
         }
         $this->set(compact('account'));
     }
+
 
 
     /**

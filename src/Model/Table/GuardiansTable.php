@@ -62,7 +62,7 @@ class GuardiansTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->notEmptyString('account_id')
+            ->allowEmptyString('account_id')
             ->add('account_id', 'unique', ['rule' => 'validateUnique', 'provider' => 'table']);
 
         $validator
