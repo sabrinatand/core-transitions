@@ -36,6 +36,9 @@ $menus = [
     'participant' => [
         ['label' => 'Home',   'url' => ['controller' => 'Pages',     'action' => 'display', 'home_participants'], 'match' => ['Pages', null]],
         ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
+        ['label' => 'Photos',  'url' => ['controller' => 'Photos', 'action' => 'index'],                          'match' => ['Photos', null]],
+        ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],
+        ['label' => 'Progress',  'url' => ['controller' => 'ProgressUpdates', 'action' => 'index'],                  'match' => ['ProgressUpdates', null]],
         ['label' => 'Rewards','url' => ['controller' => 'Rewards',   'action' => 'index'],                        'match' => ['Rewards', null]],
     ],
     'supportworker' => [
@@ -45,8 +48,8 @@ $menus = [
     ],
     'public' => [
         ['label' => 'Home',            'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', null]],
-        ['label' => 'Login',           'url' => ['controller' => 'Accounts', 'action' => 'login'],            'match' => ['Accounts', 'login']],
-        ['label' => 'Forgot Password', 'url' => ['controller' => 'Accounts', 'action' => 'forgotPassword'],   'match' => ['Accounts', 'forgotPassword']],
+//        ['label' => 'Login',           'url' => ['controller' => 'Accounts', 'action' => 'login'],            'match' => ['Accounts', 'login']],
+//        ['label' => 'Forgot Password', 'url' => ['controller' => 'Accounts', 'action' => 'forgotPassword'],   'match' => ['Accounts', 'forgotPassword']],
     ],
 ];
 
