@@ -4,19 +4,26 @@
  * @var \App\Model\Entity\Participant $participant
  */
 ?>
+<?php
+$identity = $this->request->getAttribute('identity');
+$role = strtolower((string)($identity?->get('role') ?? ''));
+$canCreateGoal = ($role === 'supportworker');
+?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Html->link(__('Edit Participant'), ['action' => 'edit', $participant->id], ['class' => 'side-nav-item']) ?>
-            <?= $this->Form->postLink(__('Delete Participant'), ['action' => 'delete', $participant->id], ['confirm' => __('Are you sure you want to delete # {0}?', $participant->id), 'class' => 'side-nav-item']) ?>
-            <?= $this->Html->link(__('List Participants'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-            <?= $this->Html->link(__('New Participant'), ['action' => 'add'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
     <div class="column column-80">
         <div class="participants view content">
-            <h3><?= h($participant->first_name) ?></h3>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+                <h3 style="margin:0;">
+                    <?= h($participant->first_name . ' ' . $participant->last_name) ?>
+                </h3>
+                <?php if ($canCreateGoal): ?>
+                    <?= $this->Html->link(
+                        __('Edit Goal'),
+                        ['controller' => 'NdisGoals', 'action' => 'edit', $participant->id],
+                        ['class' => 'button btn btn-primary']
+                    ) ?>
+                <?php endif; ?>
+            </div>
             <table>
                 <tr>
                     <th><?= __('Account') ?></th>
@@ -324,6 +331,9 @@
                     </table>
                 </div>
                 <?php endif; ?>
+            </div>
+            <div style="margin-top: 20px;">
+                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
             </div>
         </div>
     </div>
