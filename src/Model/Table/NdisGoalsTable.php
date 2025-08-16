@@ -94,7 +94,36 @@ class NdisGoalsTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
+        $rules->add($rules->existsIn(['participant_id'], 'Participants'), [
+            'errorField' => 'participant_id'
+        ]);
+
+        $rules->add(function ($entity, $options) {
+            if (empty($entity->participant_id) || trim((string)$entity->title) === '') {
+                return true;
+            }
+
+            $active = ['planned', 'in_progress'];
+            if (!in_array((string)$entity->status, $active, true)) {
+                return true;
+            }
+
+            $normalizedTitle = preg_replace('/\s+/u', ' ', trim((string)$entity->title));
+
+            $conditions = [
+                'participant_id' => $entity->participant_id,
+                'status IN' => $active,
+                'title' => $normalizedTitle,
+            ];
+            if (!$entity->isNew()) {
+                $conditions['id !='] = $entity->id;
+            }
+
+            return !$this->exists($conditions);
+        }, 'uniqueActiveTitlePerParticipant', [
+            'errorField' => 'title',
+            'message' => __('This participant already has an active goal with the same title.'),
+        ]);
 
         return $rules;
     }
