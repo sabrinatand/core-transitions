@@ -12,7 +12,21 @@
             <fieldset>
                 <legend><?= __('Edit Ndis Goal') ?></legend>
                 <?php
-                    echo $this->Form->control('participant_id', ['options' => $participants]);
+                    $identity = $this->request->getAttribute('identity');
+                    $role = strtolower((string)($identity?->get('role') ?? ''));
+
+                    if ($role === 'supportworker') {
+                        $opts = is_array($participants) ? $participants : $participants->toArray();
+                        $label = $opts[$ndisGoal->participant_id] ?? ('#' . $ndisGoal->participant_id);
+
+                        echo $this->Form->label('participant_id', __('Participant'));
+                        echo '<div style="padding:6px 0;font-weight:600;">' . h($label) . '</div>';
+                        echo $this->Form->hidden('participant_id', ['value' => $ndisGoal->participant_id]);
+                    } else {
+                        // 其他角色可编辑
+                        echo $this->Form->control('participant_id', ['options' => $participants, 'label' => __('Participant')]);
+                    }
+
                     echo $this->Form->control('title');
                     echo $this->Form->control('description');
                     echo $this->Form->control('status');

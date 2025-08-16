@@ -68,18 +68,36 @@ class NdisGoalsController extends AppController
     public function edit($id = null)
     {
         $ndisGoal = $this->NdisGoals->get($id, contain: []);
+
+        $backUrl = $this->request->getQuery('redirect')
+            ?: $this->request->referer(true)
+                ?: ['action' => 'index'];
+
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $this->request->getData());
+            $data = $this->request->getData();
+
+
+            $identity = $this->request->getAttribute('identity');
+            $role = strtolower((string)($identity?->get('role') ?? ''));
+
+
+            if ($role === 'supportworker') {
+                unset($data['participant_id']);
+                $ndisGoal->setAccess('participant_id', false);
+            }
+
+            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The ndis goal has been saved.'));
-
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect($backUrl);
             }
             $this->Flash->error(__('The ndis goal could not be saved. Please, try again.'));
         }
+
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
-        $this->set(compact('ndisGoal', 'participants'));
+        $this->set(compact('ndisGoal', 'participants', 'backUrl'));
     }
+
 
     /**
      * Delete method
