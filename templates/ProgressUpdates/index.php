@@ -33,15 +33,6 @@
                     <td><?= h($progressUpdate->modified) ?></td>
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $progressUpdate->id]) ?>
-                        <?= $this->Html->link(__('Edit'), ['action' => 'edit', $progressUpdate->id]) ?>
-                        <?= $this->Form->postLink(
-                            __('Delete'),
-                            ['action' => 'delete', $progressUpdate->id],
-                            [
-                                'method' => 'delete',
-                                'confirm' => __('Are you sure you want to delete # {0}?', $progressUpdate->id),
-                            ]
-                        ) ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>
