@@ -14,7 +14,7 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
     ['async' => true, 'defer' => true]
 ) ?>
 
-<?= $this->Form->create(null) ?>
+<?= $this->Form->create($loginEntity ?? null) ?>
 
 <?= $this->Form->control('email', [
     'required' => true,

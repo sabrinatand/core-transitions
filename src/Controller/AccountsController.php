@@ -141,20 +141,20 @@ class AccountsController extends AppController
         $account = $this->Accounts->newEmptyEntity();
         if ($this->request->is('post')) {
             $account = $this->Accounts->patchEntity($account, $this->request->getData());
-            //use hash
-//            if (!empty($account->password)) {
-//                $hasher = new DefaultPasswordHasher();
-//                $account->password = $hasher->hash($account->password);
-//            }
-            if ($this->Accounts->save($account)) {
-                $this->Flash->success(__('The account has been saved.'));
 
-                return $this->redirect(['action' => 'index']);
+            if ($account->hasErrors()) {
+                $this->Flash->error(__('Please fix the errors below. The account can not be created.'));
+            } else {
+                if ($this->Accounts->save($account)) {
+                    $this->Flash->success(__('The account has been saved.'));
+                    return $this->redirect(['action' => 'index']);
+                }
+                $this->Flash->error(__('The account could not be saved. Please, try again.'));
             }
-            $this->Flash->error(__('The account could not be saved. Please, try again.'));
         }
         $this->set(compact('account'));
     }
+
 
     /**
      * Edit method

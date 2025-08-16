@@ -12,13 +12,21 @@
 <!--    </aside>-->
     <div class="column column-80">
         <div class="accounts form content">
-            <?= $this->Form->create($account) ?>
+            <?= $this->Form->create($account, ['novalidate' => true]) ?>
             <fieldset>
                 <legend><?= __('Add Account') ?></legend>
                 <?php
-                    echo $this->Form->control('email');
-                    echo $this->Form->control('password');
-                    echo $this->Form->control('role', [
+                echo $this->Form->control('email', [
+                    'label' => 'Email*',
+                    'placeholder' => 'Please enter your email'
+                ]);
+
+                echo $this->Form->control('password', [
+                    'label' => 'Password *',
+                    'placeholder' => 'At least 8 characters'
+                ]);
+
+                echo $this->Form->control('role', [
                         'type' => 'select',
                         'label' => __('Role'),
                         'empty' => __('-- Select role --'),
