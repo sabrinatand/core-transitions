@@ -30,7 +30,15 @@
                     echo $this->Form->control('target_date', ['empty' => true]);
                 ?>
             </fieldset>
-            <?= $this->Form->button(__('Submit')) ?>
+            <div style="margin-top: 20px;">
+                <?= $this->Form->button(__('Submit')) ?>
+                <?php
+                $backUrl = $this->request->getQuery('redirect')
+                    ?: $this->request->referer(true)
+                        ?: ['action' => 'index'];
+                ?>
+                <?= $this->Html->link(__('Back'), $backUrl, ['class' => 'button']) ?>
+            </div>
             <?= $this->Form->end() ?>
         </div>
     </div>
