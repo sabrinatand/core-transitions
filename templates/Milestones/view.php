@@ -178,6 +178,9 @@
                 </div>
                 <?php endif; ?>
             </div>
+            <div style="margin-top: 20px;">
+                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
+            </div>
         </div>
     </div>
 </div>

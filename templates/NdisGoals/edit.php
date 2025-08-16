@@ -6,17 +6,6 @@
  */
 ?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Form->postLink(
-                __('Delete'),
-                ['action' => 'delete', $ndisGoal->id],
-                ['confirm' => __('Are you sure you want to delete # {0}?', $ndisGoal->id), 'class' => 'side-nav-item']
-            ) ?>
-            <?= $this->Html->link(__('List Ndis Goals'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
     <div class="column column-80">
         <div class="ndisGoals form content">
             <?= $this->Form->create($ndisGoal) ?>
