@@ -76,7 +76,10 @@ class NdisGoalsTable extends Table
 
         $validator
             ->scalar('status')
-            ->notEmptyString('status');
+            ->requirePresence('status', 'create')
+            ->notEmptyString('status')
+            ->inList('status', ['planned','in_progress','completed','on_hold'], 'Invalid status.');
+
 
         $validator
             ->date('target_date')
@@ -103,7 +106,7 @@ class NdisGoalsTable extends Table
                 return true;
             }
 
-            $active = ['planned', 'in_progress'];
+            $active = ['planned', 'in_progress','on_hold'];
             if (!in_array((string)$entity->status, $active, true)) {
                 return true;
             }
