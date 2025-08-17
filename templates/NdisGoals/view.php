@@ -19,7 +19,7 @@
                 </tr>
                 <tr>
                     <th><?= __('Status') ?></th>
-                    <td><?= h($ndisGoal->status) ?></td>
+                    <td><?= h($ndisGoal->status_label) ?></td>
                 </tr>
                 <tr>
                     <th><?= __('Id') ?></th>
@@ -28,6 +28,10 @@
                 <tr>
                     <th><?= __('Target Date') ?></th>
                     <td><?= h($ndisGoal->target_date) ?></td>
+                </tr>
+                <tr>
+                    <th><?= __('Difficulty') ?></th>
+                    <td><?= h($ndisGoal->difficulty) ?></td>
                 </tr>
                 <tr>
                     <th><?= __('Created') ?></th>

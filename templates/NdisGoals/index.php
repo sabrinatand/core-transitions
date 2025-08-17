@@ -15,9 +15,8 @@
                     <th><?= $this->Paginator->sort('participant_id') ?></th>
                     <th><?= $this->Paginator->sort('title') ?></th>
                     <th><?= $this->Paginator->sort('status') ?></th>
+                    <th><?= $this->Paginator->sort('difficulty') ?></th>
                     <th><?= $this->Paginator->sort('target_date') ?></th>
-                    <th><?= $this->Paginator->sort('created') ?></th>
-                    <th><?= $this->Paginator->sort('modified') ?></th>
                     <th class="actions"><?= __('Actions') ?></th>
                 </tr>
             </thead>
@@ -27,10 +26,9 @@
                     <td><?= $this->Number->format($ndisGoal->id) ?></td>
                     <td><?= $ndisGoal->hasValue('participant') ? $this->Html->link($ndisGoal->participant->first_name, ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant->id]) : '' ?></td>
                     <td><?= h($ndisGoal->title) ?></td>
-                    <td><?= h($ndisGoal->status) ?></td>
+                    <td><?= h($ndisGoal->status_label) ?></td>
+                    <td><?= h($ndisGoal->difficulty) ?></td>
                     <td><?= h($ndisGoal->target_date) ?></td>
-                    <td><?= h($ndisGoal->created) ?></td>
-                    <td><?= h($ndisGoal->modified) ?></td>
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $ndisGoal->id]) ?>
                         <?= $this->Html->link(__('Edit'), ['action' => 'edit', $ndisGoal->id]) ?>
@@ -42,7 +40,7 @@
                             <?= $this->Form->postLink(
                             __('Delete'),
                             ['action' => 'delete', $ndisGoal->id],
-                            ['confirm' => __('Are you sure you want to delete # {0}?', $ndisGoal->id)]
+                            ['confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $ndisGoal->title)]
                         ) ?>
                         <?php endif; ?>
                     </td>

@@ -31,22 +31,34 @@ $today = FrozenDate::today();
                 echo $this->Form->control('title');
                 echo $this->Form->control('description');
                 echo $this->Form->control('status', [
-                    'type' => 'select',
-                    'label' => 'Status',
+                    'type'    => 'select',
+                    'label'   => __('Status'),
                     'options' => [
-                        'Not Started' => 'Not Started',
-                        'In Progress' => 'In Progress',
-                        'Completed'   => 'Completed',
+                        'planned'     => __('Not Started'),
+                        'in_progress' => __('In Progress'),
+                        'on_hold'     => __('On Hold'),
+                        'completed'   => __('Completed'),
                     ],
-                    'default' => 'Not Started',
                     'empty' => false,
                 ]);
+
                 echo $this->Form->control('target_date', [
                     'type' => 'date',
                     'label' => 'Target Date',
                     'empty' => true,
                     'min' => $today->format('Y-m-d'),
-                ]) ?>
+                ]);
+                echo $this->Form->control('difficulty', [
+                    'type' => 'select',
+                    'label' => __('Difficulty'),
+                    'options' => [
+                        'easy'   => __('Easy'),
+                        'medium' => __('Medium'),
+                        'hard'   => __('Hard'),
+                    ],
+                    'empty' => false,
+                ])
+?>
             </fieldset>
 
             <div style="margin-top: 20px;">

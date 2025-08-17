@@ -39,5 +39,19 @@ class NdisGoal extends Entity
         'created' => true,
         'modified' => true,
         'participant' => true,
+        'difficulty' => true,
     ];
+    protected array $_virtual = ['status_label'];
+
+    private const STATUS_LABELS = [
+        'planned'     => 'Not Started',
+        'in_progress' => 'In Progress',
+        'on_hold'     => 'On Hold',
+        'completed'   => 'Completed',
+    ];
+    protected function _getStatusLabel(): string
+    {
+        $status = (string)($this->status ?? '');
+        return self::STATUS_LABELS[$status] ?? $status;
+    }
 }
