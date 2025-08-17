@@ -20,6 +20,7 @@ $cakeDescription = 'CORE Transitions';
 
 $isLoggedIn = $this->Identity->isLoggedIn();
 $role = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
+$isLogin = (bool)($this->fetch('isLoginPage') ?? false);
 
 $menus = [
     'admin' => [
@@ -79,16 +80,21 @@ $authLinks = $isLoggedIn ? [[
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<?= $this->element('navbar', [
-    'brand' => 'CORE Transitions',
-    'links' => $links,
-    'authLinks' => $authLinks,
-]) ?>
+<?php if (!$isLogin): ?>
+    <?= $this->element('navbar', [
+        'brand' => 'CORE Transitions',
+        'links' => $links,
+        'authLinks' => $authLinks,
+    ]) ?>
+<?php endif; ?>
 
-<main id="main" class="main-content" tabindex="-1">
+
+<main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
     <?= $this->Flash->render() ?>
     <?= $this->fetch('content') ?>
-    <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
+    <?php if (!$isLogin): ?>
+        <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
+    <?php endif; ?>
 </main>
 </body>
 </html>

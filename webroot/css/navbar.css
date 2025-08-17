@@ -1,14 +1,60 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap');
+
 :root {
-    --sidebar-bg: #0b172a;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol", sans-serif;
+    --font-heading: "Poppins", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    --sidebar-bg: #775922;
     --sidebar-fg: #ffffff;
-    --sidebar-accent: #7dd3fc;
+    --sidebar-accent: #BB8D3B;
     --focus-ring: 2px solid #ffd166;
+    --line-body: 1.6;
+    --line-heading: 1.25;
+
+    --brand:#5B4424;
+    --paper:#F6EFE5;
+    --beige:#E9D8BF;
+    --text:#2B2B2B;
+    --muted:#6B5E52;
+    --line:#E8E0D6;
+    --focus:#C9AE7A;
+}
+html {
+    font-size: 12px;
+    height: 100%
 }
 
 body {
+    font-family: var(--font-body);
+    line-height: var(--line-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color: #2B2B2B;
+    background:var(--paper);
     margin: 0;
     display: flex;
     min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6,
+.heading, .sidebar__brand, .navbar-brand {
+    font-family: var(--font-heading);
+    line-height: var(--line-heading);
+    letter-spacing: 0.2px;
+}
+h1 { font-weight: 700; font-size: clamp(2rem, 1.6rem + 1.2vw, 2.5rem); }
+h2 { font-weight: 700; font-size: clamp(1.5rem, 1.3rem + 0.6vw, 2rem); }
+h3 { font-weight: 600; font-size: 1.25rem; }
+strong, b { font-weight: 600; }
+
+button, input, select, textarea, .sidebar__link, .btn {
+    font-family: var(--font-body);
+    font-weight: 500;
+}
+
+:focus-visible { outline: 2px solid #C9AE7A; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce){
+    * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 .skip-link {
@@ -72,8 +118,8 @@ body {
     flex: 1;
     padding: 1rem;
 }
+.main-content--flush { padding: 0; }
 
-/* Mobile view: sidebar collapses into overlay */
 @media (max-width: 768px) {
     .sidebar {
         position: fixed;
@@ -93,3 +139,130 @@ body {
         padding: 1rem;
     }
 }
+
+/** Login Page **/
+.login-shell{
+    display:grid;
+    grid-template-columns: minmax(320px, 45%) 1fr;
+    min-height:100vh;
+}
+
+.login-hero{
+    position:relative;
+    background:#523e19;
+    color:#fff;
+    padding:56px;
+    display:flex;
+    flex-direction:column;
+    justify-content: center;
+}
+
+.login-hero__brand{
+    position: absolute;
+    top: 24px;
+    left: 56px;
+}
+.login-hero__brand .brand{height:28px}
+.login-hero__copy{ max-width: 520px; }
+
+.hero-title{
+    color: #ffffff;
+    font-family:"Poppins", system-ui, sans-serif;
+    font-weight:700; font-size:40px; margin:0 0 8px;
+}
+.hero-sub{font: 400 20px/1.5 "Inter", system-ui, sans-serif; margin:0}
+.hero-bg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.08;}
+
+.login-panel{
+    background: var(--paper);
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+}
+.panel-title{
+    font:700 36px/1.2 "Poppins", system-ui, sans-serif;
+    color:var(--brand); letter-spacing:.5px; margin:0 0 8px;
+}
+
+.login-form{width:min(560px, 100%); display:flex; flex-direction:column; gap:18px}
+.field{display:flex; flex-direction:column; gap:8px}
+.field__label{
+    display:flex; align-items:center; gap:10px;
+    color:var(--brand); font:600 16px/1 "Poppins", system-ui, sans-serif;
+}
+.field__icon img{width:20px; height:20px; display:block}
+
+.input{
+    width:100%;
+    border:2px solid var(--brand);
+    background:#fff; color:var(--text);
+    border-radius:14px; padding:14px 16px;
+    font:500 16px/1.2 "Inter", system-ui, sans-serif;
+}
+.input::placeholder{color:#A3927D}
+.input:focus{outline:3px solid var(--focus); outline-offset:2px}
+
+.row-between{display:flex; align-items:center; justify-content:space-between}
+.link{color:var(--brand); text-decoration:none; font-weight:600}
+.link:hover{text-decoration:underline}
+
+.check{display:inline-flex; align-items:center; gap:10px; cursor:pointer; user-select:none}
+.check__input{appearance:none; width:0; height:0; position:absolute; opacity:0}
+.check__box{
+    width:24px; height:24px; border:2px solid var(--brand); border-radius:8px; background:#fff;
+    display:inline-block; position:relative;
+}
+.check__input:checked + .check__box{
+    background:var(--beige); border-color:var(--brand);
+}
+.check__input:checked + .check__box::after{
+    content:""; position:absolute; left:6px; top:1px; width:8px; height:14px;
+    border:3px solid var(--brand); border-top:0; border-left:0; transform:rotate(45deg);
+}
+.check__label{font:500 16px "Inter", system-ui, sans-serif; color:var(--text)}
+
+.btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    border:0;
+    cursor:pointer;
+    border-radius:28px;
+    padding:14px 28px;
+    font:700 16px/1 var(--font-body);
+    text-transform:uppercase;
+    text-align:center;
+    min-height:48px;
+    box-sizing:border-box;
+    max-width:100%;
+}
+
+.btn-primary{
+    background:var(--brand);
+    color:#fff;
+    box-shadow:0 8px 0 rgba(0,0,0,.12);
+}
+.btn-primary:hover{filter:brightness(1.05)}
+
+.btn-sm { padding:10px 20px; border-radius:22px; font-size:14px; }
+.btn-md { padding:14px 28px; }
+.btn-lg { padding:16px 36px; border-radius:32px; }
+
+.btn-auto  { width:auto; }
+.btn-block { width:100%; }
+
+.login-form .btn { align-self:center; }
+
+.g-recaptcha{margin-top:8px}
+
+@media (max-width: 960px){
+    .login-shell{grid-template-columns: 1fr}
+    .login-hero{min-height:220px; padding:28px 24px}
+    .login-panel{padding:40px 24px}
+    .panel-title{font-size:28px}
+}
+
