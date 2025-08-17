@@ -7,6 +7,10 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use Cake\Event\EventInterface;
+use Cake\Datasource\EntityInterface;
+use ArrayObject;
+
 
 /**
  * NdisGoals Model
@@ -51,6 +55,10 @@ class NdisGoalsTable extends Table
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
+        $this->hasMany('Milestones', [
+            'foreignKey' => 'goal_id',
+            'dependent'  => false,
+        ]);
     }
 
     /**
@@ -84,6 +92,13 @@ class NdisGoalsTable extends Table
         $validator
             ->date('target_date')
             ->allowEmptyDate('target_date');
+
+        $validator
+            ->scalar('difficulty')
+            ->requirePresence('difficulty', 'create')
+            ->notEmptyString('difficulty')
+            ->inList('difficulty', ['easy','medium','hard'], 'Invalid difficulty.');
+
 
         return $validator;
     }
@@ -129,5 +144,11 @@ class NdisGoalsTable extends Table
         ]);
 
         return $rules;
+    }
+    public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        if ($entity->isDirty('title')) {
+            $entity->set('title', preg_replace('/\s+/u', ' ', trim((string)$entity->title)));
+        }
     }
 }
