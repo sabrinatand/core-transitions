@@ -15,7 +15,7 @@ declare(strict_types=1);
  * @license   https://opensource.org/licenses/mit-license.php MIT License
  */
 namespace App\Controller;
-
+use Cake\I18n\FrozenDate;
 use Cake\Controller\Controller;
 use Cake\Event\EventInterface;
 /**
@@ -53,5 +53,31 @@ class AppController extends Controller
     {
         parent::beforeFilter($event);
         $this->Authentication->addUnauthenticatedActions(['login']);
+    }
+    protected function currentSupportWorkerId(): ?int
+    {
+        $me = $this->request->getAttribute('identity');
+        if (!$me || strtolower((string)$me->get('role')) !== 'supportworker') return null;
+
+        $sw = $this->fetchTable('SupportWorkers')->find()
+            ->select(['id'])->where(['account_id' => $me->get('id')])->first();
+
+        return $sw?->id;
+    }
+    protected function assignedParticipantIds(): array
+    {
+        $swId = $this->currentSupportWorkerId();
+        if (!$swId) return [];
+
+        $today = FrozenDate::today();
+        $rows = $this->fetchTable('ParticipantSupportWorkers')->find()
+            ->select(['participant_id'])
+            ->where([
+                'support_worker_id' => $swId,
+                'start_date <='     => $today,
+                'OR' => [['end_date IS' => null], ['end_date >=' => $today]],
+            ])->enableHydration(false)->all();
+
+        return array_column($rows->toArray(), 'participant_id');
     }
 }

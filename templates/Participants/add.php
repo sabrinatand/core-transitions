@@ -6,12 +6,6 @@
  */
 ?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Html->link(__('List Participants'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
     <div class="column column-80">
         <div class="participants form content">
             <?= $this->Form->create($participant) ?>
@@ -26,7 +20,10 @@
                     echo $this->Form->control('notes');
                 ?>
             </fieldset>
-            <?= $this->Form->button(__('Submit')) ?>
+            <div style="margin-top: 20px;">
+                <?= $this->Form->button(__('Submit')) ?>
+                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
+            </div>
             <?= $this->Form->end() ?>
         </div>
     </div>

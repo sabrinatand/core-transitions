@@ -6,12 +6,6 @@
  */
 ?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Html->link(__('List Milestones'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
     <div class="column column-80">
         <div class="milestones form content">
             <?= $this->Form->create($milestone) ?>
@@ -25,7 +19,10 @@
                     echo $this->Form->control('due_date', ['empty' => true]);
                 ?>
             </fieldset>
-            <?= $this->Form->button(__('Submit')) ?>
+            <div style="margin-top: 20px;">
+                <?= $this->Form->button(__('Submit')) ?>
+                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
+            </div>
             <?= $this->Form->end() ?>
         </div>
     </div>

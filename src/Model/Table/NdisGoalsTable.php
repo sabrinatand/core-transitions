@@ -7,6 +7,10 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use Cake\Event\EventInterface;
+use Cake\Datasource\EntityInterface;
+use ArrayObject;
+
 
 /**
  * NdisGoals Model
@@ -51,6 +55,10 @@ class NdisGoalsTable extends Table
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
+        $this->hasMany('Milestones', [
+            'foreignKey' => 'goal_id',
+            'dependent'  => false,
+        ]);
     }
 
     /**
@@ -76,11 +84,21 @@ class NdisGoalsTable extends Table
 
         $validator
             ->scalar('status')
-            ->notEmptyString('status');
+            ->requirePresence('status', 'create')
+            ->notEmptyString('status')
+            ->inList('status', ['planned','in_progress','completed','on_hold'], 'Invalid status.');
+
 
         $validator
             ->date('target_date')
             ->allowEmptyDate('target_date');
+
+        $validator
+            ->scalar('difficulty')
+            ->requirePresence('difficulty', 'create')
+            ->notEmptyString('difficulty')
+            ->inList('difficulty', ['easy','medium','hard'], 'Invalid difficulty.');
+
 
         return $validator;
     }
@@ -94,8 +112,43 @@ class NdisGoalsTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
+        $rules->add($rules->existsIn(['participant_id'], 'Participants'), [
+            'errorField' => 'participant_id'
+        ]);
+
+        $rules->add(function ($entity, $options) {
+            if (empty($entity->participant_id) || trim((string)$entity->title) === '') {
+                return true;
+            }
+
+            $active = ['planned', 'in_progress','on_hold'];
+            if (!in_array((string)$entity->status, $active, true)) {
+                return true;
+            }
+
+            $normalizedTitle = preg_replace('/\s+/u', ' ', trim((string)$entity->title));
+
+            $conditions = [
+                'participant_id' => $entity->participant_id,
+                'status IN' => $active,
+                'title' => $normalizedTitle,
+            ];
+            if (!$entity->isNew()) {
+                $conditions['id !='] = $entity->id;
+            }
+
+            return !$this->exists($conditions);
+        }, 'uniqueActiveTitlePerParticipant', [
+            'errorField' => 'title',
+            'message' => __('This participant already has an active goal with the same title.'),
+        ]);
 
         return $rules;
+    }
+    public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        if ($entity->isDirty('title')) {
+            $entity->set('title', preg_replace('/\s+/u', ' ', trim((string)$entity->title)));
+        }
     }
 }

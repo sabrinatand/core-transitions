@@ -21,8 +21,23 @@ class NdisGoalsController extends AppController
             ->contain(['Participants']);
         $ndisGoals = $this->paginate($query);
 
-        $this->set(compact('ndisGoals'));
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
+        $canDeleteFor = [];
+
+        if ($role === 'admin') {
+            $canDeleteFor = ['*' => true];
+        } else {
+            $assignedIds = $this->assignedParticipantIds();
+            if ($assignedIds) {
+                $canDeleteFor = array_fill_keys($assignedIds, true);
+            }
+        }
+
+        $this->set(compact('ndisGoals', 'canDeleteFor', 'role'));
     }
+
 
     /**
      * View method
@@ -42,20 +57,54 @@ class NdisGoalsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Redirects on successful add, renders view otherwise.
      */
-    public function add()
+    public function add(?int $participant_id = null)
     {
-        $ndisGoal = $this->NdisGoals->newEmptyEntity();
-        if ($this->request->is('post')) {
-            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $this->request->getData());
-            if ($this->NdisGoals->save($ndisGoal)) {
-                $this->Flash->success(__('The ndis goal has been saved.'));
+        $Participants = $this->fetchTable('Participants');
 
+        $lockedParticipant = null;
+        if ($participant_id !== null) {
+            $lockedParticipant = $Participants->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where(['id' => $participant_id])
+                ->first();
+            if (!$lockedParticipant) {
+                $this->Flash->error(__('Participant not found.'));
+                return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+            }
+        }
+
+        $ndisGoal = $this->NdisGoals->newEmptyEntity();
+        if ($lockedParticipant) {
+            $ndisGoal->participant_id = $lockedParticipant->id;
+        }
+
+        if ($this->request->is('post')) {
+            $data = $this->request->getData();
+
+            if ($lockedParticipant) {
+                $data['participant_id'] = $lockedParticipant->id;
+            }
+
+            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
+            if ($this->NdisGoals->save($ndisGoal)) {
+                $this->Flash->success(__('The goal has been saved.'));
+                if ($lockedParticipant) {
+                    return $this->redirect(['controller' => 'Participants', 'action' => 'view', $lockedParticipant->id]);
+                }
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The ndis goal could not be saved. Please, try again.'));
+            $this->Flash->error(__('The goal could not be saved. Please, try again.'));
         }
+
+
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
-        $this->set(compact('ndisGoal', 'participants'));
+
+        $backUrl = $lockedParticipant
+            ? ['controller' => 'Participants', 'action' => 'view', $lockedParticipant->id]
+            : ['action' => 'index'];
+
+        $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'backUrl'));
+        $this->render('add');
     }
 
     /**
@@ -68,18 +117,36 @@ class NdisGoalsController extends AppController
     public function edit($id = null)
     {
         $ndisGoal = $this->NdisGoals->get($id, contain: []);
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $this->request->getData());
-            if ($this->NdisGoals->save($ndisGoal)) {
-                $this->Flash->success(__('The ndis goal has been saved.'));
 
-                return $this->redirect(['action' => 'index']);
+        $backUrl = $this->request->getQuery('redirect')
+            ?: $this->request->referer(true)
+                ?: ['action' => 'index'];
+
+        if ($this->request->is(['patch', 'post', 'put'])) {
+            $data = $this->request->getData();
+
+
+            $identity = $this->request->getAttribute('identity');
+            $role = strtolower((string)($identity?->get('role') ?? ''));
+
+
+            if ($role === 'supportworker') {
+                unset($data['participant_id']);
+                $ndisGoal->setAccess('participant_id', false);
             }
-            $this->Flash->error(__('The ndis goal could not be saved. Please, try again.'));
+
+            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
+            if ($this->NdisGoals->save($ndisGoal)) {
+                $this->Flash->success(__('Goal updated successfully.'));
+                return $this->redirect($backUrl);
+            }
+            $this->Flash->error(__('The ndis goal could not be updated. Please, try again.'));
         }
+
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
-        $this->set(compact('ndisGoal', 'participants'));
+        $this->set(compact('ndisGoal', 'participants', 'backUrl'));
     }
+
 
     /**
      * Delete method
@@ -91,13 +158,64 @@ class NdisGoalsController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $ndisGoal = $this->NdisGoals->get($id);
+
+        $ndisGoal = $this->NdisGoals->get($id, [
+            'fields' => ['id', 'participant_id']
+        ]);
+
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
+        if ($role !== 'admin') {
+            if ($role !== 'supportworker') {
+                $this->Flash->error(__('You are not allowed to delete this goal.'));
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            $swId = $this->fetchTable('SupportWorkers')
+                ->find()
+                ->select(['id'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first()?->id;
+
+            if (!$swId) {
+                $this->Flash->error(__('You are not allowed to delete this goal.'));
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            $today = \Cake\I18n\FrozenDate::today();
+            $assigned = $this->fetchTable('ParticipantSupportWorkers')->exists([
+                'participant_id'    => $ndisGoal->participant_id,
+                'support_worker_id' => $swId,
+                'start_date <='     => $today,
+                'OR' => [
+                    ['end_date IS' => null],
+                    ['end_date >=' => $today],
+                ],
+            ]);
+
+            if (!$assigned) {
+                $this->Flash->error(__('You are not allowed to delete this goal.'));
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+        }
+        //check active milestones
+        $hasUnfinished = $this->NdisGoals->Milestones->exists([
+            'goal_id'      => $ndisGoal->id,
+            'is_completed' => 0,
+        ]);
+
+        if ($hasUnfinished) {
+            $this->Flash->error(__('This goal has unfinished milestones and cannot be deleted.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
         if ($this->NdisGoals->delete($ndisGoal)) {
             $this->Flash->success(__('The ndis goal has been deleted.'));
         } else {
             $this->Flash->error(__('The ndis goal could not be deleted. Please, try again.'));
         }
 
-        return $this->redirect(['action' => 'index']);
+        return $this->redirect($this->referer(['action' => 'index'], true));
     }
 }

@@ -28,6 +28,7 @@ $menus = [
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
         ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
+        ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],
     ],
     'guardian' => [
         ['label' => 'Home',       'url' => ['controller' => 'Pages',        'action' => 'display', 'home_guardians'], 'match' => ['Pages', null]],
@@ -37,17 +38,23 @@ $menus = [
     'participant' => [
         ['label' => 'Home',   'url' => ['controller' => 'Pages',     'action' => 'display', 'home_participants'], 'match' => ['Pages', null]],
         ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
+        ['label' => 'Photos',  'url' => ['controller' => 'Photos', 'action' => 'index'],                          'match' => ['Photos', null]],
+        ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],
+        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates', 'action' => 'index'],                  'match' => ['ProgressUpdates', null]],
         ['label' => 'Rewards','url' => ['controller' => 'Rewards',   'action' => 'index'],                        'match' => ['Rewards', null]],
     ],
     'supportworker' => [
         ['label' => 'Home',      'url' => ['controller' => 'Pages',       'action' => 'display', 'home_supportWorkers'], 'match' => ['Pages', null]],
-        ['label' => 'Activities','url' => ['controller' => 'Activities',  'action' => 'index'],                        'match' => ['Activities', null]],
-        ['label' => 'Updates',   'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
+        ['label' => 'Activities', 'url' => ['controller' => 'Activities',  'action' => 'index'],                        'match' => ['Activities', null]],
+        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
+        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
+        ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
+        ['label' => 'Milestones',   'url' => ['controller' => 'Milestones','action' => 'index'],                    'match' => ['Milestones', null]],
     ],
     'public' => [
         ['label' => 'Home',            'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', null]],
-        ['label' => 'Login',           'url' => ['controller' => 'Accounts', 'action' => 'login'],            'match' => ['Accounts', 'login']],
-        ['label' => 'Forgot Password', 'url' => ['controller' => 'Accounts', 'action' => 'forgotPassword'],   'match' => ['Accounts', 'forgotPassword']],
+//        ['label' => 'Login',           'url' => ['controller' => 'Accounts', 'action' => 'login'],            'match' => ['Accounts', 'login']],
+//        ['label' => 'Forgot Password', 'url' => ['controller' => 'Accounts', 'action' => 'forgotPassword'],   'match' => ['Accounts', 'forgotPassword']],
     ],
 ];
 

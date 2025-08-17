@@ -5,15 +5,6 @@
  */
 ?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Html->link(__('Edit Milestone'), ['action' => 'edit', $milestone->id], ['class' => 'side-nav-item']) ?>
-            <?= $this->Form->postLink(__('Delete Milestone'), ['action' => 'delete', $milestone->id], ['confirm' => __('Are you sure you want to delete # {0}?', $milestone->id), 'class' => 'side-nav-item']) ?>
-            <?= $this->Html->link(__('List Milestones'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-            <?= $this->Html->link(__('New Milestone'), ['action' => 'add'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
     <div class="column column-80">
         <div class="milestones view content">
             <h3><?= h($milestone->title) ?></h3>
@@ -186,6 +177,9 @@
                     </table>
                 </div>
                 <?php endif; ?>
+            </div>
+            <div style="margin-top: 20px;">
+                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
             </div>
         </div>
     </div>

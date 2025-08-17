@@ -30,15 +30,14 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
         ['async' => true, 'defer' => true],
     ) ?>
 
-
-        <?= $this->Form->create(null, [
-            'class' => 'login-form',
-            'templates' => [
-                'inputContainer' => '{{content}}',
-                'inputContainerError' => '{{content}}{{error}}',
-                'input' => '<input type="{{type}}" name="{{name}}"{{attrs}} class="form-input">'
-            ]
-        ]) ?>
+<?= $this->Form->create($loginEntity ?? null, [
+    'class' => 'login-form',
+    'templates' => [
+        'inputContainer' => '{{content}}',
+        'inputContainerError' => '{{content}}{{error}}',
+        'input' => '<input type="{{type}}" name="{{name}}"{{attrs}} class="form-input">'
+    ]
+]) ?>
 
 
         <div class="field">
