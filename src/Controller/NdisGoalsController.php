@@ -81,7 +81,6 @@ class NdisGoalsController extends AppController
         if ($this->request->is('post')) {
             $data = $this->request->getData();
 
-            // why: prevent tampering when coming from participant view
             if ($lockedParticipant) {
                 $data['participant_id'] = $lockedParticipant->id;
             }
@@ -89,7 +88,6 @@ class NdisGoalsController extends AppController
             $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The goal has been saved.'));
-                // why: better UX — return to the participant when in context
                 if ($lockedParticipant) {
                     return $this->redirect(['controller' => 'Participants', 'action' => 'view', $lockedParticipant->id]);
                 }
@@ -98,7 +96,7 @@ class NdisGoalsController extends AppController
             $this->Flash->error(__('The goal could not be saved. Please, try again.'));
         }
 
-        // options for the dropdown when not locked
+
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
 
         $backUrl = $lockedParticipant
@@ -106,7 +104,7 @@ class NdisGoalsController extends AppController
             : ['action' => 'index'];
 
         $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'backUrl'));
-        $this->render('add'); // reuse your existing view
+        $this->render('add');
     }
 
     /**

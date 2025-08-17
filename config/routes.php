@@ -74,7 +74,7 @@ return function (RouteBuilder $routes): void {
         )->setPass(['token'])
             ->setPatterns(['token' => '[0-9a-f]{64}']);
 
-        // ADD: Support worker adds a goal for a specific participant
+        //Support worker adds a goal for a specific participant
         $builder->connect(
             '/participants/{participant_id}/goals/add',
             ['controller' => 'NdisGoals', 'action' => 'add']

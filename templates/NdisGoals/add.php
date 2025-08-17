@@ -26,7 +26,17 @@
 
                 echo $this->Form->control('title');
                 echo $this->Form->control('description');
-                echo $this->Form->control('status');
+                echo $this->Form->control('status', [
+                    'type' => 'select',
+                    'label' => 'Status',
+                    'options' => [
+                        'Not Started' => 'Not Started',
+                        'In Progress' => 'In Progress',
+                        'Completed'   => 'Completed',
+                    ],
+                    'default' => 'Not Started',
+                    'empty' => false,
+                ]);
                 echo $this->Form->control('target_date', ['empty' => true]);
                 ?>
             </fieldset>
