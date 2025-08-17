@@ -5,6 +5,10 @@
  * @var string[]|\Cake\Collection\CollectionInterface $participants
  */
 ?>
+<?php
+use Cake\I18n\FrozenDate;
+$today = FrozenDate::today();
+?>
 <div class="row">
     <div class="column column-80">
         <div class="ndisGoals form content">
@@ -28,8 +32,23 @@
 
                     echo $this->Form->control('title');
                     echo $this->Form->control('description');
-                    echo $this->Form->control('status');
-                    echo $this->Form->control('target_date', ['empty' => true]);
+                    echo $this->Form->control('status', [
+                        'type' => 'select',
+                        'label' => 'Status',
+                        'options' => [
+                            'Not Started' => 'Not Started',
+                            'In Progress' => 'In Progress',
+                            'Completed'   => 'Completed',
+                        ],
+                        'default' => 'Not Started',
+                        'empty' => false,
+                    ]);
+                    echo $this->Form->control('target_date', [
+                        'type' => 'date',
+                        'label' => 'Target Date',
+                        'empty' => true,
+                        'min' => $today->format('Y-m-d'),
+                    ])
                 ?>
             </fieldset>
             <div style="margin-top: 20px;">

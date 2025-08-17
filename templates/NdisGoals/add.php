@@ -7,6 +7,10 @@
  * @var array $backUrl
  */
 ?>
+<?php
+use Cake\I18n\FrozenDate;
+$today = FrozenDate::today();
+?>
 <div class="row">
     <div class="column column-80">
         <div class="ndisGoals form content">
@@ -37,8 +41,12 @@
                     'default' => 'Not Started',
                     'empty' => false,
                 ]);
-                echo $this->Form->control('target_date', ['empty' => true]);
-                ?>
+                echo $this->Form->control('target_date', [
+                    'type' => 'date',
+                    'label' => 'Target Date',
+                    'empty' => true,
+                    'min' => $today->format('Y-m-d'),
+                ]) ?>
             </fieldset>
 
             <div style="margin-top: 20px;">
