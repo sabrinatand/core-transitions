@@ -51,15 +51,55 @@ class PagesController extends AppController
         if (in_array('..', $path, true) || in_array('.', $path, true)) {
             throw new ForbiddenException();
         }
-        $page = $subpage = null;
 
-        if (!empty($path[0])) {
-            $page = $path[0];
-        }
-        if (!empty($path[1])) {
-            $subpage = $path[1];
-        }
+        $page = $path[0] ?? null;
+        $subpage = $path[1] ?? null;
         $this->set(compact('page', 'subpage'));
+
+        if ($page === 'home_participants') {
+            $identity = $this->request->getAttribute('identity');
+            if (!$identity) {
+                return $this->redirect('/login');
+            }
+
+            $participant = $this->fetchTable('Participants')
+                ->find()->select(['id','first_name'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+
+            if (!$participant) {
+                $this->Flash->error(__('No participant profile is linked to this account.'));
+                return $this->redirect('/');
+            }
+
+            $ndisGoals = $this->fetchTable('NdisGoals');
+            $q = $ndisGoals->find();
+            $func = $q->func();
+            $completedExpr = $q->newExpr()->add(
+                'SUM(CASE WHEN Milestones.is_completed = 1 THEN 1 ELSE 0 END)'
+            );
+
+            $goals = $q->select([
+                'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
+                'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
+                'total_milestones'     => $func->count('Milestones.id'),
+                'completed_milestones' => $completedExpr,
+            ])
+                ->leftJoinWith('Milestones')
+                ->where([
+                    'NdisGoals.participant_id' => $participant->id,
+                    'NdisGoals.status IN'      => ['planned','in_progress','on_hold'],
+                ])
+                ->group('NdisGoals.id')
+                ->order([
+                    'NdisGoals.created' => 'ASC',
+                    'NdisGoals.id'      => 'ASC',
+                ])
+                ->limit(3)
+                ->all();
+
+            $this->set(compact('participant','goals'));
+        }
 
         try {
             return $this->render(implode('/', $path));
@@ -70,4 +110,5 @@ class PagesController extends AppController
             throw new NotFoundException();
         }
     }
+
 }
