@@ -11,7 +11,6 @@ use Cake\Event\EventInterface;
 use Cake\Datasource\EntityInterface;
 use ArrayObject;
 
-
 /**
  * NdisGoals Model
  *
@@ -150,5 +149,28 @@ class NdisGoalsTable extends Table
         if ($entity->isDirty('title')) {
             $entity->set('title', preg_replace('/\s+/u', ' ', trim((string)$entity->title)));
         }
+    }
+
+    public function findActiveByParticipant(SelectQuery $q, array $options): SelectQuery
+    {
+        $participantId = (int)($options['participantId'] ?? 0);
+        $active = ['planned','in_progress','on_hold'];
+
+        $completedExpr = $q->newExpr()->add(
+            'SUM(CASE WHEN Milestones.is_completed = 1 THEN 1 ELSE 0 END)'
+        );
+
+        return $q->select([
+            'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
+            'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
+            'total_milestones'     => $q->func()->count('Milestones.id'),
+            'completed_milestones' => $completedExpr,
+        ])
+            ->leftJoinWith('Milestones')
+            ->where([
+                'NdisGoals.participant_id' => $participantId,
+                'NdisGoals.status IN'      => $active,
+            ])
+            ->group('NdisGoals.id');
     }
 }
