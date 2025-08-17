@@ -2,6 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\NdisGoal $ndisGoal
+ * @var mixed $backUrl
  */
 ?>
 <div class="row">
@@ -49,7 +50,7 @@
                 </blockquote>
             </div>
             <div style="margin-top: 20px;">
-                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
+                <?= $this->Html->link(__('Back'), $backUrl, ['class' => 'button']) ?>
             </div>
         </div>
     </div>

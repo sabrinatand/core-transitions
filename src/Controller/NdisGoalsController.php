@@ -49,7 +49,27 @@ class NdisGoalsController extends AppController
     public function view($id = null)
     {
         $ndisGoal = $this->NdisGoals->get($id, contain: ['Participants']);
-        $this->set(compact('ndisGoal'));
+
+        $backUrl = $this->request->getQuery('redirect');
+
+        if (!$backUrl) {
+            $ref = $this->request->referer(true);
+            $here = $this->request->getRequestTarget();
+
+            if ($ref && (!is_string($ref) || !str_contains((string)$ref, (string)$here))) {
+                $backUrl = $ref;
+            }
+        }
+
+        if (!$backUrl) {
+            if (!empty($ndisGoal->participant_id)) {
+                $backUrl = ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant_id];
+            } else {
+                $backUrl = ['action' => 'index'];
+            }
+        }
+
+        $this->set(compact('ndisGoal', 'backUrl'));
     }
 
     /**
