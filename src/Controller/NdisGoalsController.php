@@ -199,6 +199,16 @@ class NdisGoalsController extends AppController
                 return $this->redirect($this->referer(['action' => 'index'], true));
             }
         }
+        //check active milestones
+        $hasUnfinished = $this->NdisGoals->Milestones->exists([
+            'goal_id'      => $ndisGoal->id,
+            'is_completed' => 0,
+        ]);
+
+        if ($hasUnfinished) {
+            $this->Flash->error(__('This goal has unfinished milestones and cannot be deleted.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
 
         if ($this->NdisGoals->delete($ndisGoal)) {
             $this->Flash->success(__('The ndis goal has been deleted.'));
@@ -208,5 +218,4 @@ class NdisGoalsController extends AppController
 
         return $this->redirect($this->referer(['action' => 'index'], true));
     }
-
 }
