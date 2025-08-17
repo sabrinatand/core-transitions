@@ -57,20 +57,56 @@ class NdisGoalsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Redirects on successful add, renders view otherwise.
      */
-    public function add()
+    public function add(?int $participant_id = null)
     {
-        $ndisGoal = $this->NdisGoals->newEmptyEntity();
-        if ($this->request->is('post')) {
-            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $this->request->getData());
-            if ($this->NdisGoals->save($ndisGoal)) {
-                $this->Flash->success(__('The ndis goal has been saved.'));
+        $Participants = $this->fetchTable('Participants');
 
+        $lockedParticipant = null;
+        if ($participant_id !== null) {
+            $lockedParticipant = $Participants->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where(['id' => $participant_id])
+                ->first();
+            if (!$lockedParticipant) {
+                $this->Flash->error(__('Participant not found.'));
+                return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+            }
+        }
+
+        $ndisGoal = $this->NdisGoals->newEmptyEntity();
+        if ($lockedParticipant) {
+            $ndisGoal->participant_id = $lockedParticipant->id;
+        }
+
+        if ($this->request->is('post')) {
+            $data = $this->request->getData();
+
+            // why: prevent tampering when coming from participant view
+            if ($lockedParticipant) {
+                $data['participant_id'] = $lockedParticipant->id;
+            }
+
+            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
+            if ($this->NdisGoals->save($ndisGoal)) {
+                $this->Flash->success(__('The goal has been saved.'));
+                // why: better UX — return to the participant when in context
+                if ($lockedParticipant) {
+                    return $this->redirect(['controller' => 'Participants', 'action' => 'view', $lockedParticipant->id]);
+                }
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The ndis goal could not be saved. Please, try again.'));
+            $this->Flash->error(__('The goal could not be saved. Please, try again.'));
         }
+
+        // options for the dropdown when not locked
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
-        $this->set(compact('ndisGoal', 'participants'));
+
+        $backUrl = $lockedParticipant
+            ? ['controller' => 'Participants', 'action' => 'view', $lockedParticipant->id]
+            : ['action' => 'index'];
+
+        $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'backUrl'));
+        $this->render('add'); // reuse your existing view
     }
 
     /**

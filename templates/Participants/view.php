@@ -7,7 +7,7 @@
 <?php
 $identity = $this->request->getAttribute('identity');
 $role = strtolower((string)($identity?->get('role') ?? ''));
-$canCreateGoal = ($role === 'supportworker');
+$canCreateGoal = ($role === 'supportworker' || $role === 'admin');
 ?>
 <div class="row">
     <div class="column column-80">
@@ -18,12 +18,14 @@ $canCreateGoal = ($role === 'supportworker');
                 </h3>
                 <?php if ($canCreateGoal): ?>
                     <?= $this->Html->link(
-                        __('Edit Goal'),
-                        ['controller' => 'NdisGoals', 'action' => 'edit', $participant->id],
+                        __('Add Goal'),
+                        // uses the route that calls NdisGoals::add($participant_id)
+                        ['controller' => 'NdisGoals', 'action' => 'add', $participant->id],
                         ['class' => 'button btn btn-primary']
                     ) ?>
                 <?php endif; ?>
             </div>
+
             <table>
                 <tr>
                     <th><?= __('Account') ?></th>
