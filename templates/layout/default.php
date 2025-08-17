@@ -17,6 +17,48 @@
 $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', 'forms'], ['block' => true]); // + forms.css
 $this->Html->script(['navbar', 'show-password'], ['block' => true]);       // + show-password.js
 $cakeDescription = 'CORE Transitions';
+
+$isLoggedIn = $this->Identity->isLoggedIn();
+$role = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
+$isLogin = (bool)($this->fetch('isLoginPage') ?? false);
+
+$menus = [
+    'admin' => [
+        ['label' => 'Home',     'url' => ['controller' => 'Pages',      'action' => 'display', 'home_admins'],  'match' => ['Pages', null]],
+        ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
+        ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
+        ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
+    ],
+    'guardian' => [
+        ['label' => 'Home',       'url' => ['controller' => 'Pages',        'action' => 'display', 'home_guardians'], 'match' => ['Pages', null]],
+        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
+        ['label' => 'Messages',   'url' => ['controller' => 'Messages',     'action' => 'index'],                   'match' => ['Messages', null]],
+    ],
+    'participant' => [
+        ['label' => 'Home',   'url' => ['controller' => 'Pages',     'action' => 'display', 'home_participants'], 'match' => ['Pages', null]],
+        ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
+        ['label' => 'Rewards','url' => ['controller' => 'Rewards',   'action' => 'index'],                        'match' => ['Rewards', null]],
+    ],
+    'supportworker' => [
+        ['label' => 'Home',      'url' => ['controller' => 'Pages',       'action' => 'display', 'home_supportWorkers'], 'match' => ['Pages', null]],
+        ['label' => 'Activities','url' => ['controller' => 'Activities',  'action' => 'index'],                        'match' => ['Activities', null]],
+        ['label' => 'Updates',   'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
+    ],
+    'public' => [
+        ['label' => 'Home',            'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', null]],
+        ['label' => 'Login',           'url' => ['controller' => 'Accounts', 'action' => 'login'],            'match' => ['Accounts', 'login']],
+        ['label' => 'Forgot Password', 'url' => ['controller' => 'Accounts', 'action' => 'forgotPassword'],   'match' => ['Accounts', 'forgotPassword']],
+    ],
+];
+
+$links = $menus[$role] ?? $menus['public'];
+
+$authLinks = $isLoggedIn ? [[
+    'label'   => 'Logout',
+    'url'     => ['controller' => 'Accounts', 'action' => 'logout'],
+    'method'  => 'post',
+    'confirm' => 'Are you sure you want to log out?',
+]] : [];
 ?>
 <!doctype html>
 <html lang="en">
@@ -31,31 +73,15 @@ $cakeDescription = 'CORE Transitions';
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<?php
-$controller = $this->request->getParam('controller');
-$action = $this->request->getParam('action');
-
-if (!($controller === 'Accounts' && $action === 'login')) {
-    echo $this->element('navbar', [
+<?php if (!$isLogin): ?>
+    <?= $this->element('navbar', [
         'brand' => 'CORE Transitions',
-        'links' => [
-            ['label' => 'Home',      'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', 'display']],
-            ['label' => 'Accounts',  'url' => ['controller' => 'Accounts', 'action' => 'index'],             'match' => ['Accounts', null]],
-            ['label' => 'Goals',     'url' => ['controller' => 'NdisGoals',    'action' => 'index'],             'match' => ['Goals', null]],
-        ],
-        'authLinks' => [[
-            'label'   => 'Logout',
-            'url'     => ['controller' => 'Accounts', 'action' => 'logout'],
-            'method'  => 'post',
-            'confirm' => 'Are you sure you want to log out?'
-        ]],
-    ]);
-}
-?>
+        'links' => $links,
+        'authLinks' => $authLinks,
+    ]) ?>
+<?php endif; ?>
 
-<?php
-$isLogin = (bool)$this->fetch('isLoginPage');
-?>
+
 <main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
     <?= $this->Flash->render() ?>
     <?= $this->fetch('content') ?>

@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap');
 
 :root {
@@ -150,7 +149,7 @@ button, input, select, textarea, .sidebar__link, .btn {
 
 .login-hero{
     position:relative;
-    background:#8C7A62;
+    background:#523e19;
     color:#fff;
     padding:56px;
     display:flex;
@@ -167,6 +166,7 @@ button, input, select, textarea, .sidebar__link, .btn {
 .login-hero__copy{ max-width: 520px; }
 
 .hero-title{
+    color: #ffffff;
     font-family:"Poppins", system-ui, sans-serif;
     font-weight:700; font-size:40px; margin:0 0 8px;
 }
