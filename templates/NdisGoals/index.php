@@ -34,14 +34,17 @@
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $ndisGoal->id]) ?>
                         <?= $this->Html->link(__('Edit'), ['action' => 'edit', $ndisGoal->id]) ?>
-                        <?= $this->Form->postLink(
+
+                        <?php
+                        $allowed = ($role === 'admin') || !empty($canDeleteFor[$ndisGoal->participant_id]);
+                        if ($allowed):
+                            ?>
+                            <?= $this->Form->postLink(
                             __('Delete'),
                             ['action' => 'delete', $ndisGoal->id],
-                            [
-                                'method' => 'delete',
-                                'confirm' => __('Are you sure you want to delete # {0}?', $ndisGoal->id),
-                            ]
+                            ['confirm' => __('Are you sure you want to delete # {0}?', $ndisGoal->id)]
                         ) ?>
+                        <?php endif; ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>

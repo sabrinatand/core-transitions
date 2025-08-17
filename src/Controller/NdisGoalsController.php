@@ -21,8 +21,23 @@ class NdisGoalsController extends AppController
             ->contain(['Participants']);
         $ndisGoals = $this->paginate($query);
 
-        $this->set(compact('ndisGoals'));
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
+        $canDeleteFor = [];
+
+        if ($role === 'admin') {
+            $canDeleteFor = ['*' => true];
+        } else {
+            $assignedIds = $this->assignedParticipantIds();
+            if ($assignedIds) {
+                $canDeleteFor = array_fill_keys($assignedIds, true);
+            }
+        }
+
+        $this->set(compact('ndisGoals', 'canDeleteFor', 'role'));
     }
+
 
     /**
      * View method
@@ -109,13 +124,55 @@ class NdisGoalsController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $ndisGoal = $this->NdisGoals->get($id);
+
+        $ndisGoal = $this->NdisGoals->get($id, [
+            'fields' => ['id', 'participant_id']
+        ]);
+
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
+        if ($role !== 'admin') {
+            if ($role !== 'supportworker') {
+                $this->Flash->error(__('You are not allowed to delete this goal.'));
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            $swId = $this->fetchTable('SupportWorkers')
+                ->find()
+                ->select(['id'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first()?->id;
+
+            if (!$swId) {
+                $this->Flash->error(__('You are not allowed to delete this goal.'));
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            $today = \Cake\I18n\FrozenDate::today();
+            $assigned = $this->fetchTable('ParticipantSupportWorkers')->exists([
+                'participant_id'    => $ndisGoal->participant_id,
+                'support_worker_id' => $swId,
+                'start_date <='     => $today,
+                'OR' => [
+                    ['end_date IS' => null],
+                    ['end_date >=' => $today],
+                ],
+            ]);
+
+            if (!$assigned) {
+                $this->Flash->error(__('You are not allowed to delete this goal.'));
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+        }
+
         if ($this->NdisGoals->delete($ndisGoal)) {
             $this->Flash->success(__('The ndis goal has been deleted.'));
         } else {
             $this->Flash->error(__('The ndis goal could not be deleted. Please, try again.'));
         }
 
-        return $this->redirect(['action' => 'index']);
+        return $this->redirect($this->referer(['action' => 'index'], true));
     }
+
 }
