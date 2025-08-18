@@ -26,7 +26,7 @@ $goals = $goals ?? [];
         <aside class="pdb-profile card">
             <div class="profile-header">
                 <div class="avatar">
-                    <?= $this->Html->image('/img/avatars/placeholder.png', ['alt' => 'Participant Avatar']) ?>
+                    <?= $this->Html->image('/img/placeholder.png', ['alt' => 'Participant Avatar']) ?>
                 </div>
                 <h2 class="name"><?= h($participant->first_name ?? 'Participant Name') ?></h2>
                 <div class="level">LEVEL <?= (int)($participant->level ?? 1) ?></div>

@@ -8,12 +8,12 @@ $kpis = [
     [
         'labelHtml' => "Active<br>Participants",
         'value'     => '--', // placeholder
-        'icon'      => '/img/admin/ico-participants.png', // your PNG
+        'icon'      => '/img/ico-participants.png', // your PNG
     ],
     [
         'labelHtml' => "Active<br>Support Workers",
         'value'     => '--', // placeholder
-        'icon'      => '/img/admin/ico-support-workers.png', // your PNG
+        'icon'      => '/img/ico-support-workers.png', // your PNG
     ],
     // Add more cards anytime:
     // ['labelHtml' => "Pending<br>Approvals", 'value' => '--', 'icon' => '/img/admin/ico-approvals.png'],
