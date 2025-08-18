@@ -51,6 +51,11 @@ class GuardiansTable extends Table
             'foreignKey' => 'account_id',
             'joinType' => 'INNER',
         ]);
+        $this->addBehavior('NameCase', [
+            'className' => \App\Model\Behavior\NameCaseBehavior::class,
+            'fields' => ['name'], // optionally add 'relationship_with_participant'
+            'on' => 'create',
+        ]);
     }
 
     /**
@@ -61,20 +66,35 @@ class GuardiansTable extends Table
      */
     public function validationDefault(Validator $validator): Validator
     {
+        $notWhitespaceOnly = fn($v) => $v === '' || trim((string)$v) !== '';
+        $noTags            = fn($v) => $v === null || $v === '' || strip_tags((string)$v) === (string)$v;
+        $noControlChars    = fn($v) => $v === null || $v === '' || !preg_match('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u', (string)$v);
+        $hasLetters        = fn($v) => $v === null || $v === '' || preg_match('/[A-Za-z]/', (string)$v);
+        $atLeastTwoLetters = fn($v) => $v === null || $v === '' || preg_match_all('/[A-Za-z]/', (string)$v) >= 2;
+
         $validator
             ->allowEmptyString('account_id')
             ->add('account_id', 'unique', ['rule' => 'validateUnique', 'provider' => 'table']);
 
+        // Name
         $validator
             ->scalar('name')
             ->maxLength('name', 120)
             ->requirePresence('name', 'create')
-            ->notEmptyString('name');
+            ->notEmptyString('name', __('Name is required.'))
+            ->add('name', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Name is required.')])
+            ->add('name', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed.')])
+            ->add('name', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Invalid characters.')])
+            ->add('name', 'validCharacters',   ['rule' => $hasLetters,     'message' => __('Name must include letters.')])
+            ->add('name', 'atLeastTwoLetters', ['rule' => $atLeastTwoLetters, 'message' => __('Name must contain at least 2 letters.')]);
 
+        // Relationship (optional, but keep clean)
         $validator
             ->scalar('relationship_with_participant')
             ->maxLength('relationship_with_participant', 80)
-            ->allowEmptyString('relationship_with_participant');
+            ->allowEmptyString('relationship_with_participant')
+            ->add('relationship_with_participant', 'noTags',         ['rule' => $noTags,         'message' => __('HTML is not allowed.')])
+            ->add('relationship_with_participant', 'noControlChars', ['rule' => $noControlChars, 'message' => __('Invalid characters.')]);
 
         return $validator;
     }

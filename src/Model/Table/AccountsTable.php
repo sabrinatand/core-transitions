@@ -145,6 +145,11 @@ class AccountsTable extends Table
                 'message' => __('Password must not contain spaces.'),
             ]);
 
+        $validator->add('confirm_password', 'match', [
+            'rule' => ['compareWith', 'password'],
+            'message' => __('Passwords do not match.'),
+        ])->notEmptyString('confirm_password', __('Please confirm your password'));
+
         $validator
             ->scalar('role')
             ->requirePresence('role', 'create')
