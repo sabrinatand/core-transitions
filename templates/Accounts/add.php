@@ -66,7 +66,14 @@
                 <h4 style="margin-bottom:8px;">Participant Profile</h4>
                 <?= $this->Form->control('participant.first_name', ['label'=>'First name *','maxlength'=>30,'autocomplete'=>'given-name']) ?>
                 <?= $this->Form->control('participant.last_name',  ['label'=>'Last name *','maxlength'=>30,'autocomplete'=>'family-name']) ?>
-                <?= $this->Form->control('participant.date_of_birth', ['type'=>'date','label'=>'Date of birth']) ?>
+                <?= $this->Form->control('participant.date_of_birth', [
+                    'type'        => 'date',
+                    'label'       => 'Date of birth',
+                    'min'         => '1900-01-01',
+                    'max'         => date('Y-m-d'),
+                    'placeholder' => 'YYYY-MM-DD'
+                ]) ?>
+
 
                 <?= $this->Form->control('participant.diagnosis', [
                     'type'=>'textarea','label'=>'Diagnosis','rows'=>3,'maxlength'=>300,
@@ -155,4 +162,19 @@
             });
         }
     })();
+
+    // clamp year to 4 digits for date_of_birth field
+    document.addEventListener('DOMContentLoaded', () => {
+        const dob = document.querySelector('input[name="participant[date_of_birth]"]');
+        if (dob) {
+            dob.addEventListener('input', (e) => {
+                const parts = e.target.value.split('-'); // [YYYY, MM, DD]
+                if (parts[0] && parts[0].length > 4) {
+                    parts[0] = parts[0].slice(0, 4);
+                    e.target.value = parts.join('-');
+                }
+            });
+        }
+    });
+
 </script>

@@ -126,7 +126,37 @@ class ParticipantsTable extends Table
             ->add('last_name', 'atLeastTwoLetters', ['rule' => $atLeastTwoLetters, 'message' => __('Last name must contain at least 2 letters.')]);
 
         // DOB (optional)
-        $validator->date('date_of_birth')->allowEmptyDate('date_of_birth');
+        $validator
+            ->allowEmptyDate('date_of_birth')
+            ->add('date_of_birth', 'realisticYear', [
+                'rule' => function ($value, $context) {
+                    if ($value instanceof \DateTimeInterface) {
+                        $year = (int)$value->format('Y');
+                    } else {
+                        $s = (string)$value;
+                        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) {
+                            $year = (int)substr($s, 0, 4);
+                        } elseif (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $s)) {
+                            $year = (int)substr($s, 6, 4);
+                        } else {
+                            return 'Date format must be YYYY-MM-DD or DD/MM/YYYY.';
+                        }
+                    }
+
+                    $nowY = (int)date('Y');
+                    if ($year < 1900) {
+                        return 'Year must be 1900 or later.';
+                    }
+                    if ($year > $nowY) {
+                        return 'Year cannot be in the future.';
+                    }
+
+                    return true;
+                },
+                // this is a fallback, used only if the function returns false
+                'message' => 'Invalid date of birth.'
+            ]);
+
 
         // Diagnosis — shorter, plain text only
         $validator
