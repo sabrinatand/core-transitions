@@ -1,7 +1,7 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var \App\Model\Entity\Participant $participant  // if you pass it
+ * @var \App\Model\Entity\Participant $participant
  * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\NdisGoal[] $goals
  */
 $this->assign('title', 'Dashboard');
