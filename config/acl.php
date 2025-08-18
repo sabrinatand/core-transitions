@@ -25,5 +25,34 @@ return [
             'toggleactive' => ['admin'],
             'view'         => ['admin'],
         ],
+
+        // Menus → allowed roles
+        'photos' => [
+            'index' => ['admin','participant'],
+        ],
+        'ndisgoals' => [
+            'index' => ['admin','participant','supportworker'],
+        ],
+        'participantsupportworkers' => [
+            'index' => ['admin'],
+        ],
+        'participants' => [
+            'index' => ['admin','guardian','supportworker'],
+        ],
+        'messages' => [
+            'index' => ['guardian'],
+        ],
+        'activities' => [
+            'index' => ['participant','supportworker'],
+        ],
+        'progressupdates' => [
+            'index' => ['participant','supportworker'],
+        ],
+        'rewards' => [
+            'index' => ['participant'],
+        ],
+        'milestones' => [
+            'index' => ['supportworker'],
+        ],
     ],
 ];
