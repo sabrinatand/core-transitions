@@ -125,7 +125,7 @@ class AccountsController extends AppController
             'admin'         => ['controller' => 'Pages', 'action' => 'display', 'home_admins'],
             'guardian'      => ['controller' => 'Pages', 'action' => 'display', 'home_guardians'],
             'participant'   => ['controller' => 'Pages', 'action' => 'display', 'home_participants'],
-            'supportworker' => ['controller' => 'Pages', 'action' => 'display', 'home_supportWorkers'],
+            'supportworker' => ['controller' => 'Pages', 'action' => 'display', 'home_supportworkers'],
             default         => ['controller' => 'Pages', 'action' => 'display', 'home'],
         };
     }
