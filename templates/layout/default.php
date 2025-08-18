@@ -66,6 +66,11 @@ $authLinks = $isLoggedIn ? [[
     'method'  => 'post',
     'confirm' => 'Are you sure you want to log out?',
 ]] : [];
+
+$roleCssMap = ['admin'=>'admin','guardian'=>'guardian','participant'=>'participant','supportworker'=>'support'];
+if (isset($roleCssMap[$role])) {
+    $this->Html->css([$roleCssMap[$role]], ['block' => true]);
+}
 ?>
 <!doctype html>
 <html lang="en">
