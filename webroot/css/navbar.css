@@ -16,6 +16,8 @@
     --beige:#E9D8BF;
     --text:#2B2B2B;
     --muted:#6B5E52;
+    --card:#FFFFFF;
+    --ink:#2B2B2B;
     --line:#E8E0D6;
     --focus:#C9AE7A;
 }
@@ -165,6 +167,32 @@ button, input, select, textarea, .sidebar__link, .btn {
 .login-hero__brand .brand{height:28px}
 .login-hero__copy{ max-width: 520px; }
 
+.password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.password-wrapper input {
+    flex: 1;
+    padding-right: 40px; /* space for eye icon */
+}
+.toggle-password {
+    position: absolute;
+    right: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+}
+.toggle-password img {
+    width: 20px;
+    height: 20px;
+    opacity: 0.6;
+}
+.toggle-password img:hover {
+    opacity: 1;
+}
+
+
 .hero-title{
     color: #ffffff;
     font-family:"Poppins", system-ui, sans-serif;
@@ -265,4 +293,3 @@ button, input, select, textarea, .sidebar__link, .btn {
     .login-panel{padding:40px 24px}
     .panel-title{font-size:28px}
 }
-

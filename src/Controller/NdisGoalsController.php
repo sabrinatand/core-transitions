@@ -15,6 +15,20 @@ class NdisGoalsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Renders view
      */
+    public function beforeFilter(\Cake\Event\EventInterface $event): void
+    {
+        parent::beforeFilter($event);
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
+        if (in_array($this->request->getParam('action'), ['add','edit','delete'], true)
+            && $role === 'participant') {
+            $this->Flash->error(__('Participants are not allowed to modify goals.'));
+            $this->redirect($this->referer(['action' => 'index'], true));
+            $event->stopPropagation();
+            return;
+        }
+    }
     public function index()
     {
         $query = $this->NdisGoals->find()
