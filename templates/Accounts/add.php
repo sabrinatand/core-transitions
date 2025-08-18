@@ -10,18 +10,18 @@
 
             <?= $this->Form->create($account, ['novalidate' => true]) ?>
 
-            <?php if (!empty($account->getErrors())): ?>
-                <div class="error-summary" style="color:#b00020;background:#fff3f3;padding:10px;border-radius:8px;margin-bottom:12px;">
-                    <strong><?= __('Please correct the following errors:') ?></strong>
-                    <ul style="margin:6px 0 0 18px;">
-                        <?php foreach ($account->getErrors() as $field => $errs): ?>
-                            <?php foreach ($errs as $msg): ?>
-                                <li><?= h(ucfirst((string)$field)) ?>: <?= h((string)$msg) ?></li>
-                            <?php endforeach; ?>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
+<!--            --><?php //if (!empty($account->getErrors())): ?>
+<!--                <div class="error-summary" style="color:#b00020;background:#fff3f3;padding:10px;border-radius:8px;margin-bottom:12px;">-->
+<!--                    <strong>--><?php //= __('Please correct the following errors:') ?><!--</strong>-->
+<!--                    <ul style="margin:6px 0 0 18px;">-->
+<!--                        --><?php //foreach ($account->getErrors() as $field => $errs): ?>
+<!--                            --><?php //foreach ($errs as $msg): ?>
+<!--                                <li>--><?php //= h(ucfirst((string)$field)) ?><!--: --><?php //= h((string)$msg) ?><!--</li>-->
+<!--                            --><?php //endforeach; ?>
+<!--                        --><?php //endforeach; ?>
+<!--                    </ul>-->
+<!--                </div>-->
+<!--            --><?php //endif; ?>
 
             <fieldset>
                 <legend><?= __('Add Account') ?></legend>

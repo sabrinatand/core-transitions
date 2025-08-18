@@ -7,6 +7,8 @@ use Cake\Event\EventInterface;
 use Cake\I18n\FrozenTime;
 use Cake\Mailer\Mailer;
 use Cake\Routing\Router;
+use Cake\ORM\Entity;
+use Cake\Validation\Validator;
 /**
  * Accounts Controller
  *
@@ -25,6 +27,7 @@ class AccountsController extends AppController
         parent::initialize();
         $this->Accounts = $this->fetchTable('Accounts');
         $this->loadComponent('Flash');
+        $this->loadComponent('Recaptcha');
         $this->viewBuilder()->setHelpers(['Url']);
     }
 
@@ -61,7 +64,35 @@ class AccountsController extends AppController
     {
         $this->request->allowMethod(['get', 'post']);
 
+        // always provide an entity to the view so field errors render
+        $loginEntity = $this->Accounts->newEmptyEntity();
+        $this->set(compact('loginEntity'));
+
         if ($this->request->is('post')) {
+            // Validate raw inputs first (email + password presence)
+            $validator = new Validator();
+            $validator
+                ->requirePresence('email', true)
+                ->notEmptyString('email', 'Email is required.')
+                ->maxLength('email', 100, 'Email must be 100 characters or fewer.')
+                ->email('email', false, 'Please enter a valid email address.');
+
+            $validator
+                ->requirePresence('password', true)
+                ->notEmptyString('password', 'Password is required.');
+
+            $data   = $this->request->getData();
+            $errors = $validator->validate($data);
+
+            if ($errors) {
+                $loginEntity = $this->Accounts->newEmptyEntity();
+                $loginEntity->set($data);           // prefill email field
+                $loginEntity->setErrors($errors);   // show field errors
+                $this->set(compact('loginEntity'));
+                $this->Flash->error(__('Please fix the errors and try again.'));
+                return;
+            }
+            // Captcha check
             if (!$this->Recaptcha->verify()) {
                 $this->Flash->error(__('Please verify that you are not a robot.'));
                 return;

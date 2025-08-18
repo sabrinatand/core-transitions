@@ -18,8 +18,13 @@ $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', '
 $this->Html->script(['navbar', 'show-password'], ['block' => true]);       // + show-password.js
 $cakeDescription = 'CORE Transitions';
 
-$isLoggedIn = $this->Identity->isLoggedIn();
-$role = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
+$isLoggedIn = $this->Identity && $this->Identity->isLoggedIn();
+$role = null;
+
+if ($isLoggedIn) {
+    $role = strtolower((string)$this->Identity->get('role'));
+}
+
 $isLogin = (bool)($this->fetch('isLoginPage') ?? false);
 
 $menus = [
