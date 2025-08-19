@@ -50,8 +50,8 @@ class GuardiansParticipantsController extends AppController
             ->leftJoinWith('Guardians')
             ->leftJoinWith('Participants')
             ->distinct(['GuardiansParticipants.guardian_id','GuardiansParticipants.participant_id'])
-            ->orderAsc('Guardians.name')
-            ->orderAsc('Participants.first_name');
+            ->orderbyAsc('Guardians.name')
+            ->orderbyAsc('Participants.first_name');
 
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
