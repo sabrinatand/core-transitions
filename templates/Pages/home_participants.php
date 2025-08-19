@@ -1,7 +1,7 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var \App\Model\Entity\Participant $participant  // if you pass it
+ * @var \App\Model\Entity\Participant $participant
  * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\NdisGoal[] $goals
  */
 $this->assign('title', 'Dashboard');
@@ -26,7 +26,7 @@ $goals = $goals ?? [];
         <aside class="pdb-profile card">
             <div class="profile-header">
                 <div class="avatar">
-                    <?= $this->Html->image('/img/avatars/placeholder.png', ['alt' => 'Participant Avatar']) ?>
+                    <?= $this->Html->image('/img/placeholder.png', ['alt' => 'Participant Avatar']) ?>
                 </div>
                 <h2 class="name"><?= h($participant->first_name ?? 'Participant Name') ?></h2>
                 <div class="level">LEVEL <?= (int)($participant->level ?? 1) ?></div>

@@ -29,7 +29,7 @@ $isLogin = (bool)($this->fetch('isLoginPage') ?? false);
 
 $menus = [
     'admin' => [
-        ['label' => 'Home',     'url' => ['controller' => 'Pages',      'action' => 'display', 'home_admins'],  'match' => ['Pages', null]],
+        ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
         ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
@@ -41,7 +41,7 @@ $menus = [
         ['label' => 'Messages',   'url' => ['controller' => 'Messages',     'action' => 'index'],                   'match' => ['Messages', null]],
     ],
     'participant' => [
-        ['label' => 'Home',   'url' => ['controller' => 'Pages',     'action' => 'display', 'home_participants'], 'match' => ['Pages', null]],
+        ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
         ['label' => 'Photos',  'url' => ['controller' => 'Photos', 'action' => 'index'],                          'match' => ['Photos', null]],
         ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],

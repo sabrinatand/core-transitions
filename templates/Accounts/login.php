@@ -75,11 +75,11 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
         </div>
 
         <div class="row-between">
-            <label class="check">
-                <input type="checkbox" name="remember" class="check__input" />
-                <span class="check__box" aria-hidden="true"></span>
-                <span class="check__label">Remember Me</span>
-            </label>
+<!--            <label class="check">-->
+<!--                <input type="checkbox" name="remember" class="check__input" />-->
+<!--                <span class="check__box" aria-hidden="true"></span>-->
+<!--                <span class="check__label">Remember Me</span>-->
+<!--            </label>-->
             <?= $this->Html->link('Forgot Password?', '/forgot-password', ['class' => 'link']) ?>
         </div>
 
