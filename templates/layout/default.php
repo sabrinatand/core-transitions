@@ -18,13 +18,8 @@ $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', '
 $this->Html->script(['navbar', 'show-password'], ['block' => true]);       // + show-password.js
 $cakeDescription = 'CORE Transitions';
 
-$isLoggedIn = $this->Identity && $this->Identity->isLoggedIn();
-$role = null;
-
-if ($isLoggedIn) {
-    $role = strtolower((string)$this->Identity->get('role'));
-}
-
+$isLoggedIn = $this->Identity->isLoggedIn();
+$role = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
 $isLogin = (bool)($this->fetch('isLoginPage') ?? false);
 
 $menus = [
@@ -34,9 +29,10 @@ $menus = [
         ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
         ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],
+        ['label' => 'Assign Guardian',    'url' => ['controller' => 'GuardiansParticipants', 'action' => 'index'],                 'match' => ['GuardiansParticipants', null]],
     ],
     'guardian' => [
-        ['label' => 'Home',       'url' => ['controller' => 'Pages',        'action' => 'display', 'home_guardians'], 'match' => ['Pages', null]],
+        ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
         ['label' => 'Messages',   'url' => ['controller' => 'Messages',     'action' => 'index'],                   'match' => ['Messages', null]],
     ],
@@ -49,7 +45,7 @@ $menus = [
         ['label' => 'Rewards','url' => ['controller' => 'Rewards',   'action' => 'index'],                        'match' => ['Rewards', null]],
     ],
     'supportworker' => [
-        ['label' => 'Home',      'url' => ['controller' => 'Pages',       'action' => 'display', 'home_supportworkers'], 'match' => ['Pages', null]],
+        ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Activities', 'url' => ['controller' => 'Activities',  'action' => 'index'],                        'match' => ['Activities', null]],
         ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
         ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
