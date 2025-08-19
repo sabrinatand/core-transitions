@@ -2,6 +2,10 @@
 return [
     'RequestAcl' => [
         'pages' => [
+            // NEW: allow the actual Pages::home action (your "/" dashboard)
+            'home' => ['public','admin','guardian','participant','supportworker'],
+
+            // Keep display-based views too (legacy/links still using /pages/display/...)
             'display' => [
                 'home'                => ['public','admin','guardian','participant','supportworker'],
                 'home_admins'         => ['admin'],
@@ -12,12 +16,10 @@ return [
         ],
 
         'accounts' => [
-            // auth actions everyone must be able to reach
             'login'          => ['public'],
             'logout'         => ['public','admin','guardian','participant','supportworker'],
             'forgotpassword' => ['public'],
 
-            // admin-only management
             'index'        => ['admin'],
             'add'          => ['admin'],
             'edit'         => ['admin'],
@@ -26,7 +28,7 @@ return [
             'view'         => ['admin'],
         ],
 
-        // Menus → allowed roles
+        // Menus → allowed roles (unchanged)
         'photos' => [
             'index' => ['admin','participant'],
         ],
