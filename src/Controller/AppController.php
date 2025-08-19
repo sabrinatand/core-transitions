@@ -61,6 +61,17 @@ class AppController extends Controller
         ));
         parent::beforeFilter($event);
 
+        $id   = $this->request->getAttribute('identity');
+        $role = $id ? strtolower((string)$id->get('role')) : null;
+        \Cake\Log\Log::debug(sprintf(
+            '[%s/%s] identity=%s role=%s cookies=%s',
+            strtolower((string)$this->request->getParam('controller')),
+            strtolower((string)$this->request->getParam('action')),
+            $id ? 'yes' : 'no',
+            $role ?? '-',
+            implode(',', array_keys($this->request->getCookieParams()))
+        ));
+
         // Public (no authZ) endpoints
         $public = [
             'accounts' => ['login', 'forgotpassword', 'resetpassword'],

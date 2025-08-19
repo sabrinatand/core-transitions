@@ -9,6 +9,7 @@ use Cake\Mailer\Mailer;
 use Cake\Routing\Router;
 use Cake\ORM\Entity;
 use Cake\Validation\Validator;
+use Cake\Http\Cookie\Cookie;
 /**
  * Accounts Controller
  *
@@ -148,9 +149,36 @@ class AccountsController extends AppController
 
     public function logout()
     {
+        $this->request->allowMethod(['post']);
+
+        // Log current cookies so we can see what exists
+        \Cake\Log\Log::debug('Logout cookies: ' . json_encode(array_keys($this->request->getCookieParams())));
+
+        // Clear identity+session
         $this->Authentication->logout();
+        $this->getRequest()->getSession()->destroy();
+
+        // Expire any remember-me/auth cookies (adjust names to your config)
+        $names = ['remember_me', 'RememberMe', 'CookieAuth', 'identity'];
+        $paths = ['/', '/team009-app_fit3048']; // include your base path
+        foreach ($names as $name) {
+            foreach ($paths as $path) {
+                $cookie = (new Cookie($name, ''))
+                    ->withPath($path)
+                    ->withExpired();
+                $this->response = $this->response->withCookie($cookie);
+            }
+        }
+
+        // No-cache so back/refresh doesn’t show a cached signed-in page
+        $this->response = $this->response
+            ->withHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+            ->withHeader('Pragma', 'no-cache')
+            ->withHeader('Expires', '0');
+
         return $this->redirect('/login');
     }
+
 
     private function targetByRole(string $role): array
     {

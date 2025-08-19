@@ -117,9 +117,6 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ]))
             ->add(new AuthenticationMiddleware($this))
 
-
-            ->add(new AuthenticationMiddleware($this))
-
         // Inject a 'public' identity when no user is logged in.
         // NOTE: this MUST be BEFORE AuthorizationMiddleware.
             ->add(function ($request, $handler) {
