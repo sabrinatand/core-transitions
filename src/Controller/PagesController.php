@@ -261,6 +261,9 @@ class PagesController extends AppController
     public function home()
     {
         $identity = $this->request->getAttribute('identity');
+        if (!$identity) {
+            return $this->redirect('/login');
+        }
         $role = strtolower((string)($identity?->get('role') ?? 'public'));
 
         $map = [
