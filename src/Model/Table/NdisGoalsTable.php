@@ -9,6 +9,7 @@ use Cake\ORM\Table;
 use Cake\Validation\Validator;
 use Cake\Event\EventInterface;
 use Cake\Datasource\EntityInterface;
+use Cake\I18n\FrozenDate;
 use ArrayObject;
 
 /**
@@ -68,38 +69,79 @@ class NdisGoalsTable extends Table
      */
     public function validationDefault(Validator $validator): Validator
     {
+        // shared closures (mirror what you used in Participants)
+        $notWhitespaceOnly = fn($v) => $v === '' || trim((string)$v) !== '';
+        $noTags            = fn($v) => $v === null || $v === '' || strip_tags((string)$v) === (string)$v;
+        $noControlChars    = fn($v) => $v === null || $v === '' || !preg_match('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u', (string)$v);
+
         $validator
-            ->notEmptyString('participant_id');
+            ->integer('participant_id')
+            ->requirePresence('participant_id', 'create')
+            ->notEmptyString('participant_id', __('Participant is required.'));
 
         $validator
             ->scalar('title')
-            ->maxLength('title', 200)
+            ->maxLength('title', 100, __('Title must be 200 characters or fewer.'))
             ->requirePresence('title', 'create')
-            ->notEmptyString('title');
+            ->notEmptyString('title', __('Title is required.'))
+            ->add('title', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Title is required.'), 'last' => true])
+            ->add('title', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in title.')])
+            ->add('title', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Title contains invalid characters.')]);
 
         $validator
             ->scalar('description')
-            ->allowEmptyString('description');
+            ->allowEmptyString('description')
+            ->maxLength('description', 200, __('Description must be 1000 characters or fewer.'))
+            ->add('description', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Description cannot be only spaces.'), 'last' => true])
+            ->add('description', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in description.')])
+            ->add('description', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Description contains invalid characters.')]);
 
         $validator
             ->scalar('status')
             ->requirePresence('status', 'create')
             ->notEmptyString('status')
-            ->inList('status', ['planned','in_progress','completed','on_hold'], 'Invalid status.');
-
+            ->inList('status', ['planned','in_progress','completed','on_hold'], __('Invalid status.'));
 
         $validator
-            ->date('target_date')
-            ->allowEmptyDate('target_date');
+            ->allowEmptyDate('target_date')
+            ->add('target_date', 'notPastOnCreate', [
+                'rule' => function ($value, $context) {
+                    if (empty($value)) {
+                        return true;
+                    }
+                    // only enforce for new records to avoid breaking edits of historical goals
+                    if (!($context['newRecord'] ?? false)) {
+                        return true;
+                    }
+                    try {
+                        $d = $value instanceof \DateTimeInterface
+                            ? FrozenDate::createFromFormat('Y-m-d', $value->format('Y-m-d'))
+                            : new FrozenDate((string)$value);
+                    } catch (\Throwable $e) {
+                        return 'Invalid date format. Use YYYY-MM-DD.';
+                    }
+                    return $d >= FrozenDate::today();
+                },
+                'message' => __('Target date cannot be in the past when creating a new goal.')
+            ]);
 
         $validator
             ->scalar('difficulty')
             ->requirePresence('difficulty', 'create')
             ->notEmptyString('difficulty')
-            ->inList('difficulty', ['easy','medium','hard'], 'Invalid difficulty.');
-
+            ->inList('difficulty', ['easy','medium','hard'], __('Invalid difficulty.'));
 
         return $validator;
+    }
+
+    // Normalize spaces early (don’t silently strip tags; validation rejects them)
+    public function beforeMarshal(EventInterface $event, ArrayObject $data, ArrayObject $options): void
+    {
+        foreach (['title', 'description'] as $f) {
+            if (isset($data[$f]) && is_string($data[$f])) {
+                $data[$f] = preg_replace('/\s+/u', ' ', trim((string)$data[$f]));
+            }
+        }
     }
 
     /**
@@ -115,27 +157,24 @@ class NdisGoalsTable extends Table
             'errorField' => 'participant_id'
         ]);
 
+        // Keep your unique-active-title-per-participant rule
         $rules->add(function ($entity, $options) {
             if (empty($entity->participant_id) || trim((string)$entity->title) === '') {
                 return true;
             }
-
             $active = ['planned', 'in_progress','on_hold'];
             if (!in_array((string)$entity->status, $active, true)) {
                 return true;
             }
-
             $normalizedTitle = preg_replace('/\s+/u', ' ', trim((string)$entity->title));
-
             $conditions = [
                 'participant_id' => $entity->participant_id,
-                'status IN' => $active,
-                'title' => $normalizedTitle,
+                'status IN'      => $active,
+                'title'          => $normalizedTitle,
             ];
             if (!$entity->isNew()) {
                 $conditions['id !='] = $entity->id;
             }
-
             return !$this->exists($conditions);
         }, 'uniqueActiveTitlePerParticipant', [
             'errorField' => 'title',
@@ -144,10 +183,18 @@ class NdisGoalsTable extends Table
 
         return $rules;
     }
+    // Normalize whitespace & TitleCase the title server-side
     public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
         if ($entity->isDirty('title')) {
-            $entity->set('title', preg_replace('/\s+/u', ' ', trim((string)$entity->title)));
+            $t = preg_replace('/\s+/u', ' ', trim((string)$entity->title));
+            // Title Case each word (simple approach)
+            $t = mb_convert_case($t, MB_CASE_TITLE, 'UTF-8');
+            $entity->set('title', $t);
+        }
+
+        if ($entity->isDirty('description') && $entity->description !== null) {
+            $entity->set('description', preg_replace('/\s+/u', ' ', trim((string)$entity->description)));
         }
     }
 

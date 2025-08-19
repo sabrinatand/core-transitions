@@ -33,7 +33,12 @@ return [
             'index' => ['admin','participant'],
         ],
         'ndisgoals' => [
-            'index' => ['admin','participant','supportworker'],
+            'index' => ['admin', 'supportworker'],
+            'add' => ['admin', 'supportworker'],
+            'edit' => ['admin', 'supportworker'],
+            'delete' => ['admin', 'supportworker'],
+            'toggleactive' => ['admin', 'supportworker'],
+            'view' => ['admin', 'supportworker'],
         ],
         'participantsupportworkers' => [
             'index' => ['admin'],
