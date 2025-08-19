@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\Event\EventInterface;
+use App\Model\Table\GuardiansParticipantsTable;
 
 /**
  * GuardiansParticipants Controller
@@ -12,7 +13,7 @@ use Cake\Event\EventInterface;
  */
 class GuardiansParticipantsController extends AppController
 {
-
+    protected GuardiansParticipantsTable $GuardiansParticipants;
     public function initialize(): void
     {
         parent::initialize();
