@@ -189,6 +189,18 @@ Mailer::setConfig(Configure::consume('Email'));
 Log::setConfig(Configure::consume('Log'));
 Security::setSalt(Configure::consume('Security.salt'));
 
+// Throttle/lockout cache (2h rolling window)
+if (!Cache::getConfig('auth_throttle')) {
+    Cache::setConfig('auth_throttle', [
+        'className' => 'File',
+        'path'      => CACHE,
+        'prefix'    => 'auth_',
+        'duration'  => '+2 hours',
+        'serialize' => true,
+    ]);
+}
+
+
 /*
  * Setup detectors for mobile and tablet.
  * If you don't use these checks you can safely remove this code

@@ -261,18 +261,26 @@ class PagesController extends AppController
     public function home()
     {
         $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? 'public'));
 
+        // Guest at "/" → render the login template (no redirect)
+        if (!$identity) {
+            $loginEntity = $this->fetchTable('Accounts')->newEmptyEntity();
+            $this->set(compact('loginEntity'));
+            $this->set('isLoginPage', true);           // hide navbar in your layout
+            return $this->render('/Accounts/login');   // reuse the login view
+        }
+
+        // Logged in → show the correct dashboard
+        $role = strtolower((string)$identity->get('role'));
         $map = [
             'admin'         => 'home_admins',
             'guardian'      => 'home_guardians',
             'participant'   => 'home_participants',
-            'supportworker' => 'home_supportWorkers',
-            'public'        => 'home',
+            'supportworker' => 'home_support_workers',  // <-- all lowercase
         ];
 
-        $template = $map[$role] ?? 'home';
-        return $this->display($template);
+        $tpl = $map[$role] ?? 'home';
+        return $this->display($tpl);
     }
 
 }

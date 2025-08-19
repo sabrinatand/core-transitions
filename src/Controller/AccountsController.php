@@ -10,6 +10,8 @@ use Cake\Routing\Router;
 use Cake\ORM\Entity;
 use Cake\Validation\Validator;
 use Cake\Http\Cookie\Cookie;
+use Cake\Cache\Cache;
+
 /**
  * Accounts Controller
  *
@@ -69,80 +71,145 @@ class AccountsController extends AppController
         $loginEntity = $this->Accounts->newEmptyEntity();
         $this->set(compact('loginEntity'));
 
-        if ($this->request->is('post')) {
-            // Validate raw inputs first (email + password presence)
-            $validator = new Validator();
-            $validator
-                ->requirePresence('email', true)
-                ->notEmptyString('email', 'Email is required.')
-                ->maxLength('email', 100, 'Email must be 100 characters or fewer.')
-                ->email('email', false, 'Please enter a valid email address.');
-
-            $validator
-                ->requirePresence('password', true)
-                ->notEmptyString('password', 'Password is required.');
-
-            $data   = $this->request->getData();
-            $errors = $validator->validate($data);
-
-            if ($errors) {
-                $loginEntity = $this->Accounts->newEmptyEntity();
-                $loginEntity->set($data);           // prefill email field
-                $loginEntity->setErrors($errors);   // show field errors
-                $this->set(compact('loginEntity'));
-                $this->Flash->error(__('Please fix the errors and try again.'));
-                return;
-            }
-            // Captcha check
-            if (!$this->Recaptcha->verify()) {
-                $this->Flash->error(__('Please verify that you are not a robot.'));
-                return;
-            }
-
-            $result = $this->Authentication->getResult();
-            if ($result && $result->isValid()) {
-                $identity = $this->Authentication->getIdentity();
-
-                if (empty($identity->get('is_active'))) {
-                    $this->Authentication->logout();
-                    $this->Flash->error(__('Your account is inactive...'));
-                    return $this->redirect(['action' => 'login']);
-                }
-
-                // honour ?redirect= if safe
-                $redirect = $this->request->getQuery('redirect');
-                $useRedirect = is_string($redirect)
-                    && strlen($redirect) > 0
-                    && $redirect[0] === '/'
-                    && $redirect !== '/'
-                    && stripos($redirect, '/accounts/login') !== 0
-                    && stripos($redirect, '/users/login') !== 0;
-
-                if ($useRedirect) {
-                    return $this->redirect($redirect);
-                }
-
-                // Always land on "/" and let Pages::home choose the right template
-                return $this->redirect('/');
-            }
-
-
-            $email = (string)$this->request->getData('email');
-            if ($email !== '') {
-                $user = $this->fetchTable('Accounts')
-                    ->find()
-                    ->select(['id', 'is_active'])
-                    ->where(['email' => $email])
-                    ->first();
-                if ($user && empty($user->is_active)) {
-                    $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
-                    return;
-                }
-            }
-
-            $this->Flash->error(__('Invalid email or password'));
+        if (!$this->request->is('post')) {
             return;
         }
+
+        // 1) Basic input validation (email + password present, sane length, etc.)
+        $validator = new \Cake\Validation\Validator();
+        $validator
+            ->requirePresence('email', true)
+            ->notEmptyString('email', 'Email is required.')
+            ->maxLength('email', 100, 'Email must be 100 characters or fewer.')
+            ->email('email', false, 'Please enter a valid email address.');
+        $validator
+            ->requirePresence('password', true)
+            ->notEmptyString('password', 'Password is required.');
+
+        $data   = $this->request->getData();
+        $errors = $validator->validate($data);
+
+        if ($errors) {
+            $loginEntity = $this->Accounts->newEmptyEntity();
+            $loginEntity->set($data);           // prefill email field
+            $loginEntity->setErrors($errors);   // show field errors
+            $this->set(compact('loginEntity'));
+            $this->Flash->error(__('Please fix the errors and try again.'));
+            return;
+        }
+
+        // Normalized identifiers for throttling
+        $email = $this->normEmail($data['email'] ?? '');
+        $ip    = (string)$this->request->clientIp();
+
+        // 2) Throttle keys
+        $accKey   = 'acc:' . sha1($email);           // per-account fail counter
+        $lockKey  = 'acc_lock:' . sha1($email);      // per-account lock-until ts
+        $ipKey    = 'ip:' . sha1($ip);               // per-IP fail counter
+        $ipLock   = 'ip_lock:' . sha1($ip);          // per-IP short lock
+
+        // 3) Check existing locks before doing anything expensive
+        $now        = time();
+        $accLocked  = (int)(Cache::read($lockKey, 'auth_throttle') ?: 0);
+        $ipLocked   = (int)(Cache::read($ipLock, 'auth_throttle') ?: 0);
+
+        if ($ipLocked > $now) {
+            $mins = ceil(($ipLocked - $now) / 60);
+            $this->Flash->error(__('Too many attempts from your network. Try again in {0} minute(s).', $mins));
+            return;
+        }
+
+        if ($accLocked > $now) {
+            $mins = ceil(($accLocked - $now) / 60);
+            $this->Flash->error(__('Too many failed logins for this account. Try again in {0} minute(s).', $mins));
+            return;
+        }
+
+        // 4) reCAPTCHA (kept always-on as in your current view)
+        if (!$this->Recaptcha->verify()) {
+            // Count this as a failed attempt to deter scripted abuse
+            $accFails = (int)(Cache::read($accKey, 'auth_throttle') ?: 0);
+            $ipFails  = (int)(Cache::read($ipKey, 'auth_throttle') ?: 0);
+            Cache::write($accKey, $accFails + 1, 'auth_throttle');
+            Cache::write($ipKey,  $ipFails + 1,  'auth_throttle');
+
+            $cooldown = $this->lockoutCooldown($accFails + 1);
+            if ($cooldown > 0) {
+                Cache::write($lockKey, $now + $cooldown, 'auth_throttle');
+            }
+            // Short IP lock if very noisy
+            if (($ipFails + 1) >= 20) {
+                Cache::write($ipLock, $now + 300, 'auth_throttle'); // 5 min
+            }
+
+            $this->Flash->error(__('Please verify that you are not a robot.'));
+            return;
+        }
+
+        // 5) Try to authenticate
+        $result = $this->Authentication->getResult();
+        if ($result && $result->isValid()) {
+            $identity = $this->Authentication->getIdentity();
+
+            if (empty($identity->get('is_active'))) {
+                $this->Authentication->logout();
+                $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
+                return $this->redirect(['action' => 'login']);
+            }
+
+            // On success: clear throttle state
+            Cache::delete($accKey,  'auth_throttle');
+            Cache::delete($lockKey, 'auth_throttle');
+            Cache::delete($ipKey,   'auth_throttle');
+            Cache::delete($ipLock,  'auth_throttle');
+
+            // honour ?redirect= if safe
+            $redirect = $this->request->getQuery('redirect');
+            $useRedirect = is_string($redirect)
+                && strlen($redirect) > 0
+                && $redirect[0] === '/'
+                && $redirect !== '/'
+                && stripos($redirect, '/accounts/login') !== 0
+                && stripos($redirect, '/users/login') !== 0;
+
+            if ($useRedirect) {
+                return $this->redirect($redirect);
+            }
+
+            // Land on "/" and let your Pages/home route pick the right dashboard
+            return $this->redirect('/');
+        }
+
+        // 6) Authentication failed → increment counters, maybe lock
+        $accFails = (int)(Cache::read($accKey, 'auth_throttle') ?: 0) + 1;
+        $ipFails  = (int)(Cache::read($ipKey,  'auth_throttle') ?: 0) + 1;
+        Cache::write($accKey, $accFails, 'auth_throttle');
+        Cache::write($ipKey,  $ipFails,  'auth_throttle');
+
+        $cooldown = $this->lockoutCooldown($accFails);
+        if ($cooldown > 0) {
+            Cache::write($lockKey, $now + $cooldown, 'auth_throttle');
+        }
+        if ($ipFails >= 20) {
+            Cache::write($ipLock, $now + 300, 'auth_throttle'); // 5 min IP lock
+        }
+
+        // Optional: specific inactive message if email exists but inactive
+        $emailStr = (string)$this->request->getData('email');
+        if ($emailStr !== '') {
+            $user = $this->fetchTable('Accounts')
+                ->find()
+                ->select(['id', 'is_active'])
+                ->where(['email' => $emailStr])
+                ->first();
+            if ($user && empty($user->is_active)) {
+                $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
+                return;
+            }
+        }
+
+        $this->Flash->error(__('Invalid email or password'));
+        return;
     }
 
 
@@ -415,6 +482,33 @@ class AccountsController extends AppController
 
         $this->set('expired', false);
         return $this->render('reset_password');
+    }
+
+    /**
+     * Progressive backoff schedule (fail counts → cooldown seconds).
+     * Tune to your audience; these values are gentle but protective.
+     */
+    private function lockoutCooldown(int $fails): int
+    {
+        $plan = [
+            5  => 300,     // 5+ fails → 5 min
+            8  => 900,     // 8+ fails → 15 min
+            10 => 3600,    // 10+ fails → 1 hour
+            15 => 86400,   // 15+ fails → 24 hours
+        ];
+        $cooldown = 0;
+        foreach ($plan as $threshold => $seconds) {
+            if ($fails >= $threshold) {
+                $cooldown = $seconds;
+            }
+        }
+        return $cooldown;
+    }
+
+    /** Normalize email for cache keys */
+    private function normEmail(?string $email): string
+    {
+        return strtolower(trim((string)$email));
     }
 
 }
