@@ -143,6 +143,76 @@
     * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
 
+/** List NDIS Goals **/
+.ngl-shell { padding: clamp(12px, 2vw, 24px); }
+.ngl-head {
+    display:grid; grid-template-columns: 1fr auto; align-items:center;
+    gap:12px; margin-bottom: 10px;
+}
+.ngl-title { margin:0; color: var(--brand,#5B4424); font-weight:800; }
+
+.ngl-grid {
+    display:grid; gap:12px;
+    grid-template-columns: 1fr;
+}
+@media (min-width: 900px){
+    .ngl-grid { grid-template-columns: 1fr; }
+}
+
+/* Card layout */
+.ngl-card {
+    display:grid;
+    grid-template-columns: auto 1px 1fr;
+    gap: 14px;
+    align-items: stretch;
+}
+
+/* Left date badge */
+.ngl-date { padding: 8px 10px; width: 120px; }
+.ngl-date__label {
+    display:flex; align-items:center; gap:6px;
+    font-size: 12px; color: var(--muted,#6B5E52);
+    margin-bottom: 6px;
+}
+.ngl-cal { width: 25px; height: 25px; object-fit: contain; }
+
+/* the badge box */
+.ngl-date__block {
+    border:1px solid var(--line,#E8E0D6);
+    border-radius: 12px;
+    padding: 10px 12px;
+    text-align:center;
+    background:#fff;
+}
+.ngl-day   { font: 700 28px/1.1 var(--font-heading,"Poppins",system-ui); color:#2B2B2B; }
+.ngl-mon   { font-weight:600; color:#523e19; }
+.ngl-year  { color:#6B5E52; }
+
+/* divider */
+.ngl-div { width:1px; background: #e8e2d8; }
+
+/* right content */
+.ngl-main { display:grid; gap:8px; align-content:start; }
+.ngl-goal { margin:0; font: 700 18px/1.2 var(--font-heading,"Poppins",system-ui); }
+.ngl-meta .muted { color: var(--muted,#6B5E52); }
+
+.ngl-tags { display:flex; gap:8px; flex-wrap:wrap; margin-top:2px; }
+.chip {
+    display:inline-flex; align-items:center; gap:6px;
+    border:1px solid var(--line,#E8E0D6);
+    background:#fff; color:#2B2B2B;
+    border-radius:999px; padding:4px 10px;
+    font-weight:600; font-size: 12px;
+}
+.chip-green  { background:#eef7ea; border-color:#cfe8c8; color:#2e6b2e; }
+.chip-blue   { background:#ecf2ff; border-color:#cfe0ff; color:#2c57b8; }
+.chip-grey   { background:#f0f0f0; border-color:#e0e0e0; color:#6b6b6b; }
+.chip-orange { background:#fff3e6; border-color:#ffd6a8; color:#b86209; }
+.chip-red    { background:#ffecec; border-color:#ffc9c9; color:#a33333; }
+
+.ngl-actions { display:flex; gap:8px; justify-content:flex-end; margin-top: 4px; }
+
+
 /** Add NDIS Goals **/
 
 .rf-shell { padding: clamp(12px, 2vw, 24px); }
