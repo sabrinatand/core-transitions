@@ -82,6 +82,15 @@ return function (RouteBuilder $routes): void {
             ->setPass(['participant_id'])
             ->setPatterns(['participant_id' => '\d+']);
 
+        $builder->connect(
+            '/guardians-participants/typeahead-guardians',
+            ['controller' => 'GuardiansParticipants', 'action' => 'typeaheadGuardians']
+        );
+        $builder->connect(
+            '/guardians-participants/typeahead-participants',
+            ['controller' => 'GuardiansParticipants', 'action' => 'typeaheadParticipants']
+        );
+
         /*
          * Connect catchall routes for all controllers.
          *
