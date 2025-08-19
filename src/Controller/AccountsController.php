@@ -7,6 +7,8 @@ use Cake\Event\EventInterface;
 use Cake\I18n\FrozenTime;
 use Cake\Mailer\Mailer;
 use Cake\Routing\Router;
+use App\Model\Table\AccountsTable;
+
 /**
  * Accounts Controller
  *
@@ -19,6 +21,7 @@ class AccountsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Renders view
      */
+    protected AccountsTable $Accounts;
 
     public function initialize(): void
     {
