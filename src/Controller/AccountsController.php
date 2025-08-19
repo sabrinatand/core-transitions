@@ -12,6 +12,8 @@ use Cake\Validation\Validator;
 use Cake\Http\Cookie\Cookie;
 use Cake\Cache\Cache;
 
+use App\Model\Table\AccountsTable;
+
 /**
  * Accounts Controller
  *
@@ -24,13 +26,14 @@ class AccountsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Renders view
      */
+    protected AccountsTable $Accounts;
 
     public function initialize(): void
     {
         parent::initialize();
         $this->Accounts = $this->fetchTable('Accounts');
-        $this->loadComponent('Flash');
         $this->loadComponent('Recaptcha');
+        $this->loadComponent('Flash');
         $this->viewBuilder()->setHelpers(['Url']);
     }
 

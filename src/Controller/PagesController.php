@@ -279,8 +279,8 @@ class PagesController extends AppController
             'supportworker' => 'home_support_workers',  // <-- all lowercase
         ];
 
-        $tpl = $map[$role] ?? 'home';
-        return $this->display($tpl);
+        $template = $map[$role] ?? 'home';
+        return $this->display($template);
     }
 
 }
