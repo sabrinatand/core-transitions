@@ -21,6 +21,7 @@ use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\View\Exception\MissingTemplateException;
+use Cake\Event\EventInterface;
 
 /**
  * Static content controller
@@ -31,6 +32,12 @@ use Cake\View\Exception\MissingTemplateException;
  */
 class PagesController extends AppController
 {
+    public function beforeFilter(EventInterface $event): void
+    {
+        parent::beforeFilter($event);
+        // Allow viewing "/" and the static display without auth
+        $this->Authentication->addUnauthenticatedActions(['display', 'home']);
+    }
     /**
      * Displays a view
      *
@@ -223,7 +230,6 @@ class PagesController extends AppController
                     $photoAlbum = $photoQ->all();
 
                     foreach ($photoAlbum as $ph) {
-                        // for the template
                         $ph->set('uploaded_at', $ph->created ?? null);
                     }
                 }
@@ -231,7 +237,7 @@ class PagesController extends AppController
 
             $this->set(compact(
                 'guardian',
-                'participants',                 // NEW: for the list of children & goals
+                'participants',
                 'participantOptions',
                 'selectedParticipant',
                 'selectedParticipantId',
@@ -251,6 +257,22 @@ class PagesController extends AppController
             }
             throw new NotFoundException();
         }
+    }
+    public function home()
+    {
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? 'public'));
+
+        $map = [
+            'admin'         => 'home_admins',
+            'guardian'      => 'home_guardians',
+            'participant'   => 'home_participants',
+            'supportworker' => 'home_supportWorkers',
+            'public'        => 'home',
+        ];
+
+        $template = $map[$role] ?? 'home';
+        return $this->display($template);
     }
 
 }
