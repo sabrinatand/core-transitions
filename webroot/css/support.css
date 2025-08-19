@@ -144,7 +144,7 @@
 }
 
 /** Add NDIS Goals **/
-/* ===== Referral-form style ===== */
+
 .rf-shell { padding: clamp(12px, 2vw, 24px); }
 .rf-header {
     display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px;
@@ -192,6 +192,30 @@
 .rf-textarea { min-height: 120px; resize: vertical; }
 .rf-input:focus, .rf-textarea:focus, .rf-card select:focus {
     border-color:#cdb898; box-shadow:0 0 0 3px rgba(205,184,152,.2);
+}
+
+.rf-select-wrapper {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+}
+
+.rf-select-wrapper select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    width: 100%;
+    padding-right: 40px;
+}
+
+.rf-select-icon {
+    position: absolute;
+    right: 14px;
+    top: 40%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    pointer-events: none;
 }
 
 /* Error */
