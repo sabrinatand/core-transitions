@@ -71,6 +71,12 @@ class AccountsController extends AppController
     {
         $this->request->allowMethod(['get', 'post']);
 
+        $identity = $this->Authentication->getIdentity();
+        $result   = $this->Authentication->getResult();
+        if ($identity || ($result && $result->isValid())) {
+            return $this->redirect('/');
+        }
+
         // always provide an entity to the view so field errors render
         $loginEntity = $this->Accounts->newEmptyEntity();
         $this->set(compact('loginEntity'));
@@ -149,6 +155,12 @@ class AccountsController extends AppController
             $this->Flash->error(__('Please verify that you are not a robot.'));
             return;
         }
+
+        if ($this->request->is('post')) {
+            if (!$this->Recaptcha->verify()) {
+                $this->Flash->error(__('Please verify that you are not a robot.'));
+                return;
+            }
 
         // 5) Try to authenticate
         $result = $this->Authentication->getResult();
