@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\Event\EventInterface;
+use App\Model\Table\GuardiansParticipantsTable;
 
 /**
  * GuardiansParticipants Controller
@@ -12,7 +13,7 @@ use Cake\Event\EventInterface;
  */
 class GuardiansParticipantsController extends AppController
 {
-
+    protected GuardiansParticipantsTable $GuardiansParticipants;
     public function initialize(): void
     {
         parent::initialize();
@@ -49,8 +50,8 @@ class GuardiansParticipantsController extends AppController
             ->leftJoinWith('Guardians')
             ->leftJoinWith('Participants')
             ->distinct(['GuardiansParticipants.guardian_id','GuardiansParticipants.participant_id'])
-            ->orderAsc('Guardians.name')
-            ->orderAsc('Participants.first_name');
+            ->orderbyAsc('Guardians.name')
+            ->orderbyAsc('Participants.first_name');
 
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
