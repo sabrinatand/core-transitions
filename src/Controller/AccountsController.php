@@ -65,6 +65,12 @@ class AccountsController extends AppController
     {
         $this->request->allowMethod(['get', 'post']);
 
+        $identity = $this->Authentication->getIdentity();
+        $result   = $this->Authentication->getResult();
+        if ($identity || ($result && $result->isValid())) {
+            return $this->redirect('/');
+        }
+
         if ($this->request->is('post')) {
             if (!$this->Recaptcha->verify()) {
                 $this->Flash->error(__('Please verify that you are not a robot.'));
