@@ -32,6 +32,7 @@ class AccountsController extends AppController
     {
         parent::initialize();
         $this->Accounts = $this->fetchTable('Accounts');
+        $this->loadComponent('FormProtection');
         $this->loadComponent('Recaptcha');
         $this->loadComponent('Flash');
         $this->viewBuilder()->setHelpers(['Url']);

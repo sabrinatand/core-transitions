@@ -43,6 +43,8 @@ use Authorization\AuthorizationServiceProviderInterface;
 use Authorization\Policy\ResolverCollection;
 use Cake\Http\ServerRequest;
 use Authentication\Identity as AuthnIdentity;
+
+use App\Middleware\SuspiciousInputBlockerMiddleware;
 /**
  * Application setup class.
  *
@@ -98,7 +100,9 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ->add(new AssetMiddleware([
                 'cacheTime' => Configure::read('Asset.cacheTime'),
             ]))
-
+            // Block suspicious input patterns like XSLT injection, eval(), <script>, etc.
+            // Applies to all query parameters and request bodies
+            ->add(new SuspiciousInputBlockerMiddleware())
             // Add routing middleware.
             // If you have a large number of routes connected, turning on routes
             // caching in production could improve performance.

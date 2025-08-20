@@ -40,7 +40,7 @@ class AppController extends Controller
     public function initialize(): void
     {
         parent::initialize();
-        //$this->loadComponent('FormProtection');
+        $this->loadComponent('FormProtection');
         $this->loadComponent('Authentication.Authentication');
         $this->loadComponent('Authorization.Authorization');
         $this->loadComponent('Flash');
