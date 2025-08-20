@@ -7,25 +7,46 @@ use Cake\Core\Configure;
 <div class="container" style="max-width:480px;margin:2rem auto;">
     <h1>Forgot password</h1>
 
+
     <?= $this->Flash->render() ?>
 
-    <?= $this->Form->create(null, ['autocomplete' => 'off']) ?>
+
+    <?= $this->Form->create(null, [
+        'method' => 'post',
+        'autocomplete' => 'off',
+        'novalidate' => true,
+    ]) ?>
+
+
     <?= $this->Form->control('email', [
         'label' => 'Email address',
-        'type' => 'email',
+        'type' => 'text',
+        'inputmode' => 'email',
         'required' => true,
-        'autocomplete' => 'email',
+        'maxlength' => 100,
+        'autocomplete' => 'username',
         'placeholder' => 'you@example.com',
+        'spellcheck' => 'false',
+        'autocapitalize' => 'none',
+        'autocorrect' => 'off',
+        'pattern' => '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$',
     ]) ?>
-    <?php
 
+
+    <?php // Honeypot (hidden from users; simple bot trap)
+    echo $this->Form->hidden('website', ['value' => '']);
+
+    // reCAPTCHA field must be unlocked for SecurityComponent if enabled
     $this->Form->unlockField('g-recaptcha-response');
     ?>
 
+
     <?= $this->Recaptcha->display([
         'theme' => Configure::read('Recaptcha.theme') ?? 'light',
-        'size'  => Configure::read('Recaptcha.size') ?? 'normal',
+        'size' => Configure::read('Recaptcha.size') ?? 'normal',
     ]) ?>
+
+
     <?= $this->Form->button('Send reset link', ['class' => 'btn btn-primary']) ?>
     <?= $this->Form->end() ?>
 

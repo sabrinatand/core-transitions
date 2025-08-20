@@ -382,48 +382,85 @@ class AccountsController extends AppController
     public function forgotPassword()
     {
         if ($this->request->is('post')) {
+            // 1) reCAPTCHA first
             if (!$this->Recaptcha->verify()) {
                 $this->Flash->error(__('reCAPTCHA verification failed. Please try again.'));
                 return $this->redirect(['action' => 'forgotPassword']);
             }
 
-            // accept 'email' (view) or legacy 'email_address'
-            $raw = $this->request->getData('email') ?? $this->request->getData('email_address') ?? '';
-            $email = is_array($raw) ? '' : trim($raw);
+            // 2) Honeypot (silent success if filled)
+            $honeypot = trim((string)$this->request->getData('website', ''));
+            if ($honeypot !== '') {
+                $this->Flash->success(__('If your email is registered, a reset link has been sent.'));
+                return $this->redirect(['action' => 'login']);
+            }
 
-            if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-                $this->Flash->error(__('Please enter a valid email.'));
+            // 3) Strict server-side validation (aligns with Add Account + Login)
+            $validator = new \Cake\Validation\Validator();
+            $validator
+                ->requirePresence('email', true)
+                ->notEmptyString('email', __('Please enter your email.'))
+                ->maxLength('email', 100, __('Email must be 100 characters or fewer.'))
+                ->add('email', 'notWhitespaceOnly', [
+                    'rule' => fn($v) => trim((string)$v) !== '',
+                    'message' => __('Please enter your email.'),
+                ])
+                ->add('email', 'validFormat', [
+                    'rule' => fn($v) => (bool)preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-z]{2,}$/i', (string)$v),
+                    'message' => __('Please enter a valid email address.'),
+                    'last' => true,
+                ])
+                ->email('email', false, __('Please enter a valid email address.'));
+
+            $data = $this->request->getData();
+            $errors = $validator->validate($data);
+            if ($errors) {
+                $this->Flash->error(__('Please enter a valid email address.'));
                 return $this->redirect(['action' => 'forgotPassword']);
             }
 
-            $account = $this->Accounts->find()->where(['email' => $email])->first();
+            // 4) Normalize identifiers and apply cache-based throttle
+            $email = $this->normEmail((string)$data['email']);
+            $ip    = (string)$this->request->clientIp();
+            $now   = time();
 
-            // Always return generic success to avoid enumeration
+            $accKey = 'fp_acc:' . sha1($email); // per-account cooldown (5 min)
+            $ipKey  = 'fp_ip:'  . sha1($ip);    // per-IP short cooldown (60s)
+
+            $accTs = (int)(\Cake\Cache\Cache::read($accKey, 'auth_throttle') ?: 0);
+            $ipTs  = (int)(\Cake\Cache\Cache::read($ipKey,  'auth_throttle') ?: 0);
+
+            // Always generic success (no enumeration)
             $this->Flash->success(__('If your email is registered, a reset link has been sent.'));
+
+            // 5) Enforce cooldowns
+            if ($accTs > $now - 300 || $ipTs > $now - 60) {
+                return $this->redirect(['action' => 'login']);
+            }
+
+            // 6) Lookup account AFTER throttle check
+            $account = $this->Accounts->find()->where(['email' => $email])->first();
             if (!$account) {
+                // still stamp cooldowns to slow enumeration
+                \Cake\Cache\Cache::write($accKey, $now, 'auth_throttle');
+                \Cake\Cache\Cache::write($ipKey,  $now, 'auth_throttle');
                 return $this->redirect(['action' => 'login']);
             }
 
-            // throttle re-requests within 5 minutes
-            if ($account->reset_token_expiry !== null
-                && $account->reset_token_expiry instanceof \DateTimeInterface
-                && $account->reset_token_expiry > new FrozenTime('-5 minutes')) {
-                return $this->redirect(['action' => 'login']);
-            }
-
+            // 7) Issue token and send mail
             $token = bin2hex(random_bytes(32)); // 64 hex chars
             $account->reset_token = $token;
-            $account->reset_token_expiry = new FrozenTime('+15 minutes');
+            $account->reset_token_expiry = new \Cake\I18n\FrozenTime('+15 minutes');
             $this->Accounts->save($account);
 
-            $resetLink = Router::url([
+            $resetLink = \Cake\Routing\Router::url([
                 'controller' => 'Accounts',
                 'action' => 'resetPassword',
                 'token' => $token,
             ], true);
 
             try {
-                $mailer = new Mailer('default');
+                $mailer = new \Cake\Mailer\Mailer('default');
                 $mailer->setTo($account->email)
                     ->setSubject('Password Reset Request')
                     ->setEmailFormat('html')
@@ -434,12 +471,17 @@ class AccountsController extends AppController
                 $this->log('Password reset email failed: ' . $e->getMessage(), 'error');
             }
 
+            // 8) Stamp cooldowns after sending
+            \Cake\Cache\Cache::write($accKey, $now, 'auth_throttle');
+            \Cake\Cache\Cache::write($ipKey,  $now, 'auth_throttle');
+
             return $this->redirect(['action' => 'login']);
         }
 
         $this->set('title', 'Forgot password');
         return $this->render('forgot_password');
     }
+
 
     public function resetPassword(?string $token = null)
     {
