@@ -42,24 +42,51 @@ return [
         ],
         'participantsupportworkers' => [
             'index' => ['admin'],
+            'add' => ['admin'],
+            'edit' => ['admin'],
+            'delete' => ['admin'],
+            'toggleactive' => ['admin'],
+            'view' => ['admin', 'supportworker'],
         ],
         'participants' => [
-            'index' => ['admin','guardian','supportworker'],
+            'index' => ['admin','supportworker','guardian'],
+            'add' => ['admin','supportworker'],
+            'edit' => ['admin','supportworker'],
+            'delete' => ['admin','supportworker'],
+            'toggleactive' => ['admin','supportworker'],
+            'view' => ['admin','guardian','supportworker'],
+
         ],
         'messages' => [
-            'index' => ['guardian'],
+            'index' => ['admin'.'supportworker', 'guardian'],
+            'add' => ['admin'.'supportworker', 'guardian'],
+            'edit' => ['admin'.'supportworker', 'guardian'],
+            'delete' => ['admin'.'supportworker', 'guardian'],
+            'toggleactive' => ['admin'.'supportworker', 'guardian'],
+            'view' => ['admin'.'supportworker', 'guardian'],
+
         ],
         'activities' => [
-            'index' => ['participant','supportworker'],
+            'index' => ['admin','supportworker','guardian','participant'],
+            'add' => ['admin','supportworker','guardian','participant'],
+            'edit' => ['admin','supportworker','guardian','participant'],
+            'delete' => ['admin','supportworker','guardian','participant'],
+            'toggleactive' => ['admin','supportworker','guardian'],
+            'view' => ['admin','supportworker','guardian','participant'],
         ],
         'progressupdates' => [
-            'index' => ['participant','supportworker'],
+            'index' => ['admin','supportworker','guardian','participant'],
+            'add' => ['admin','supportworker','guardian','participant'],
+            'edit' => ['admin','supportworker','guardian','participant'],
+            'delete' => ['admin','supportworker','guardian','participant'],
+            'toggleactive' => ['admin','supportworker','guardian'],
+            'view' => ['admin','supportworker','guardian','participant'],
         ],
-        'rewards' => [
-            'index' => ['participant'],
-        ],
-        'milestones' => [
-            'index' => ['supportworker'],
-        ],
+//        'rewards' => [
+//            'index' => ['participant'],
+//        ],
+//        'milestones' => [
+//            'index' => ['supportworker'],
+//        ],
     ],
 ];
