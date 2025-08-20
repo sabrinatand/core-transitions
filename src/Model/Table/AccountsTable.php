@@ -191,7 +191,28 @@ class AccountsTable extends Table
         $validator
             ->requirePresence('password')
             ->notEmptyString('password', 'Please enter a password')
-            ->minLength('password', 8, 'Use at least 8 characters.');
+            ->minLength('password', 8, 'Use at least 8 characters.')
+            ->maxLength('password', 20, 'Password must not exceed 20 characters.')
+            ->add('password', 'hasUppercase', [
+                'rule' => ['custom', '/[A-Z]/'],
+                'message' => 'Password must contain at least one uppercase letter.',
+            ])
+            ->add('password', 'hasLowercase', [
+                'rule' => ['custom', '/[a-z]/'],
+                'message' => 'Password must contain at least one lowercase letter.',
+            ])
+            ->add('password', 'hasNumber', [
+                'rule' => ['custom', '/\\d/'],
+                'message' => 'Password must contain at least one number.',
+            ])
+            ->add('password', 'hasSpecialChar', [
+                'rule' => ['custom', '/[^A-Za-z0-9]/'],
+                'message' => 'Password must contain at least one special character.',
+            ])
+            ->add('password', 'noWhitespace', [
+                'rule' => ['custom', '/^\\S+$/'],
+                'message' => 'Password must not contain spaces.',
+            ]);
 
         $validator->add('confirm_password', 'match', [
             'rule' => ['compareWith', 'password'],

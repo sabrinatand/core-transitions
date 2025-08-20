@@ -500,20 +500,22 @@ class AccountsController extends AppController
             return $this->render('reset_password');
         }
 
+        // Pass expiry time to view for countdown
+        if ($account->reset_token_expiry) {
+            $this->set('expiryTime', $account->reset_token_expiry->toIso8601String());
+        }
+
         if ($this->request->is(['post','put','patch'])) {
             $data = $this->request->getData();
 
-            if (($data['password'] ?? '') !== ($data['confirm_password'] ?? '')) {
-                $this->Flash->error(__('Passwords do not match. Please try again.'));
-                return $this->redirect($this->request->getRequestTarget());
-            }
-
+            // Bind + validate via table rules (shows inline errors in the view)
             $account = $this->Accounts->patchEntity($account, $data, [
                 'validate' => 'passwordReset',
                 'accessibleFields' => ['password' => true],
             ]);
 
-            if ($this->Accounts->save($account)) {
+            if (!$account->getErrors() && $this->Accounts->save($account)) {
+                // Invalidate token after successful reset
                 $account->reset_token = null;
                 $account->reset_token_expiry = null;
                 $this->Accounts->save($account);
@@ -522,12 +524,17 @@ class AccountsController extends AppController
                 return $this->redirect(['action' => 'login']);
             }
 
-            $this->Flash->error(__('Password reset failed, please try again.'));
+            // Re-render with field errors
+            $this->Flash->error(__('Please fix the errors and try again.'));
         }
 
+        // Bind entity so FormHelper can render errors
+        $this->set(compact('account'));
         $this->set('expired', false);
         return $this->render('reset_password');
     }
+
+
 
     /**
      * Progressive backoff schedule (fail counts → cooldown seconds).
