@@ -154,55 +154,66 @@ $this->Form->setTemplates([
 
 <script>
     (function(){
-        const form = document.getElementById('goalForm');
-        const td   = document.querySelector('input[name="target_date"]');
-        if (!td) return;
+        // === Character counters for any input/textarea with maxlength ===
+        function updateCharHint(el){
+            const name = el.getAttribute('name');
+            const max  = parseInt(el.getAttribute('maxlength') || '0', 10);
+            const hint = document.querySelector(`.char-hint[data-for="${name}"]`);
+            if (!hint || !max) return;
 
-        // Optional: give the browser a hard upper bound (won’t stop typing, but helps validity)
-        td.setAttribute('max', '9999-12-31');
-
-        function clampYearTo4(el){
-            if (!el) return;
-            let v = el.value;
-            if (!v) return;
-
-            // Case 1: user/UA shows dd/mm/yyyy or dd.mm.yyyy while typing
-            if (/[\/.]/.test(v)) {
-                // If full pattern is there, normalize to yyyy-mm-dd and clamp year
-                const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
-                if (m) {
-                    const d  = m[1].padStart(2,'0');
-                    const mo = m[2].padStart(2,'0');
-                    const y  = m[3].slice(0, 4);        // <-- clamp to 4
-                    el.value = `${y}-${mo}-${d}`;       // assign valid date format
-                    return;
-                }
-                // Partial typing: if there’s a run of >4 digits at the end, trim it
-                el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
-                return;
-            }
-
-            // Case 2: standard yyyy-mm-dd (what the control actually wants)
-            if (v.includes('-')) {
-                el.value = v.replace(
-                    /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
-                    (m, y, mo, d) => `${y.slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`
-                );
-                return;
-            }
-
-            // Case 3: free text (some browsers while mid-edit) – trim any 5+ digit run to 4
-            el.value = v.replace(/(\d{4})\d+/, '$1');
+            if (el.value.length > max) el.value = el.value.slice(0, max);
+            const remaining = max - el.value.length;
+            hint.textContent = `${remaining} characters remaining`;
+            hint.classList.toggle('too-long', remaining < 0);
         }
 
-        // Keep clamping during typing and when committing the value
-        td.addEventListener('input',  () => clampYearTo4(td));
-        td.addEventListener('blur',   () => clampYearTo4(td));
-        td.addEventListener('change', () => clampYearTo4(td));
+        document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
+            ['input','paste','change'].forEach(evt =>
+                el.addEventListener(evt, () => updateCharHint(el))
+            );
+            updateCharHint(el); // initial paint
+        });
 
-        // Safety net: clamp just before submit too
-        if (form) {
-            form.addEventListener('submit', () => clampYearTo4(td));
+        // === 4-digit year clamp for target_date (kept) ===
+        const td = document.querySelector('input[name="target_date"]');
+        if (td) {
+            td.setAttribute('max', '9999-12-31');
+
+            function clampYearTo4(el){
+                let v = el.value;
+                if (!v) return;
+
+                if (/[\/.]/.test(v)) {
+                    const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
+                    if (m) {
+                        const d  = m[1].padStart(2,'0');
+                        const mo = m[2].padStart(2,'0');
+                        const y  = m[3].slice(0, 4);
+                        el.value = `${y}-${mo}-${d}`;
+                        return;
+                    }
+                    el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
+                    return;
+                }
+
+                if (v.includes('-')) {
+                    el.value = v.replace(
+                        /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
+                        (m, y, mo, d) => `${y.slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+                    );
+                    return;
+                }
+
+                el.value = v.replace(/(\d{4})\d+/, '$1');
+            }
+
+            td.addEventListener('input',  () => clampYearTo4(td));
+            td.addEventListener('blur',   () => clampYearTo4(td));
+            td.addEventListener('change', () => clampYearTo4(td));
+
+            const form = document.getElementById('goalForm');
+            if (form) form.addEventListener('submit', () => clampYearTo4(td));
         }
     })();
 </script>
+
