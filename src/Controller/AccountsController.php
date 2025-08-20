@@ -7,6 +7,8 @@ use Cake\Event\EventInterface;
 use Cake\I18n\FrozenTime;
 use Cake\Mailer\Mailer;
 use Cake\Routing\Router;
+use App\Model\Table\AccountsTable;
+
 /**
  * Accounts Controller
  *
@@ -19,11 +21,13 @@ class AccountsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Renders view
      */
+    protected AccountsTable $Accounts;
 
     public function initialize(): void
     {
         parent::initialize();
         $this->Accounts = $this->fetchTable('Accounts');
+        $this->loadComponent('Recaptcha');
         $this->loadComponent('Flash');
         $this->viewBuilder()->setHelpers(['Url']);
     }
@@ -73,10 +77,11 @@ class AccountsController extends AppController
 
                 if (empty($identity->get('is_active'))) {
                     $this->Authentication->logout();
-                    $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
+                    $this->Flash->error(__('Your account is inactive...'));
                     return $this->redirect(['action' => 'login']);
                 }
 
+                // honour ?redirect= if safe
                 $redirect = $this->request->getQuery('redirect');
                 $useRedirect = is_string($redirect)
                     && strlen($redirect) > 0
@@ -89,9 +94,10 @@ class AccountsController extends AppController
                     return $this->redirect($redirect);
                 }
 
-                $role = (string)$identity->get('role');
-                return $this->redirect($this->targetByRole($role));
+                // Always land on "/" and let Pages::home choose the right template
+                return $this->redirect('/');
             }
+
 
             $email = (string)$this->request->getData('email');
             if ($email !== '') {

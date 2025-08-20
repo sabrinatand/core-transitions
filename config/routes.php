@@ -55,8 +55,10 @@ return function (RouteBuilder $routes): void {
          * its action called 'display', and we pass a param to select the view file
          * to use (in this case, templates/Pages/home.php)...
          */
-        $builder->connect('/', ['controller' => 'Pages', 'action' => 'display', 'home']);
-        $builder->connect('/home', ['controller' => 'Pages', 'action' => 'display', 'home']);
+//        $builder->connect('/', ['controller' => 'Pages', 'action' => 'display', 'home']);
+//        $builder->connect('/home', ['controller' => 'Pages', 'action' => 'display', 'home']);
+        $builder->connect('/',     ['controller' => 'Pages', 'action' => 'home']);
+        $builder->connect('/home', ['controller' => 'Pages', 'action' => 'home']);
         $builder->connect('/login',  ['controller' => 'Accounts', 'action' => 'login']);
         $builder->connect('/logout', ['controller' => 'Accounts', 'action' => 'logout']);
 
@@ -81,6 +83,18 @@ return function (RouteBuilder $routes): void {
         )
             ->setPass(['participant_id'])
             ->setPatterns(['participant_id' => '\d+']);
+
+        $builder->connect(
+            '/guardians-participants/typeahead-guardians',
+            ['controller' => 'GuardiansParticipants', 'action' => 'typeaheadGuardians']
+        );
+        $builder->connect(
+            '/guardians-participants/typeahead-participants',
+            ['controller' => 'GuardiansParticipants', 'action' => 'typeaheadParticipants']
+        );
+
+
+
 
         /*
          * Connect catchall routes for all controllers.

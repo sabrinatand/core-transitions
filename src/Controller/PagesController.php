@@ -21,6 +21,7 @@ use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
 use Cake\View\Exception\MissingTemplateException;
+use Cake\Event\EventInterface;
 
 /**
  * Static content controller
@@ -31,6 +32,12 @@ use Cake\View\Exception\MissingTemplateException;
  */
 class PagesController extends AppController
 {
+    public function beforeFilter(EventInterface $event): void
+    {
+        parent::beforeFilter($event);
+        // Allow viewing "/" and the static display without auth
+        $this->Authentication->addUnauthenticatedActions(['display', 'home']);
+    }
     /**
      * Displays a view
      *
@@ -55,7 +62,7 @@ class PagesController extends AppController
         $page = $path[0] ?? null;
         $subpage = $path[1] ?? null;
         $this->set(compact('page', 'subpage'));
-
+        //participant
         if ($page === 'home_participants') {
             $identity = $this->request->getAttribute('identity');
             if (!$identity) {
@@ -101,6 +108,147 @@ class PagesController extends AppController
             $this->set(compact('participant','goals'));
         }
 
+        // ---- Guardian dashboard ----
+        if ($page === 'home_guardians') {
+            $identity = $this->request->getAttribute('identity');
+
+            if (!$identity || strtolower((string)$identity->get('role')) !== 'guardian') {
+                $this->Flash->error(__('You are not allowed to view that page.'));
+                return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
+            }
+
+            // Guardian by account
+            $Guardians = $this->fetchTable('Guardians');
+            $guardian = $Guardians->find()
+                ->select(['id', 'name'])
+                ->where(['account_id' => (int)$identity->get('id')])
+                ->first();
+
+            if (!$guardian) {
+                $this->Flash->error(__('Guardian profile not found for this account.'));
+                return $this->redirect(['controller' => 'Accounts', 'action' => 'logout']);
+            }
+
+            // Linked participant ids
+            $GP = $this->fetchTable('GuardiansParticipants');
+            $linkedIds = $GP->find()
+                ->select(['participant_id'])
+                ->where(['guardian_id' => $guardian->id]);
+
+            // Participants + goals (+ milestones for progress)
+            $Participants = $this->fetchTable('Participants');
+            $participants = $Participants->find()
+                ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
+                ->where(['Participants.id IN' => $linkedIds])
+                ->contain([
+                    'NdisGoals' => function ($q) {
+                        return $q->select(['id','participant_id','title','description','status','target_date'])
+                            ->orderAsc('NdisGoals.created');
+                    },
+                    'NdisGoals.Milestones' => function ($q) {
+                        return $q->select(['id','goal_id','is_completed']);
+                    }
+                ])
+                ->orderAsc('first_name')
+                ->all();
+
+            // progress counters on each goal
+            foreach ($participants as $p) {
+                foreach ((array)$p->ndis_goals as $g) {
+                    $total = count($g->milestones ?? []);
+                    $done  = 0;
+                    foreach ((array)$g->milestones as $m) {
+                        if (!empty($m->is_completed)) { $done++; }
+                    }
+                    $g->set('total_milestones', $total);
+                    $g->set('completed_milestones', $done);
+                }
+            }
+
+
+            $participantOptions = [];
+            foreach ($participants as $p) { $participantOptions[] = $p; }
+
+            // Determine selected participant
+            $requestedId = (int)($this->request->getQuery('participant_id') ?? 0);
+            $ids = array_map(fn($p) => (int)$p->id, iterator_to_array($participants));
+            $selectedParticipantId = in_array($requestedId, $ids, true)
+                ? $requestedId
+                : ($participants->count() ? (int)$participants->first()->id : null);
+
+            $selectedParticipant = null;
+            foreach ($participants as $p) {
+                if ((int)$p->id === (int)$selectedParticipantId) { $selectedParticipant = $p; break; }
+            }
+
+            // Choose a "primary" goal for the left panel (first active by earliest target date)
+            $activeStatuses = ['planned','in_progress','on_hold'];
+            $primaryGoal = null;
+            if ($selectedParticipant) {
+                $active = array_values(array_filter((array)$selectedParticipant->ndis_goals,
+                    fn($g) => in_array((string)$g->status, $activeStatuses, true)));
+                if ($active) {
+                    usort($active, function ($a, $b) {
+                        $ta = $a->target_date ? strtotime((string)$a->target_date) : PHP_INT_MAX;
+                        $tb = $b->target_date ? strtotime((string)$b->target_date) : PHP_INT_MAX;
+                        return ($ta <=> $tb) ?: ($a->id <=> $b->id);
+                    });
+                    $primaryGoal = $active[0];
+                } elseif (!empty($selectedParticipant->ndis_goals)) {
+                    $primaryGoal = $selectedParticipant->ndis_goals[0];
+                }
+            }
+
+            // Progress numbers for that primary goal
+            $goalProgress = ['pct'=>0,'done'=>0,'total'=>0];
+            if ($primaryGoal) {
+                $done  = (int)($primaryGoal->completed_milestones ?? 0);
+                $total = (int)($primaryGoal->total_milestones ?? 0);
+                $pct   = $total > 0 ? (int)round($done * 100 / $total) : 0;
+                if ($primaryGoal->status === 'completed') { $pct = 100; }
+                $goalProgress = ['pct'=>$pct,'done'=>$done,'total'=>$total];
+            }
+
+            // Photo album
+            $photoAlbum = [];
+            $q = trim((string)($this->request->getQuery('q') ?? ''));
+
+            if ($selectedParticipantId && $selectedParticipant) {
+                $accId = (int)($selectedParticipant->account_id ?? 0);
+                if ($accId) {
+                    $Photos = $this->fetchTable('Photos');
+
+                    $photoQ = $Photos->find()
+                        ->select(['id', 'account_id', 'caption', 'created'])
+                        ->where(['account_id' => $accId])
+                        ->orderDesc('created');
+
+                    if ($q !== '') {
+                        $photoQ->where(['caption LIKE' => '%' . $q . '%']);
+                    }
+
+                    $photoAlbum = $photoQ->all();
+
+                    foreach ($photoAlbum as $ph) {
+                        $ph->set('uploaded_at', $ph->created ?? null);
+                    }
+                }
+            }
+
+            $this->set(compact(
+                'guardian',
+                'participants',
+                'participantOptions',
+                'selectedParticipant',
+                'selectedParticipantId',
+                'primaryGoal',
+                'goalProgress',
+                'photoAlbum',
+                'q'
+            ));
+            return $this->render('home_guardians');
+        }
+
         try {
             return $this->render(implode('/', $path));
         } catch (MissingTemplateException $exception) {
@@ -109,6 +257,25 @@ class PagesController extends AppController
             }
             throw new NotFoundException();
         }
+    }
+    public function home()
+    {
+        $identity = $this->request->getAttribute('identity');
+        if (!$identity) {
+            return $this->redirect('/login');
+        }
+        $role = strtolower((string)($identity?->get('role') ?? 'public'));
+
+        $map = [
+            'admin'         => 'home_admins',
+            'guardian'      => 'home_guardians',
+            'participant'   => 'home_participants',
+            'supportworker' => 'home_supportWorkers',
+            'public'        => 'home',
+        ];
+
+        $template = $map[$role] ?? 'home';
+        return $this->display($template);
     }
 
 }
