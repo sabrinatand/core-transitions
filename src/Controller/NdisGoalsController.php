@@ -24,6 +24,9 @@ class NdisGoalsController extends AppController
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
+        if ($this->request->getParam('action') === 'index') {
+            $this->Authorization->skipAuthorization();
+        }
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
 
@@ -37,15 +40,34 @@ class NdisGoalsController extends AppController
     }
     public function index()
     {
-        $query = $this->NdisGoals->find()
-            ->contain(['Participants']);
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+        $query = $this->NdisGoals->find()->contain(['Participants']);
+
+        if ($role === 'participant') {
+
+            $participantId = $identity?->get('participant_id');
+
+
+            if (empty($participantId)) {
+                $accountId = $identity?->get('id');
+                $participantId = $this->fetchTable('Participants')->find()
+                    ->select(['id'])
+                    ->where(['account_id' => $accountId])
+                    ->first()?->id;
+            }
+
+            if (empty($participantId)) {
+                $query = $query->where(['1 = 0']);
+            } else {
+                $query = $query->where(['NdisGoals.participant_id' => $participantId]);
+            }
+        }
+
         $ndisGoals = $this->paginate($query);
 
-        $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
-
         $canDeleteFor = [];
-
         if ($role === 'admin') {
             $canDeleteFor = ['*' => true];
         } else {

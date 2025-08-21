@@ -5,7 +5,10 @@
  */
 ?>
 <div class="ndisGoals index content">
-    <?= $this->Html->link(__('New Ndis Goal'), ['action' => 'add'], ['class' => 'button float-right']) ?>
+    <?php if (($role ?? '') !== 'participant'): ?>
+        <?= $this->Html->link(__('New Ndis Goal'), ['action' => 'add'], ['class' => 'button float-right']) ?>
+    <?php endif; ?>
+
     <h3><?= __('Ndis Goals') ?></h3>
     <div class="table-responsive">
         <table>
@@ -31,17 +34,29 @@
                     <td><?= h($ndisGoal->target_date) ?></td>
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $ndisGoal->id]) ?>
-                        <?= $this->Html->link(__('Edit'), ['action' => 'edit', $ndisGoal->id]) ?>
 
                         <?php
-                        $allowed = ($role === 'admin') || !empty($canDeleteFor[$ndisGoal->participant_id]);
-                        if ($allowed):
-                            ?>
+                        $pid = $ndisGoal->participant_id ?? null;
+
+                        $canEdit   = ($canEditFor['*'] ?? false) || ($pid !== null && ($canEditFor[$pid] ?? false));
+                        ?>
+
+                        <?php if ($canEdit): ?>
+                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $ndisGoal->id], ['class' => 'btn btn-sm btn-primary']) ?>
+                        <?php endif; ?>
+
+                        <?php
+                        $canDelete = ($role === 'admin')
+                            || ($canDeleteFor['*'] ?? false)
+                            || ($pid !== null && ($canDeleteFor[$pid] ?? false));
+                        ?>
+
+                        <?php if ($canDelete): ?>
                             <?= $this->Form->postLink(
-                            __('Delete'),
-                            ['action' => 'delete', $ndisGoal->id],
-                            ['confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $ndisGoal->title)]
-                        ) ?>
+                                __('Delete'),
+                                ['action' => 'delete', $ndisGoal->id],
+                                ['confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $ndisGoal->title)]
+                            ) ?>
                         <?php endif; ?>
                     </td>
                 </tr>
