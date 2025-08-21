@@ -64,10 +64,11 @@ class PagesController extends AppController
         $this->set(compact('page', 'subpage'));
         //participant
         if ($page === 'home_participants') {
-            $identity = $this->request->getAttribute('identity');
-            if (!$identity) {
-                return $this->redirect('/login');
+            $result = $this->Authentication->getResult();
+            if (!$result || !$result->isValid()) {
+                return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
+            $identity = $this->Authentication->getIdentity();
 
             $participant = $this->fetchTable('Participants')
                 ->find()->select(['id','first_name'])
@@ -260,22 +261,25 @@ class PagesController extends AppController
     }
     public function home()
     {
-        $identity = $this->request->getAttribute('identity');
-        if (!$identity) {
-            return $this->redirect('/login');
+        \Cake\Log\Log::debug('ATTR identity: ' . var_export($this->request->getAttribute('identity'), true));
+        \Cake\Log\Log::debug('AUTH isValid: ' . var_export($this->Authentication->getResult()?->isValid(), true));
+
+        $result = $this->Authentication->getResult();
+        if (!$result || !$result->isValid()) {
+            return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
         }
+        $identity = $this->Authentication->getIdentity();
         $role = strtolower((string)($identity?->get('role') ?? 'public'));
 
         $map = [
             'admin'         => 'home_admins',
             'guardian'      => 'home_guardians',
             'participant'   => 'home_participants',
-            'supportworker' => 'home_supportWorkers',
+            'supportworker' => 'home_support_workers',
             'public'        => 'home',
         ];
 
         $template = $map[$role] ?? 'home';
         return $this->display($template);
     }
-
 }

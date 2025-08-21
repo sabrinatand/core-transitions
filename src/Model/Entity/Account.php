@@ -38,6 +38,7 @@ class Account extends Entity
     protected array $_accessible = [
         'email' => true,
         'password' => true,
+        'confirm_password' => true,
         'role' => true,
         'is_active' => true,
         'created' => true,
@@ -60,6 +61,7 @@ class Account extends Entity
      */
     protected array $_hidden = [
         'password',
+        'confirm_password',
     ];
 
     protected function _setPassword(?string $password): ?string

@@ -18,6 +18,11 @@ namespace App;
 
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
+use Authorization\AuthorizationService;
+use Authorization\AuthorizationServiceInterface;
+use Authorization\Middleware\AuthorizationMiddleware;
+use Authorization\Policy\MapResolver;
+use Authorization\Policy\OrmResolver;
 use Authentication\Identifier\AbstractIdentifier;
 use Cake\Core\Configure;
 use Cake\Core\ContainerInterface;
@@ -34,6 +39,12 @@ use Cake\Routing\Router;
 use Psr\Http\Message\ServerRequestInterface;
 use Authentication\Middleware\AuthenticationMiddleware;
 use Authentication\AuthenticationServiceProviderInterface;
+use Authorization\AuthorizationServiceProviderInterface;
+use Authorization\Policy\ResolverCollection;
+use Cake\Http\ServerRequest;
+use Authentication\Identity as AuthnIdentity;
+
+use App\Middleware\SuspiciousInputBlockerMiddleware;
 /**
  * Application setup class.
  *
@@ -42,7 +53,7 @@ use Authentication\AuthenticationServiceProviderInterface;
  *
  * @extends \Cake\Http\BaseApplication<\App\Application>
  */
-class Application extends BaseApplication implements AuthenticationServiceProviderInterface
+class Application extends BaseApplication implements AuthenticationServiceProviderInterface, AuthorizationServiceProviderInterface
 {
     /**
      * Load all the application configuration and bootstrap logic.
@@ -54,9 +65,21 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
         // Call parent to load bootstrap from files.
         parent::bootstrap();
         $this->addPlugin('Authentication');
+        $this->addPlugin('Authorization'); // security - authorisation
         if (PHP_SAPI !== 'cli') {
             // The bake plugin requires fallback table classes to work properly
             FactoryLocator::add('Table', (new TableLocator())->allowFallbackClass(false));
+        }
+        // Load the central ACL matrix (config/acl.php)
+        try {
+            // Use the default PHP config reader (configured in config/bootstrap.php)
+            Configure::load('acl', 'default', true);
+
+            // (optional) sanity log — remove after you see it work
+            \Cake\Log\Log::debug('BOOT: RequestAcl='.json_encode(Configure::read('RequestAcl')));
+
+        } catch (\Throwable $e) {
+            // no-op: file may not exist in some environments
         }
     }
 
@@ -77,7 +100,9 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ->add(new AssetMiddleware([
                 'cacheTime' => Configure::read('Asset.cacheTime'),
             ]))
-
+            // Block suspicious input patterns like XSLT injection, eval(), <script>, etc.
+            // Applies to all query parameters and request bodies
+            ->add(new SuspiciousInputBlockerMiddleware())
             // Add routing middleware.
             // If you have a large number of routes connected, turning on routes
             // caching in production could improve performance.
@@ -94,7 +119,23 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ->add(new CsrfProtectionMiddleware([
                 'httponly' => true,
             ]))
-            ->add(new AuthenticationMiddleware($this));
+            ->add(new AuthenticationMiddleware($this))
+
+        // Inject a 'public' identity when no user is logged in.
+        // NOTE: this MUST be BEFORE AuthorizationMiddleware.
+            ->add(function ($request, $handler) {
+                if (!$request->getAttribute('identity')) {
+                    $request = $request->withAttribute(
+                        'identity',
+                        new AuthnIdentity(['role' => 'public'], []) // pass [] as config
+                    );
+                }
+                return $handler->handle($request);
+            })
+            ->add(new AuthorizationMiddleware($this, [
+                'unauthorizedHandler' => ['className' => 'Authorization.Exception'],
+                'requireAuthorizationCheck' => true,
+            ]));
         return $middlewareQueue;
     }
 
@@ -151,5 +192,20 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ],
         ]);
         return $service;
+    }
+    // Security - authorisation service
+    public function getAuthorizationService(ServerRequestInterface $request): AuthorizationServiceInterface
+    {
+        // Map the concrete Cake request class to your RequestPolicy
+        $map = new MapResolver();
+        $map->map(ServerRequest::class, \App\Policy\RequestPolicy::class);
+
+        // Combine MapResolver (for requests) + OrmResolver (for entities)
+        $resolver = new ResolverCollection([
+            $map,
+            new OrmResolver(),
+        ]);
+
+        return new AuthorizationService($resolver);
     }
 }

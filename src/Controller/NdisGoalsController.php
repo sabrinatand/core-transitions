@@ -15,6 +15,12 @@ class NdisGoalsController extends AppController
      *
      * @return \Cake\Http\Response|null|void Renders view
      */
+
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->loadComponent('FormProtection');
+    }
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
@@ -119,7 +125,15 @@ class NdisGoalsController extends AppController
                 $data['participant_id'] = $lockedParticipant->id;
             }
 
-            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
+            // Whitelist the expected fields (avoid mass-assignment)
+            $allowed = ['participant_id','title','description','status','target_date','difficulty'];
+
+            $ndisGoal = $this->NdisGoals->patchEntity(
+                $ndisGoal,
+                $data,
+                ['fields' => $allowed, 'validate' => 'default']
+            );
+
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The goal has been saved.'));
                 if ($lockedParticipant) {
@@ -127,9 +141,8 @@ class NdisGoalsController extends AppController
                 }
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The goal could not be saved. Please, try again.'));
+            $this->Flash->error(__('The goal could not be saved. Please, fix the errors and try again.'));
         }
-
 
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
 

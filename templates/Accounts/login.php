@@ -48,9 +48,11 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
                 <span>Email*</span>
             </label>
             <?= $this->Form->control('email', [
+                'type' => 'email',
                 'label' => false,
                 'required' => true,
                 'autocomplete' => 'username',
+                'maxlength' => 100,
                 'placeholder' => 'Email Address',
             ]) ?>
         </div>
@@ -67,6 +69,7 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
                 'label' => false,
                 'required' => true,
                 'autocomplete' => 'current-password',
+                'maxlength' => 60,
                 'placeholder' => 'Password',
             ]) ?>
         </div>

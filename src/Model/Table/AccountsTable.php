@@ -10,6 +10,8 @@ use Cake\Validation\Validator;
 use Cake\Event\EventInterface;
 use Cake\Datasource\EntityInterface;
 use ArrayObject;
+use Authentication\PasswordHasher\DefaultPasswordHasher;
+
 
 
 /**
@@ -89,17 +91,64 @@ class AccountsTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->email('email', false, __('Please enter a valid email ( example@gmail.com ).'))
+            ->maxLength('email', 100)
             ->requirePresence('email', 'create')
             ->notEmptyString('email', __('Email is required.'))
-            ->add('email', 'unique', ['rule' => 'validateUnique', 'provider' => 'table']);
+            // catches strings like "   " without duplicating the empty error
+            ->add('email', 'notWhitespaceOnly', [
+                'rule' => fn($value) => $value === '' || trim((string)$value) !== '',
+                'message' => __('Email is required.'),
+            ])
+            // your regex first; stop on failure so Cake's email() doesn't also fire
+            ->add('email', 'validFormat', [
+                'rule' => fn($value) => empty($value) || preg_match(
+                        '/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}$/i',
+                        (string)$value
+                    ),
+                'message' => __('Please enter a valid email address ( example@gmail.com ).'),
+                'last' => true, // key: prevents duplicate format messages
+            ])
+            // Cake's built-in (still runs only if validFormat passed)
+            ->email('email', false, __('Please enter a valid email ( example@gmail.com ).'))
+            // you currently have both validator + rules checker uniqueness.
+            // Consider removing this validator-level one to avoid double "already registered".
+            ->add('email', 'unique', [
+                'rule' => 'validateUnique',
+                'provider' => 'table',
+                'message' => __('This email is already registered.'),
+            ]);
 
         $validator
             ->scalar('password')
-            ->maxLength('password', 20, __('Password must not exceed 20 characters.'))
             ->minLength('password', 8, __('Password must be at least 8 characters.'))
+            ->maxLength('password', 20, __('Password must not exceed 20 characters.'))
             ->requirePresence('password', 'create')
-            ->notEmptyString('password', __('Password is required.'));
+            ->notEmptyString('password', __('Password is required.'))
+            ->add('password', 'hasUppercase', [
+                'rule' => ['custom', '/[A-Z]/'],
+                'message' => __('Password must contain at least one uppercase letter.'),
+            ])
+            ->add('password', 'hasLowercase', [
+                'rule' => ['custom', '/[a-z]/'],
+                'message' => __('Password must contain at least one lowercase letter.'),
+            ])
+            ->add('password', 'hasNumber', [
+                'rule' => ['custom', '/\d/'],
+                'message' => __('Password must contain at least one number.'),
+            ])
+            ->add('password', 'hasSpecialChar', [
+                'rule' => ['custom', '/[^A-Za-z0-9]/'],
+                'message' => __('Password must contain at least one special character.'),
+            ])
+            ->add('password', 'noWhitespace', [
+                'rule' => ['custom', '/^\S+$/'],
+                'message' => __('Password must not contain spaces.'),
+            ]);
+
+        $validator->add('confirm_password', 'match', [
+            'rule' => ['compareWith', 'password'],
+            'message' => __('Passwords do not match.'),
+        ])->notEmptyString('confirm_password', __('Please confirm your password'));
 
         $validator
             ->scalar('role')
@@ -142,7 +191,28 @@ class AccountsTable extends Table
         $validator
             ->requirePresence('password')
             ->notEmptyString('password', 'Please enter a password')
-            ->minLength('password', 8, 'Use at least 8 characters.');
+            ->minLength('password', 8, 'Use at least 8 characters.')
+            ->maxLength('password', 20, 'Password must not exceed 20 characters.')
+            ->add('password', 'hasUppercase', [
+                'rule' => ['custom', '/[A-Z]/'],
+                'message' => 'Password must contain at least one uppercase letter.',
+            ])
+            ->add('password', 'hasLowercase', [
+                'rule' => ['custom', '/[a-z]/'],
+                'message' => 'Password must contain at least one lowercase letter.',
+            ])
+            ->add('password', 'hasNumber', [
+                'rule' => ['custom', '/\\d/'],
+                'message' => 'Password must contain at least one number.',
+            ])
+            ->add('password', 'hasSpecialChar', [
+                'rule' => ['custom', '/[^A-Za-z0-9]/'],
+                'message' => 'Password must contain at least one special character.',
+            ])
+            ->add('password', 'noWhitespace', [
+                'rule' => ['custom', '/^\\S+$/'],
+                'message' => 'Password must not contain spaces.',
+            ]);
 
         $validator->add('confirm_password', 'match', [
             'rule' => ['compareWith', 'password'],

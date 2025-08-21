@@ -40,20 +40,64 @@ class AppController extends Controller
     public function initialize(): void
     {
         parent::initialize();
+        $this->loadComponent('FormProtection');
         $this->loadComponent('Authentication.Authentication');
+        $this->loadComponent('Authorization.Authorization');
         $this->loadComponent('Flash');
         $this->loadComponent('Recaptcha.Recaptcha');
+
         /*
          * Enable the following component for recommended CakePHP form protection settings.
          * see https://book.cakephp.org/5/en/controllers/components/form-protection.html
          */
         //$this->loadComponent('FormProtection');
     }
-    public function beforeFilter(EventInterface $event)
+    public function beforeFilter(EventInterface $event): void
     {
+        \Cake\Log\Log::debug(sprintf(
+            'BF controller=%s action=%s',
+            $this->request->getParam('controller'),
+            $this->request->getParam('action')
+        ));
         parent::beforeFilter($event);
-        $this->Authentication->addUnauthenticatedActions(['login']);
+
+        $id   = $this->request->getAttribute('identity');
+        $role = $id ? strtolower((string)$id->get('role')) : null;
+        \Cake\Log\Log::debug(sprintf(
+            '[%s/%s] identity=%s role=%s cookies=%s',
+            strtolower((string)$this->request->getParam('controller')),
+            strtolower((string)$this->request->getParam('action')),
+            $id ? 'yes' : 'no',
+            $role ?? '-',
+            implode(',', array_keys($this->request->getCookieParams()))
+        ));
+
+        // Public (no authZ) endpoints
+        $public = [
+            'accounts' => ['login', 'forgotpassword', 'resetpassword'],
+            //'pages'    => ['display']  // allow hitting / and /pages/* without redirect
+        ];
+
+        $controller = strtolower((string)$this->request->getParam('controller'));
+        $action     = strtolower((string)$this->request->getParam('action'));
+
+        // If current action is public → allow unauthenticated and skip authZ
+        if (isset($public[$controller]) && in_array($action, $public[$controller], true)) {
+            $this->Authentication->addUnauthenticatedActions($public[$controller]);
+            $this->Authorization->skipAuthorization();
+            return;
+        }
+
+        // If not logged in, let Authentication redirect to /login; skip authZ this turn
+        if (!$this->request->getAttribute('identity')) {
+            $this->Authorization->skipAuthorization();
+            return;
+        }
+
+        // Enforce ACL via RequestPolicy for everything else
+        $this->Authorization->authorize($this->request, 'access');
     }
+
     protected function currentSupportWorkerId(): ?int
     {
         $me = $this->request->getAttribute('identity');
