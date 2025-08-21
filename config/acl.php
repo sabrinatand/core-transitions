@@ -33,12 +33,12 @@ return [
             'index' => ['admin','participant'],
         ],
         'ndisgoals' => [
-            'index' => ['admin', 'supportworker'],
+            'index' => ['admin', 'supportworker','participant'],
             'add' => ['admin', 'supportworker'],
             'edit' => ['admin', 'supportworker'],
             'delete' => ['admin', 'supportworker'],
             'toggleactive' => ['admin', 'supportworker'],
-            'view' => ['admin', 'supportworker'],
+            'view' => ['admin', 'supportworker','participant'],
         ],
         'participantsupportworkers' => [
             'index' => ['admin'],
@@ -56,6 +56,14 @@ return [
             'toggleactive' => ['admin','supportworker'],
             'view' => ['admin','guardian','supportworker'],
 
+        ],
+        'guardiansparticipants' => [
+            'index' => ['admin'],
+            'add' => ['admin'],
+            'edit' => ['admin'],
+            'delete' => ['admin'],
+            'toggleactive' => ['admin'],
+            'view' => ['admin', 'supportworker'],
         ],
         'messages' => [
             'index' => ['admin'.'supportworker', 'guardian'],
