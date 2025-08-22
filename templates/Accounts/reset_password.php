@@ -5,6 +5,13 @@
  */
 $this->Form->setValueSources(['data']);
 ?>
+
+<?php
+// Hide navbar/footer
+$this->assign('isLoginPage', true);
+$this->assign('title', 'Reset password');
+?>
+
 <div class="container" style="max-width:480px;margin:2rem auto;">
     <h1>Reset password</h1>
 

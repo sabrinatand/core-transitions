@@ -2,6 +2,9 @@
 /**
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\NdisGoal> $ndisGoals
+ * @var string|null $role
+ * @var array|null $canEditFor   // e.g. ['*' => true] or [<participant_id> => true]
+ * @var array|null $canDeleteFor // e.g. ['*' => true] or [<participant_id> => true]
  */
 
 $this->assign('title', __('NDIS Goals'));
@@ -28,11 +31,14 @@ $chipForDifficulty = function (?string $d): string {
 <section class="ngl-shell container">
     <header class="ngl-head">
         <h1 class="ngl-title"><?= __('NDIS Goals') ?></h1>
-        <?= $this->Html->link(
-            '+ ' . __('Create Goal'),
-            ['action' => 'add'],
-            ['class' => 'btn rf-btn primary']
-        ) ?>
+
+        <?php if (($role ?? '') !== 'participant'): ?>
+            <?= $this->Html->link(
+                '+ ' . __('Create Goal'),
+                ['action' => 'add'],
+                ['class' => 'btn rf-btn primary']
+            ) ?>
+        <?php endif; ?>
     </header>
 
     <?php if (empty($ndisGoals)): ?>
@@ -41,10 +47,21 @@ $chipForDifficulty = function (?string $d): string {
         <div class="ngl-grid">
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                $dt = $g->target_date; // FrozenDate|FrozenTime|null
+                $dt   = $g->target_date; // FrozenDate|FrozenTime|null
                 $day  = $dt ? $dt->format('d') : '—';
                 $mon  = $dt ? $dt->format('M') : '';
                 $year = $dt ? $dt->format('Y') : '';
+
+                $pid = $g->participant_id ?? null;
+
+                // --- Permissions merged from "main" ---
+                $canEdit = (($canEditFor['*'] ?? false) || ($pid !== null && ($canEditFor[$pid] ?? false)));
+                $canDelete = (
+                    ($role ?? null) === 'admin'
+                    || ($canDeleteFor['*'] ?? false)
+                    || ($pid !== null && ($canDeleteFor[$pid] ?? false))
+                );
+                // --------------------------------------
                 ?>
                 <article class="ngl-card card">
                     <div class="ngl-date">
@@ -91,23 +108,21 @@ $chipForDifficulty = function (?string $d): string {
 
                         <div class="ngl-actions">
                             <?= $this->Html->link(__('View'), ['action' => 'view', $g->id], ['class' => 'btn rf-btn primary']) ?>
-                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['class' => 'btn rf-btn']) ?>
 
-                            <?php
-                            if (isset($role, $canDeleteFor)) {
-                                $allowed = ($role === 'admin') || !empty($canDeleteFor[$g->participant_id]);
-                                if ($allowed) {
-                                    echo $this->Form->postLink(
-                                        __('Delete'),
-                                        ['action' => 'delete', $g->id],
-                                        [
-                                            'class'   => 'btn rf-btn',
-                                            'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $g->title)
-                                        ]
-                                    );
-                                }
-                            }
-                            ?>
+                            <?php if ($canEdit): ?>
+                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['class' => 'btn rf-btn']) ?>
+                            <?php endif; ?>
+
+                            <?php if ($canDelete): ?>
+                                <?= $this->Form->postLink(
+                                    __('Delete'),
+                                    ['action' => 'delete', $g->id],
+                                    [
+                                        'class'   => 'btn rf-btn',
+                                        'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $g->title),
+                                    ]
+                                ) ?>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </article>

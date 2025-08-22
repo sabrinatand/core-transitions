@@ -32,7 +32,16 @@ class AccountsController extends AppController
     {
         parent::initialize();
         $this->Accounts = $this->fetchTable('Accounts');
-        $this->loadComponent('FormProtection');
+        if ($this->components()->has('FormProtection')) {
+            $this->FormProtection->setConfig('unlockedFields', array_unique(array_merge(
+                (array)$this->FormProtection->getConfig('unlockedFields'),
+                ['g-recaptcha-response']
+            )));
+            $this->FormProtection->setConfig('unlockedActions', array_unique(array_merge(
+                (array)$this->FormProtection->getConfig('unlockedActions'),
+                ['login','logout','forgotPassword','resetPassword']
+            )));
+        }
         $this->loadComponent('Recaptcha');
         $this->loadComponent('Flash');
         $this->viewBuilder()->setHelpers(['Url']);
