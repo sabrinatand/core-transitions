@@ -45,21 +45,65 @@ class ActivitiesController extends AppController
     public function add()
     {
         $activity = $this->Activities->newEmptyEntity();
+
+        $goalId = (int)$this->request->getQuery('goal_id');
+        $contextGoal = null;
+
+        if ($goalId) {
+            $contextGoal = $this->Activities->Goals->find()
+                ->contain(['Participants'])
+                ->where(['Goals.id' => $goalId])
+                ->first();
+            if ($contextGoal) {
+                $activity->goal_id        = $contextGoal->id;
+                $activity->participant_id = $contextGoal->participant_id;
+            }
+        }
+
+        $identity = $this->request->getAttribute('identity');
+        if ($identity && $identity->get('role') === 'supportworker') {
+            $SupportWorkers = $this->fetchTable('SupportWorkers');
+            $sw = $SupportWorkers->find()
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+            if ($sw) {
+                $activity->support_worker_id = $sw->id;
+            }
+        }
+
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
+
+            if ($contextGoal) {
+                $activity->goal_id        = $contextGoal->id;
+                $activity->participant_id = $contextGoal->participant_id;
+            }
+
+            if (isset($sw) && $sw) {
+                $activity->support_worker_id = $sw->id;
+            }
+
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
+                if ($contextGoal) {
+                    return $this->redirect(['controller' => 'NdisGoals', 'action' => 'view', $contextGoal->id]);
+                }
                 return $this->redirect(['action' => 'index']);
             }
+
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
-        $goals = $this->Activities->Goals->find('list', limit: 200)->all();
-        $milestones = $this->Activities->Milestones->find('list', limit: 200)->all();
+
+        $goals        = $contextGoal ? [] : $this->Activities->Goals->find('list', limit: 200)->all();
+        $participants = $contextGoal ? [] : $this->Activities->Participants->find('list', limit: 200)->all();
+
+        $milestones     = $this->Activities->Milestones->find('list', limit: 200)->all();
         $supportWorkers = $this->Activities->SupportWorkers->find('list', limit: 200)->all();
-        $participants = $this->Activities->Participants->find('list', limit: 200)->all();
-        $this->set(compact('activity', 'goals', 'milestones', 'supportWorkers', 'participants'));
+
+        $this->set(compact('activity', 'contextGoal', 'goals', 'milestones', 'supportWorkers', 'participants'));
     }
+
 
     /**
      * Edit method

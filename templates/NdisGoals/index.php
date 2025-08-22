@@ -3,101 +3,137 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\NdisGoal> $ndisGoals
  * @var string|null $role
- * @var array|null $canEditFor   // e.g. ['*' => true] or [<participant_id> => true]
- * @var array|null $canDeleteFor // e.g. ['*' => true] or [<participant_id> => true]
+ * @var array|null $canEditFor
+ * @var array|null $canDeleteFor
  */
-
 $this->assign('title', __('NDIS Goals'));
 
-$chipForStatus = function (?string $s): string {
-    return match ($s) {
-        'planned'     => 'chip chip-red',
-        'in_progress' => 'chip chip-blue',
-        'on_hold'     => 'chip chip-grey',
-        'completed'   => 'chip chip-green',
-        default       => 'chip',
-    };
+$chipForStatus = fn (?string $s) => match ($s) {
+    'planned'     => 'chip chip-red',
+    'in_progress' => 'chip chip-blue',
+    'on_hold'     => 'chip chip-grey',
+    'completed'   => 'chip chip-green',
+    default       => 'chip',
 };
-$chipForDifficulty = function (?string $d): string {
-    return match (strtolower((string)$d)) {
-        'easy'   => 'chip chip-green',
-        'medium' => 'chip chip-orange',
-        'hard'   => 'chip chip-red',
-        default  => 'chip',
-    };
+$chipForDifficulty = fn (?string $d) => match (strtolower((string)$d)) {
+    'easy'   => 'chip chip-green',
+    'medium' => 'chip chip-orange',
+    'hard'   => 'chip chip-red',
+    default  => 'chip',
+};
+// short description helper
+$short = function (?string $t, int $limit = 110): string {
+    $t = trim((string)$t);
+    if ($t === '') return '—';
+    return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
 ?>
-
-<section class="ngl-shell container">
-    <header class="ngl-head">
-        <h1 class="ngl-title"><?= __('NDIS Goals') ?></h1>
-
-        <?php if (($role ?? '') !== 'participant'): ?>
-            <?= $this->Html->link(
-                '+ ' . __('Create Goal'),
-                ['action' => 'add'],
-                ['class' => 'btn rf-btn primary']
-            ) ?>
-        <?php endif; ?>
+<section class="goals-shell container">
+    <header class="goals-head">
+        <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
+        <?php?>
     </header>
 
-    <?php if (empty($ndisGoals)): ?>
-        <div class="card empty"><?= __('No goals yet.') ?></div>
-    <?php else: ?>
-        <div class="ngl-grid">
+    <?php if (empty($ndisGoals) && ($role ?? '') !== 'participant'): ?>
+        <div class="goals-grid">
+            <a class="goal-add card" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
+                <div class="goal-add__icon" aria-hidden="true">
+                    <?= $this->Html->image('plus.png', ['alt' => '', 'aria-hidden' => 'true', 'style' => 'width:44px;height:44px;']) ?>
+                </div>
+                <div class="goal-add__text"><?= __('New goal') ?></div>
+            </a>
+        </div>
+    <?php elseif (!empty($ndisGoals)): ?>
+        <div class="goals-grid">
+            <?php if (($role ?? '') !== 'participant'): ?>
+                <a class="goal-add card" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
+                    <div class="goal-add__icon" aria-hidden="true">+</div>
+                    <div class="goal-add__text"><?= __('New goal') ?></div>
+                </a>
+            <?php endif; ?>
+            <?php
+            $progressClassFor = fn (?string $s) => match ($s) {
+                'completed'   => 'gp--green',
+                'in_progress' => 'gp--blue',
+                'on_hold'     => 'gp--paused',
+                'planned'     => 'gp--muted',
+                default       => 'gp--muted',
+            };
+
+            $difficultyClassFor = fn (?string $d) => match (strtolower((string)$d)) {
+                'easy'   => 'dif--easy',
+                'medium' => 'dif--med',
+                'hard'   => 'dif--hard',
+                default  => 'dif--med',
+            };
+            ?>
+
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                $dt   = $g->target_date; // FrozenDate|FrozenTime|null
-                $day  = $dt ? $dt->format('d') : '—';
-                $mon  = $dt ? $dt->format('M') : '';
-                $year = $dt ? $dt->format('Y') : '';
-
                 $pid = $g->participant_id ?? null;
 
-                // --- Permissions merged from "main" ---
-                $canEdit = (($canEditFor['*'] ?? false) || ($pid !== null && ($canEditFor[$pid] ?? false)));
-                $canDelete = (
-                    ($role ?? null) === 'admin'
+                $canEdit   = (($canEditFor['*'] ?? false) || ($pid !== null && ($canEditFor[$pid] ?? false)));
+                $canDelete = (($role ?? null) === 'admin')
                     || ($canDeleteFor['*'] ?? false)
-                    || ($pid !== null && ($canDeleteFor[$pid] ?? false))
-                );
-                // --------------------------------------
+                    || ($pid !== null && ($canDeleteFor[$pid] ?? false));
+
+                $total = (int)($g->total_milestones ?? 0);
+                $done  = (int)($g->completed_milestones ?? 0);
+                if ($total > 0) {
+                    $pct = max(0, min(100, (int)round($done * 100 / $total)));
+                } else {
+                    $pct = ($g->status === 'completed') ? 100 : 0;
+                }
                 ?>
-                <article class="ngl-card card">
-                    <div class="ngl-date">
-                        <div class="ngl-date__label">
-                            <?= $this->Html->image('calendar.png', ['class' => 'ngl-cal', 'alt' => 'calendar']) ?>
-                            <span><?= __('Target date') ?></span>
-                        </div>
-                        <div class="ngl-date__block">
-                            <div class="ngl-day"><?= h($day) ?></div>
-                            <div class="ngl-mon"><?= h($mon) ?></div>
-                            <div class="ngl-year"><?= h($year) ?></div>
-                        </div>
-                    </div>
+                <article class="goal-card card" data-goal-id="<?= (int)$g->id ?>">
+                    <div class="goal-main">
+                        <div class="goal-row">
+                            <h3 class="goal-title"><?= h($g->title) ?></h3>
 
-                    <div class="ngl-div"></div>
+                            <div class="menu">
+                                <button
+                                    class="menu-btn"
+                                    aria-haspopup="true"
+                                    aria-expanded="false"
+                                    aria-controls="menu-<?= (int)$g->id ?>"
+                                    title="<?= __('Actions') ?>"
+                                >
+                                    <?= $this->Html->image('settings.png', [
+                                        'alt'   => 'Settings',
+                                        'class' => 'menu-icon'
+                                    ]) ?>
+                                </button>
 
-                    <div class="ngl-main">
-                        <div class="ngl-title-row">
-                            <h3 class="ngl-goal"><?= h($g->title) ?></h3>
+                                <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
+                                    <div class="menu-list">
+                                        <?= $this->Html->link(__('View'), ['action' => 'view', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?= $this->Html->link(
+                                            __('Add Activity'),
+                                            ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
+                                            ['role' => 'menuitem', 'class' => 'menu-item']
+                                        ) ?>
+                                        <?php if ($canEdit): ?>
+                                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?php endif; ?>
+                                        <?php if ($canDelete): ?>
+                                            <?= $this->Form->postLink(
+                                                __('Delete'),
+                                                ['action' => 'delete', $g->id],
+                                                [
+                                                    'class'   => 'menu-item danger',
+                                                    'role'    => 'menuitem',
+                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $g->title),
+                                                ]
+                                            ) ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
-                        <div class="ngl-meta">
-                            <span class="muted">
-                                <?= __('Participant') ?>:
-                                <?php if ($g->hasValue('participant')): ?>
-                                    <?= $this->Html->link(
-                                        h(trim(($g->participant->first_name ?? '') . ' ' . ($g->participant->last_name ?? ''))),
-                                        ['controller' => 'Participants', 'action' => 'view', $g->participant->id]
-                                    ) ?>
-                                <?php else: ?>
-                                    <?= __('—') ?>
-                                <?php endif; ?>
-                            </span>
-                        </div>
+                        <p class="goal-desc"><?= h($short($g->description ?? null)) ?></p>
 
-                        <div class="ngl-tags">
+                        <div class="goal-tags">
                             <span class="<?= $chipForStatus($g->status) ?>">
                                 <?= h($g->status_label ?? ucfirst((string)$g->status)) ?>
                             </span>
@@ -106,23 +142,14 @@ $chipForDifficulty = function (?string $d): string {
                             </span>
                         </div>
 
-                        <div class="ngl-actions">
-                            <?= $this->Html->link(__('View'), ['action' => 'view', $g->id], ['class' => 'btn rf-btn primary']) ?>
-
-                            <?php if ($canEdit): ?>
-                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['class' => 'btn rf-btn']) ?>
-                            <?php endif; ?>
-
-                            <?php if ($canDelete): ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['action' => 'delete', $g->id],
-                                    [
-                                        'class'   => 'btn rf-btn',
-                                        'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $g->title),
-                                    ]
-                                ) ?>
-                            <?php endif; ?>
+                        <div class="goal-progress">
+                            <div class="gp-bar"><span style="width: <?= $pct ?>%"></span></div>
+                            <div class="gp-meta">
+                                <strong><?= $pct ?>%</strong>
+                                <?php if ($total > 0): ?>
+                                    <span><?= __('Milestones: {0}/{1}', $done, $total) ?></span>
+                                <?php endif; ?>
+                            </div>
                         </div>
                     </div>
                 </article>
@@ -130,7 +157,7 @@ $chipForDifficulty = function (?string $d): string {
         </div>
     <?php endif; ?>
 
-    <div class="paginator" style="margin-top:16px;">
+    <div class="paginator">
         <ul class="pagination">
             <?= $this->Paginator->first('<< ' . __('first')) ?>
             <?= $this->Paginator->prev('< ' . __('previous')) ?>
@@ -143,3 +170,26 @@ $chipForDifficulty = function (?string $d): string {
             ) ?></p>
     </div>
 </section>
+
+<script>
+    (function () {
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.menu-btn');
+            document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));
+
+            if (btn) {
+                const pop = btn.parentElement.querySelector('.menu-pop');
+                if (pop) {
+                    pop.classList.add('open');
+                    (pop.querySelector('.menu-item') || pop).focus();
+                    e.stopPropagation();
+                }
+            }
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
+            }
+        });
+    })();
+</script>
