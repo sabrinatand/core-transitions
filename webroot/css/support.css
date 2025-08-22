@@ -1,11 +1,9 @@
-/* Layout shell */
 .swd-shell.container {
     max-width: min(1200px, 92vw);
     margin-inline: auto;
     padding: clamp(16px, 2vw, 28px);
 }
 
-/* Header */
 .swd-title {
     font: 700 clamp(20px, 1.6rem + .6vw, 28px)/1.2 var(--font-heading, "Poppins", system-ui);
     color: var(--brand, #5B4424);
@@ -18,7 +16,6 @@
 }
 .swd-greeting .muted { color: var(--muted, #6B5E52); }
 
-/* Pills (Today’s Shifts, Pending Approvals) */
 .swd-pills {
     display: flex; gap: 12px; flex-wrap: wrap;
     margin: 18px 0 10px;
@@ -33,7 +30,6 @@
 }
 .swd-pills .pill strong { font-weight: 700; min-width: 2ch; text-align: right; }
 
-/* Main grid: content + quick actions */
 .swd-grid {
     display: grid;
     grid-template-columns: 1.7fr .9fr;
@@ -41,7 +37,6 @@
     align-items: start;
 }
 
-/* Cards */
 .card {
     background: var(--card, #fff);
     border: 1px solid var(--line, #E8E0D6);
@@ -51,7 +46,6 @@
 }
 .card.empty { text-align: center; padding-block: 28px; }
 
-/* Assigned Participants list */
 .swd-section > h3 {
     font: 700 clamp(16px, 1.2rem + .3vw, 20px);
     margin: 0 0 10px;
@@ -95,7 +89,6 @@
     box-shadow: 0 2px 0 rgba(0,0,0,.08);
 }
 
-/* Quick Actions panel */
 .swd-quick .section-title {
     font: 700 16px/1.2 var(--font-heading);
     margin: 0 0 10px;
@@ -140,35 +133,30 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    * { transition-duration: .01ms !important; animation-duration: .01ms; }
 }
 
 /** List NDIS Goals **/
-/* Shell + header */
 .goals-shell.container{max-width:min(1200px,94vw);margin:0 auto;padding:clamp(12px,2vw,24px)}
 .goals-head{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-bottom:10px}
 .goals-title{margin:0;color:var(--brand,#5B4424);font-weight:800}
 .btn.goals-btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border-radius:999px;border:1px solid #e6e0d6;background:#fff;font-weight:700;text-decoration:none;cursor:pointer}
 .btn.goals-btn.primary{background:#6b5125;color:#fff;border-color:transparent}
 
-/* Grid */
 .goals-grid{display:grid;gap:12px;grid-template-columns:1fr}
 @media(min-width:700px){.goals-grid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:1100px){.goals-grid{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:1400px){.goals-grid{grid-template-columns:repeat(4,1fr)}}
 
-/* Card */
 .card{background:#fff;border:1px solid #eee6d9;border-radius:16px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
 .card.empty{text-align:center;padding:28px}
 
-/* Goal card block */
 .goal-card{display:block}
 .goal-main{padding:12px;display:grid;gap:8px}
 .goal-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
 .goal-title{margin:0;font:700 20px/1.2 var(--font-heading,"Poppins",system-ui)}
 .goal-desc{margin:2px 0 4px;color:#6b6b6b; font-size:16px;}
 
-/* Chips */
 .goal-tags{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #E8E0D6;background:#fff;color:#2B2B2B;border-radius:999px;padding:4px 10px;font-weight:600;font-size:12px}
 .chip-green{background:#eef7ea;border-color:#cfe8c8;color:#2e6b2e}
@@ -177,14 +165,12 @@
 .chip-orange{background:#fff3e6;border-color:#ffd6a8;color:#b86209}
 .chip-red{background:#ffecec;border-color:#ffc9c9;color:#a33333}
 
-/* Progress (always shown) */
 .goal-progress{display:grid;gap:6px;margin-top:4px}
 .gp-bar{height:10px;border-radius:999px;background:#f2ede6;border:1px solid #e6e0d6;overflow:hidden}
 .gp-bar span{display:block;height:100%;background:#6b5125}
 .gp-meta{display:flex;gap:10px;align-items:center;color:#6B5E52}
 .gp-meta strong{color:#2B2B2B}
 
-/* Gear menu (icon only; no border) */
 .menu{position:relative}
 .menu-btn{background:none;border:none;padding:0;cursor:pointer}
 .menu-icon{width:27px;height:27px;display:block}
@@ -195,7 +181,6 @@
 .menu-item:hover{background:#fbf7f1}
 .menu-item.danger{color:#a33333}
 
-/* Add-card tile */
 .goal-add{
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     text-decoration:none; padding:28px 16px; min-height:200px;
@@ -217,7 +202,6 @@
     color:#2B2B2B; font-weight:700; font-size:18px;
 }
 
-/* If you want a softer card like the reference */
 .goal-add{ background:#fff; border:1px solid #eee6d9; border-radius:16px; }
 
 
@@ -236,7 +220,6 @@
     padding: clamp(16px, 2vw, 22px);
 }
 
-/* Grid like the reference (2-col on wide, 1-col on mobile) */
 .rf-row { display:grid; grid-template-columns: 1fr; gap: 14px; }
 .rf-row.rf-gap { gap: 18px; }
 .rf-col { min-width:0; }
@@ -251,10 +234,8 @@
     .rf-col-4  { grid-column: span 4; }
 }
 
-/* Labels above inputs */
 .rf-label { display:block; font-weight:700; margin: 6px 0; color: #523e19; }
 
-/* Inputs: thin, rounded, large tap area */
 .rf-input, .rf-textarea, .rf-card select, .rf-card input[type="date"]{
     width:100%;
     border:1px solid #c2c4cf;
@@ -296,16 +277,13 @@
     pointer-events: none;
 }
 
-/* Error */
 .rf-field.error .rf-input, .rf-field.error .rf-textarea { border-color:#d15b5b; }
 .rf-error { color:#a33333; font-size:.9rem; margin-top:6px; }
 
-/* Locked participant pill */
 .rf-locked{
     border:1px dashed #e6e0d6; background:#fbf7f1; padding:10px 12px; border-radius:10px;
 }
 
-/* Buttons like reference */
 .rf-actions { display:flex; justify-content:flex-end; gap:10px; margin-top: 16px; }
 .btn.rf-btn {
     display: inline-flex;
@@ -361,7 +339,6 @@
 }
 
 /** Progress Update View **/
-/* Progress Update View Styling */
 .pul-shell { padding: clamp(12px, 2vw, 24px); }
 .pul-head {
     display: flex;
@@ -389,7 +366,7 @@
 
 @media (min-width: 768px) {
     .pul-grid {
-        grid-template-columns: repeat(2, 1fr); /* Two-column layout on larger screens */
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 
@@ -438,7 +415,6 @@
     margin-top: 16px;
 }
 
-/* Custom styling for links and badges */
 .pul-info a {
     color: #5B4424;
     font-weight: bold;
@@ -447,7 +423,6 @@
     color: #2B2B2B;
 }
 
-/* Adjust text size for mobile devices */
 @media (max-width: 480px) {
     .pul-title {
         font-size: 28px;

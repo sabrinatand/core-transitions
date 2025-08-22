@@ -4,54 +4,126 @@
  * @var \App\Model\Entity\NdisGoal $ndisGoal
  * @var mixed $backUrl
  */
+
+$this->assign('title', h($ndisGoal->title));
+
+$progressClassFor = fn (?string $s) => match ($s) {
+    'completed'   => 'gp--green',
+    'in_progress' => 'gp--blue',
+    'on_hold'     => 'gp--paused',
+    'planned'     => 'gp--muted',
+    default       => 'gp--muted',
+};
+$difficultyClassFor = fn (?string $d) => match (strtolower((string)$d)) {
+    'easy'   => 'dif--easy',
+    'medium' => 'dif--med',
+    'hard'   => 'dif--hard',
+    default  => 'dif--med',
+};
+$chipForStatus = fn (?string $s) => match ($s) {
+    'planned'     => 'chip chip-red',
+    'in_progress' => 'chip chip-blue',
+    'on_hold'     => 'chip chip-grey',
+    'completed'   => 'chip chip-green',
+    default       => 'chip',
+};
+
+// progress numbers
+$total = (int)($ndisGoal->total_milestones ?? 0);
+$done  = (int)($ndisGoal->completed_milestones ?? 0);
+$pct   = $total > 0 ? (int)round($done * 100 / $total)
+    : (($ndisGoal->status ?? null) === 'completed' ? 100 : 0);
+
+$gpClass  = $progressClassFor($ndisGoal->status ?? null);
+$difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
 ?>
-<div class="row">
-    <div class="column column-80">
-        <div class="ndisGoals view content">
-            <h3><?= h($ndisGoal->title) ?></h3>
-            <table>
-                <tr>
-                    <th><?= __('Participant') ?></th>
-                    <td><?= $ndisGoal->hasValue('participant') ? $this->Html->link($ndisGoal->participant->first_name, ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Title') ?></th>
-                    <td><?= h($ndisGoal->title) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Status') ?></th>
-                    <td><?= h($ndisGoal->status_label) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Id') ?></th>
-                    <td><?= $this->Number->format($ndisGoal->id) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Target Date') ?></th>
-                    <td><?= h($ndisGoal->target_date) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Difficulty') ?></th>
-                    <td><?= h($ndisGoal->difficulty) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Created') ?></th>
-                    <td><?= h($ndisGoal->created) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Modified') ?></th>
-                    <td><?= h($ndisGoal->modified) ?></td>
-                </tr>
-            </table>
-            <div class="text">
-                <strong><?= __('Description') ?></strong>
-                <blockquote>
-                    <?= $this->Text->autoParagraph(h($ndisGoal->description)); ?>
-                </blockquote>
+
+<section class="rf-shell container">
+    <!-- Header matches Add Goal page styles -->
+    <header class="rf-header">
+        <?= $this->Html->link(
+            $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
+            $backUrl ?? ['action' => 'index'],
+            ['escape' => false, 'class' => 'rf-back-link', 'aria-label' => __('Back')]
+        ) ?>
+        <h1 class="rf-title"><?= h($ndisGoal->title) ?></h1>
+
+        <div class="rf-actions" style="display:flex;gap:10px;">
+            <?= $this->Html->link(
+                __('Add Activity'),
+                ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $ndisGoal->id]],
+                ['class' => 'btn rf-btn primary']
+            ) ?>
+            <?= $this->Html->link(
+                __('Edit Goal'),
+                ['action' => 'edit', $ndisGoal->id],
+                ['class' => 'btn rf-btn']
+            ) ?>
+        </div>
+    </header>
+
+    <!-- Body reuses the same card/grid look we used before -->
+    <div class="pul-grid">
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Goal Overview') ?></h4>
+
+            <div class="pul-info">
+                <p><strong><?= __('Participant: ') ?></strong>
+                    <?php if ($ndisGoal->hasValue('participant')): ?>
+                        <?= $this->Html->link(
+                            h(trim(($ndisGoal->participant->first_name ?? '') . ' ' . ($ndisGoal->participant->last_name ?? ''))),
+                            ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant->id]
+                        ) ?>
+                    <?php else: ?>
+                        <?= __('Not Available') ?>
+                    <?php endif; ?>
+                </p>
+
+                <p><strong><?= __('Status: ') ?></strong>
+                    <span class="<?= $chipForStatus($ndisGoal->status) ?>">
+                        <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
+                    </span>
+                </p>
+
+                <p><strong><?= __('Difficulty: ') ?></strong>
+                    <span class="dif-pill <?= $difClass ?>">
+                        <span class="dot" aria-hidden="true"></span>
+                        <?= h(ucfirst((string)$ndisGoal->difficulty)) ?>
+                    </span>
+                </p>
             </div>
-            <div style="margin-top: 20px;">
-                <?= $this->Html->link(__('Back'), $backUrl, ['class' => 'button']) ?>
+
+            <div class="pul-info">
+                <p><strong><?= __('Target Date: ') ?></strong> <?= h($ndisGoal->target_date) ?: '—' ?></p>
+                <p><strong><?= __('Goal ID: ') ?></strong> <?= $this->Number->format($ndisGoal->id) ?></p>
+                <p><strong><?= __('Created: ') ?></strong> <?= h($ndisGoal->created) ?></p>
+                <p><strong><?= __('Modified: ') ?></strong> <?= h($ndisGoal->modified) ?></p>
+            </div>
+
+            <div class="pul-info">
+                <h4 class="pul-subtitle" style="margin-top:8px;"><?= __('Progress') ?></h4>
+                <div class="gp <?= $gpClass ?>" role="group" aria-label="<?= __('Progress') ?>">
+                    <div class="gp__bar" aria-hidden="true"><span style="--w: <?= $pct ?>%"></span></div>
+                    <div class="gp__legend">
+                        <strong class="gp__pct"><?= $pct ?>%</strong>
+                        <?php if ($total > 0): ?>
+                            <span class="gp__mil"><?= __('{0}/{1} milestones', $done, $total) ?></span>
+                        <?php endif; ?>
+                    </div>
+                </div>
             </div>
         </div>
+
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Description') ?></h4>
+            <blockquote class="pul-notes">
+                <?= $this->Text->autoParagraph(h($ndisGoal->description)); ?>
+            </blockquote>
+        </div>
     </div>
-</div>
+
+    <!-- Footer actions: Add a back link styled like Add page buttons (optional) -->
+    <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <?= $this->Html->link(__('Back'), $backUrl ?? ['action' => 'index'], ['class' => 'btn rf-btn']) ?>
+    </div>
+</section>
