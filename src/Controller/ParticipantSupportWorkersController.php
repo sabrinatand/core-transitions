@@ -102,4 +102,40 @@ class ParticipantSupportWorkersController extends AppController
 
         return $this->redirect(['action' => 'index']);
     }
+
+    public function dashboard()
+    {
+        $userAccountId = $this->request->getAttribute('identity')?->get('id');
+
+        if (!$userAccountId) {
+            $this->Flash->error(__('Cannot determine logged-in support worker.'));
+            return $this->redirect('/');
+        }
+
+        $supportWorker = $this->SupportWorkers->find()
+            ->contain([
+                'ParticipantSupportWorkers' => [
+                    'Participants' => [
+                        'NdisGoals' => function ($q) {
+                            return $q->where([
+                                'NdisGoals.status IN' => ['planned', 'in_progress', 'on_hold']
+                            ]);
+                        }
+                    ]
+                ]
+            ])
+            ->where(['SupportWorkers.account_id' => $userAccountId])
+            ->firstOrFail();
+
+        $assignedParticipants = [];
+        foreach ($supportWorker->participant_support_workers as $psw) {
+            $assignedParticipants[] = $psw->participant;
+        }
+
+        $todaysShifts = null;
+        $pendingApprovals = null;
+
+        $this->set(compact('supportWorker', 'assignedParticipants', 'todaysShifts', 'pendingApprovals'));
+    }
+
 }

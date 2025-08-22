@@ -4,46 +4,50 @@
  * @var \App\Model\Entity\ProgressUpdate $progressUpdate
  */
 ?>
-<div class="row">
-    <div class="column column-80">
-        <div class="progressUpdates view content">
-            <h3><?= h($progressUpdate->id) ?></h3>
-            <table>
-                <tr>
-                    <th><?= __('Milestone') ?></th>
-                    <td><?= $progressUpdate->hasValue('milestone') ? $this->Html->link($progressUpdate->milestone->title, ['controller' => 'Milestones', 'action' => 'view', $progressUpdate->milestone->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Participant') ?></th>
-                    <td><?= $progressUpdate->hasValue('participant') ? $this->Html->link($progressUpdate->participant->first_name, ['controller' => 'Participants', 'action' => 'view', $progressUpdate->participant->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Goal') ?></th>
-                    <td><?= $progressUpdate->hasValue('goal') ? $this->Html->link($progressUpdate->goal->title, ['controller' => 'NdisGoals', 'action' => 'view', $progressUpdate->goal->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Account') ?></th>
-                    <td><?= $progressUpdate->hasValue('account') ? $this->Html->link($progressUpdate->account->email, ['controller' => 'Accounts', 'action' => 'view', $progressUpdate->account->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Id') ?></th>
-                    <td><?= $this->Number->format($progressUpdate->id) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Created') ?></th>
-                    <td><?= h($progressUpdate->created) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Modified') ?></th>
-                    <td><?= h($progressUpdate->modified) ?></td>
-                </tr>
-            </table>
-            <div class="text">
-                <strong><?= __('Notes') ?></strong>
-                <blockquote>
-                    <?= $this->Text->autoParagraph(h($progressUpdate->notes)); ?>
-                </blockquote>
+<section class="pul-shell container">
+    <header class="pul-head">
+        <h1 class="pul-title"><?= __('Progress Update') ?></h1>
+        <div class="pul-actions">
+            <?= $this->Html->link(__('Back'), ['controller' => 'ProgressUpdates', 'action' => 'index'], ['class' => 'btn rf-btn']) ?>
+        </div>
+    </header>
+
+    <div class="pul-grid">
+        <div class="pul-card">
+            <!-- Milestone & Goal Info -->
+            <div class="pul-info">
+                <h4 class="pul-subtitle"><?= __('Milestone and Goal Information') ?></h4>
+                <p><strong><?= __('Milestone: ') ?></strong>
+                    <?= $progressUpdate->hasValue('milestone') ? $this->Html->link($progressUpdate->milestone->title, ['controller' => 'Milestones', 'action' => 'view', $progressUpdate->milestone->id]) : __('Not Available') ?>
+                </p>
+                <p><strong><?= __('Goal: ') ?></strong>
+                    <?= $progressUpdate->hasValue('goal') ? $this->Html->link($progressUpdate->goal->title, ['controller' => 'NdisGoals', 'action' => 'view', $progressUpdate->goal->id]) : __('Not Available') ?>
+                </p>
+            </div>
+
+            <!-- Participant & Account -->
+            <div class="pul-info">
+                <p><strong><?= __('Participant: ') ?></strong>
+                    <?= $progressUpdate->hasValue('participant') ? $this->Html->link($progressUpdate->participant->first_name, ['controller' => 'Participants', 'action' => 'view', $progressUpdate->participant->id]) : __('Not Available') ?>
+                </p>
+                <p><strong><?= __('Account: ') ?></strong>
+                    <?= $progressUpdate->hasValue('account') ? $this->Html->link($progressUpdate->account->email, ['controller' => 'Accounts', 'action' => 'view', $progressUpdate->account->id]) : __('Not Available') ?>
+                </p>
+            </div>
+
+            <!-- Dates -->
+            <div class="pul-info">
+                <p><strong><?= __('Created: ') ?></strong> <?= h($progressUpdate->created) ?></p>
+                <p><strong><?= __('Modified: ') ?></strong> <?= h($progressUpdate->modified) ?></p>
             </div>
         </div>
+
+        <!-- Notes Section -->
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Notes') ?></h4>
+            <blockquote class="pul-notes">
+                <?= $this->Text->autoParagraph(h($progressUpdate->notes)); ?>
+            </blockquote>
+        </div>
     </div>
-</div>
+</section>

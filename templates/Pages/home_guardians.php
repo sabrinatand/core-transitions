@@ -223,12 +223,5 @@ $activeStatuses = ['planned','in_progress','on_hold'];
 </section>
 
 <style>
-    .progress { display:flex; align-items:center; gap:8px; }
-    .progress .bar { position:relative; flex: 1 1 auto; height:8px; background:#eee; border-radius:999px; overflow:hidden; }
-    .progress .bar > span { position:absolute; left:0; top:0; bottom:0; width:0; background:#b08b57; }
-    .progress .percent { font-size:12px; color:#444; min-width:38px; text-align:right; }
-    .btn-sm { display:inline-block; padding:6px 10px; border-radius:8px; background:#b08b57; color:#fff; text-decoration:none; font-size:12px; }
-    .btn-sm.outline { background:#fff; color:#333; border:1px solid #ccc; }
-    .card { border:1px solid #eee; border-radius:12px; padding:14px 16px; background:#fff; }
-    .muted { color:#666; }
+
 </style>

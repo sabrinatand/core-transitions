@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\Datasource\Exception\RecordNotFoundException;
+
 /**
  * SupportWorkers Controller
  *
@@ -31,7 +33,7 @@ class SupportWorkersController extends AppController
      * @return \Cake\Http\Response|null|void Renders view
      * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
-    public function view($id = null)
+    public function view(?string $id = null)
     {
         $supportWorker = $this->SupportWorkers->get($id, contain: ['Accounts', 'Activities', 'ParticipantSupportWorkers']);
         $this->set(compact('supportWorker'));
@@ -65,7 +67,7 @@ class SupportWorkersController extends AppController
      * @return \Cake\Http\Response|null|void Redirects on successful edit, renders view otherwise.
      * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
-    public function edit($id = null)
+    public function edit(?string $id = null)
     {
         $supportWorker = $this->SupportWorkers->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
@@ -88,7 +90,7 @@ class SupportWorkersController extends AppController
      * @return \Cake\Http\Response|null Redirects to index.
      * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
-    public function delete($id = null)
+    public function delete(?string $id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
         $supportWorker = $this->SupportWorkers->get($id);
@@ -99,5 +101,58 @@ class SupportWorkersController extends AppController
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    public function dashboard()
+    {
+        $identity = $this->request->getAttribute('identity');
+        $accountId = $identity?->get('id');
+
+        if (!$accountId) {
+            $this->Flash->error(__('You must be logged in.'));
+
+            return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
+        }
+
+        $supportWorker = $this->SupportWorkers->find()
+            ->where(['SupportWorkers.account_id' => $accountId])
+            ->first();
+
+        if (!$supportWorker) {
+            throw new RecordNotFoundException('Support Worker profile not found for this account.');
+        }
+
+        $greetName = trim($supportWorker->first_name . ' ' . $supportWorker->last_name);
+        if ($greetName === '') {
+            $greetName = 'Support Worker';
+        }
+        $this->set(compact('greetName', 'supportWorker'));
+
+        $ParticipantSupportWorkers = $this->fetchTable('ParticipantSupportWorkers');
+        $ParticipantsTable = $this->fetchTable('Participants');
+        $NdisGoalsTable = $this->fetchTable('NdisGoals');
+        $MilestonesTable = $this->fetchTable('Milestones');
+
+        $assignedParticipants = $ParticipantSupportWorkers->find()
+            ->where(['support_worker_id' => $supportWorker->id])
+            ->contain([
+                'Participants.NdisGoals' => function ($q) {
+                    return $q->order(['NdisGoals.created' => 'DESC']);
+                },
+            ])
+            ->all()
+            ->extract('participant')
+            ->toArray();
+
+        $todaysShifts = null;
+        $pendingApprovals = null;
+
+        $this->set(compact(
+            'supportWorker',
+            'assignedParticipants',
+            'greetName',
+            'todaysShifts',
+            'pendingApprovals',
+        ));
     }
 }
