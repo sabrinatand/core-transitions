@@ -38,67 +38,65 @@ class NdisGoalsController extends AppController
             return;
         }
     }
-    public function index()
+    public function index(?int $participantId = null)
     {
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $isAdmin = ($role === 'admin');
+        $requestedPid = $participantId ?? (int)($this->request->getQuery('participant_id') ?? 0) ?: null;
 
         $query = $this->NdisGoals->find()->contain(['Participants']);
 
-        if ($role === 'participant') {
-
-            $participantId = $identity?->get('participant_id');
-
-
-            if (empty($participantId)) {
-                $accountId = $identity?->get('id');
-                $participantId = $this->fetchTable('Participants')->find()
-                    ->select(['id'])
-                    ->where(['account_id' => $accountId])
-                    ->first()?->id;
+        if ($requestedPid !== null) {
+            if (!$this->canViewParticipantGoals((int)$requestedPid)) {
+                $this->Flash->error(__('You are not allowed to view this participant’s goals.'));
+                return $this->redirect(['controller' => 'Pages', 'action' => 'home']);
             }
+            $query->where(['NdisGoals.participant_id' => (int)$requestedPid]);
 
-            if (empty($participantId)) {
-                $query = $query->where(['1 = 0']);
+        } else {
+            if ($role === 'admin') {
+                // no filter
+            } elseif ($role === 'supportworker') {
+                $assignedIds = $this->assignedParticipantIds();
+                $query = $assignedIds ? $query->where(['NdisGoals.participant_id IN' => $assignedIds])
+                    : $query->where(['1 = 0']);
+            } elseif ($role === 'participant') {
+                $selfPid = $this->identityParticipantId();
+                $query = $selfPid ? $query->where(['NdisGoals.participant_id' => $selfPid])
+                    : $query->where(['1 = 0']);
             } else {
-                $query = $query->where(['NdisGoals.participant_id' => $participantId]);
+                $query = $query->where(['1 = 0']);
             }
         }
 
         $ndisGoals = $this->paginate($query);
 
-        // ========= 计算每条记录是否可编辑 =========
-        $isAdmin = ($role === 'admin');
 
-// support worker：只可编辑“当前有效分配”的 participant 的 goals
         $editablePidMap = [];
         if ($role === 'supportworker') {
-            $assignedIds = $this->assignedParticipantIds() ?: [];
-            foreach ($assignedIds as $pid) {
-                $editablePidMap[(string)$pid] = true; // 用字符串键避免类型不一致
+            foreach ($this->assignedParticipantIds() as $pid) {
+                $editablePidMap[(string)$pid] = true;
             }
         }
-
-// 把可编辑标志写到每条记录里（视图只看这一位）
         foreach ($ndisGoals as $g) {
             $pidKey = (string)($g->participant_id ?? '');
-            $g->set('can_edit', $isAdmin || (!empty($pidKey) && !empty($editablePidMap[$pidKey])));
+            $g->set('can_edit', $isAdmin || ($pidKey !== '' && !empty($editablePidMap[$pidKey])));
         }
+
 
         $canDeleteFor = [];
         if ($isAdmin) {
-            $canDeleteFor = ['*' => true]; // 管理员全删
+            $canDeleteFor = ['*' => true];
         } elseif ($role === 'supportworker') {
-            $assignedIds = $this->assignedParticipantIds() ?: [];
-            if ($assignedIds) {
-                // 统一成字符串键，和视图里的 $pidKey 完全一致
-                $canDeleteFor = array_fill_keys(array_map('strval', $assignedIds), true);
+            $ids = $this->assignedParticipantIds();
+            if ($ids) {
+                $canDeleteFor = array_fill_keys(array_map('strval', $ids), true);
             }
         }
 
         $this->set(compact('ndisGoals', 'canDeleteFor', 'role'));
     }
-
 
     /**
      * View method
@@ -365,7 +363,6 @@ class NdisGoalsController extends AppController
         \Cake\Log\Log::debug('[SW_ASSIGN] role=' . $role . ' accountId=' . $accountId . ' swId=' . ($swId ?? 'null'));
 
         if (!$swId) {
-            // 这里 swId 拿不到，多半是 SupportWorkers.account_id 没和登录账号对上
             return [];
         }
 
@@ -388,5 +385,69 @@ class NdisGoalsController extends AppController
 
         return $ids;
     }
+    private function identityParticipantId(): ?int
+    {
+        $identity = $this->request->getAttribute('identity');
+        if (!$identity) {
+            return null;
+        }
+        $pid = $identity->get('participant_id');
+        if ($pid) {
+            return (int)$pid;
+        }
+        return $this->fetchTable('Participants')->find()
+            ->select(['id'])
+            ->where(['account_id' => $identity->get('id')])
+            ->first()?->id ?? null;
+    }
+
+
+    private function canViewParticipantGoals(int $participantId): bool
+    {
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+        if ($role === 'admin') {
+            return true;
+        }
+
+        if ($role === 'participant') {
+            return $this->identityParticipantId() === $participantId;
+        }
+
+        if ($role === 'supportworker') {
+
+            $swId = $this->fetchTable('SupportWorkers')->find()
+                ->select(['id'])
+                ->where(['account_id' => $identity?->get('id')])
+                ->first()?->id;
+
+            if (!$swId) {
+                return false;
+            }
+
+            $today = $this->todayMel();
+            return $this->fetchTable('ParticipantSupportWorkers')->exists([
+                'participant_id'    => $participantId,
+                'support_worker_id' => $swId,
+                'start_date <='     => $today,
+                'OR' => [
+                    ['end_date IS' => null],
+                    ['end_date >=' => $today],
+                ],
+            ]);
+        }
+
+        // guardian
+        // if ($role === 'guardian') {
+        //     return $this->fetchTable('GuardiansParticipants')->exists([
+        //         'guardian_id'   => < guardian id>,
+        //         'participant_id'=> $participantId,
+        //     ]);
+        // }
+
+        return false;
+    }
+
 
 }
