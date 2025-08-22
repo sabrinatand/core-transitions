@@ -35,27 +35,28 @@
                     <td class="actions">
                         <?= $this->Html->link(__('View'), ['action' => 'view', $ndisGoal->id]) ?>
 
-                        <?php
-                        $pid = $ndisGoal->participant_id ?? null;
-
-                        $canEdit   = ($canEditFor['*'] ?? false) || ($pid !== null && ($canEditFor[$pid] ?? false));
-                        ?>
-
-                        <?php if ($canEdit): ?>
-                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $ndisGoal->id], ['class' => 'btn btn-sm btn-primary']) ?>
+                        <?php if (!empty($ndisGoal->can_edit)): ?>
+                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $ndisGoal->id]) ?>
                         <?php endif; ?>
 
                         <?php
+
+                        $role         = $role         ?? '';
+                        $canDeleteFor = $canDeleteFor ?? [];
+
+                        $pid    = $ndisGoal->participant_id ?? null;
+                        $pidKey = $pid === null ? null : (string)$pid;
+
                         $canDelete = ($role === 'admin')
                             || ($canDeleteFor['*'] ?? false)
-                            || ($pid !== null && ($canDeleteFor[$pid] ?? false));
+                            || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
                         ?>
 
                         <?php if ($canDelete): ?>
                             <?= $this->Form->postLink(
                                 __('Delete'),
                                 ['action' => 'delete', $ndisGoal->id],
-                                ['confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $ndisGoal->title)]
+                                ['confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($ndisGoal->title))]
                             ) ?>
                         <?php endif; ?>
                     </td>

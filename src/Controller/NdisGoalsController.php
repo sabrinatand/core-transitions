@@ -67,13 +67,32 @@ class NdisGoalsController extends AppController
 
         $ndisGoals = $this->paginate($query);
 
+        // ========= 计算每条记录是否可编辑 =========
+        $isAdmin = ($role === 'admin');
+
+// support worker：只可编辑“当前有效分配”的 participant 的 goals
+        $editablePidMap = [];
+        if ($role === 'supportworker') {
+            $assignedIds = $this->assignedParticipantIds() ?: [];
+            foreach ($assignedIds as $pid) {
+                $editablePidMap[(string)$pid] = true; // 用字符串键避免类型不一致
+            }
+        }
+
+// 把可编辑标志写到每条记录里（视图只看这一位）
+        foreach ($ndisGoals as $g) {
+            $pidKey = (string)($g->participant_id ?? '');
+            $g->set('can_edit', $isAdmin || (!empty($pidKey) && !empty($editablePidMap[$pidKey])));
+        }
+
         $canDeleteFor = [];
-        if ($role === 'admin') {
-            $canDeleteFor = ['*' => true];
-        } else {
-            $assignedIds = $this->assignedParticipantIds();
+        if ($isAdmin) {
+            $canDeleteFor = ['*' => true]; // 管理员全删
+        } elseif ($role === 'supportworker') {
+            $assignedIds = $this->assignedParticipantIds() ?: [];
             if ($assignedIds) {
-                $canDeleteFor = array_fill_keys($assignedIds, true);
+                // 统一成字符串键，和视图里的 $pidKey 完全一致
+                $canDeleteFor = array_fill_keys(array_map('strval', $assignedIds), true);
             }
         }
 
@@ -185,24 +204,60 @@ class NdisGoalsController extends AppController
      */
     public function edit($id = null)
     {
-        $ndisGoal = $this->NdisGoals->get($id, contain: []);
+        $ndisGoal = $this->NdisGoals->get($id, [
+            'contain' => [],
+            'fields'  => ['id', 'participant_id', 'title', 'status', 'difficulty', 'target_date', 'description']
+        ]);
 
         $backUrl = $this->request->getQuery('redirect')
             ?: $this->request->referer(true)
                 ?: ['action' => 'index'];
 
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+
+        if ($role === 'admin') {
+            // continue
+        } else {
+
+            if ($role !== 'supportworker') {
+                $this->Flash->error(__('Only admins or assigned support workers can edit goals.'));
+                return $this->redirect($backUrl);
+            }
+
+            $swId = $this->fetchTable('SupportWorkers')
+                ->find()
+                ->select(['id'])
+                ->where(['account_id' => $identity?->get('id')])
+                ->first()?->id;
+
+            if (!$swId) {
+                $this->Flash->error(__('Only admins or assigned support workers can edit goals.'));
+                return $this->redirect($backUrl);
+            }
+
+            $today = \Cake\I18n\FrozenDate::today();
+            $assigned = $this->fetchTable('ParticipantSupportWorkers')->exists([
+                'participant_id'    => $ndisGoal->participant_id,
+                'support_worker_id' => $swId,
+                'start_date <='     => $today,
+                'OR' => [
+                    ['end_date IS' => null],
+                    ['end_date >=' => $today],
+                ],
+            ]);
+
+            if (!$assigned) {
+                $this->Flash->error(__('Only the support worker currently assigned to this participant can edit this goal.'));
+                return $this->redirect($backUrl);
+            }
+        }
+
         if ($this->request->is(['patch', 'post', 'put'])) {
             $data = $this->request->getData();
-
-
-            $identity = $this->request->getAttribute('identity');
-            $role = strtolower((string)($identity?->get('role') ?? ''));
-
-
-            if ($role === 'supportworker') {
-                unset($data['participant_id']);
-                $ndisGoal->setAccess('participant_id', false);
-            }
+            unset($data['participant_id']);
+            $ndisGoal->setAccess('participant_id', false);
 
             $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
             if ($this->NdisGoals->save($ndisGoal)) {
@@ -215,6 +270,8 @@ class NdisGoalsController extends AppController
         $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
         $this->set(compact('ndisGoal', 'participants', 'backUrl'));
     }
+
+
 
 
     /**
@@ -287,4 +344,49 @@ class NdisGoalsController extends AppController
 
         return $this->redirect($this->referer(['action' => 'index'], true));
     }
+
+    protected function assignedParticipantIds(): array
+    {
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+        if ($role !== 'supportworker') {
+            \Cake\Log\Log::debug('[SW_ASSIGN] not a supportworker, skip.');
+            return [];
+        }
+
+        $accountId = $identity?->get('id');
+        $swId = $this->fetchTable('SupportWorkers')
+            ->find()
+            ->select(['id'])
+            ->where(['account_id' => $accountId])
+            ->first()?->id;
+
+        \Cake\Log\Log::debug('[SW_ASSIGN] role=' . $role . ' accountId=' . $accountId . ' swId=' . ($swId ?? 'null'));
+
+        if (!$swId) {
+            // 这里 swId 拿不到，多半是 SupportWorkers.account_id 没和登录账号对上
+            return [];
+        }
+
+        $today = \Cake\I18n\FrozenDate::today();
+        $rows = $this->fetchTable('ParticipantSupportWorkers')->find()
+            ->select(['participant_id'])
+            ->where([
+                'support_worker_id' => $swId,
+                'start_date <='     => $today,
+                'OR' => [
+                    ['end_date IS' => null],
+                    ['end_date >=' => $today],
+                ],
+            ])
+            ->enableHydration(false)
+            ->all();
+
+        $ids = array_values(array_unique(array_map(fn($r) => (int)$r['participant_id'], $rows->toArray())));
+        \Cake\Log\Log::debug('[SW_ASSIGN] assignedIds=' . json_encode($ids));
+
+        return $ids;
+    }
+
 }
