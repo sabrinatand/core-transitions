@@ -10,8 +10,6 @@
         resize:vertical; width:100%; max-width:100%; box-sizing:border-box;
         overflow-x:hidden; word-break:break-word; overflow-wrap:anywhere; white-space:pre-wrap;
     }
-    .char-hint{display:block;margin-top:4px;font-size:.85rem;opacity:.8}
-    .char-hint.too-long{color:#b00020;opacity:1}
 </style>
 
 <div class="row">

@@ -54,11 +54,20 @@ $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
                 ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $ndisGoal->id]],
                 ['class' => 'btn rf-btn primary']
             ) ?>
-            <?= $this->Html->link(
-                __('Edit Goal'),
-                ['action' => 'edit', $ndisGoal->id],
-                ['class' => 'btn rf-btn']
-            ) ?>
+            <button type="button" class="btn rf-btn primary" onclick="openGoalEditModal()">
+                <?= __('Edit Goal') ?>
+            </button>
+            <div id="goalEditModal" class="modal-overlay" style="display:none;">
+                <div class="modal-content">
+                    <header class="modal-header">
+                        <h2><?= __('Edit Goal') ?></h2>
+                        <button type="button" class="modal-close" onclick="closeGoalEditModal()">×</button>
+                    </header>
+                    <div class="modal-body">
+                        <?= $this->element('edit_form', ['ndisGoal' => $ndisGoal]) ?>
+                    </div>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -127,3 +136,12 @@ $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
         <?= $this->Html->link(__('Back'), $backUrl ?? ['action' => 'index'], ['class' => 'btn rf-btn']) ?>
     </div>
 </section>
+
+<script>
+    function openGoalEditModal() {
+        document.getElementById('goalEditModal').style.display = 'flex';
+    }
+    function closeGoalEditModal() {
+        document.getElementById('goalEditModal').style.display = 'none';
+    }
+</script>

@@ -148,8 +148,7 @@ $this->Form->setTemplates([
 
 <!-- Small helpers for live character counter + 4-digit year clamp -->
 <style>
-    .char-hint { display:block; margin-top:4px; font-size:.85rem; opacity:.8 }
-    .char-hint.too-long { color:#b00020; opacity:1 }
+
 </style>
 
 <script>

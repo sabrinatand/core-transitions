@@ -240,7 +240,7 @@
     width:100%;
     border:1px solid #c2c4cf;
     border-radius:1px;
-    color: #757575;
+    color: #000000;
     font-size: 18px;
     background:#fff;
     padding:12px 14px;
@@ -437,3 +437,38 @@
     }
 }
 
+
+/**Edit Goals**/
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
+}
+.modal-content {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    width: min(600px, 92vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(0,0,0,.2);
+}
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+/** Character count **/
+.char-hint { display:block; margin-top:0px; margin-bottom: 10px; font-size:1.2rem; opacity:.8 }
+.char-hint.too-long { color:#b00020; opacity:1 }
