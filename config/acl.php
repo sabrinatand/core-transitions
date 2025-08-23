@@ -39,6 +39,7 @@ return [
             'delete' => ['admin', 'supportworker'],
             'toggleactive' => ['admin', 'supportworker'],
             'view' => ['admin', 'supportworker','participant'],
+
         ],
         'participantsupportworkers' => [
             'index' => ['admin'],
@@ -55,7 +56,14 @@ return [
             'delete' => ['admin','supportworker'],
             'toggleactive' => ['admin','supportworker'],
             'view' => ['admin','guardian','supportworker'],
-
+        ],
+        'supportworkers' => [
+            'index' => ['admin','supportworker'],
+            'add' => ['admin','supportworker'],
+            'edit' => ['admin','supportworker'],
+            'delete' => ['admin','supportworker'],
+            'toggleactive' => ['admin','supportworker'],
+            'view' => ['admin','supportworker'],
         ],
         'guardiansparticipants' => [
             'index' => ['admin'],

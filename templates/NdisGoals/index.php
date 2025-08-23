@@ -3,8 +3,8 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\NdisGoal> $ndisGoals
  * @var string|null $role
- * @var array|null $canEditFor
- * @var array|null $canDeleteFor
+ * @var array|null $canEditFor   // e.g. ['*' => true] or [<participant_id> => true]
+ * @var array|null $canDeleteFor // e.g. ['*' => true] or [<participant_id> => true]
  */
 $this->assign('title', __('NDIS Goals'));
 
@@ -27,14 +27,18 @@ $short = function (?string $t, int $limit = 110): string {
     if ($t === '') return '—';
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
+
+// --- defaults merged from main to avoid notices ---
+$role         = $role         ?? '';
+$canEditFor   = $canEditFor   ?? [];
+$canDeleteFor = $canDeleteFor ?? [];
 ?>
 <section class="goals-shell container">
     <header class="goals-head">
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
-        <?php?>
     </header>
 
-    <?php if (empty($ndisGoals) && ($role ?? '') !== 'participant'): ?>
+    <?php if (empty($ndisGoals) && $role !== 'participant'): ?>
         <div class="goals-grid">
             <a class="goal-add card" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
                 <div class="goal-add__icon" aria-hidden="true">
@@ -45,45 +49,35 @@ $short = function (?string $t, int $limit = 110): string {
         </div>
     <?php elseif (!empty($ndisGoals)): ?>
         <div class="goals-grid">
-            <?php if (($role ?? '') !== 'participant'): ?>
+            <?php if ($role !== 'participant'): ?>
                 <a class="goal-add card" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
                     <div class="goal-add__icon" aria-hidden="true">+</div>
                     <div class="goal-add__text"><?= __('New goal') ?></div>
                 </a>
             <?php endif; ?>
-            <?php
-            $progressClassFor = fn (?string $s) => match ($s) {
-                'completed'   => 'gp--green',
-                'in_progress' => 'gp--blue',
-                'on_hold'     => 'gp--paused',
-                'planned'     => 'gp--muted',
-                default       => 'gp--muted',
-            };
-
-            $difficultyClassFor = fn (?string $d) => match (strtolower((string)$d)) {
-                'easy'   => 'dif--easy',
-                'medium' => 'dif--med',
-                'hard'   => 'dif--hard',
-                default  => 'dif--med',
-            };
-            ?>
 
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                $pid = $g->participant_id ?? null;
+                // ---- PERMISSION MERGE (main + ui_display) ----
+                $pid    = $g->participant_id ?? null;
+                $pidKey = $pid === null ? null : (string)$pid;
 
-                $canEdit   = (($canEditFor['*'] ?? false) || ($pid !== null && ($canEditFor[$pid] ?? false)));
-                $canDelete = (($role ?? null) === 'admin')
+                // 'main' introduced an entity-level can_edit flag; OR with map logic from UI branch
+                $canEdit = (!empty($g->can_edit))
+                    || ($canEditFor['*'] ?? false)
+                    || ($pid !== null && ($canEditFor[$pid] ?? false));
+
+                // delete logic copied from main (role/admin + wildcard + participant-specific, with string key safety)
+                $canDelete = ($role === 'admin')
                     || ($canDeleteFor['*'] ?? false)
-                    || ($pid !== null && ($canDeleteFor[$pid] ?? false));
+                    || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
+                // ----------------------------------------------
 
+                // progress numbers (unchanged)
                 $total = (int)($g->total_milestones ?? 0);
                 $done  = (int)($g->completed_milestones ?? 0);
-                if ($total > 0) {
-                    $pct = max(0, min(100, (int)round($done * 100 / $total)));
-                } else {
-                    $pct = ($g->status === 'completed') ? 100 : 0;
-                }
+                $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
+                    : (($g->status === 'completed') ? 100 : 0);
                 ?>
                 <article class="goal-card card" data-goal-id="<?= (int)$g->id ?>">
                     <div class="goal-main">
@@ -98,10 +92,7 @@ $short = function (?string $t, int $limit = 110): string {
                                     aria-controls="menu-<?= (int)$g->id ?>"
                                     title="<?= __('Actions') ?>"
                                 >
-                                    <?= $this->Html->image('settings.png', [
-                                        'alt'   => 'Settings',
-                                        'class' => 'menu-icon'
-                                    ]) ?>
+                                    <?= $this->Html->image('settings.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
                                 </button>
 
                                 <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
@@ -112,9 +103,11 @@ $short = function (?string $t, int $limit = 110): string {
                                             ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
                                             ['role' => 'menuitem', 'class' => 'menu-item']
                                         ) ?>
+
                                         <?php if ($canEdit): ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php endif; ?>
+
                                         <?php if ($canDelete): ?>
                                             <?= $this->Form->postLink(
                                                 __('Delete'),
@@ -122,7 +115,8 @@ $short = function (?string $t, int $limit = 110): string {
                                                 [
                                                     'class'   => 'menu-item danger',
                                                     'role'    => 'menuitem',
-                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $g->title),
+                                                    // keep main's escaping of title
+                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($g->title)),
                                                 ]
                                             ) ?>
                                         <?php endif; ?>
@@ -176,7 +170,6 @@ $short = function (?string $t, int $limit = 110): string {
         document.addEventListener('click', function (e) {
             const btn = e.target.closest('.menu-btn');
             document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));
-
             if (btn) {
                 const pop = btn.parentElement.querySelector('.menu-pop');
                 if (pop) {
