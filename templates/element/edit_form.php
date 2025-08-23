@@ -49,6 +49,6 @@ $today = FrozenDate::today();
 
 <div class="rf-actions">
     <button type="submit" class="btn rf-btn primary"><?= __('Save Changes') ?></button>
-    <button type="button" class="btn rf-btn" onclick="closeGoalEditModal()"><?= __('Cancel') ?></button>
+    <button type="button" class="btn rf-btn primary" onclick="closeGoalEditModal()"><?= __('Cancel') ?></button>
 </div>
 <?= $this->Form->end() ?>

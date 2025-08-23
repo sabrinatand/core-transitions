@@ -94,7 +94,12 @@ return [
 //            'index' => ['participant'],
 //        ],
 //        'milestones' => [
-//            'index' => ['supportworker'],
+//            'index' => ['admin','supportworker'],
+//            'add' => ['admin','supportworker'],
+//            'edit' => ['admin','supportworker'],
+//            'delete' => ['admin','supportworker'],
+//            'toggleactive' => ['admin','supportworker'],
+//            'view' => ['admin','supportworker','guardian','participant'],
 //        ],
     ],
 ];
