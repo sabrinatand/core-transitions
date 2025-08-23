@@ -14,8 +14,11 @@
  * @var \App\View\AppView $this
  */
 
-$this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', 'forms'], ['block' => true]); // + forms.css
-$this->Html->script(['navbar', 'show-password'], ['block' => true]);       // + show-password.js
+$this->Html->css(
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css',
+    ['block' => true]);
+$this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', 'forms'], ['block' => true]);
+$this->Html->script(['navbar', 'show-password.js?v=eye2'], ['block' => true]);
 $cakeDescription = 'CORE Transitions';
 
 $isLoggedIn = $this->Identity->isLoggedIn();
