@@ -44,5 +44,6 @@ class AppView extends View
         $this->loadHelper('Flash');
         $this->loadHelper('Authentication.Identity');
         $this->loadHelper('Recaptcha.Recaptcha');
+        $this->loadHelper('Paginator');
     }
 }

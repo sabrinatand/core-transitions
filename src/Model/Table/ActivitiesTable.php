@@ -119,7 +119,7 @@ class ActivitiesTable extends Table
             'Invalid status.'
         )->notEmptyString('status');
 
-        $validator->dateTime('occurred_at')->notEmptyDateTime('occurred_at');
+        $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
 
         return $validator;
     }
@@ -141,33 +141,30 @@ class ActivitiesTable extends Table
         return $rules;
     }
 
-    public function findRecentForParticipant(SelectQuery $q, array $opts)
+    public function findRecentForParticipant(\Cake\ORM\Query $q, array $opts)
     {
-        $pid   = (int)($opts['participant_id'] ?? 0);
-        $from  = $opts['from'] ?? null;
-        $to    = $opts['to'] ?? null;
-        $goal  = $opts['goal_id'] ?? null;
-        $after = $opts['after'] ?? null; // for polling
+        $pid  = (int)$opts['participant_id'];
+        $from = $opts['from'] ?? null;
+        $to   = $opts['to']   ?? null;
+        $goal = $opts['goal_id'] ?? null;
 
-        $q->where(['Activities.participant_id' => $pid]);
+        $q->where(['Activities.participant_id' => $pid])
+            ->contain(['Goals'])
+            ->orderDesc('Activities.activity_date');   // or created/occurred_at as you prefer
 
         if ($goal) {
-            $q->where(['Activities.goal_id' => (int)$goal]);
-        }
-        if ($from) {
-            $q->where(['Activities.occurred_at >=' => $from]);
-        }
-        if ($to) {
-            $q->where(['Activities.occurred_at <=' => $to]);
-        }
-        if ($after) {
-            $q->where(['Activities.occurred_at >' => $after]);
+            $q->where(['Activities.goal_id' => $goal]);
         }
 
-        return $q
-            ->contain(['Goals' => function ($q) {
-                return $q->select(['Goals.id','Goals.title']);
-            }])
-            ->orderDesc('Activities.occurred_at');
+        if ($from) {
+            $dateFrom = (new \Cake\I18n\FrozenTime($from))->format('Y-m-d');
+            $q->where(['Activities.activity_date >=' => $dateFrom]);
+        }
+        if ($to) {
+            $dateTo = (new \Cake\I18n\FrozenTime($to))->format('Y-m-d');
+            $q->where(['Activities.activity_date <=' => $dateTo]);
+        }
+
+        return $q;
     }
 }

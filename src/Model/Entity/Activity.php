@@ -45,6 +45,7 @@ class Activity extends Entity
         'description'       => true,
         'location'          => true,
         'status'            => true,
+        'activity_date'     => true,
         'occurred_at'       => true,
         'created'           => true,
         'modified'          => true,
