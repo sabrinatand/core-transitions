@@ -10,7 +10,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-
+use Cake\Routing\Router;
 final class AuthorizationRedirectMiddleware implements MiddlewareInterface
 {
     public function __construct(private string $url = '/')
@@ -31,7 +31,7 @@ final class AuthorizationRedirectMiddleware implements MiddlewareInterface
             ]]);
 
             return (new Response())
-                ->withHeader('Location', $this->url)
+                ->withHeader('Location', Router::url($this->url ?? '/'))
                 ->withStatus(302);
         }
     }
