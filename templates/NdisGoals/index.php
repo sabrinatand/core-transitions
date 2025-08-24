@@ -3,9 +3,15 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\NdisGoal> $ndisGoals
  * @var string|null $role
- * @var array|null $canEditFor   // e.g. ['*' => true] or [<participant_id> => true]
- * @var array|null $canDeleteFor // e.g. ['*' => true] or [<participant_id> => true]
+ * @var array|null $canEditFor
+ * @var array|null $canDeleteFor
  */
+$this->assign('title', __('NDIS Goals'));
+
+$__newGoal = new \App\Model\Entity\NdisGoal();
+$__participants = $participants ?? [];
+$__lockedParticipant = $lockedParticipant ?? null;
+
 $this->assign('title', __('NDIS Goals'));
 
 $chipForStatus = fn (?string $s) => match ($s) {
@@ -21,63 +27,69 @@ $chipForDifficulty = fn (?string $d) => match (strtolower((string)$d)) {
     'hard'   => 'chip chip-red',
     default  => 'chip',
 };
-// short description helper
+
 $short = function (?string $t, int $limit = 110): string {
     $t = trim((string)$t);
     if ($t === '') return '—';
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
-
-// --- defaults merged from main to avoid notices ---
-$role         = $role         ?? '';
-$canEditFor   = $canEditFor   ?? [];
-$canDeleteFor = $canDeleteFor ?? [];
 ?>
 <section class="goals-shell container">
     <header class="goals-head">
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
+        <?php?>
     </header>
 
-    <?php if (empty($ndisGoals) && $role !== 'participant'): ?>
+    <?php if (empty($ndisGoals) && ($role ?? '') !== 'participant'): ?>
         <div class="goals-grid">
-            <a class="goal-add card" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
-                <div class="goal-add__icon" aria-hidden="true">
-                    <?= $this->Html->image('plus.png', ['alt' => '', 'aria-hidden' => 'true', 'style' => 'width:44px;height:44px;']) ?>
-                </div>
+            <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
+                <div class="goal-add__icon" aria-hidden="true"><?= $this->Html->image('plus.png',['alt'=>'','aria-hidden'=>'true','style'=>'width:44px;height:44px;']) ?></div>
                 <div class="goal-add__text"><?= __('New goal') ?></div>
             </a>
+
         </div>
     <?php elseif (!empty($ndisGoals)): ?>
         <div class="goals-grid">
-            <?php if ($role !== 'participant'): ?>
-                <a class="goal-add card" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
+            <?php if (($role ?? '') !== 'participant'): ?>
+                <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
                     <div class="goal-add__icon" aria-hidden="true">+</div>
                     <div class="goal-add__text"><?= __('New goal') ?></div>
                 </a>
+
             <?php endif; ?>
+            <?php
+            $progressClassFor = fn (?string $s) => match ($s) {
+                'completed'   => 'gp--green',
+                'in_progress' => 'gp--blue',
+                'on_hold'     => 'gp--paused',
+                'planned'     => 'gp--muted',
+                default       => 'gp--muted',
+            };
+
+            $difficultyClassFor = fn (?string $d) => match (strtolower((string)$d)) {
+                'easy'   => 'dif--easy',
+                'medium' => 'dif--med',
+                'hard'   => 'dif--hard',
+                default  => 'dif--med',
+            };
+            ?>
 
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                // ---- PERMISSION MERGE (main + ui_display) ----
-                $pid    = $g->participant_id ?? null;
-                $pidKey = $pid === null ? null : (string)$pid;
+                $pid = $g->participant_id ?? null;
 
-                // 'main' introduced an entity-level can_edit flag; OR with map logic from UI branch
-                $canEdit = (!empty($g->can_edit))
-                    || ($canEditFor['*'] ?? false)
-                    || ($pid !== null && ($canEditFor[$pid] ?? false));
-
-                // delete logic copied from main (role/admin + wildcard + participant-specific, with string key safety)
-                $canDelete = ($role === 'admin')
+                $canEdit   = (($canEditFor['*'] ?? false) || ($pid !== null && ($canEditFor[$pid] ?? false)));
+                $canDelete = (($role ?? null) === 'admin')
                     || ($canDeleteFor['*'] ?? false)
-                    || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
-                // ----------------------------------------------
+                    || ($pid !== null && ($canDeleteFor[$pid] ?? false));
 
-                // progress numbers (unchanged)
                 $total = (int)($g->total_milestones ?? 0);
                 $done  = (int)($g->completed_milestones ?? 0);
-                $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
-                    : (($g->status === 'completed') ? 100 : 0);
+                if ($total > 0) {
+                    $pct = max(0, min(100, (int)round($done * 100 / $total)));
+                } else {
+                    $pct = ($g->status === 'completed') ? 100 : 0;
+                }
                 ?>
                 <article class="goal-card card" data-goal-id="<?= (int)$g->id ?>">
                     <div class="goal-main">
@@ -92,7 +104,10 @@ $canDeleteFor = $canDeleteFor ?? [];
                                     aria-controls="menu-<?= (int)$g->id ?>"
                                     title="<?= __('Actions') ?>"
                                 >
-                                    <?= $this->Html->image('settings.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
+                                    <?= $this->Html->image('settings.png', [
+                                        'alt'   => 'Settings',
+                                        'class' => 'menu-icon'
+                                    ]) ?>
                                 </button>
 
                                 <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
@@ -103,11 +118,9 @@ $canDeleteFor = $canDeleteFor ?? [];
                                             ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
                                             ['role' => 'menuitem', 'class' => 'menu-item']
                                         ) ?>
-
                                         <?php if ($canEdit): ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php endif; ?>
-
                                         <?php if ($canDelete): ?>
                                             <?= $this->Form->postLink(
                                                 __('Delete'),
@@ -115,8 +128,7 @@ $canDeleteFor = $canDeleteFor ?? [];
                                                 [
                                                     'class'   => 'menu-item danger',
                                                     'role'    => 'menuitem',
-                                                    // keep main's escaping of title
-                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($g->title)),
+                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', $g->title),
                                                 ]
                                             ) ?>
                                         <?php endif; ?>
@@ -165,11 +177,68 @@ $canDeleteFor = $canDeleteFor ?? [];
     </div>
 </section>
 
+<div id="goalCreateModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content modal-lg">
+        <header class="modal-header">
+            <h2 style="margin:0;"><?= __('Create new goal') ?></h2>
+            <button type="button" class="modal-close" aria-label="<?= __('Close') ?>" data-close-modal="goalCreateModal">×</button>
+        </header>
+        <div class="modal-body">
+            <?= $this->element('add_form', [
+                'ndisGoal'          => $ndisGoal ?? $this->fetch('ndisGoal') ?? (new \App\Model\Entity\NdisGoal()),
+                'participants'      => $participants ?? ($this->fetch('participants') ?? []),
+                'lockedParticipant' => $lockedParticipant ?? null,
+            ]) ?>
+        </div>
+    </div>
+</div>
+
+
 <script>
+    (function(){
+        function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
+        function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
+
+        document.addEventListener('click', function(e){
+            const openBtn = e.target.closest('.js-open-create');
+            if(openBtn){
+                e.preventDefault();
+                show('goalCreateModal');
+                return;
+            }
+            const closeBtn = e.target.closest('[data-close-modal]');
+            if(closeBtn){
+                hide(closeBtn.getAttribute('data-close-modal'));
+            }
+            if(e.target.classList.contains('modal-overlay')){
+                hide(e.target.id);
+            }
+        });
+
+        document.addEventListener('keydown', function(e){
+            if(e.key === 'Escape'){ hide('goalCreateModal'); }
+        });
+
+        function updateCharHint(el){
+            const name = el.getAttribute('name');
+            const max  = parseInt(el.getAttribute('maxlength') || '0', 10);
+            const hint = document.querySelector(`.char-hint[data-for="${name}"]`);
+            if (!hint || !max) return;
+            if (el.value.length > max) el.value = el.value.slice(0, max);
+            const remaining = max - el.value.length;
+            hint.textContent = `${remaining} characters remaining`;
+            hint.classList.toggle('too-long', remaining < 0);
+        }
+        document.querySelectorAll('#goalCreateModal input[maxlength], #goalCreateModal textarea[maxlength]').forEach(el=>{
+            ['input','paste','change'].forEach(evt => el.addEventListener(evt, ()=>updateCharHint(el)));
+            updateCharHint(el);
+        });
+    })();
     (function () {
         document.addEventListener('click', function (e) {
             const btn = e.target.closest('.menu-btn');
             document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));
+
             if (btn) {
                 const pop = btn.parentElement.querySelector('.menu-pop');
                 if (pop) {
