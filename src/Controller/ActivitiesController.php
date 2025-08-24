@@ -23,7 +23,7 @@ class ActivitiesController extends AppController
      */
     public function index()
     {
-        $this->Authorization->skipAuthorization(); // we do our own role checks here
+        $this->Authorization->skipAuthorization();
 
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
@@ -114,18 +114,18 @@ class ActivitiesController extends AppController
 
         $activities = $this->paginate($query, ['limit' => 20]);
 
-        // Goals for filter dropdown (adjust association name if yours is NdisGoals)
+        // Goals for filter dropdown
         $goalOptions = $this->Activities->Goals->find()
             ->select(['id','title'])
             ->where(['participant_id' => (int)$participant->id])
             ->orderAsc('title')
             ->all();
 
-        // Optional: list of participants to pick from (for SW/Admin)
+
         $participantOptions = null;
         if ($role !== 'participant') {
             if ($role === 'supportworker') {
-                // participants linked to this SW
+
                 $participantOptions = $Participants->find()
                     ->select(['Participants.id','Participants.first_name','Participants.last_name'])
                     ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
@@ -136,7 +136,7 @@ class ActivitiesController extends AppController
                     ->orderAsc('Participants.first_name')
                     ->distinct(['Participants.id'])
                     ->all();
-            } else { // admin
+            } else {
                 $participantOptions = $Participants->find()
                     ->select(['id','first_name','last_name'])
                     ->orderAsc('first_name')

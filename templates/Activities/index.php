@@ -255,7 +255,6 @@ $backTarget = $isParticipant
             <?php endif; ?>
         </div>
 
-        <!-- (Optional) lightweight polling – harmless if /Activities/feed isn’t implemented -->
         <script>
             (() => {
                 const listEl = document.getElementById('activity-list');
