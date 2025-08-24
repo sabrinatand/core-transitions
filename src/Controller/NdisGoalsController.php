@@ -275,12 +275,8 @@ class NdisGoalsController extends AppController
     public function edit($id = null)
     {
         $ndisGoal = $this->NdisGoals->get($id, [
-            'contain' => [],
-            'fields'  => [
-                'id', 'participant_id', 'title', 'status',
-                'difficulty', 'target_date', 'description',
-                'edit_log',
-            ],
+            'contain' => ['Participants' => fn($q) => $q->select(['id','first_name','last_name'])],
+            'fields'  => ['id','participant_id','title','status','difficulty','target_date','description'],
         ]);
 
         $backUrl = $this->request->getQuery('redirect')
@@ -289,79 +285,93 @@ class NdisGoalsController extends AppController
 
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $isAjax   = $this->request->is('ajax');
 
+        // --- Authorization ---
         if ($role !== 'admin') {
             if ($role !== 'supportworker') {
+                if ($isAjax) return $this->response->withStatus(403);
                 $this->Flash->error(__('Only admins or assigned support workers can edit goals.'));
                 return $this->redirect($backUrl);
             }
-
-            $swId = $this->fetchTable('SupportWorkers')
-                ->find()
-                ->select(['id'])
-                ->where(['account_id' => $identity?->get('id')])
-                ->first()?->id;
-
+            $swId = $this->fetchTable('SupportWorkers')->find()
+                ->select(['id'])->where(['account_id' => $identity?->get('id')])->first()?->id;
             if (!$swId) {
+                if ($isAjax) return $this->response->withStatus(403);
                 $this->Flash->error(__('Only admins or assigned support workers can edit goals.'));
                 return $this->redirect($backUrl);
             }
-
             $today = \Cake\I18n\FrozenDate::today();
             $assigned = $this->fetchTable('ParticipantSupportWorkers')->exists([
                 'participant_id'    => $ndisGoal->participant_id,
                 'support_worker_id' => $swId,
                 'start_date <='     => $today,
-                'OR' => [
-                    ['end_date IS' => null],
-                    ['end_date >=' => $today],
-                ],
+                'OR' => [['end_date IS' => null], ['end_date >=' => $today]],
             ]);
-
             if (!$assigned) {
+                if ($isAjax) return $this->response->withStatus(403);
                 $this->Flash->error(__('Only the support worker currently assigned to this participant can edit this goal.'));
                 return $this->redirect($backUrl);
             }
         }
 
-        if ($this->request->is(['patch', 'post', 'put'])) {
+        // --- GET: serve popup partial only for AJAX; otherwise bounce back ---
+        if ($this->request->is('get')) {
+            if ($isAjax) {
+                $this->viewBuilder()->disableAutoLayout();
+                $this->set(compact('ndisGoal'));
+                return $this->render('edit_form'); // templates/NdisGoals/edit_form.php
+            }
+            return $this->redirect($backUrl);
+        }
+
+        // --- SUBMIT ---
+        if ($this->request->is(['patch','post','put'])) {
             $data = $this->request->getData();
 
-            unset($data['participant_id'], $data['edit_log']);
+            unset($data['participant_id']);              // anti-tamper
             $ndisGoal->setAccess('participant_id', false);
-            $ndisGoal->setAccess('edit_log', false);
 
-            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
-
-            $whoName = (string)(
-                $identity?->get('name')
-                ?? $identity?->get('first_name')
-                ?? $identity?->get('email')
-                ?? 'User'
-            );
-            $whoRole = ($role === 'admin')
-                ? 'Admin'
-                : (($role === 'supportworker') ? 'Support Worker' : ucfirst($role));
-            $now  = \Cake\I18n\FrozenTime::now();
-            $line = sprintf(
-                'Edited by %s [%s] on %s.',
-                $whoRole,
-                $whoName,
-                $now->i18nFormat('yyyy-MM-dd HH:mm')
-            );
-
-            $existing = (string)($ndisGoal->edit_log ?? '');
-            $ndisGoal->edit_log = ltrim($existing . ($existing !== '' ? "\n" : '') . $line);
+            $allowed = ['title','description','status','target_date','difficulty'];
+            $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data, [
+                'fields'   => $allowed,
+                'validate' => 'default',
+            ]);
 
             if ($this->NdisGoals->save($ndisGoal)) {
+                if ($isAjax) {
+                    return $this->response
+                        ->withType('json')
+                        ->withStringBody(json_encode(['success' => true, 'id' => $ndisGoal->id]));
+                }
                 $this->Flash->success(__('Goal updated successfully.'));
                 return $this->redirect($backUrl);
             }
-            $this->Flash->error(__('The ndis goal could not be updated. Please, try again.'));
+
+            // === Validation errors: return JSON (422), no template render ===
+            if ($isAjax) {
+                return $this->response
+                    ->withType('json')
+                    ->withStatus(422)
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'errors'  => $ndisGoal->getErrors(), // ['title'=>[['_empty'=>'...'], ...]]
+                    ]));
+            }
+
+            $this->Flash->error(__('The goal could not be updated. Please, fix the errors and try again.'));
+            return $this->redirect($backUrl);
         }
 
-        $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
-        $this->set(compact('ndisGoal', 'participants', 'backUrl'));
+        return $this->redirect($backUrl);
+    }
+
+
+    /** Small helper to reduce duplication */
+    private function redirectWithError($url, $msg)
+    {
+        $this->Flash->error($msg);
+        return $this->redirect($url);
     }
 
 

@@ -3,88 +3,187 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\NdisGoal $ndisGoal
  * @var string[]|\Cake\Collection\CollectionInterface $participants
+ * @var array $backUrl
  */
 ?>
 <?php
 use Cake\I18n\FrozenDate;
 $today = FrozenDate::today();
+
+$this->assign('title', __('Edit NDIS Goal'));
+
+$this->Form->setTemplates([
+    'inputContainer'      => '<div class="rf-field">{{content}}</div>',
+    'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
+    'label'               => '<label class="rf-label"{{attrs}}>{{text}}</label>',
+    'input'               => '<input class="rf-input{{class}}" type="{{type}}" name="{{name}}" id="{{id}}"{{attrs}}/>',
+    'textarea'            => '<textarea class="rf-textarea{{class}}" name="{{name}}" id="{{id}}"{{attrs}}>{{value}}</textarea>',
+    'select'              => '<select class="rf-input{{class}}" name="{{name}}" id="{{id}}"{{attrs}}>{{content}}</select>',
+    'error'               => '<div class="rf-error">{{content}}</div>',
+]);
 ?>
-<div class="row">
-    <div class="column column-80">
-        <div class="ndisGoals form content">
-            <?= $this->Form->create($ndisGoal) ?>
-            <fieldset>
-                <legend><?= __('Edit Ndis Goal') ?></legend>
-                <?php
-                    $identity = $this->request->getAttribute('identity');
-                    $role = strtolower((string)($identity?->get('role') ?? ''));
 
-                    if ($role === 'supportworker') {
-                        $opts = is_array($participants) ? $participants : $participants->toArray();
-                        $label = $opts[$ndisGoal->participant_id] ?? ('#' . $ndisGoal->participant_id);
+<section class="rf-shell container">
+    <header class="rf-header">
+        <?= $this->Html->link(
+            $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
+            $backUrl ?? ['action' => 'index'],
+            ['escape' => false, 'class' => 'rf-back-link']
+        ) ?>
+        <h1 class="rf-title"><?= __('Edit goal') ?></h1>
+        <button type="submit" form="goalForm" class="btn rf-btn primary"><?= __('Save changes') ?></button>
+    </header>
 
-                        echo $this->Form->label('participant_id', __('Participant'));
-                        echo '<div style="padding:6px 0;font-weight:600;">' . h($label) . '</div>';
-                        echo $this->Form->hidden('participant_id', ['value' => $ndisGoal->participant_id]);
-                    } else {
-                        echo $this->Form->control('participant_id', ['options' => $participants, 'label' => __('Participant')]);
-                    }
+    <div class="rf-card">
+        <?= $this->Form->create($ndisGoal, ['id' => 'goalForm', 'novalidate' => true]) ?>
 
-                    echo $this->Form->control('title');
-                    echo $this->Form->control('description');
-                    echo $this->Form->control('status', [
-                        'type'    => 'select',
-                        'label'   => __('Status'),
-                        'options' => [
-                            'planned'     => __('Not Started'),
-                            'in_progress' => __('In Progress'),
-                            'on_hold'     => __('On Hold'),
-                            'completed'   => __('Completed'),
-                        ],
-                        'empty' => false,
-                    ]);
+        <!-- Title -->
+        <div class="rf-row">
+            <div class="rf-col rf-col-12">
+                <?= $this->Form->label('title', __('Title*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('title', [
+                    'type'        => 'text',
+                    'label'       => false,
+                    'placeholder' => __('E.g. Improve swimming skills'),
+                    'class'       => 'rf-input',
+                    'maxlength'   => 100,
+                    'required'    => true,
+                    'pattern'     => '^[^<>]*$',
+                    'title'       => __('Angle brackets are not allowed.'),
+                    'spellcheck'  => 'true',
+                ]) ?>
+                <!-- NOTE: data-for now matches the INPUT's id, which is 'title' -->
+                <small class="char-hint" data-for="title"></small>
+            </div>
+        </div>
 
-                echo $this->Form->control('target_date', [
-                        'type' => 'date',
-                        'label' => 'Target Date',
-                        'empty' => true,
-                        'min' => $today->format('Y-m-d'),
-                    ]);
-                    echo $this->Form->control('difficulty', [
-                        'type' => 'select',
-                        'label' => __('Difficulty'),
-                        'options' => [
-                            'easy'   => __('Easy'),
-                            'medium' => __('Medium'),
-                            'hard'   => __('Hard'),
-                        ],
-                        'empty' => false,
-                    ])
-                ?>
-            </fieldset>
-            <div style="margin-top: 20px;">
-                <?= $this->Form->button(__('Submit')) ?>
-                <?php
-                $current = $this->request->getRequestTarget();
-                $backUrl = null;
-                $redir = $this->request->getQuery('redirect');
-                if (is_string($redir) && $redir !== '' && $redir !== $current) {
-                    $backUrl = $redir;
-                }
-                if ($backUrl === null) {
-                    $ref = $this->request->referer(true);
-                    if (is_string($ref) && $ref !== '' && $ref !== $current) {
-                        $backUrl = $ref;
-                    }
-                }
-                if ($backUrl === null) {
-                    $backUrl = ['controller' => 'NdisGoals', 'action' => 'index'];
-                }
-                ?>
-                <?= $this->Html->link(__('Back'), $backUrl, ['class' => 'button']) ?>
+        <!-- Description -->
+        <div class="rf-row">
+            <div class="rf-col rf-col-12">
+                <?= $this->Form->label('description', __('Description'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('description', [
+                    'type'        => 'textarea',
+                    'label'       => false,
+                    'rows'        => 4,
+                    'placeholder' => __('Add more details…'),
+                    'class'       => 'rf-textarea',
+                    'maxlength'   => 200,
+                ]) ?>
+                <small class="char-hint" data-for="description"></small>
+            </div>
+        </div>
+
+        <!-- Status / Target date / Difficulty -->
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-4">
+                <?= $this->Form->label('status', __('Status*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('status', [
+                    'type'    => 'select',
+                    'label'   => false,
+                    'options' => [
+                        'planned'     => __('Not Started'),
+                        'in_progress' => __('In Progress'),
+                        'on_hold'     => __('On Hold'),
+                        'completed'   => __('Completed'),
+                    ],
+                    'class'   => 'rf-input',
+                    'required'=> true,
+                ]) ?>
             </div>
 
-            <?= $this->Form->end() ?>
+            <div class="rf-col rf-col-4">
+                <?= $this->Form->label('target_date', __('Target date'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('target_date', [
+                    'type'  => 'date',
+                    'label' => false,
+                    'empty' => true,
+                    // No 'min' on edit
+                    'class' => 'rf-input'
+                ]) ?>
+            </div>
+
+            <div class="rf-col rf-col-4">
+                <?= $this->Form->label('difficulty', __('Difficulty*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->select('difficulty', [
+                    'easy'   => __('Easy'),
+                    'medium' => __('Medium'),
+                    'hard'   => __('Hard'),
+                ], ['class' => 'rf-input', 'required' => true]) ?>
+            </div>
         </div>
+
+        <!-- Participant: locked on edit -->
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-12">
+                <?= $this->Form->hidden('participant_id', ['value' => (int)$ndisGoal->participant_id]) ?>
+                <div class="rf-locked">
+                    <?php
+                        $p = $ndisGoal->get('participant');
+                        $name = $p ? trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) : '';
+                        $label = $name !== '' ? $name : ('#' . (int)$ndisGoal->participant_id);
+                    ?>
+                    <strong><?= h($label) ?></strong>
+                    <span class="muted">#<?= (int)$ndisGoal->participant_id ?></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="rf-actions">
+            <?= $this->Html->link(__('Cancel'), $backUrl ?? ['action' => 'index'], ['class' => 'btn rf-btn']) ?>
+            <button type="submit" class="btn rf-btn primary"><?= __('Save changes') ?></button>
+        </div>
+
+        <?= $this->Form->end() ?>
     </div>
-</div>
+</section>
+
+<script>
+(function(){
+    // Use id (fallback to name) so bracketed names don't break the selector.
+    function cssEscapeSafe(s){ try { return CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]]/g, "\\$&"); } catch(e){ return s; } }
+
+    function updateCharHint(el){
+        const key = el.getAttribute('id') || el.getAttribute('name') || '';
+        const max = parseInt(el.getAttribute('maxlength') || el.maxLength || '0', 10);
+        if (!key || !max) return;
+
+        const hint = document.querySelector(`.char-hint[data-for="${cssEscapeSafe(key)}"]`);
+        if (!hint) return;
+
+        if (el.value.length > max) el.value = el.value.slice(0, max);
+        const remaining = max - el.value.length;
+        hint.textContent = `${remaining} characters remaining`;
+        hint.classList.toggle('too-long', remaining < 0);
+    }
+
+    document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el => {
+        ['input','paste','change'].forEach(evt => el.addEventListener(evt, () => updateCharHint(el)));
+        updateCharHint(el); // initial paint
+    });
+
+    // 4-digit year clamp (unchanged)
+    const td = document.querySelector('input[name="target_date"]');
+    if (td) {
+        td.setAttribute('max', '9999-12-31');
+        function clampYearTo4(el){
+            let v = el.value; if (!v) return;
+            if (/[\/.]/.test(v)) {
+                const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
+                if (m) { const d=m[1].padStart(2,'0'); const mo=m[2].padStart(2,'0'); const y=m[3].slice(0,4); el.value = `${y}-${mo}-${d}`; return; }
+                el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2'); return;
+            }
+            if (v.includes('-')) {
+                el.value = v.replace(/^(\d{4,})-(\d{1,2})-(\d{1,2})$/, (m,y,mo,d) => `${y.slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
+                return;
+            }
+            el.value = v.replace(/(\d{4})\d+/, '$1');
+        }
+        td.addEventListener('input',  () => clampYearTo4(td));
+        td.addEventListener('blur',   () => clampYearTo4(td));
+        td.addEventListener('change', () => clampYearTo4(td));
+        const form = document.getElementById('goalForm');
+        if (form) form.addEventListener('submit', () => clampYearTo4(td));
+    }
+})();
+</script>
+
