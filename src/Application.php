@@ -44,6 +44,7 @@ use Authorization\Policy\ResolverCollection;
 use Cake\Http\ServerRequest;
 use Authentication\Identity as AuthnIdentity;
 use App\Middleware\InactivityTimeoutMiddleware;
+use App\Middleware\AuthorizationRedirectMiddleware;
 
 
 use App\Middleware\SuspiciousInputBlockerMiddleware;
@@ -94,6 +95,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
     public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
     {
         $middlewareQueue
+            ->add(new AuthorizationRedirectMiddleware('/'))
             // Catch any exceptions in the lower layers,
             // and make an error page/response
             ->add(new ErrorHandlerMiddleware(Configure::read('Error'), $this))

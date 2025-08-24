@@ -40,6 +40,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
     </header>
 
+    <!-- Tabs -->
     <div class="tabs" style="margin:12px 0;">
         <?= $this->Html->link(
             __('Active Goals'),
@@ -73,7 +74,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
 
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                // ---- permissions (from main) ----
+                // permissions (main branch logic)
                 $pid    = $g->participant_id ?? null;
                 $pidKey = $pid === null ? null : (string)$pid;
 
@@ -85,6 +86,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                     || ($canDeleteFor['*'] ?? false)
                     || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
 
+                // progress
                 $total = (int)($g->total_milestones ?? 0);
                 $done  = (int)($g->completed_milestones ?? 0);
                 $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
@@ -125,7 +127,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                                     [
                                                         'class'   => 'menu-item',
                                                         'role'    => 'menuitem',
-                                                        'confirm' => __('Restore this goal to Active list?'),
+                                                        'confirm' => __('Restore this goal to Active list?')
                                                     ]
                                                 ) ?>
                                             <?php else: ?>
@@ -135,7 +137,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                                     [
                                                         'class'   => 'menu-item',
                                                         'role'    => 'menuitem',
-                                                        'confirm' => __('Archive this goal? You can restore it from Archived tab.'),
+                                                        'confirm' => __('Archive this goal? You can restore it from Archived tab.')
                                                     ]
                                                 ) ?>
                                             <?php endif; ?>
@@ -197,6 +199,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
     </div>
 </section>
 
+<!-- Modal for "Create Goal" -->
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-lg">
         <header class="modal-header">
@@ -230,6 +233,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             if(e.key === 'Escape'){ hide('goalCreateModal'); }
         });
 
+        // menu open/close
         document.addEventListener('click', function (e) {
             const btn = e.target.closest('.menu-btn');
             document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));

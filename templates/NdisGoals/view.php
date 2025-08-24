@@ -7,8 +7,6 @@
 
 $this->assign('title', h($ndisGoal->title));
 
-$backSafe = $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
-
 $progressClassFor = fn (?string $s) => match ($s) {
     'completed'   => 'gp--green',
     'in_progress' => 'gp--blue',
@@ -39,13 +37,16 @@ $pct   = $total > 0 ? (int)round($done * 100 / $total)
 $gpClass  = $progressClassFor($ndisGoal->status ?? null);
 $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
 
-
+// edit history
 $history = [];
 $rawLog = trim((string)($ndisGoal->edit_log ?? ''));
 if ($rawLog !== '') {
     $history = preg_split('/\R+/', $rawLog, -1, PREG_SPLIT_NO_EMPTY);
     $history = array_reverse($history);
 }
+
+// back target: prefer backUrl, fallback to referer, fallback index
+$backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
 ?>
 
 <section class="rf-shell container">
@@ -85,7 +86,7 @@ if ($rawLog !== '') {
         </div>
     </header>
 
-    <!-- Body reuses the same card/grid look we used before -->
+    <!-- Body -->
     <div class="pul-grid">
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Goal Overview') ?></h4>
@@ -144,7 +145,7 @@ if ($rawLog !== '') {
             </blockquote>
         </div>
 
-        <!-- === NEW: Edit History 卡片 === -->
+        <!-- Edit History -->
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Edit History') ?></h4>
             <?php if (!empty($history)): ?>
@@ -157,10 +158,9 @@ if ($rawLog !== '') {
                 <p class="muted" style="margin:6px 0 0;"><?= __('No edits yet.') ?></p>
             <?php endif; ?>
         </div>
-        <!-- === /Edit History === -->
-
     </div>
 
+    <!-- Footer -->
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <?= $this->Html->link(
             __('Back'),

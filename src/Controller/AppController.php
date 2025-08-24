@@ -18,6 +18,9 @@ namespace App\Controller;
 use Cake\I18n\FrozenDate;
 use Cake\Controller\Controller;
 use Cake\Event\EventInterface;
+use Authorization\Exception\ForbiddenException;
+use Authorization\Exception\AuthorizationRequiredException;
+
 /**
  * Application Controller
  *
@@ -61,8 +64,9 @@ class AppController extends Controller
         ));
         parent::beforeFilter($event);
 
-        $id   = $this->request->getAttribute('identity');
+        $id = $this->request->getAttribute('identity');
         $role = $id ? strtolower((string)$id->get('role')) : null;
+
         \Cake\Log\Log::debug(sprintf(
             '[%s/%s] identity=%s role=%s cookies=%s',
             strtolower((string)$this->request->getParam('controller')),
@@ -72,30 +76,47 @@ class AppController extends Controller
             implode(',', array_keys($this->request->getCookieParams()))
         ));
 
-        // Public (no authZ) endpoints
+        // Public endpoints (NO authZ check, NO login required)
+        // Include Pages so redirecting to "/" never loops.
         $public = [
             'accounts' => ['login', 'forgotpassword', 'resetpassword'],
-            //'pages'    => ['display']  // allow hitting / and /pages/* without redirect
+            'pages' => ['display', 'home'], // allow "/" and /pages/*
         ];
 
         $controller = strtolower((string)$this->request->getParam('controller'));
-        $action     = strtolower((string)$this->request->getParam('action'));
+        $action = strtolower((string)$this->request->getParam('action'));
 
-        // If current action is public → allow unauthenticated and skip authZ
         if (isset($public[$controller]) && in_array($action, $public[$controller], true)) {
             $this->Authentication->addUnauthenticatedActions($public[$controller]);
             $this->Authorization->skipAuthorization();
             return;
         }
 
-        // If not logged in, let Authentication redirect to /login; skip authZ this turn
-        if (!$this->request->getAttribute('identity')) {
+        // Not logged in? send to /login (and skip authZ this time).
+        if (!$id) {
             $this->Authorization->skipAuthorization();
+            $event->stopPropagation();
+            $this->Flash->error(__('Please log in to continue.'));
+            $this->redirect('/login');
             return;
         }
 
-        // Enforce ACL via RequestPolicy for everything else
-        $this->Authorization->authorize($this->request, 'access');
+        // Enforce ACL via RequestPolicy for everything else,
+        // but catch and redirect instead of showing an error page.
+        try {
+            $this->Authorization->authorize($this->request, 'access');
+
+        } catch (AuthorizationRequiredException|ForbiddenException $e) {
+            \Cake\Log\Log::warning(sprintf(
+                'Forbidden [%s/%s] user=%s role=%s: %s',
+                $controller, $action, (string)$id->get('id'), $role, $e->getMessage()
+            ));
+
+            $event->stopPropagation();
+            $this->Flash->error(__('You are not allowed to access that page.'));
+            $this->redirect('/'); // safe because Pages/display is public (above)
+            return;
+        }
     }
 
     protected function currentSupportWorkerId(): ?int
