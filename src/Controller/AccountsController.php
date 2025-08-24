@@ -56,10 +56,25 @@ class AccountsController extends AppController
     }
     public function index()
     {
+        $roleFilter = strtolower((string)$this->request->getQuery('role', 'all'));
+        $q          = trim((string)$this->request->getQuery('q', ''));
+
         $query = $this->Accounts->find();
+
+        $allowedRoles = ['admin','supportworker','participant','guardian'];
+        if ($roleFilter !== 'all' && in_array($roleFilter, $allowedRoles, true)) {
+            $query->where(['Accounts.role' => $roleFilter]);
+        }
+
+        if ($q !== '') {
+            $query->where(['Accounts.email LIKE' => "%{$q}%"]);
+        }
+
+        $query->orderDesc('Accounts.created');
+
         $accounts = $this->paginate($query);
 
-        $this->set(compact('accounts'));
+        $this->set(compact('accounts', 'roleFilter', 'q'));
     }
 
     /**
