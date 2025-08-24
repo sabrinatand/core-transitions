@@ -1,178 +1,225 @@
-<!-- templates/Accounts/add.php -->
 <?php
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Account $account
  */
+$this->assign('title', __('Add Account'));
+
+$backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 ?>
-<style>
-    .accounts.form textarea{
-        resize:vertical; width:100%; max-width:100%; box-sizing:border-box;
-        overflow-x:hidden; word-break:break-word; overflow-wrap:anywhere; white-space:pre-wrap;
-    }
-</style>
 
-<div class="row">
-    <div class="column column-80">
-        <div class="accounts form content">
-            <?= $this->Form->create($account, ['novalidate' => true]) ?>
+<section class="rf-shell container">
+    <header class="rf-header">
+        <?= $this->Html->link(
+            $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
+            $backSafe,
+            ['escape' => false, 'class' => 'rf-back-link', 'aria-label' => __('Back'),
+                'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
+        ) ?>
+        <h1 class="rf-title"><?= __('Add Account') ?></h1>
+        <button type="submit" form="accountForm" class="btn rf-btn primary"><?= __('Create') ?></button>
+    </header>
 
-            <fieldset>
-                <legend><?= __('Add Account') ?></legend>
+    <div class="rf-card">
+        <?= $this->Form->create($account, ['id' => 'accountForm', 'novalidate' => true, 'class' => 'rf-form']) ?>
 
-                <?php
-                echo $this->Form->control('email', [
-                    'label'=>'Email *','type'=>'text','inputmode'=>'email','placeholder'=>'Please enter your email',
-                    'autocomplete'=>'username','maxlength'=>100,
-                ]);
+        <!-- One column: each field on its own row -->
+        <?= $this->Form->control('email', [
+            'label' => __('Email *'),
+            'type' => 'email',
+            'placeholder' => __('Please enter your email'),
+            'autocomplete' => 'username',
+            'maxlength' => 100,
+            'class' => 'rf-input'
+        ]) ?>
 
-                echo $this->Form->control('password', [
-                    'label'=>'Password *','type'=>'password','placeholder'=>'At least 8 characters',
-                    'autocomplete'=>'new-password','maxlength'=>20,
-                ]);
+        <?= $this->Form->control('password', [
+            'label' => __('Password *'),
+            'type' => 'password',
+            'placeholder' => __('At least 8 characters'),
+            'autocomplete' => 'new-password',
+            'maxlength' => 100,
+            'class' => 'rf-input'
+        ]) ?>
 
-                echo $this->Form->control('confirm_password', [
-                    'label'=>'Confirm Password *','type'=>'password','placeholder'=>'Re-enter your password',
-                    'autocomplete'=>'new-password','maxlength'=>20,
-                ]);
+        <?= $this->Form->control('confirm_password', [
+            'label' => __('Confirm Password *'),
+            'type' => 'password',
+            'placeholder' => __('Re-enter your password'),
+            'autocomplete' => 'new-password',
+            'maxlength' => 100,
+            'class' => 'rf-input'
+        ]) ?>
 
-                echo $this->Form->control('role', [
-                    'type'=>'select','label'=>__('Role *'),'empty'=>__('-- Select role --'),
-                    'options'=>[
-                        'admin'=>__('Admin'),'guardian'=>__('Guardian'),
-                        'participant'=>__('Participant'),'supportworker'=>__('Support Worker'),
-                    ],
-                ]);
+        <?= $this->Form->control('role', [
+            'type' => 'select',
+            'label' => __('Role *'),
+            'empty' => __('-- Select role --'),
+            'options' => [
+                'admin' => __('Admin'),
+                'guardian' => __('Guardian'),
+                'participant' => __('Participant'),
+                'supportworker' => __('Support Worker'),
+            ],
+            'class' => 'rf-input',
+            'id' => 'roleSelect'
+        ]) ?>
 
-                echo $this->Form->control('is_active', ['label'=>__('Active')]);
-                ?>
-            </fieldset>
-
-            <div id="block-admin" class="role-block" style="display:none;margin-top:12px;">
-                <h4 style="margin-bottom:8px;">Admin Profile</h4>
-                <?= $this->Form->control('admin.first_name', ['label'=>'First name *','maxlength'=>30,'autocomplete'=>'given-name']) ?>
-                <?= $this->Form->control('admin.last_name',  ['label'=>'Last name *','maxlength'=>30,'autocomplete'=>'family-name']) ?>
-            </div>
-
-            <div id="block-guardian" class="role-block" style="display:none;margin-top:12px;">
-                <h4 style="margin-bottom:8px;">Guardian Profile</h4>
-                <?= $this->Form->control('guardian.name', ['label'=>'Name *','maxlength'=>120]) ?>
-                <?= $this->Form->control('guardian.relationship_with_participant', ['label'=>'Relationship','maxlength'=>80]) ?>
-            </div>
-
-            <div id="block-participant" class="role-block" style="display:none;margin-top:12px;">
-                <h4 style="margin-bottom:8px;">Participant Profile</h4>
-                <?= $this->Form->control('participant.first_name', ['label'=>'First name *','maxlength'=>30,'autocomplete'=>'given-name']) ?>
-                <?= $this->Form->control('participant.last_name',  ['label'=>'Last name *','maxlength'=>30,'autocomplete'=>'family-name']) ?>
-                <?= $this->Form->control('participant.date_of_birth', [
-                    'type'        => 'date',
-                    'label'       => 'Date of birth',
-                    'min'         => '1900-01-01',
-                    'max'         => date('Y-m-d'),
-                    'placeholder' => 'YYYY-MM-DD'
-                ]) ?>
-
-
-                <?= $this->Form->control('participant.diagnosis', [
-                    'type'=>'textarea','label'=>'Diagnosis','rows'=>3,'maxlength'=>300,
-                ]) ?>
-                <!-- counter will be injected here automatically -->
-
-                <?= $this->Form->control('participant.notes', [
-                    'type'=>'textarea','label'=>'Notes','rows'=>5,'maxlength'=>800,
-                ]) ?>
-                <!-- counter will be injected here automatically -->
-            </div>
-
-            <div id="block-supportworker" class="role-block" style="display:none;margin-top:12px;">
-                <h4 style="margin-bottom:8px;">Support Worker Profile</h4>
-                <?= $this->Form->control('support_worker.first_name', ['label'=>'First name *','maxlength'=>30,'autocomplete'=>'given-name']) ?>
-                <?= $this->Form->control('support_worker.last_name',  ['label'=>'Last name *','maxlength'=>30,'autocomplete'=>'family-name']) ?>
-            </div>
-
-            <div style="display:flex;gap:10px;margin-top:12px;">
-                <?= $this->Form->button(__('Submit')) ?>
-                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
-            </div>
-
-            <?= $this->Form->end() ?>
+        <div class="rf-field">
+            <?= $this->Form->control('is_active', [
+                'label' => __('Active'),
+                'type'  => 'checkbox'
+            ]) ?>
         </div>
+
+        <!-- Role-specific blocks (single column inside) -->
+        <div id="block-admin" class="role-block rf-card soft" style="display:none;">
+            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Admin Profile') ?></h4>
+            <?= $this->Form->control('admin.first_name', [
+                'label' => __('First name *'),
+                'maxlength' => 30,
+                'autocomplete' => 'given-name',
+                'class' => 'rf-input'
+            ]) ?>
+            <?= $this->Form->control('admin.last_name', [
+                'label' => __('Last name *'),
+                'maxlength' => 30,
+                'autocomplete' => 'family-name',
+                'class' => 'rf-input'
+            ]) ?>
+        </div>
+
+        <div id="block-guardian" class="role-block rf-card soft" style="display:none;">
+            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Guardian Profile') ?></h4>
+            <?= $this->Form->control('guardian.name', [
+                'label' => __('Name *'),
+                'maxlength' => 120,
+                'class' => 'rf-input'
+            ]) ?>
+            <?= $this->Form->control('guardian.relationship_with_participant', [
+                'label' => __('Relationship'),
+                'maxlength' => 80,
+                'class' => 'rf-input'
+            ]) ?>
+        </div>
+
+        <div id="block-participant" class="role-block rf-card soft" style="display:none;">
+            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Participant Profile') ?></h4>
+            <?= $this->Form->control('participant.first_name', [
+                'label' => __('First name *'),
+                'maxlength' => 30,
+                'autocomplete' => 'given-name',
+                'class' => 'rf-input'
+            ]) ?>
+            <?= $this->Form->control('participant.last_name', [
+                'label' => __('Last name *'),
+                'maxlength' => 30,
+                'autocomplete' => 'family-name',
+                'class' => 'rf-input'
+            ]) ?>
+            <?= $this->Form->control('participant.date_of_birth', [
+                'type' => 'date',
+                'label' => __('Date of birth'),
+                'min' => '1900-01-01',
+                'max' => date('Y-m-d'),
+                'placeholder' => 'YYYY-MM-DD',
+                'class' => 'rf-input',
+                'id' => 'participantDob'
+            ]) ?>
+            <?= $this->Form->control('participant.diagnosis', [
+                'type' => 'textarea',
+                'label' => __('Diagnosis'),
+                'rows' => 3,
+                'maxlength' => 300,
+                'class' => 'rf-textarea',
+                'name' => 'participant[diagnosis]'
+            ]) ?>
+            <small class="char-hint" data-for="participant[diagnosis]"></small>
+
+            <?= $this->Form->control('participant.notes', [
+                'type' => 'textarea',
+                'label' => __('Notes'),
+                'rows' => 5,
+                'maxlength' => 800,
+                'class' => 'rf-textarea',
+                'name' => 'participant[notes]'
+            ]) ?>
+            <small class="char-hint" data-for="participant[notes]"></small>
+        </div>
+
+        <div id="block-supportworker" class="role-block rf-card soft" style="display:none;">
+            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Support Worker Profile') ?></h4>
+            <?= $this->Form->control('support_worker.first_name', [
+                'label' => __('First name *'),
+                'maxlength' => 30,
+                'autocomplete' => 'given-name',
+                'class' => 'rf-input'
+            ]) ?>
+            <?= $this->Form->control('support_worker.last_name', [
+                'label' => __('Last name *'),
+                'maxlength' => 30,
+                'autocomplete' => 'family-name',
+                'class' => 'rf-input'
+            ]) ?>
+        </div>
+
+        <div class="rf-actions">
+            <?= $this->Html->link(
+                __('Cancel'),
+                $backSafe,
+                ['class' => 'btn rf-btn', 'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
+            ) ?>
+            <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
+        </div>
+
+        <?= $this->Form->end() ?>
     </div>
-</div>
+</section>
+
 
 <script>
-    (function(){
-        // role toggling
-        const sel=document.querySelector('select[name="role"]');
-        const blocks={
-            admin:document.getElementById('block-admin'),
-            guardian:document.getElementById('block-guardian'),
-            participant:document.getElementById('block-participant'),
-            supportworker:document.getElementById('block-supportworker'),
+    (() => {
+        // Role section toggle
+        const sel = document.getElementById('roleSelect');
+        const blocks = {
+            admin: document.getElementById('block-admin'),
+            guardian: document.getElementById('block-guardian'),
+            participant: document.getElementById('block-participant'),
+            supportworker: document.getElementById('block-supportworker'),
         };
-        const toggle=(role)=>{
-            Object.values(blocks).forEach(b=>b.style.display='none');
-            if(role && blocks[role]) blocks[role].style.display='block';
-        };
-        if(sel){
-            toggle((sel.value||'').toLowerCase());
-            sel.addEventListener('change',e=>toggle(e.target.value.toLowerCase()));
+        function showRole(role){
+            Object.values(blocks).forEach(b => b && (b.style.display = 'none'));
+            if (role && blocks[role]) blocks[role].style.display = 'block';
+        }
+        if (sel){
+            showRole((sel.value||'').toLowerCase());
+            sel.addEventListener('change', e => showRole(e.target.value.toLowerCase()));
         }
 
-        // generic character counters for any textarea with maxlength
-        function attachCounters(root){
-            root.querySelectorAll('textarea[maxlength]').forEach(ta=>{
-                if(ta._hasCharCounter) return;
-                ta._hasCharCounter = true;
-
-                const max=parseInt(ta.getAttribute('maxlength'),10)||0;
-                if(!max) return;
-
-                let hint = ta.nextElementSibling;
-                if(!(hint && hint.classList && hint.classList.contains('char-hint'))){
-                    hint=document.createElement('small');
-                    hint.className='char-hint';
-                    hint.setAttribute('aria-live','polite');
-                    ta.insertAdjacentElement('afterend',hint);
-                }
-
-                const update=()=>{
-                    // clamp after paste/type
-                    if(ta.value.length>max) ta.value=ta.value.slice(0,max);
-                    const remaining=max - ta.value.length;
-                    hint.textContent = `${remaining} characters remaining`;
-                    hint.classList.toggle('too-long', remaining<0);
-                };
-
-                ta.addEventListener('input',update);
-                ta.addEventListener('paste',()=>setTimeout(update,0));
-                update();
-            });
+        // Character counters for textareas with maxlength
+        function bindCounter(el){
+            const max = parseInt(el.getAttribute('maxlength')||'0', 10);
+            const hint = document.querySelector(`.char-hint[data-for="${el.name}"]`);
+            if (!max || !hint) return;
+            const update = () => {
+                if (el.value.length > max) el.value = el.value.slice(0, max);
+                hint.textContent = `${max - el.value.length} characters remaining`;
+            };
+            ['input','change','paste'].forEach(ev => el.addEventListener(ev, () => setTimeout(update,0)));
+            update();
         }
+        document.querySelectorAll('.rf-form textarea[maxlength]').forEach(bindCounter);
 
-        // run once now
-        attachCounters(document);
-
-        // re-run after role change to refresh counters inside newly shown block
-        if(sel){
-            sel.addEventListener('change', ()=> {
-                setTimeout(()=>attachCounters(document), 0);
-            });
-        }
-    })();
-
-    // clamp year to 4 digits for date_of_birth field
-    document.addEventListener('DOMContentLoaded', () => {
-        const dob = document.querySelector('input[name="participant[date_of_birth]"]');
-        if (dob) {
-            dob.addEventListener('input', (e) => {
-                const parts = e.target.value.split('-'); // [YYYY, MM, DD]
-                if (parts[0] && parts[0].length > 4) {
-                    parts[0] = parts[0].slice(0, 4);
+        // Clamp DOB year to 4 digits
+        const dob = document.getElementById('participantDob');
+        if (dob){
+            dob.addEventListener('input', e => {
+                const parts = e.target.value.split('-');
+                if (parts[0] && parts[0].length > 4){
+                    parts[0] = parts[0].slice(0,4);
                     e.target.value = parts.join('-');
                 }
             });
         }
-    });
-
+    })();
 </script>

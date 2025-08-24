@@ -73,7 +73,7 @@ $authLinks = $isLoggedIn ? [[
 
 $roleCssMap = [
     'admin'         => ['support', 'admin'],
-    'supportworker' => ['support'],
+    'supportworker' => ['support', 'admin'],
     'participant'   => ['participant'],
     'guardian'      => ['guardian'],
 ];

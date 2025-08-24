@@ -1,18 +1,19 @@
 <?php
-// ============================================================================
-// File: templates/NdisGoals/edit_form.php   (popup partial; AJAX-submit)
-// ============================================================================
+/**
+ * File: templates/NdisGoals/edit_form.php  (resolved)
+ * @var \App\View\AppView $this
+ * @var \App\Model\Entity\NdisGoal $ndisGoal
+ */
 use Cake\I18n\FrozenDate;
-/** Popup Edit form (with live character counters + 4-digit year clamp) */
 $today = FrozenDate::today();
 ?>
 
-<div id="goalEditModalContent"><!-- wrapper so we can replace this block on 422 -->
+<div id="goalEditModalContent">
     <?= $this->Form->create($ndisGoal, [
-        'url'       => ['action' => 'edit', $ndisGoal->id],
-        'class'     => 'rf-form',
-        'id'        => 'goalEditForm',
-        'novalidate'=> true,
+        'url'        => ['action' => 'edit', $ndisGoal->id],
+        'class'      => 'rf-form',
+        'id'         => 'goalEditForm',
+        'novalidate' => true,
     ]) ?>
 
     <div class="rf-field">
@@ -49,12 +50,12 @@ $today = FrozenDate::today();
     <div class="rf-field">
         <?= $this->Form->label('status', __('Status*'), ['class' => 'rf-label', 'for' => 'goal-edit-status']) ?>
         <?= $this->Form->control('status', [
-            'type'    => 'select',
-            'id'      => 'goal-edit-status',
-            'label'   => false,
-            'class'   => 'rf-input',
-            'required'=> true,
-            'options' => [
+            'type'     => 'select',
+            'id'       => 'goal-edit-status',
+            'label'    => false,
+            'class'    => 'rf-input',
+            'required' => true,
+            'options'  => [
                 'planned'     => __('Not Started'),
                 'in_progress' => __('In Progress'),
                 'on_hold'     => __('On Hold'),
@@ -69,31 +70,58 @@ $today = FrozenDate::today();
             'type'  => 'date',
             'id'    => 'goal-edit-target-date',
             'label' => false,
-            'empty' => true,
-            // no min on edit to permit historical fixes
+            'empty' => true,           // allow historical fix-ups when editing
             'class' => 'rf-input',
+            // If you want to enforce a future date even on edit, uncomment:
+            // 'min' => $today->format('Y-m-d'),
         ]) ?>
     </div>
 
     <div class="rf-field">
         <?= $this->Form->label('difficulty', __('Difficulty*'), ['class' => 'rf-label', 'for' => 'goal-edit-difficulty']) ?>
         <?= $this->Form->control('difficulty', [
-            'type'    => 'select',
-            'id'      => 'goal-edit-difficulty',
-            'label'   => false,
-            'class'   => 'rf-input',
-            'required'=> true,
-            'options' => ['easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard'],
+            'type'     => 'select',
+            'id'       => 'goal-edit-difficulty',
+            'label'    => false,
+            'class'    => 'rf-input',
+            'required' => true,
+            'options'  => ['easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard'],
         ]) ?>
     </div>
 
     <div class="rf-actions">
         <button type="submit" class="btn rf-btn primary"><?= __('Save Changes') ?></button>
-        <button type="button" class="btn rf-btn" onclick="closeGoalEditModal()"><?= __('Cancel') ?></button>
+        <button type="button"
+                class="btn rf-btn"
+                data-close-modal="goalEditModal"
+                onclick="if (typeof closeGoalEditModal==='function') closeGoalEditModal();">
+            <?= __('Cancel') ?>
+        </button>
     </div>
 
     <?= $this->Form->end() ?>
 </div>
+
+<style>
+    /* rf-form look (same as your goal edit) */
+    .rf-form input,
+    .rf-form textarea,
+    .rf-form select { background-color:#fff; background-image:none; background-repeat:no-repeat; }
+    .rf-form .rf-input,
+    .rf-form .rf-textarea,
+    .rf-form select { border:1px solid #e5e7eb; border-radius:10px; padding:8px 12px; font-size:1.5rem; color:#111827; width:100%; box-sizing:border-box; }
+    .rf-form .rf-textarea { min-height:120px; resize:vertical; }
+    .rf-field { margin-bottom:14px; }
+    .rf-actions { display:flex; gap:10px; margin-top:16px; }
+    .rf-form select { -webkit-appearance:none; -moz-appearance:none; appearance:none; padding-right:2rem; }
+    .rf-form select::-ms-expand { display:none; }
+    .rf-form input:focus, .rf-form textarea:focus, .rf-form select:focus {
+        outline:0; border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.15);
+    }
+    .rf-error { color:#b91c1c; margin-top:6px; font-size:1.3rem; }
+    .rf-field.error .rf-input, .rf-field.error .rf-textarea, .rf-field.error select { border-color:#b91c1c; }
+    .char-hint { display:block; margin-top:4px; font-size:1.2rem; color:#6b7280; }
+</style>
 
 <script>
     (function(){
@@ -101,7 +129,6 @@ $today = FrozenDate::today();
         const form = document.getElementById('goalEditForm');
         if (!form || !container) return;
 
-        // --- helpers ---
         function clearFieldErrors(scope){
             scope.querySelectorAll('.rf-field').forEach(w=>{
                 w.classList.remove('error');
@@ -112,7 +139,6 @@ $today = FrozenDate::today();
             const input = document.getElementById(inputId);
             if (!input) return;
             const wrap = input.closest('.rf-field') || input.parentElement;
-            if (!wrap) return;
             wrap.classList.add('error');
             const div = document.createElement('div');
             div.className = 'rf-error';
@@ -130,13 +156,12 @@ $today = FrozenDate::today();
             }
         }
 
-        // --- character counters (unchanged) ---
-        function cssEscapeSafe(s){ try { return CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]]/g, "\\$&"); } catch(e){ return s; } }
+        // character counters
+        function cssEscapeSafe(s){ try { return CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]]/g,"\\$&"); } catch(e){ return s; } }
         function updateCharHint(el){
-            const key = el.id || '';
             const max = parseInt(el.getAttribute('maxlength') || el.maxLength || '0', 10);
-            if (!key || !max) return;
-            const hint = form.querySelector(`.char-hint[data-for="${cssEscapeSafe(key)}"]`);
+            if (!max) return;
+            const hint = form.querySelector(`.char-hint[data-for="${cssEscapeSafe(el.id)}"]`);
             if (!hint) return;
             if (el.value.length > max) el.value = el.value.slice(0, max);
             hint.textContent = `${max - el.value.length} characters remaining`;
@@ -146,30 +171,28 @@ $today = FrozenDate::today();
             updateCharHint(el);
         });
 
-        // --- 4-digit year clamp (unchanged) ---
+        // 4-digit year clamp
         const td = form.querySelector('#goal-edit-target-date');
         if (td) {
             td.setAttribute('max', '9999-12-31');
             function clampYearTo4(el){
                 let v = el.value; if (!v) return;
-                if (/[\\/.]/.test(v)) {
-                    const m = v.match(/^(\\d{1,2})[\\/.](\\d{1,2})[\\/.](\\d{4,})$/);
+                if (/[\/.]/.test(v)) {
+                    const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
                     if (m) { const d=m[1].padStart(2,'0'); const mo=m[2].padStart(2,'0'); const y=m[3].slice(0,4); el.value = `${y}-${mo}-${d}`; return; }
-                    el.value = v.replace(/([\\/.])(\\d{4})\\d+$/, '$1$2'); return;
+                    el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2'); return;
                 }
                 if (v.includes('-')) {
-                    el.value = v.replace(/^(\\d{4,})-(\\d{1,2})-(\\d{1,2})$/, (m,y,mo,d)=>`${y.slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
+                    el.value = v.replace(/^(\d{4,})-(\d{1,2})-(\d{1,2})$/, (m,y,mo,d)=>`${y.slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
                     return;
                 }
-                el.value = v.replace(/(\\d{4})\\d+/, '$1');
+                el.value = v.replace(/(\d{4})\d+/, '$1');
             }
-            td.addEventListener('input', ()=>clampYearTo4(td));
-            td.addEventListener('blur',  ()=>clampYearTo4(td));
-            td.addEventListener('change',()=>clampYearTo4(td));
-            form.addEventListener('submit',()=>clampYearTo4(td));
+            ['input','blur','change'].forEach(evt=>td.addEventListener(evt, ()=>clampYearTo4(td)));
+            form.addEventListener('submit', ()=>clampYearTo4(td));
         }
 
-        // --- AJAX submit (JSON on error) ---
+        // AJAX submit (handles 422 validation JSON)
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             clearFieldErrors(form);
@@ -177,34 +200,27 @@ $today = FrozenDate::today();
             const token = form.querySelector('input[name="_csrfToken"]')?.value;
             const res   = await fetch(form.action, {
                 method: form.method || 'POST',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    ...(token ? {'X-CSRF-Token': token} : {}),
-                },
+                headers: {'X-Requested-With': 'XMLHttpRequest', ...(token ? {'X-CSRF-Token': token} : {})},
                 body: new FormData(form),
             });
 
-            // 422 => validation errors as JSON
             if (res.status === 422) {
                 let payload = null;
-                try { payload = await res.json(); } catch { /* fallback below */ }
+                try { payload = await res.json(); } catch {}
                 if (payload && payload.errors) {
                     Object.entries(payload.errors).forEach(([field, issues]) => {
                         const inputId = mapFieldId(field);
-                        // issues can be {rule: "msg", ...} or [{...}]
                         const messages = Array.isArray(issues) ? issues : Object.values(issues || {});
                         const firstMsg = String(messages[0] || 'Invalid value.');
                         if (inputId) showFieldError(inputId, firstMsg);
                     });
                 } else {
-                    // fallback: show raw text
                     const text = await res.text();
-                    showFieldError(mapFieldId('title') || 'goal-edit-title', text); // park under title
+                    showFieldError(mapFieldId('title') || 'goal-edit-title', text);
                 }
                 return;
             }
 
-            // Success => close modal & refresh
             if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
                 const data = await res.json();
                 if (data.success) {
@@ -215,10 +231,8 @@ $today = FrozenDate::today();
                 }
             }
 
-            // Unexpected: dump server text into the modal for visibility
             const txt = await res.text();
             showFieldError(mapFieldId('title') || 'goal-edit-title', txt);
         });
     })();
 </script>
-

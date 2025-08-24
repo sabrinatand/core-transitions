@@ -28,7 +28,6 @@ $chipForStatus = fn (?string $s) => match ($s) {
     default       => 'chip',
 };
 
-// progress numbers
 $total = (int)($ndisGoal->total_milestones ?? 0);
 $done  = (int)($ndisGoal->completed_milestones ?? 0);
 $pct   = $total > 0 ? (int)round($done * 100 / $total)
@@ -37,7 +36,6 @@ $pct   = $total > 0 ? (int)round($done * 100 / $total)
 $gpClass  = $progressClassFor($ndisGoal->status ?? null);
 $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
 
-// edit history
 $history = [];
 $rawLog = trim((string)($ndisGoal->edit_log ?? ''));
 if ($rawLog !== '') {
@@ -45,7 +43,6 @@ if ($rawLog !== '') {
     $history = array_reverse($history);
 }
 
-// back target: prefer backUrl, fallback to referer, fallback index
 $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
 ?>
 
@@ -54,37 +51,40 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
             $backSafe,
-            [
-                'escape' => false,
-                'class'  => 'rf-back-link',
-                'aria-label' => __('Back'),
-                'onclick' => 'if (window.history.length > 1) { history.back(); return false; }'
-            ]
+            ['escape'=>false,'class'=>'rf-back-link','aria-label'=>__('Back'),
+                'onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
         ) ?>
+
         <h1 class="rf-title"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
             <?= $this->Html->link(
                 __('Add Activity'),
-                ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $ndisGoal->id]],
+                ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
                 ['class' => 'btn rf-btn primary']
             ) ?>
             <button type="button" class="btn rf-btn primary" onclick="openGoalEditModal()">
                 <?= __('Edit Goal') ?>
             </button>
-            <div id="goalEditModal" class="modal-overlay" style="display:none;">
-                <div class="modal-content">
-                    <header class="modal-header">
-                        <h2><?= __('Edit Goal') ?></h2>
-                        <button type="button" class="modal-close" onclick="closeGoalEditModal()">×</button>
-                    </header>
-                    <div class="modal-body">
-                        <?= $this->element('edit_form', ['ndisGoal' => $ndisGoal]) ?>
-                    </div>
-                </div>
-            </div>
         </div>
     </header>
+
+    <!-- Edit Modal (loads element/edit_form.php) -->
+    <div id="goalEditModal" class="modal-overlay" style="display:none;">
+        <div class="modal-content modal-lg">
+            <header class="modal-header">
+                <h2 style="margin:0;"><?= __('Edit Goal') ?></h2>
+                <button type="button" class="modal-close" data-close-modal="goalEditModal">×</button>
+            </header>
+            <div class="modal-body">
+                <?= $this->element('edit_form', ['ndisGoal' => $ndisGoal]) ?>
+                <!-- Make sure the Cancel button inside edit_form has:
+                     - either: data-close-modal="goalEditModal"
+                     - or:     onclick="closeGoalEditModal()" and type="button"
+                -->
+            </div>
+        </div>
+    </div>
 
     <!-- Body -->
     <div class="pul-grid">
@@ -96,7 +96,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                     <?php if ($ndisGoal->hasValue('participant')): ?>
                         <?= $this->Html->link(
                             h(trim(($ndisGoal->participant->first_name ?? '') . ' ' . ($ndisGoal->participant->last_name ?? ''))),
-                            ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant->id]
+                            ['controller'=>'Participants','action'=>'view',$ndisGoal->participant->id]
                         ) ?>
                     <?php else: ?>
                         <?= __('Not Available') ?>
@@ -105,15 +105,15 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($ndisGoal->status) ?>">
-                        <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
-                    </span>
+            <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
+          </span>
                 </p>
 
                 <p><strong><?= __('Difficulty: ') ?></strong>
                     <span class="dif-pill <?= $difClass ?>">
-                        <span class="dot" aria-hidden="true"></span>
-                        <?= h(ucfirst((string)$ndisGoal->difficulty)) ?>
-                    </span>
+            <span class="dot" aria-hidden="true"></span>
+            <?= h(ucfirst((string)$ndisGoal->difficulty)) ?>
+          </span>
                 </p>
             </div>
 
@@ -145,7 +145,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             </blockquote>
         </div>
 
-        <!-- Edit History -->
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Edit History') ?></h4>
             <?php if (!empty($history)): ?>
@@ -160,24 +159,70 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         </div>
     </div>
 
-    <!-- Footer -->
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <?= $this->Html->link(
             __('Back'),
             $backSafe,
-            [
-                'class' => 'btn rf-btn',
-                'onclick' => 'if (window.history.length > 1) { history.back(); return false; }'
-            ]
+            ['class'=>'btn rf-btn','onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
         ) ?>
     </div>
 </section>
 
 <script>
-    function openGoalEditModal() {
-        document.getElementById('goalEditModal').style.display = 'flex';
-    }
-    function closeGoalEditModal() {
-        document.getElementById('goalEditModal').style.display = 'none';
-    }
+    function openGoalEditModal(){ document.getElementById('goalEditModal').style.display = 'flex'; }
+    function closeGoalEditModal(){ document.getElementById('goalEditModal').style.display = 'none'; }
+
+    // Delegate closing for any element with data-close-modal="goalEditModal"
+    document.addEventListener('click', function(e){
+        const closer = e.target.closest('[data-close-modal]');
+        if(!closer) return;
+        e.preventDefault();
+        const id = closer.getAttribute('data-close-modal');
+        const modal = document.getElementById(id);
+        if (modal) modal.style.display = 'none';
+    });
+
+    // Click outside to close
+    document.addEventListener('click', function(e){
+        if (e.target.classList && e.target.classList.contains('modal-overlay')){
+            e.target.style.display = 'none';
+        }
+    });
+
+    // ESC to close
+    document.addEventListener('keydown', function(e){
+        if (e.key === 'Escape'){ closeGoalEditModal(); }
+    });
 </script>
+
+<style>
+    /* Clean, consistent fields inside the edit modal only */
+    .rf-form input,
+    .rf-form textarea,
+    .rf-form select {
+        background-color:#fff;
+        background-image:none;
+        background-repeat:no-repeat;
+    }
+    .rf-form .rf-input,
+    .rf-form .rf-textarea,
+    .rf-form select {
+        border:1px solid #e5e7eb;
+        border-radius:10px;
+        padding:8px 12px;
+        font-size:1rem;
+        color:#111827;
+    }
+    .rf-form select{
+        -webkit-appearance:none; -moz-appearance:none; appearance:none;
+        padding-right:2rem;
+    }
+    .rf-form select::-ms-expand{ display:none; }
+    .rf-form input:focus,
+    .rf-form textarea:focus,
+    .rf-form select:focus{
+        outline:0;
+        border-color:#7c3aed;
+        box-shadow:0 0 0 3px rgba(124,58,237,.15);
+    }
+</style>
