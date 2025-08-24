@@ -11,6 +11,12 @@
  */
 use Cake\I18n\FrozenDate;
 $today = FrozenDate::today();
+$backSafe = $backUrl
+    ?? $this->request->referer(true)
+    ?? ($contextGoal
+        ? ['controller' => 'NdisGoals', 'action' => 'view', $contextGoal->id]
+        : ['controller' => 'Activities', 'action' => 'index']);
+
 
 $this->assign('title', __('Add Activity'));
 
@@ -27,12 +33,16 @@ $this->Form->setTemplates([
 ?>
 
 <section class="rf-shell container">
-    <!-- Header identical to Add Goal -->
     <header class="rf-header">
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
-            $backUrl ?? ['controller' => 'Activities', 'action' => 'index'],
-            ['escape' => false, 'class' => 'rf-back-link']
+            $backSafe,
+            [
+                'escape'   => false,
+                'class'    => 'rf-back-link',
+                'onclick'  => 'if (window.history.length > 1) { history.back(); return false; }',
+                'aria-label' => __('Back')
+            ]
         ) ?>
         <h1 class="rf-title"><?= __('New activity') ?></h1>
         <button type="submit" form="activityForm" class="btn rf-btn primary"><?= __('Create') ?></button>
@@ -157,7 +167,15 @@ $this->Form->setTemplates([
 
         <!-- Footer actions -->
         <div class="rf-actions">
-            <?= $this->Html->link(__('Cancel'), $backUrl ?? ['action' => 'index'], ['class' => 'btn rf-btn']) ?>
+            <?= $this->Html->link(
+                __('Cancel'),
+                $backSafe,
+                [
+                    'class'   => 'btn rf-btn',
+                    'onclick' => 'if (window.history.length > 1) { history.back(); return false; }'
+                ]
+            ) ?>
+
             <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
         </div>
 
