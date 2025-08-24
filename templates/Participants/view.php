@@ -3,340 +3,123 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Participant $participant
  */
+$this->assign('title', h(trim(($participant->first_name ?? '').' '.($participant->last_name ?? ''))));
+$fullName = trim(($participant->first_name ?? '').' '.($participant->last_name ?? ''));
+
+// handy counts (safe if not contained)
+$goals = $participant->ndis_goals ?? [];
+$acts  = $participant->activities ?? [];
+$ups   = $participant->progress_updates ?? [];
 ?>
-<?php
-$identity = $this->request->getAttribute('identity');
-$role = strtolower((string)($identity?->get('role') ?? ''));
-$canCreateGoal = ($role === 'supportworker' || $role === 'admin');
-?>
-<div class="row">
-    <div class="column column-80">
-        <div class="participants view content">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
-                <h3 style="margin:0;">
-                    <?= h($participant->first_name . ' ' . $participant->last_name) ?>
-                </h3>
-                <?php if ($canCreateGoal): ?>
-                    <?= $this->Html->link(
-                        __('Add Goal'),
-                        // uses the route that calls NdisGoals::add($participant_id)
-                        ['controller' => 'NdisGoals', 'action' => 'add', $participant->id],
-                        ['class' => 'button btn btn-primary']
-                    ) ?>
+<section class="pv-shell container">
+    <header class="rf-header">
+        <?= $this->Html->link(
+            $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
+            $this->request->getQuery('redirect') ?: $this->request->referer(true) ?: ['action'=>'index'],
+            ['escape'=>false, 'class'=>'rf-back-link', 'onclick'=>"if(history.length>1){history.back();return false;}"]
+        ) ?>
+        <h1 class="rf-title"><?= h($fullName ?: __('Participant')) ?></h1>
+        <div></div>
+    </header>
+
+    <div class="pv-toolbar card">
+        <div class="pv-tabs" role="tablist">
+            <a href="#pv-goals"     class="pv-tab" role="tab"><?= __('Goals') ?> <span class="count"><?= count($goals) ?></span></a>
+            <a href="#pv-activities" class="pv-tab" role="tab"><?= __('Activities') ?> <span class="count"><?= count($acts) ?></span></a>
+            <a href="#pv-notes"     class="pv-tab active" role="tab"><?= __('Progress Updates') ?> <span class="count"><?= count($ups) ?></span></a>
+        </div>
+
+        <div class="pv-tools">
+            <?= $this->Html->link('+ ' . __('Add Goal'), ['controller'=>'NdisGoals','action'=>'add',$participant->id], ['class'=>'btn rf-btn']) ?>
+            <?= $this->Html->link('+ ' . __('Add Activity'), ['controller'=>'Activities','action'=>'add','?' => ['participant_id'=>$participant->id]], ['class'=>'btn rf-btn primary']) ?>
+        </div>
+    </div>
+
+    <div class="pv-grid">
+        <!-- LEFT: Progress Updates list (like “Notes”) -->
+        <div id="pv-notes" class="pv-card card">
+            <div class="pv-headrow">
+                <h3 class="pv-subtitle"><?= __('Progress Updates') ?></h3>
+                <?= $this->Html->link('+ ' . __('New Update'), ['controller'=>'ProgressUpdates','action'=>'add','?' => ['participant_id'=>$participant->id]], ['class'=>'btn rf-btn']) ?>
+            </div>
+
+            <?php if (empty($ups)): ?>
+                <div class="empty muted"><?= __('No progress updates yet.') ?></div>
+            <?php else: ?>
+                <ul class="pv-notes">
+                    <?php foreach ($ups as $u): ?>
+                        <li class="pv-note">
+                            <div class="pv-note-date">
+                                <?php
+                                $dt  = $u->created ?? null;
+                                $day = $dt ? $dt->format('M j, Y') : '—';
+                                ?>
+                                <div class="muted"><?= h($day) ?></div>
+                            </div>
+                            <div class="pv-note-main">
+                                <div class="pv-note-title">
+                                    <?= $u->hasValue('milestone') ? h($u->milestone->title) : __('Update') ?>
+                                </div>
+                                <?php if (!empty($u->notes)): ?>
+                                    <p class="pv-note-text"><?= h(mb_strimwidth($u->notes, 0, 260, '…')) ?></p>
+                                <?php endif; ?>
+                                <div class="pv-note-actions">
+                                    <?= $this->Html->link(__('Open'), ['controller'=>'ProgressUpdates','action'=>'view',$u->id], ['class'=>'btn rf-btn']) ?>
+                                </div>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </div>
+
+        <!-- RIGHT: Overview + Goals & Activities digest -->
+        <aside class="pv-side">
+            <div class="pv-card card">
+                <h3 class="pv-subtitle"><?= __('Overview') ?></h3>
+                <div class="pv-kv"><span><?= __('Email') ?></span><strong><?= $participant->hasValue('account') ? h($participant->account->email) : '—' ?></strong></div>
+                <div class="pv-kv"><span><?= __('DOB') ?></span><strong><?= h($participant->date_of_birth ?: '—') ?></strong></div>
+                <?php if (!empty($participant->diagnosis)): ?>
+                    <div class="pv-notesbox">
+                        <div class="muted" style="font-weight:700;"><?= __('Diagnosis') ?></div>
+                        <blockquote><?= $this->Text->autoParagraph(h($participant->diagnosis)) ?></blockquote>
+                    </div>
                 <?php endif; ?>
             </div>
 
-            <table>
-                <tr>
-                    <th><?= __('Account') ?></th>
-                    <td><?= $participant->hasValue('account') ? $this->Html->link($participant->account->email, ['controller' => 'Accounts', 'action' => 'view', $participant->account->id]) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('First Name') ?></th>
-                    <td><?= h($participant->first_name) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Last Name') ?></th>
-                    <td><?= h($participant->last_name) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Id') ?></th>
-                    <td><?= $this->Number->format($participant->id) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Date Of Birth') ?></th>
-                    <td><?= h($participant->date_of_birth) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Created') ?></th>
-                    <td><?= h($participant->created) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Modified') ?></th>
-                    <td><?= h($participant->modified) ?></td>
-                </tr>
-            </table>
-            <div class="text">
-                <strong><?= __('Diagnosis') ?></strong>
-                <blockquote>
-                    <?= $this->Text->autoParagraph(h($participant->diagnosis)); ?>
-                </blockquote>
-            </div>
-            <div class="text">
-                <strong><?= __('Notes') ?></strong>
-                <blockquote>
-                    <?= $this->Text->autoParagraph(h($participant->notes)); ?>
-                </blockquote>
-            </div>
-            <div class="related">
-                <h4><?= __('Related Activities') ?></h4>
-                <?php if (!empty($participant->activities)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Goal Id') ?></th>
-                            <th><?= __('Milestone Id') ?></th>
-                            <th><?= __('Support Worker Id') ?></th>
-                            <th><?= __('Participant Id') ?></th>
-                            <th><?= __('Description') ?></th>
-                            <th><?= __('Location') ?></th>
-                            <th><?= __('Activity Date') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($participant->activities as $activity) : ?>
-                        <tr>
-                            <td><?= h($activity->id) ?></td>
-                            <td><?= h($activity->goal_id) ?></td>
-                            <td><?= h($activity->milestone_id) ?></td>
-                            <td><?= h($activity->support_worker_id) ?></td>
-                            <td><?= h($activity->participant_id) ?></td>
-                            <td><?= h($activity->description) ?></td>
-                            <td><?= h($activity->location) ?></td>
-                            <td><?= h($activity->activity_date) ?></td>
-                            <td><?= h($activity->created) ?></td>
-                            <td><?= h($activity->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'Activities', 'action' => 'view', $activity->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'Activities', 'action' => 'edit', $activity->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'Activities', 'action' => 'delete', $activity->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $activity->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
+            <div id="pv-goals" class="pv-card card">
+                <h3 class="pv-subtitle"><?= __('Goals') ?></h3>
+                <?php if (empty($goals)): ?>
+                    <div class="empty muted"><?= __('No goals yet.') ?></div>
+                <?php else: ?>
+                    <ul class="pv-mini">
+                        <?php foreach ($goals as $g): ?>
+                            <li>
+                                <?= $this->Html->link(h($g->title), ['controller'=>'NdisGoals','action'=>'view',$g->id]) ?>
+                                <?php if (!empty($g->status_label)): ?>
+                                    <span class="chip chip-grey"><?= h($g->status_label) ?></span>
+                                <?php endif; ?>
+                            </li>
                         <?php endforeach; ?>
-                    </table>
-                </div>
+                    </ul>
                 <?php endif; ?>
             </div>
-            <div class="related">
-                <h4><?= __('Related Messages') ?></h4>
-                <?php if (!empty($participant->messages)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Sender Id') ?></th>
-                            <th><?= __('Receiver Id') ?></th>
-                            <th><?= __('Participant Id') ?></th>
-                            <th><?= __('Text') ?></th>
-                            <th><?= __('Attachment Url') ?></th>
-                            <th><?= __('Sent At') ?></th>
-                            <th><?= __('Is Read') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($participant->messages as $message) : ?>
-                        <tr>
-                            <td><?= h($message->id) ?></td>
-                            <td><?= h($message->sender_id) ?></td>
-                            <td><?= h($message->receiver_id) ?></td>
-                            <td><?= h($message->participant_id) ?></td>
-                            <td><?= h($message->text) ?></td>
-                            <td><?= h($message->attachment_url) ?></td>
-                            <td><?= h($message->sent_at) ?></td>
-                            <td><?= h($message->is_read) ?></td>
-                            <td><?= h($message->created) ?></td>
-                            <td><?= h($message->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'Messages', 'action' => 'view', $message->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'Messages', 'action' => 'edit', $message->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'Messages', 'action' => 'delete', $message->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $message->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
+
+            <div id="pv-activities" class="pv-card card">
+                <h3 class="pv-subtitle"><?= __('Activities') ?></h3>
+                <?php if (empty($acts)): ?>
+                    <div class="empty muted"><?= __('No activities yet.') ?></div>
+                <?php else: ?>
+                    <ul class="pv-mini">
+                        <?php foreach ($acts as $a): ?>
+                            <li>
+                                <?= $this->Html->link(h($a->description ?: __('Activity #') . $a->id), ['controller'=>'Activities','action'=>'view',$a->id]) ?>
+                                <span class="muted">· <?= h($a->activity_date ?: '—') ?></span>
+                            </li>
                         <?php endforeach; ?>
-                    </table>
-                </div>
+                    </ul>
                 <?php endif; ?>
             </div>
-            <div class="related">
-                <h4><?= __('Related Ndis Goals') ?></h4>
-                <?php if (!empty($participant->ndis_goals)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Participant Id') ?></th>
-                            <th><?= __('Title') ?></th>
-                            <th><?= __('Description') ?></th>
-                            <th><?= __('Status') ?></th>
-                            <th><?= __('Target Date') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($participant->ndis_goals as $ndisGoal) : ?>
-                        <tr>
-                            <td><?= h($ndisGoal->id) ?></td>
-                            <td><?= h($ndisGoal->participant_id) ?></td>
-                            <td><?= h($ndisGoal->title) ?></td>
-                            <td><?= h($ndisGoal->description) ?></td>
-                            <td><?= h($ndisGoal->status) ?></td>
-                            <td><?= h($ndisGoal->target_date) ?></td>
-                            <td><?= h($ndisGoal->created) ?></td>
-                            <td><?= h($ndisGoal->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'NdisGoals', 'action' => 'view', $ndisGoal->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'NdisGoals', 'action' => 'edit', $ndisGoal->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $ndisGoal->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </div>
-            <div class="related">
-                <h4><?= __('Related Participant Rewards') ?></h4>
-                <?php if (!empty($participant->participant_rewards)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Reward Id') ?></th>
-                            <th><?= __('Participant Id') ?></th>
-                            <th><?= __('Date Awarded') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($participant->participant_rewards as $participantReward) : ?>
-                        <tr>
-                            <td><?= h($participantReward->id) ?></td>
-                            <td><?= h($participantReward->reward_id) ?></td>
-                            <td><?= h($participantReward->participant_id) ?></td>
-                            <td><?= h($participantReward->date_awarded) ?></td>
-                            <td><?= h($participantReward->created) ?></td>
-                            <td><?= h($participantReward->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'ParticipantRewards', 'action' => 'view', $participantReward->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'ParticipantRewards', 'action' => 'edit', $participantReward->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'ParticipantRewards', 'action' => 'delete', $participantReward->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $participantReward->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </div>
-            <div class="related">
-                <h4><?= __('Related Participant Support Workers') ?></h4>
-                <?php if (!empty($participant->participant_support_workers)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Participant Id') ?></th>
-                            <th><?= __('Support Worker Id') ?></th>
-                            <th><?= __('Start Date') ?></th>
-                            <th><?= __('End Date') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($participant->participant_support_workers as $participantSupportWorker) : ?>
-                        <tr>
-                            <td><?= h($participantSupportWorker->id) ?></td>
-                            <td><?= h($participantSupportWorker->participant_id) ?></td>
-                            <td><?= h($participantSupportWorker->support_worker_id) ?></td>
-                            <td><?= h($participantSupportWorker->start_date) ?></td>
-                            <td><?= h($participantSupportWorker->end_date) ?></td>
-                            <td><?= h($participantSupportWorker->created) ?></td>
-                            <td><?= h($participantSupportWorker->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'ParticipantSupportWorkers', 'action' => 'view', $participantSupportWorker->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'ParticipantSupportWorkers', 'action' => 'edit', $participantSupportWorker->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'ParticipantSupportWorkers', 'action' => 'delete', $participantSupportWorker->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $participantSupportWorker->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </div>
-            <div class="related">
-                <h4><?= __('Related Progress Updates') ?></h4>
-                <?php if (!empty($participant->progress_updates)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Milestone Id') ?></th>
-                            <th><?= __('Participant Id') ?></th>
-                            <th><?= __('Goal Id') ?></th>
-                            <th><?= __('Account Id') ?></th>
-                            <th><?= __('Notes') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($participant->progress_updates as $progressUpdate) : ?>
-                        <tr>
-                            <td><?= h($progressUpdate->id) ?></td>
-                            <td><?= h($progressUpdate->milestone_id) ?></td>
-                            <td><?= h($progressUpdate->participant_id) ?></td>
-                            <td><?= h($progressUpdate->goal_id) ?></td>
-                            <td><?= h($progressUpdate->account_id) ?></td>
-                            <td><?= h($progressUpdate->notes) ?></td>
-                            <td><?= h($progressUpdate->created) ?></td>
-                            <td><?= h($progressUpdate->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'ProgressUpdates', 'action' => 'view', $progressUpdate->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'ProgressUpdates', 'action' => 'edit', $progressUpdate->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'ProgressUpdates', 'action' => 'delete', $progressUpdate->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $progressUpdate->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </div>
-            <div style="margin-top: 20px;">
-                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
-            </div>
-        </div>
+        </aside>
     </div>
-</div>
+</section>

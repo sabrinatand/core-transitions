@@ -7,6 +7,8 @@
 
 $this->assign('title', h($ndisGoal->title));
 
+$backSafe = $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
+
 $progressClassFor = fn (?string $s) => match ($s) {
     'completed'   => 'gp--green',
     'in_progress' => 'gp--blue',
@@ -39,13 +41,18 @@ $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
 ?>
 
 <section class="rf-shell container">
-    <!-- Header matches Add Goal page styles -->
     <header class="rf-header">
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
-            $backUrl ?? ['action' => 'index'],
-            ['escape' => false, 'class' => 'rf-back-link', 'aria-label' => __('Back')]
+            $backSafe,
+            [
+                'escape' => false,
+                'class'  => 'rf-back-link',
+                'aria-label' => __('Back'),
+                'onclick' => 'if (window.history.length > 1) { history.back(); return false; }'
+            ]
         ) ?>
+
         <h1 class="rf-title"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
@@ -131,9 +138,15 @@ $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
         </div>
     </div>
 
-    <!-- Footer actions: Add a back link styled like Add page buttons (optional) -->
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
-        <?= $this->Html->link(__('Back'), $backUrl ?? ['action' => 'index'], ['class' => 'btn rf-btn']) ?>
+        <?= $this->Html->link(
+            __('Back'),
+            $backSafe,
+            [
+                'class' => 'btn rf-btn',
+                'onclick' => 'if (window.history.length > 1) { history.back(); return false; }'
+            ]
+        ) ?>
     </div>
 </section>
 
