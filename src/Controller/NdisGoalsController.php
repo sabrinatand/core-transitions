@@ -276,7 +276,11 @@ class NdisGoalsController extends AppController
     {
         $ndisGoal = $this->NdisGoals->get($id, [
             'contain' => [],
-            'fields'  => ['id', 'participant_id', 'title', 'status', 'difficulty', 'target_date', 'description']
+            'fields'  => [
+                'id', 'participant_id', 'title', 'status',
+                'difficulty', 'target_date', 'description',
+                'edit_log',
+            ],
         ]);
 
         $backUrl = $this->request->getQuery('redirect')
@@ -286,11 +290,7 @@ class NdisGoalsController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
 
-
-        if ($role === 'admin') {
-            // continue
-        } else {
-
+        if ($role !== 'admin') {
             if ($role !== 'supportworker') {
                 $this->Flash->error(__('Only admins or assigned support workers can edit goals.'));
                 return $this->redirect($backUrl);
@@ -326,10 +326,33 @@ class NdisGoalsController extends AppController
 
         if ($this->request->is(['patch', 'post', 'put'])) {
             $data = $this->request->getData();
-            unset($data['participant_id']);
+
+            unset($data['participant_id'], $data['edit_log']);
             $ndisGoal->setAccess('participant_id', false);
+            $ndisGoal->setAccess('edit_log', false);
 
             $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
+
+            $whoName = (string)(
+                $identity?->get('name')
+                ?? $identity?->get('first_name')
+                ?? $identity?->get('email')
+                ?? 'User'
+            );
+            $whoRole = ($role === 'admin')
+                ? 'Admin'
+                : (($role === 'supportworker') ? 'Support Worker' : ucfirst($role));
+            $now  = \Cake\I18n\FrozenTime::now();
+            $line = sprintf(
+                'Edited by %s [%s] on %s.',
+                $whoRole,
+                $whoName,
+                $now->i18nFormat('yyyy-MM-dd HH:mm')
+            );
+
+            $existing = (string)($ndisGoal->edit_log ?? '');
+            $ndisGoal->edit_log = ltrim($existing . ($existing !== '' ? "\n" : '') . $line);
+
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('Goal updated successfully.'));
                 return $this->redirect($backUrl);
@@ -576,7 +599,6 @@ class NdisGoalsController extends AppController
 
         $goal = $this->NdisGoals->get($id, ['fields' => ['id', 'participant_id', 'is_archived']]);
 
-        // 权限：admin 或 assigned SW
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
         $allowed  = false;

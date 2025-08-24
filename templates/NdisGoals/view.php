@@ -36,6 +36,14 @@ $pct   = $total > 0 ? (int)round($done * 100 / $total)
 
 $gpClass  = $progressClassFor($ndisGoal->status ?? null);
 $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
+
+
+$history = [];
+$rawLog = trim((string)($ndisGoal->edit_log ?? ''));
+if ($rawLog !== '') {
+    $history = preg_split('/\R+/', $rawLog, -1, PREG_SPLIT_NO_EMPTY);
+    $history = array_reverse($history);
+}
 ?>
 
 <section class="rf-shell container">
@@ -129,9 +137,25 @@ $difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
                 <?= $this->Text->autoParagraph(h($ndisGoal->description)); ?>
             </blockquote>
         </div>
+
+        <!-- === NEW: Edit History 卡片 === -->
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Edit History') ?></h4>
+            <?php if (!empty($history)): ?>
+                <ul style="margin:6px 0 0 16px; line-height:1.6;">
+                    <?php foreach ($history as $line): ?>
+                        <li><?= h($line) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <p class="muted" style="margin:6px 0 0;"><?= __('No edits yet.') ?></p>
+            <?php endif; ?>
+        </div>
+        <!-- === /Edit History === -->
+
     </div>
 
-    <!-- Footer actions: Add a back link styled like Add page buttons (optional) -->
+    <!-- Footer actions -->
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <?= $this->Html->link(__('Back'), $backUrl ?? ['action' => 'index'], ['class' => 'btn rf-btn']) ?>
     </div>
