@@ -49,7 +49,6 @@
                     <td><?= h($ndisGoal->target_date) ?></td>
 
                     <td class="actions">
-                        <!-- 查看 -->
                         <?= $this->Html->link(__('View'), ['action' => 'view', $ndisGoal->id]) ?>
 
 
@@ -57,14 +56,13 @@
                             <?= $this->Html->link(
                                 __('Edit'),
                                 ['action' => 'edit', $ndisGoal->id],
-                                ['class' => 'btn btn-sm btn-primary']
                             ) ?>
 
 
                             <?= $this->Form->postLink(
                                 __('Unarchive'),
                                 ['action' => 'unarchive', $ndisGoal->id],
-                                ['confirm' => __('Restore this goal to Active list?'), 'class' => 'btn btn-sm']
+                                ['confirm' => __('Restore this goal to Active list?')]
                             ) ?>
                         <?php endif; ?>
 
