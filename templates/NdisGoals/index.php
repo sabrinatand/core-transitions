@@ -37,7 +37,6 @@ $short = function (?string $t, int $limit = 110): string {
 <section class="goals-shell container">
     <header class="goals-head">
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
-        <?php?>
     </header>
 
     <?php if (empty($ndisGoals) && ($role ?? '') !== 'participant'): ?>

@@ -17,12 +17,19 @@ class ProgressUpdatesController extends AppController
      */
     public function index()
     {
-        $query = $this->ProgressUpdates->find()
-            ->contain(['Milestones', 'Participants', 'Goals', 'Accounts']);
+        $order = $this->request->getQuery('order', 'latest');
+        $dir   = ($order === 'oldest') ? 'ASC' : 'DESC';
+
+        $query = $this->ProgressUpdates
+            ->find()
+            ->contain(['Participants', 'Goals', 'Milestones', 'Accounts'])
+            ->order(['ProgressUpdates.created' => $dir]);
+
         $progressUpdates = $this->paginate($query);
 
-        $this->set(compact('progressUpdates'));
+        $this->set(compact('progressUpdates', 'order'));
     }
+
 
     /**
      * View method
