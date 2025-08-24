@@ -73,7 +73,7 @@ class ActivitiesTable extends Table
 
         $this->getEventManager()->on('Model.beforeFind', function ($event, SelectQuery $q) {
             if (!$q->clause('order')) {
-                $q->orderDesc('occurred_at');
+                $q->Query::orderByDesc('occurred_at');
             }
         });
     }
