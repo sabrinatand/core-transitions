@@ -123,7 +123,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ]))
             ->add(new AuthenticationMiddleware($this))
 
-            ->add(new InactivityTimeoutMiddleware(1800))
+//            ->add(new InactivityTimeoutMiddleware(1800))
 
         // Inject a 'public' identity when no user is logged in.
         // NOTE: this MUST be BEFORE AuthorizationMiddleware.
