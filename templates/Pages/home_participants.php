@@ -18,11 +18,21 @@ $label = function(string $status): string {
 
 // Graceful defaults if $goals not set
 $goals = $goals ?? [];
+
+
+$visibleGoals = [];
+foreach ($goals as $g) {
+    $archived = property_exists($g, 'is_archived') ? (int)$g->is_archived === 1 : false;
+    if ($archived) {
+        continue;
+    }
+    $visibleGoals[] = $g;
+}
 ?>
 
 <section class="pdb-shell">
     <div class="pdb-grid container">
-        <!-- LEFT: Profile column (still styled; safe placeholders until wired) -->
+        <!-- LEFT: Profile column -->
         <aside class="pdb-profile card">
             <div class="profile-header">
                 <div class="avatar">
@@ -72,7 +82,7 @@ $goals = $goals ?? [];
             </div>
         </aside>
 
-        <!-- RIGHT: Goals + support + photos -->
+        <!-- RIGHT: Goals -->
         <main class="pdb-main">
             <div class="section-title">
                 <h2><?= __('Your Progress') ?></h2>
@@ -83,15 +93,15 @@ $goals = $goals ?? [];
                 ) ?>
             </div>
 
-            <?php if (empty($goals) || count($goals) === 0): ?>
+            <?php if (empty($visibleGoals)): ?>
                 <section class="card">
                     <strong><?= __('No goals assigned yet. Please check back soon!') ?></strong>
                 </section>
             <?php else: ?>
 
-                <!-- Dynamic tabs from $goals -->
+                <!-- Dynamic tabs from visible goals -->
                 <div class="goal-tabs" role="tablist" style="margin-bottom:8px;">
-                    <?php $i=1; foreach ($goals as $g): ?>
+                    <?php $i=1; foreach ($visibleGoals as $g): ?>
                         <a href="#g<?= (int)$g->id ?>" class="tab goal-tab" role="tab" aria-controls="g<?= (int)$g->id ?>">
                             <?= __('Goal {0}', $i++) ?>
                         </a>
@@ -100,17 +110,15 @@ $goals = $goals ?? [];
 
             <?php
             $i=1;
-            foreach ($goals as $g):
+            foreach ($visibleGoals as $g):
             $total = (int)($g->total_milestones ?? 0);
             $done  = (int)($g->completed_milestones ?? 0);
             $pct   = ($g->status === 'completed') ? 100 : ($total > 0 ? (int)round($done * 100 / $total) : 0);
 
-            // Build simple "steps" line of dots (styled like your design)
+            // Build simple "steps" line of dots
             $steps = [];
             for ($s=1; $s <= max(5, $total); $s++) {
-                $steps[] = [
-                    'done' => ($s <= $done) // mark first $done as completed
-                ];
+                $steps[] = ['done' => ($s <= $done)];
             }
             ?>
                 <!-- One goal card per goal -->
@@ -161,7 +169,7 @@ $goals = $goals ?? [];
                 </article>
             <?php endforeach; ?>
 
-                <!-- Reuse your simple modal (kept minimal; style with your CSS if you want) -->
+                <!-- Modal -->
                 <div id="goalModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:9999;">
                     <div style="max-width:560px; margin:8% auto; background:#fff; border-radius:12px; padding:16px 18px;">
                         <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -178,7 +186,6 @@ $goals = $goals ?? [];
                 </div>
 
                 <style>
-                    /* activates first tab/card by default */
                     .goal-card { display:none; }
                     .goal-card.active { display:block; }
                     .goal-tab.active { font-weight:700; box-shadow: inset 0 -2px 0 var(--focus, #b08b57); }

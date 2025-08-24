@@ -220,4 +220,14 @@ class NdisGoalsTable extends Table
             ])
             ->group('NdisGoals.id');
     }
+
+    public function findActive(SelectQuery $q, array $opts = [])
+    {
+        return $q->where(['NdisGoals.is_archived' => 0]);
+    }
+
+    public function findArchived(SelectQuery $q, array $opts = [])
+    {
+        return $q->where(['NdisGoals.is_archived' => 1]);
+    }
 }
