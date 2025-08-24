@@ -300,6 +300,7 @@ class ActivitiesController extends AppController
             ->where(['account_id' => $identity->get('id')])
             ->first();
 
+
         if (!$participant) {
             $this->set('items', []);
             return;
