@@ -423,21 +423,21 @@ class NdisGoalsController extends AppController
 //                return $this->redirect($this->referer(['action' => 'index'], true));
 //            }
 
-            $today = \Cake\I18n\FrozenDate::today();
-            $assigned = $this->fetchTable('ParticipantSupportWorkers')->exists([
-                'participant_id'    => $ndisGoal->participant_id,
-                'support_worker_id' => $swId,
-                'start_date <='     => $today,
-                'OR' => [
-                    ['end_date IS' => null],
-                    ['end_date >=' => $today],
-                ],
-            ]);
-
-            if (!$assigned) {
-                $this->Flash->error(__('You are not allowed to delete this goal.'));
-                return $this->redirect($this->referer(['action' => 'index'], true));
-            }
+//            $today = \Cake\I18n\FrozenDate::today();
+//            $assigned = $this->fetchTable('ParticipantSupportWorkers')->exists([
+//                'participant_id'    => $ndisGoal->participant_id,
+//                'support_worker_id' => $swId,
+//                'start_date <='     => $today,
+//                'OR' => [
+//                    ['end_date IS' => null],
+//                    ['end_date >=' => $today],
+//                ],
+//            ]);
+//
+//            if (!$assigned) {
+//                $this->Flash->error(__('You are not allowed to delete this goal.'));
+//                return $this->redirect($this->referer(['action' => 'index'], true));
+//            }
 
         //check active milestones
         $hasUnfinished = $this->NdisGoals->Milestones->exists([

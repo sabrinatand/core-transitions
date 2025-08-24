@@ -24,8 +24,17 @@ class AssignmentAccess
 
     public function supportWorkerIdForAccount(int $accountId): ?int
     {
-        $sw = $this->tables->get('SupportWorkers')->find()->select(['id'])
-            ->where(['account_id' => $accountId])->first();
+        // $accountId is actually the authenticated user's id (users.id)
+        $SupportWorkers = $this->tables->get('SupportWorkers');
+
+        // prefer user_id if present; fallback to account_id
+        $fk = $SupportWorkers->hasField('user_id') ? 'user_id' : 'account_id';
+
+        $sw = $SupportWorkers->find()
+            ->select(['id'])
+            ->where([$fk => $accountId])
+            ->first();
+
         return $sw?->id ? (int)$sw->id : null;
     }
 
