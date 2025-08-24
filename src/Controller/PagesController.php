@@ -1,19 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * CakePHP(tm) : Rapid Development Framework (https://cakephp.org)
- * Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- *
- * Licensed under The MIT License
- * For full copyright and license information, please see the LICENSE.txt
- * Redistributions of files must retain the above copyright notice.
- *
- * @copyright Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
- * @link      https://cakephp.org CakePHP(tm) Project
- * @since     0.2.9
- * @license   https://opensource.org/licenses/mit-license.php MIT License
- */
 namespace App\Controller;
 
 use Cake\Core\Configure;
@@ -23,33 +10,18 @@ use Cake\Http\Response;
 use Cake\View\Exception\MissingTemplateException;
 use Cake\Event\EventInterface;
 
-/**
- * Static content controller
- *
- * This controller will render views from templates/Pages/
- *
- * @link https://book.cakephp.org/5/en/controllers/pages-controller.html
- */
 class PagesController extends AppController
 {
     public function beforeFilter(EventInterface $event): void
     {
         parent::beforeFilter($event);
-        // Allow viewing "/" and the static display without auth
+
         $this->Authentication->addUnauthenticatedActions(['display', 'home']);
+        if (method_exists($this->Authorization, 'skipAuthorization')) {
+            $this->Authorization->skipAuthorization();
+        }
     }
-    /**
-     * Displays a view
-     *
-     * @param string ...$path Path segments.
-     * @return \Cake\Http\Response|null
-     * @throws \Cake\Http\Exception\ForbiddenException When a directory traversal attempt.
-     * @throws \Cake\View\Exception\MissingTemplateException When the view file could not
-     *   be found and in debug mode.
-     * @throws \Cake\Http\Exception\NotFoundException When the view file could not
-     *   be found and not in debug mode.
-     * @throws \Cake\View\Exception\MissingTemplateException In debug mode.
-     */
+
     public function display(string ...$path): ?Response
     {
         if (!$path) {
@@ -62,7 +34,8 @@ class PagesController extends AppController
         $page = $path[0] ?? null;
         $subpage = $path[1] ?? null;
         $this->set(compact('page', 'subpage'));
-        //participant
+
+        // ============ Participant Dashboard ============
         if ($page === 'home_participants') {
             $result = $this->Authentication->getResult();
             if (!$result || !$result->isValid()) {
@@ -71,7 +44,8 @@ class PagesController extends AppController
             $identity = $this->Authentication->getIdentity();
 
             $participant = $this->fetchTable('Participants')
-                ->find()->select(['id','first_name'])
+                ->find()
+                ->select(['id','first_name'])
                 ->where(['account_id' => $identity->get('id')])
                 ->first();
 
@@ -80,8 +54,10 @@ class PagesController extends AppController
                 return $this->redirect('/');
             }
 
-            $ndisGoals = $this->fetchTable('NdisGoals');
-            $q = $ndisGoals->find();
+            $NdisGoals = $this->fetchTable('NdisGoals');
+
+
+            $q = $NdisGoals->find('active');
             $func = $q->func();
             $completedExpr = $q->newExpr()->add(
                 'SUM(CASE WHEN Milestones.is_completed = 1 THEN 1 ELSE 0 END)'
@@ -96,6 +72,7 @@ class PagesController extends AppController
                 ->leftJoinWith('Milestones')
                 ->where([
                     'NdisGoals.participant_id' => $participant->id,
+
                     'NdisGoals.status IN'      => ['planned','in_progress','on_hold'],
                 ])
                 ->group('NdisGoals.id')
@@ -106,10 +83,25 @@ class PagesController extends AppController
                 ->limit(3)
                 ->all();
 
-            $this->set(compact('participant','goals'));
+            $Activities = $this->fetchTable('Activities');
+            $A = $Activities->getAlias();
+
+            $activities = $Activities->find()
+                ->where([$A . '.participant_id' => $participant->id])
+                ->contain([
+                    'Goals' => fn($q) => $q->select(['id', 'title']),
+                    'Milestones' => fn($q) => $q->select(['id', 'title']),
+                ])
+                ->orderDesc($A . '.activity_date')
+                ->orderDesc($A . '.created')
+                ->limit(5)
+                ->all();
+
+
+            $this->set(compact('participant', 'goals', 'activities'));
         }
 
-        // ---- Guardian dashboard ----
+
         if ($page === 'home_guardians') {
             $identity = $this->request->getAttribute('identity');
 
@@ -118,7 +110,6 @@ class PagesController extends AppController
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
 
-            // Guardian by account
             $Guardians = $this->fetchTable('Guardians');
             $guardian = $Guardians->find()
                 ->select(['id', 'name'])
@@ -130,30 +121,31 @@ class PagesController extends AppController
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'logout']);
             }
 
-            // Linked participant ids
             $GP = $this->fetchTable('GuardiansParticipants');
             $linkedIds = $GP->find()
                 ->select(['participant_id'])
                 ->where(['guardian_id' => $guardian->id]);
 
-            // Participants + goals (+ milestones for progress)
             $Participants = $this->fetchTable('Participants');
             $participants = $Participants->find()
                 ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
                 ->where(['Participants.id IN' => $linkedIds])
                 ->contain([
                     'NdisGoals' => function ($q) {
-                        return $q->select(['id','participant_id','title','description','status','target_date'])
+                        /** @var \Cake\ORM\Query $q */
+                        return $q->find('active')
+                            ->select(['id','participant_id','title','description','status','target_date'])
                             ->orderAsc('NdisGoals.created');
                     },
                     'NdisGoals.Milestones' => function ($q) {
+                        /** @var \Cake\ORM\Query $q */
                         return $q->select(['id','goal_id','is_completed']);
                     }
                 ])
                 ->orderAsc('first_name')
                 ->all();
 
-            // progress counters on each goal
+
             foreach ($participants as $p) {
                 foreach ((array)$p->ndis_goals as $g) {
                     $total = count($g->milestones ?? []);
@@ -166,11 +158,9 @@ class PagesController extends AppController
                 }
             }
 
-
             $participantOptions = [];
             foreach ($participants as $p) { $participantOptions[] = $p; }
 
-            // Determine selected participant
             $requestedId = (int)($this->request->getQuery('participant_id') ?? 0);
             $ids = array_map(fn($p) => (int)$p->id, iterator_to_array($participants));
             $selectedParticipantId = in_array($requestedId, $ids, true)
@@ -182,7 +172,6 @@ class PagesController extends AppController
                 if ((int)$p->id === (int)$selectedParticipantId) { $selectedParticipant = $p; break; }
             }
 
-            // Choose a "primary" goal for the left panel (first active by earliest target date)
             $activeStatuses = ['planned','in_progress','on_hold'];
             $primaryGoal = null;
             if ($selectedParticipant) {
@@ -200,7 +189,6 @@ class PagesController extends AppController
                 }
             }
 
-            // Progress numbers for that primary goal
             $goalProgress = ['pct'=>0,'done'=>0,'total'=>0];
             if ($primaryGoal) {
                 $done  = (int)($primaryGoal->completed_milestones ?? 0);
@@ -210,7 +198,6 @@ class PagesController extends AppController
                 $goalProgress = ['pct'=>$pct,'done'=>$done,'total'=>$total];
             }
 
-            // Photo album
             $photoAlbum = [];
             $q = trim((string)($this->request->getQuery('q') ?? ''));
 
@@ -259,10 +246,13 @@ class PagesController extends AppController
             throw new NotFoundException();
         }
     }
+
     public function home()
     {
-        \Cake\Log\Log::debug('ATTR identity: ' . var_export($this->request->getAttribute('identity'), true));
-        \Cake\Log\Log::debug('AUTH isValid: ' . var_export($this->Authentication->getResult()?->isValid(), true));
+
+        if (method_exists($this->Authorization, 'skipAuthorization')) {
+            $this->Authorization->skipAuthorization();
+        }
 
         $result = $this->Authentication->getResult();
         if (!$result || !$result->isValid()) {

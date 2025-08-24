@@ -1,26 +1,24 @@
-.form-hint {
-    margin-top: 0.25rem;
-    margin-bottom: 0.5rem;
-    font-size: 0.9rem;
-    color: #555;
-}
+/* container + input padding for the icon */
+.pw-wrap { position: relative; }
+.pw-input { padding-right: 2.5rem; }
 
-/* Show-password checkbox layout */
-.pw-toggle-row {
-    display: flex;
+/* kill framework button styles and position the icon */
+button.pw-eye-btn {
+    all: unset;                         /* neutralize global .button, button, etc */
+    position: absolute;
+    right: .75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
     align-items: center;
-    gap: .5rem;
-    margin: .35rem 0 0.75rem 0;
+    justify-content: center;
+    width: 2rem; height: 2rem;
+    cursor: pointer;
+    color: #6b5e52;
 }
-.pw-toggle-row input[type="checkbox"] {
-    inline-size: 1rem;
-    block-size: 1rem;
+button.pw-eye-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--focus, #c9ae7a);
+    border-radius: 50%;
 }
-
-/* Visually hidden but accessible */
-.visually-hidden {
-    position: absolute !important;
-    width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
-    border: 0; white-space: nowrap;
-}
+button.pw-eye-btn i { pointer-events: none; } /* makes clicks land on the button */

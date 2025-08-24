@@ -37,19 +37,34 @@ class Activity extends Entity
      * @var array<string, bool>
      */
     protected array $_accessible = [
-        'goal_id' => true,
-        'milestone_id' => true,
+        'goal_id'           => true,
+        'milestone_id'      => true,
         'support_worker_id' => true,
-        'participant_id' => true,
-        'description' => true,
-        'location' => true,
-        'activity_date' => true,
-        'created' => true,
-        'modified' => true,
-        'goal' => true,
-        'milestone' => true,
-        'support_worker' => true,
-        'participant' => true,
-        'photos' => true,
+        'participant_id'    => true,
+        'title'             => true,
+        'description'       => true,
+        'location'          => true,
+        'status'            => true,
+        'activity_date'     => true,
+        'occurred_at'       => true,
+        'created'           => true,
+        'modified'          => true,
+        'goal'              => true,
+        'milestone'         => true,
+        'participant'       => true,
+        'support_worker'    => true,
     ];
+
+    protected function _getStatusLabel(): ?string
+    {
+        $map = [
+            'scheduled'   => 'Scheduled',
+            'in_progress' => 'In Progress',
+            'done'        => 'Done',
+            'cancelled'   => 'Cancelled',
+        ];
+        $s = (string)($this->status ?? '');
+        return $map[$s] ?? $s;
+    }
+
 }

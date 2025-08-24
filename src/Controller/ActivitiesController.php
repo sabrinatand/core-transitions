@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\I18n\FrozenTime;
+
 /**
  * Activities Controller
  *
@@ -10,6 +12,10 @@ namespace App\Controller;
  */
 class ActivitiesController extends AppController
 {
+    public function initialize(): void
+    {
+        parent::initialize();
+    }
     /**
      * Index method
      *
@@ -17,11 +23,136 @@ class ActivitiesController extends AppController
      */
     public function index()
     {
-        $query = $this->Activities->find()
-            ->contain(['Goals', 'Milestones', 'SupportWorkers', 'Participants']);
-        $activities = $this->paginate($query);
+        $this->Authorization->skipAuthorization();
 
-        $this->set(compact('activities'));
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
+        $allowed = ['participant', 'supportworker', 'admin'];
+        if (!$identity || !in_array($role, $allowed, true)) {
+            $this->Flash->error(__('Only participants, support workers, or admins can view activities.'));
+            return $this->redirect('/');
+        }
+
+        $Participants = $this->fetchTable('Participants');
+        $participant = null;
+        $participantId = null;
+
+        // Who are we viewing?
+        if ($role === 'participant') {
+            // Map account -> participant
+            $participant = $Participants->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+            $participantId = $participant?->id;
+            if (!$participant) {
+                $this->Flash->error(__('No participant profile found.'));
+                return $this->redirect('/');
+            }
+        } else {
+            // admin/support worker – can pass ?participant_id=#
+            $participantId = (int)($this->request->getQuery('participant_id') ?? 0);
+
+            if ($role === 'supportworker') {
+                // resolve support worker and enforce linkage
+                $SupportWorkers = $this->fetchTable('SupportWorkers');
+                $sw = $SupportWorkers->find()
+                    ->select(['id'])
+                    ->where(['account_id' => $identity->get('id')])
+                    ->first();
+
+                if ($sw) {
+                    $Links = $this->fetchTable('ParticipantSupportWorkers');
+
+                    if (!$participantId) {
+                        // Default to first linked participant if none provided
+                        $first = $Links->find()
+                            ->select(['participant_id'])
+                            ->where(['support_worker_id' => $sw->id])
+                            ->orderAsc('participant_id')
+                            ->first();
+                        $participantId = $first?->participant_id ?? 0;
+                    } else {
+                        // If provided, ensure this SW is linked to that participant
+                        $linked = $Links->exists([
+                            'support_worker_id' => $sw->id,
+                            'participant_id'    => $participantId,
+                        ]);
+                        if (!$linked) {
+                            $this->Flash->error(__('You are not linked to that participant.'));
+                            return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+                        }
+                    }
+                }
+            }
+
+            if ($participantId) {
+                $participant = $Participants->find()
+                    ->select(['id', 'first_name', 'last_name'])
+                    ->where(['id' => $participantId])
+                    ->first();
+            }
+
+            if (!$participant) {
+                $this->Flash->error(__('Please choose a participant to view activities.'));
+                return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+            }
+        }
+
+        // ----- Filters -----
+        $from   = $this->request->getQuery('from') ?: null;
+        $to     = $this->request->getQuery('to')   ?: null;
+        $goalId = $this->request->getQuery('goal_id') ?: null;
+
+        $query = $this->Activities->find('recentForParticipant', [
+            'participant_id' => (int)$participant->id,
+            'from' => $from,
+            'to' => $to,
+            'goal_id' => $goalId,
+        ]);
+
+        $activities = $this->paginate($query, ['limit' => 20]);
+
+        // Goals for filter dropdown
+        $goalOptions = $this->Activities->Goals->find()
+            ->select(['id','title'])
+            ->where(['participant_id' => (int)$participant->id])
+            ->orderAsc('title')
+            ->all();
+
+
+        $participantOptions = null;
+        if ($role !== 'participant') {
+            if ($role === 'supportworker') {
+
+                $participantOptions = $Participants->find()
+                    ->select(['Participants.id','Participants.first_name','Participants.last_name'])
+                    ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
+                        return $q->matching('SupportWorkers', function ($q2) use ($identity) {
+                            return $q2->where(['SupportWorkers.account_id' => $identity->get('id')]);
+                        });
+                    })
+                    ->orderAsc('Participants.first_name')
+                    ->distinct(['Participants.id'])
+                    ->all();
+            } else {
+                $participantOptions = $Participants->find()
+                    ->select(['id','first_name','last_name'])
+                    ->orderAsc('first_name')
+                    ->all();
+            }
+        }
+
+        $this->set(compact(
+            'activities',
+            'participant',
+            'goalOptions',
+            'from',
+            'to',
+            'goalId',
+            'participantOptions'
+        ));
     }
 
     /**
@@ -150,4 +281,56 @@ class ActivitiesController extends AppController
 
         return $this->redirect(['action' => 'index']);
     }
+
+    public function feed()
+    {
+        $this->request->allowMethod(['get']);
+        $this->viewBuilder()->setOption('serialize', ['items']);
+
+        $this->Authorization->skipAuthorization();
+
+        $identity = $this->request->getAttribute('identity');
+        if (!$identity || strtolower((string)$identity->get('role')) !== 'participant') {
+            $this->set('items', []);
+            return;
+        }
+
+        $participant = $this->fetchTable('Participants')->find()
+            ->select(['id'])
+            ->where(['account_id' => $identity->get('id')])
+            ->first();
+
+
+        if (!$participant) {
+            $this->set('items', []);
+            return;
+        }
+
+        $after  = $this->request->getQuery('after') ?: null;
+        $from   = $this->request->getQuery('from') ?: null;
+        $to     = $this->request->getQuery('to') ?: null;
+        $goalId = $this->request->getQuery('goal_id') ?: null;
+
+        $items = $this->Activities->find('recentForParticipant', [
+            'participant_id' => $participant->id,
+            'after' => $after, 'from' => $from, 'to' => $to, 'goal_id' => $goalId,
+        ])
+            ->limit(20)
+            ->all()
+            ->map(function ($a) {
+                return [
+                    'id'          => (int)$a->id,
+                    'title'       => (string)$a->title,
+                    'description' => (string)($a->description ?? ''),
+                    'status'      => (string)$a->status,
+                    'statusLabel' => (string)($a->status_label ?? $a->status),
+                    'goal'        => $a->goal ? ['id' => (int)$a->goal->id, 'title' => (string)$a->goal->title] : null,
+                    'occurred_at' => $a->occurred_at ? $a->occurred_at->i18nFormat("yyyy-MM-dd'T'HH:mm:ss") : null,
+                ];
+            })
+            ->toList();
+
+        $this->set(compact('items'));
+    }
+
 }

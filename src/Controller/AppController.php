@@ -124,4 +124,18 @@ class AppController extends Controller
 
         return array_column($rows->toArray(), 'participant_id');
     }
+//Prevent cached pages after logout
+    public function beforeRender(\Cake\Event\EventInterface $event): void
+    {
+        parent::beforeRender($event);
+
+        if ($this->request->getAttribute('identity')) {
+            $res = $this->getResponse()
+                ->withHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+                ->withHeader('Pragma', 'no-cache')
+                ->withHeader('Expires', '0');
+            $this->setResponse($res);
+        }
+    }
+
 }

@@ -23,10 +23,11 @@ class NdisGoalsController extends AppController
     }
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
-        parent::beforeFilter($event);
-        if ($this->request->getParam('action') === 'index') {
+        $action = (string)$this->request->getParam('action');
+        if (in_array($action, ['index', 'archived'], true)) {
             $this->Authorization->skipAuthorization();
         }
+        parent::beforeFilter($event);
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
 
@@ -42,10 +43,17 @@ class NdisGoalsController extends AppController
     {
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
-        $isAdmin = ($role === 'admin');
-        $requestedPid = $participantId ?? (int)($this->request->getQuery('participant_id') ?? 0) ?: null;
+        $isAdmin  = ($role === 'admin');
 
-        $query = $this->NdisGoals->find()->contain(['Participants']);
+
+        $requestedPid = $participantId;
+        if ($requestedPid === null) {
+            $qid = $this->request->getQuery('participant_id');
+            $requestedPid = (is_numeric($qid) && (int)$qid > 0) ? (int)$qid : null;
+        }
+
+
+        $query = $this->NdisGoals->find('active')->contain(['Participants']);
 
         if ($requestedPid !== null) {
             if (!$this->canViewParticipantGoals((int)$requestedPid)) {
@@ -55,15 +63,16 @@ class NdisGoalsController extends AppController
             $query->where(['NdisGoals.participant_id' => (int)$requestedPid]);
 
         } else {
-            if ($role === 'admin') {
-                // no filter
+            if ($isAdmin) {
             } elseif ($role === 'supportworker') {
                 $assignedIds = $this->assignedParticipantIds();
-                $query = $assignedIds ? $query->where(['NdisGoals.participant_id IN' => $assignedIds])
+                $query = $assignedIds
+                    ? $query->where(['NdisGoals.participant_id IN' => $assignedIds])
                     : $query->where(['1 = 0']);
             } elseif ($role === 'participant') {
                 $selfPid = $this->identityParticipantId();
-                $query = $selfPid ? $query->where(['NdisGoals.participant_id' => $selfPid])
+                $query = $selfPid
+                    ? $query->where(['NdisGoals.participant_id' => $selfPid])
                     : $query->where(['1 = 0']);
             } else {
                 $query = $query->where(['1 = 0']);
@@ -138,7 +147,52 @@ class NdisGoalsController extends AppController
      */
     public function add(?int $participant_id = null)
     {
-        $Participants = $this->fetchTable('Participants');
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+        $Participants = $this->NdisGoals->Participants;
+
+        // Build participant list
+        $listQuery = $Participants->find('list', [
+            'keyField'   => 'id',
+            'valueField' => function ($row) {
+                $name = trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+                return $name !== '' ? $name : ('#' . $row->id);
+            },
+        ])->orderAsc('first_name')->orderAsc('last_name');
+
+        // Restrict list for Support Workers to their allocated participants
+        if ($role === 'supportworker') {
+            $sw = $this->fetchTable('SupportWorkers')
+                ->find()
+                ->select(['id'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+
+            if ($sw) {
+                if ($Participants->hasAssociation('ParticipantSupportWorkers')) {
+                    $listQuery = $listQuery
+                        ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
+                            return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
+                        })
+                        ->distinct(['Participants.id']);
+                } elseif ($Participants->hasAssociation('SupportWorkers')) {
+                    // fallback if you use a direct belongsToMany('SupportWorkers')
+                    $listQuery = $listQuery
+                        ->matching('SupportWorkers', fn($q) => $q->where(['SupportWorkers.id' => $sw->id]))
+                        ->distinct(['Participants.id']);
+                } else {
+                    // no association available => show none
+                    $listQuery = $listQuery->where(['1 = 0']);
+                }
+            } else {
+                // no SW profile => show none
+                $listQuery = $listQuery->where(['1 = 0']);
+            }
+        }
+
+        $participants = $listQuery->all(); // this is what the view uses
+
 
         $lockedParticipant = null;
         if ($participant_id !== null) {
@@ -146,9 +200,19 @@ class NdisGoalsController extends AppController
                 ->select(['id', 'first_name', 'last_name'])
                 ->where(['id' => $participant_id])
                 ->first();
+
             if (!$lockedParticipant) {
                 $this->Flash->error(__('Participant not found.'));
                 return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+            }
+
+            // If SW: ensure the locked participant is one they are allowed to see
+            if ($role === 'supportworker') {
+                $allowedIds = array_map('intval', array_keys($participants->toArray()));
+                if (!in_array((int)$lockedParticipant->id, $allowedIds, true)) {
+                    $this->Flash->error(__('You are not allowed to create goals for this participant.'));
+                    return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+                }
             }
         }
 
@@ -161,16 +225,25 @@ class NdisGoalsController extends AppController
             $data = $this->request->getData();
 
             if ($lockedParticipant) {
+                // keep it locked
                 $data['participant_id'] = $lockedParticipant->id;
             }
 
-            // Whitelist the expected fields (avoid mass-assignment)
-            $allowed = ['participant_id','title','description','status','target_date','difficulty'];
+            // If SW: enforce that submitted participant is allowed
+            if ($role === 'supportworker') {
+                $allowedIds = array_map('intval', array_keys($participants->toArray()));
+                if (!in_array((int)($data['participant_id'] ?? 0), $allowedIds, true)) {
+                    $this->Flash->error(__('You are not allowed to create goals for this participant.'));
+                    return $this->redirect($this->referer(['action' => 'index'], true));
+                }
+            }
 
+            // Whitelist expected fields
+            $allowedFields = ['participant_id','title','description','status','target_date','difficulty'];
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
                 $data,
-                ['fields' => $allowed, 'validate' => 'default']
+                ['fields' => $allowedFields, 'validate' => 'default']
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
@@ -180,10 +253,9 @@ class NdisGoalsController extends AppController
                 }
                 return $this->redirect(['action' => 'index']);
             }
+
             $this->Flash->error(__('The goal could not be saved. Please, fix the errors and try again.'));
         }
-
-        $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
 
         $backUrl = $lockedParticipant
             ? ['controller' => 'Participants', 'action' => 'view', $lockedParticipant->id]
@@ -204,7 +276,11 @@ class NdisGoalsController extends AppController
     {
         $ndisGoal = $this->NdisGoals->get($id, [
             'contain' => [],
-            'fields'  => ['id', 'participant_id', 'title', 'status', 'difficulty', 'target_date', 'description']
+            'fields'  => [
+                'id', 'participant_id', 'title', 'status',
+                'difficulty', 'target_date', 'description',
+                'edit_log',
+            ],
         ]);
 
         $backUrl = $this->request->getQuery('redirect')
@@ -214,11 +290,7 @@ class NdisGoalsController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
 
-
-        if ($role === 'admin') {
-            // continue
-        } else {
-
+        if ($role !== 'admin') {
             if ($role !== 'supportworker') {
                 $this->Flash->error(__('Only admins or assigned support workers can edit goals.'));
                 return $this->redirect($backUrl);
@@ -254,10 +326,33 @@ class NdisGoalsController extends AppController
 
         if ($this->request->is(['patch', 'post', 'put'])) {
             $data = $this->request->getData();
-            unset($data['participant_id']);
+
+            unset($data['participant_id'], $data['edit_log']);
             $ndisGoal->setAccess('participant_id', false);
+            $ndisGoal->setAccess('edit_log', false);
 
             $ndisGoal = $this->NdisGoals->patchEntity($ndisGoal, $data);
+
+            $whoName = (string)(
+                $identity?->get('name')
+                ?? $identity?->get('first_name')
+                ?? $identity?->get('email')
+                ?? 'User'
+            );
+            $whoRole = ($role === 'admin')
+                ? 'Admin'
+                : (($role === 'supportworker') ? 'Support Worker' : ucfirst($role));
+            $now  = \Cake\I18n\FrozenTime::now();
+            $line = sprintf(
+                'Edited by %s [%s] on %s.',
+                $whoRole,
+                $whoName,
+                $now->i18nFormat('yyyy-MM-dd HH:mm')
+            );
+
+            $existing = (string)($ndisGoal->edit_log ?? '');
+            $ndisGoal->edit_log = ltrim($existing . ($existing !== '' ? "\n" : '') . $line);
+
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('Goal updated successfully.'));
                 return $this->redirect($backUrl);
@@ -448,6 +543,146 @@ class NdisGoalsController extends AppController
 
         return false;
     }
+    public function archived(?int $participantId = null)
+    {
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+        $requestedPid = $participantId ?? (int)($this->request->getQuery('participant_id') ?? 0) ?: null;
+
+        $query = $this->NdisGoals->find('archived')->contain(['Participants']);
+
+        if ($requestedPid !== null) {
+            if (method_exists($this, 'canViewParticipantGoals') && !$this->canViewParticipantGoals((int)$requestedPid)) {
+                $this->Flash->error(__('You are not allowed to view this participant’s goals.'));
+                return $this->redirect(['controller' => 'Pages', 'action' => 'home']);
+            }
+            $query->where(['NdisGoals.participant_id' => (int)$requestedPid]);
+        } else {
+            if ($role === 'admin') {
+            } elseif ($role === 'supportworker') {
+                $assignedIds = $this->assignedParticipantIds();
+                $query = $assignedIds
+                    ? $query->where(['NdisGoals.participant_id IN' => $assignedIds])
+                    : $query->where(['1 = 0']);
+            } elseif ($role === 'participant') {
+                $selfPid = method_exists($this, 'identityParticipantId') ? $this->identityParticipantId() : ($identity?->get('participant_id') ?? null);
+                $query = $selfPid
+                    ? $query->where(['NdisGoals.participant_id' => $selfPid])
+                    : $query->where(['1 = 0']);
+            } else {
+                $query = $query->where(['1 = 0']);
+            }
+        }
+
+        $ndisGoals = $this->paginate($query);
+
+        $isAdmin = ($role === 'admin');
+        $editablePidMap = [];
+        if ($role === 'supportworker') {
+            foreach ($this->assignedParticipantIds() as $pid) {
+                $editablePidMap[(string)$pid] = true;
+            }
+        }
+        foreach ($ndisGoals as $g) {
+            $pidKey = (string)($g->participant_id ?? '');
+            $g->set('can_edit', $isAdmin || ($pidKey !== '' && !empty($editablePidMap[$pidKey])));
+        }
+
+        $this->set(compact('ndisGoals', 'role'));
+        $this->render('archived');
+    }
+
+    public function archive($id = null)
+    {
+        $this->request->allowMethod(['post', 'patch', 'put']);
+
+        $goal = $this->NdisGoals->get($id, ['fields' => ['id', 'participant_id', 'is_archived']]);
+
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $allowed  = false;
+
+        if ($role === 'admin') {
+            $allowed = true;
+        } elseif ($role === 'supportworker') {
+            $swId = $this->fetchTable('SupportWorkers')->find()->select(['id'])
+                ->where(['account_id' => $identity?->get('id')])->first()?->id;
+
+            if ($swId) {
+                $today = method_exists($this, 'todayMel') ? $this->todayMel() : \Cake\I18n\FrozenDate::today();
+                $allowed = $this->fetchTable('ParticipantSupportWorkers')->exists([
+                    'participant_id'    => $goal->participant_id,
+                    'support_worker_id' => $swId,
+                    'start_date <='     => $today,
+                    'OR' => [
+                        ['end_date IS' => null],
+                        ['end_date >=' => $today],
+                    ],
+                ]);
+            }
+        }
+
+        if (!$allowed) {
+            $this->Flash->error(__('You are not allowed to archive this goal.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
+        $goal->is_archived = 1;
+        if ($this->NdisGoals->save($goal)) {
+            $this->Flash->success(__('Goal archived Successfully.'));
+        } else {
+            $this->Flash->error(__('Failed to archive the goal.'));
+        }
+
+        return $this->redirect($this->referer(['action' => 'index'], true));
+    }
+
+    public function unarchive($id = null)
+    {
+        $this->request->allowMethod(['post', 'patch', 'put']);
+
+        $goal = $this->NdisGoals->get($id, ['fields' => ['id', 'participant_id', 'is_archived']]);
+
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $allowed  = false;
+
+        if ($role === 'admin') {
+            $allowed = true;
+        } elseif ($role === 'supportworker') {
+            $swId = $this->fetchTable('SupportWorkers')->find()->select(['id'])
+                ->where(['account_id' => $identity?->get('id')])->first()?->id;
+
+            if ($swId) {
+                $today = method_exists($this, 'todayMel') ? $this->todayMel() : \Cake\I18n\FrozenDate::today();
+                $allowed = $this->fetchTable('ParticipantSupportWorkers')->exists([
+                    'participant_id'    => $goal->participant_id,
+                    'support_worker_id' => $swId,
+                    'start_date <='     => $today,
+                    'OR' => [
+                        ['end_date IS' => null],
+                        ['end_date >=' => $today],
+                    ],
+                ]);
+            }
+        }
+
+        if (!$allowed) {
+            $this->Flash->error(__('You are not allowed to unarchive this goal.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
+        $goal->is_archived = 0;
+        if ($this->NdisGoals->save($goal)) {
+            $this->Flash->success(__('Goal unarchived.'));
+        } else {
+            $this->Flash->error(__('Failed to unarchive the goal.'));
+        }
+
+        return $this->redirect($this->referer(['action' => 'archived'], true));
+    }
+
 
 
 }

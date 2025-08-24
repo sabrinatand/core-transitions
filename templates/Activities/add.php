@@ -97,6 +97,40 @@ $this->Form->setTemplates([
                 <?php endif; ?>
             </div>
         </div>
+        <?php $statusOptions = [
+            'scheduled'   => __('Scheduled'),
+            'in_progress' => __('In Progress'),
+            'done'        => __('Done'),
+            'cancelled'   => __('Cancelled'),
+        ]; ?>
+
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->label('title', __('Title*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('title', [
+                    'type'        => 'text',
+                    'label'       => false,
+                    'placeholder' => __('e.g., Swimming session with support worker'),
+                    'class'       => 'rf-input',
+                    'maxlength'   => 120,
+                    'required'    => true,
+                ]) ?>
+                <small class="char-hint" data-for="title"></small>
+            </div>
+
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->label('status', __('Status*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('status', [
+                    'type'    => 'select',
+                    'label'   => false,
+                    'options' => $statusOptions,
+                    'empty'   => false,     // default is 'done' at DB, but show explicit choice
+                    'class'   => 'rf-input',
+                    'required'=> true,
+                ]) ?>
+            </div>
+        </div>
+
 
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">

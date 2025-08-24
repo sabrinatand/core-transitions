@@ -46,6 +46,7 @@ class ActivitiesTable extends Table
         parent::initialize($config);
 
         $this->setTable('activities');
+        $this->setDisplayField('title');
         $this->setDisplayField('id');
         $this->setPrimaryKey('id');
 
@@ -69,6 +70,12 @@ class ActivitiesTable extends Table
         $this->hasMany('Photos', [
             'foreignKey' => 'activity_id',
         ]);
+
+        $this->getEventManager()->on('Model.beforeFind', function ($event, SelectQuery $q) {
+            if (!$q->clause('order')) {
+                $q->orderDesc('occurred_at');
+            }
+        });
     }
 
     /**
@@ -88,6 +95,8 @@ class ActivitiesTable extends Table
         $validator
             ->allowEmptyString('support_worker_id');
 
+        $validator->scalar('title')->maxLength('title', 120)->notEmptyString('title');
+
         $validator
             ->notEmptyString('participant_id');
 
@@ -104,6 +113,13 @@ class ActivitiesTable extends Table
             ->date('activity_date')
             ->requirePresence('activity_date', 'create')
             ->notEmptyDate('activity_date');
+
+        $validator->scalar('status')->inList('status',
+            ['scheduled','in_progress','done','cancelled'],
+            'Invalid status.'
+        )->notEmptyString('status');
+
+        $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
 
         return $validator;
     }
@@ -123,5 +139,32 @@ class ActivitiesTable extends Table
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
 
         return $rules;
+    }
+
+    public function findRecentForParticipant(\Cake\ORM\Query $q, array $opts)
+    {
+        $pid  = (int)$opts['participant_id'];
+        $from = $opts['from'] ?? null;
+        $to   = $opts['to']   ?? null;
+        $goal = $opts['goal_id'] ?? null;
+
+        $q->where(['Activities.participant_id' => $pid])
+            ->contain(['Goals'])
+            ->orderDesc('Activities.activity_date');   // or created/occurred_at as you prefer
+
+        if ($goal) {
+            $q->where(['Activities.goal_id' => $goal]);
+        }
+
+        if ($from) {
+            $dateFrom = (new \Cake\I18n\FrozenTime($from))->format('Y-m-d');
+            $q->where(['Activities.activity_date >=' => $dateFrom]);
+        }
+        if ($to) {
+            $dateTo = (new \Cake\I18n\FrozenTime($to))->format('Y-m-d');
+            $q->where(['Activities.activity_date <=' => $dateTo]);
+        }
+
+        return $q;
     }
 }

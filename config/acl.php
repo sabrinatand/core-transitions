@@ -39,7 +39,9 @@ return [
             'delete' => ['admin', 'supportworker'],
             'toggleactive' => ['admin', 'supportworker'],
             'view' => ['admin', 'supportworker','participant'],
-
+            'archived' => ['admin', 'supportworker','participant'],
+            'archive'    => ['admin','supportworker'],
+            'unarchive'  => ['admin','supportworker'],
         ],
         'participantsupportworkers' => [
             'index' => ['admin'],

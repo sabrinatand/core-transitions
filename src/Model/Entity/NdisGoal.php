@@ -40,6 +40,8 @@ class NdisGoal extends Entity
         'modified' => true,
         'participant' => true,
         'difficulty' => true,
+        'is_archived' => true,
+        'edit_log'  => true,
     ];
     protected array $_virtual = ['status_label'];
 
