@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost
--- Generation Time: Aug 19, 2025 at 04:19 PM
+-- Generation Time: Aug 24, 2025 at 08:37 AM
 -- Server version: 11.7.2-MariaDB
 -- PHP Version: 8.4.5
 
@@ -48,7 +48,7 @@ INSERT INTO `accounts` (`id`, `email`, `password`, `reset_token`, `reset_token_e
 (9, 'zhangluhann@gmail.com', '$2y$10$kumupJbLsD.stU7fPR9QEOTNyr4oLEko1kcU6X4SdWW7dRWBmvPBi', '97a743cb591c3ed18ac3fbeca5ec51f5acaccbfa407ea16a3c1c807efde986cd', '2025-08-13 15:35:29', 'admin', 0, 1, '2025-08-10 17:23:06', '2025-08-13 15:20:29'),
 (10, 'test@gmail.com', '$2y$10$5cirs0xgo7hbgIV5L2zfcO9UPZIAB7ZXbNGlGRvrq2f/JQP9rces.', NULL, NULL, 'participant', 0, 1, '2025-08-10 17:24:49', '2025-08-10 17:24:49'),
 (11, 'zluh0001@student.monash.edu', '$2y$10$R2w5pA1C32idn1h2zFo0COKpCxSAJvs4e8L7UdIJDeU0FPBgKjLgq', NULL, NULL, 'admin', 1, 1, '2025-08-10 17:32:29', '2025-08-11 03:33:11'),
-(12, 'leoy01101@gmail.com', '$2y$12$cLeWbE.BbkjjGK2j2kgPTeUCmdgjFDIde3P3hnOguUJBJxjokNJsC', '80ca6e3cae4f1c443287d6dc6c990c1fa34a3d6b9219a280ba59aa81e2e3ef9c', '2025-08-18 14:49:33', 'admin', 0, 1, '2025-08-13 12:15:13', '2025-08-18 14:34:33'),
+(12, 'leoy01101@gmail.com', '$2y$12$cLeWbE.BbkjjGK2j2kgPTeUCmdgjFDIde3P3hnOguUJBJxjokNJsC', '6a7f60a63ac1cbb5bfc3db128bf8fd777a130778604ba2e425efb79a795b3a9a', '2025-08-21 11:53:45', 'admin', 0, 1, '2025-08-13 12:15:13', '2025-08-21 11:38:45'),
 (13, 'leoy0110@gmail.com', '$2y$12$K8Lx3KLqsKneaIeiFIBAIuUP6nZken7rKeDw49tkuBgFDt31lLQQC', NULL, NULL, 'admin', 0, 1, '2025-08-13 13:16:07', '2025-08-13 13:16:07'),
 (20, 'zhangluhannp@gmail.com', '$2y$10$g4v5YseUop80W19kLRvECeRauLQyvfxDZjWllPnsRkRo93NC/ml7q', NULL, NULL, 'participant', 0, 1, '2025-08-16 16:20:11', '2025-08-16 16:20:11'),
 (21, 'zhangluhanns@gmail.com', '$2y$10$Yuda4mWWe0kaGDA9a3R8RebhWeIKCxvHB0YI/c6xn5Zx9lyNT3P6O', NULL, NULL, 'supportworker', 0, 1, '2025-08-16 16:20:44', '2025-08-16 16:20:44'),
@@ -70,6 +70,9 @@ CREATE TABLE `activities` (
   `milestone_id` bigint(20) UNSIGNED DEFAULT NULL,
   `support_worker_id` bigint(20) UNSIGNED DEFAULT NULL,
   `participant_id` bigint(20) UNSIGNED NOT NULL,
+  `title` varchar(120) NOT NULL,
+  `status` enum('scheduled','in_progress','done','cancelled') NOT NULL DEFAULT 'done',
+  `occurred_at` datetime NOT NULL,
   `description` text DEFAULT NULL,
   `location` varchar(200) DEFAULT NULL,
   `activity_date` date NOT NULL,
@@ -81,8 +84,8 @@ CREATE TABLE `activities` (
 -- Dumping data for table `activities`
 --
 
-INSERT INTO `activities` (`id`, `goal_id`, `milestone_id`, `support_worker_id`, `participant_id`, `description`, `location`, `activity_date`, `created`, `modified`) VALUES
-(1, 2, 1, 2, 2, 'dsaiugdaujhgdhsuagdahj', 'sajkdgbhasjbdsjadgbahjbdja', '2025-08-07', '2025-08-16 16:27:11', '2025-08-16 16:27:11');
+INSERT INTO `activities` (`id`, `goal_id`, `milestone_id`, `support_worker_id`, `participant_id`, `title`, `status`, `occurred_at`, `description`, `location`, `activity_date`, `created`, `modified`) VALUES
+(1, 2, 1, 2, 2, '', 'done', '2025-08-07 12:00:00', 'dsaiugdaujhgdhsuagdahj', 'sajkdgbhasjbdsjadgbahjbdja', '2025-08-07', '2025-08-16 16:27:11', '2025-08-24 18:34:04');
 
 -- --------------------------------------------------------
 
