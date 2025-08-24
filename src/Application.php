@@ -43,6 +43,8 @@ use Authorization\AuthorizationServiceProviderInterface;
 use Authorization\Policy\ResolverCollection;
 use Cake\Http\ServerRequest;
 use Authentication\Identity as AuthnIdentity;
+use App\Middleware\InactivityTimeoutMiddleware;
+
 
 use App\Middleware\SuspiciousInputBlockerMiddleware;
 /**
@@ -121,6 +123,8 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             ]))
             ->add(new AuthenticationMiddleware($this))
 
+            ->add(new InactivityTimeoutMiddleware(1800))
+
         // Inject a 'public' identity when no user is logged in.
         // NOTE: this MUST be BEFORE AuthorizationMiddleware.
             ->add(function ($request, $handler) {
@@ -136,6 +140,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
                 'unauthorizedHandler' => ['className' => 'Authorization.Exception'],
                 'requireAuthorizationCheck' => true,
             ]));
+
         return $middlewareQueue;
     }
 

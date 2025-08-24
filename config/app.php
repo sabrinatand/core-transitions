@@ -412,7 +412,13 @@ return [
      */
     'Session' => [
         'defaults' => 'php',
+        'timeout' => 30, // minutes
+        'ini' => [
+            'session.gc_maxlifetime'  => 1800,
+            'session.cookie_lifetime' => 0,
+        ],
     ],
+
 
     /**
      * DebugKit configuration.
