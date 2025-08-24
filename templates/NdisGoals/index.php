@@ -21,22 +21,39 @@ $chipForDifficulty = fn (?string $d) => match (strtolower((string)$d)) {
     'hard'   => 'chip chip-red',
     default  => 'chip',
 };
-// short description helper
+
 $short = function (?string $t, int $limit = 110): string {
     $t = trim((string)$t);
     if ($t === '') return '—';
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
 
-// --- defaults merged from main to avoid notices ---
+
 $role         = $role         ?? '';
 $canEditFor   = $canEditFor   ?? [];
 $canDeleteFor = $canDeleteFor ?? [];
+
+
+$inArchived = ($this->request->getParam('action') === 'archived');
 ?>
 <section class="goals-shell container">
     <header class="goals-head">
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
     </header>
+
+
+    <div class="tabs" style="margin:12px 0;">
+        <?= $this->Html->link(
+            __('Active Goals'),
+            ['action' => 'index'],
+            ['class' => 'button' . (!$inArchived ? '' : ' button-outline')]
+        ) ?>
+        <?= $this->Html->link(
+            __('Archived Goals'),
+            ['action' => 'archived'],
+            ['class' => 'button' . ($inArchived ? '' : ' button-outline')]
+        ) ?>
+    </div>
 
     <?php if (empty($ndisGoals) && $role !== 'participant'): ?>
         <div class="goals-grid">
@@ -58,22 +75,19 @@ $canDeleteFor = $canDeleteFor ?? [];
 
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                // ---- PERMISSION MERGE (main + ui_display) ----
+                // ---- permissions ----
                 $pid    = $g->participant_id ?? null;
                 $pidKey = $pid === null ? null : (string)$pid;
 
-                // 'main' introduced an entity-level can_edit flag; OR with map logic from UI branch
                 $canEdit = (!empty($g->can_edit))
                     || ($canEditFor['*'] ?? false)
                     || ($pid !== null && ($canEditFor[$pid] ?? false));
 
-                // delete logic copied from main (role/admin + wildcard + participant-specific, with string key safety)
                 $canDelete = ($role === 'admin')
                     || ($canDeleteFor['*'] ?? false)
                     || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
-                // ----------------------------------------------
 
-                // progress numbers (unchanged)
+                // ---- progress ----
                 $total = (int)($g->total_milestones ?? 0);
                 $done  = (int)($g->completed_milestones ?? 0);
                 $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
@@ -106,6 +120,29 @@ $canDeleteFor = $canDeleteFor ?? [];
 
                                         <?php if ($canEdit): ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+
+
+                                            <?php if ($inArchived): ?>
+                                                <?= $this->Form->postLink(
+                                                    __('Unarchive'),
+                                                    ['action' => 'unarchive', $g->id],
+                                                    [
+                                                        'class'   => 'menu-item',
+                                                        'role'    => 'menuitem',
+                                                        'confirm' => __('Restore this goal to Active list?')
+                                                    ]
+                                                ) ?>
+                                            <?php else: ?>
+                                                <?= $this->Form->postLink(
+                                                    __('Archive'),
+                                                    ['action' => 'archive', $g->id],
+                                                    [
+                                                        'class'   => 'menu-item',
+                                                        'role'    => 'menuitem',
+                                                        'confirm' => __('Archive this goal? You can restore it from Archived tab.')
+                                                    ]
+                                                ) ?>
+                                            <?php endif; ?>
                                         <?php endif; ?>
 
                                         <?php if ($canDelete): ?>
@@ -115,7 +152,6 @@ $canDeleteFor = $canDeleteFor ?? [];
                                                 [
                                                     'class'   => 'menu-item danger',
                                                     'role'    => 'menuitem',
-                                                    // keep main's escaping of title
                                                     'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($g->title)),
                                                 ]
                                             ) ?>
