@@ -29,7 +29,7 @@ $menus = [
     'admin' => [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
-        ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
+//        ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
         ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],
         ['label' => 'Assign Guardian',    'url' => ['controller' => 'GuardiansParticipants', 'action' => 'index'],                 'match' => ['GuardiansParticipants', null]],
@@ -71,9 +71,17 @@ $authLinks = $isLoggedIn ? [[
     'confirm' => 'Are you sure you want to log out?',
 ]] : [];
 
-$roleCssMap = ['admin'=>'admin','guardian'=>'guardian','participant'=>'participant','supportworker'=>'support'];
+$roleCssMap = [
+    'admin'         => ['support', 'admin'],
+    'supportworker' => ['support'],
+    'participant'   => ['participant'],
+    'guardian'      => ['guardian'],
+];
+
 if (isset($roleCssMap[$role])) {
-    $this->Html->css([$roleCssMap[$role]], ['block' => true]);
+    foreach ($roleCssMap[$role] as $cssFile) {
+        $this->Html->css($cssFile, ['block' => true]);
+    }
 }
 ?>
 <!doctype html>

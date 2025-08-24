@@ -11,7 +11,6 @@
 
 $this->assign('title', __('NDIS Goals'));
 
-// ---- helpers (UI) ----
 $chipForStatus = fn (?string $s) => match ($s) {
     'planned'     => 'chip chip-red',
     'in_progress' => 'chip chip-blue',
@@ -31,7 +30,6 @@ $short = function (?string $t, int $limit = 110): string {
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
 
-// ---- defaults / flags (from main) ----
 $role         = $role         ?? '';
 $canEditFor   = $canEditFor   ?? [];
 $canDeleteFor = $canDeleteFor ?? [];
@@ -42,7 +40,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
     </header>
 
-    <!-- Active / Archived tabs (logic from main, simple UI buttons) -->
     <div class="tabs" style="margin:12px 0;">
         <?= $this->Html->link(
             __('Active Goals'),
@@ -88,7 +85,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                     || ($canDeleteFor['*'] ?? false)
                     || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
 
-                // ---- progress (from main) ----
                 $total = (int)($g->total_milestones ?? 0);
                 $done  = (int)($g->completed_milestones ?? 0);
                 $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
@@ -122,7 +118,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                         <?php if ($canEdit): ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
 
-                                            <!-- Archive / Unarchive actions (from main) -->
                                             <?php if ($inArchived): ?>
                                                 <?= $this->Form->postLink(
                                                     __('Unarchive'),
@@ -202,7 +197,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
     </div>
 </section>
 
-<!-- Create Goal Modal (UI from ui_display) -->
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-lg">
         <header class="modal-header">
@@ -221,7 +215,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
 
 <script>
     (function(){
-        // open/close modal (ui_display)
         function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
         function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
 
@@ -237,7 +230,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             if(e.key === 'Escape'){ hide('goalCreateModal'); }
         });
 
-        // actions menu (unchanged)
         document.addEventListener('click', function (e) {
             const btn = e.target.closest('.menu-btn');
             document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));

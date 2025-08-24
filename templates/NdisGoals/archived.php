@@ -2,85 +2,157 @@
 /**
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\NdisGoal> $ndisGoals
- * @var string $role  current login roles：admin/supportworker/participant/...
+ * @var string|null $role
+ * @var array|null $canEditFor
+ * @var array|null $canDeleteFor
  */
+
+$this->assign('title', __('NDIS Goals'));
+
+// pills + helpers (same as goals page)
+$chipForStatus = fn (?string $s) => match ($s) {
+    'planned'     => 'chip chip-red',
+    'in_progress' => 'chip chip-blue',
+    'on_hold'     => 'chip chip-grey',
+    'completed'   => 'chip chip-green',
+    default       => 'chip',
+};
+$chipForDifficulty = fn (?string $d) => match (strtolower((string)$d)) {
+    'easy'   => 'chip chip-green',
+    'medium' => 'chip chip-orange',
+    'hard'   => 'chip chip-red',
+    default  => 'chip',
+};
+$short = function (?string $t, int $limit = 110): string {
+    $t = trim((string)$t);
+    if ($t === '') return '—';
+    return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
+};
+
+$role         = $role         ?? '';
+$canEditFor   = $canEditFor   ?? [];
+$canDeleteFor = $canDeleteFor ?? [];
+$inArchived   = true; // you're on Archived page
 ?>
-<div class="ndisGoals index content">
+<section class="goals-shell container">
+    <header class="goals-head">
+        <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
+    </header>
 
-    <div class="tabs" style="margin-bottom:12px;">
-        <?= $this->Html->link(__('Active Goals'), ['action' => 'index'], ['class' => 'button']) ?>
-        <?= $this->Html->link(__('Archived Goals'), ['action' => 'archived'], ['class' => 'button button-outline']) ?>
+    <!-- same tabs -->
+    <div class="tabs" style="margin:12px 0;">
+        <?= $this->Html->link(
+            __('Active Goals'),
+            ['action' => 'index'],
+            ['class' => 'button button-outline']
+        ) ?>
+        <?= $this->Html->link(
+            __('Archived Goals'),
+            ['action' => 'archived'],
+            ['class' => 'button']   // current tab
+        ) ?>
     </div>
 
-    <h3><?= __('Archived Goals') ?></h3>
+    <?php if (!empty($ndisGoals)): ?>
+        <div class="goals-grid">
+            <?php foreach ($ndisGoals as $g): ?>
+                <?php
+                // permissions (keep logic consistent with goals page)
+                $pid    = $g->participant_id ?? null;
+                $pidKey = $pid === null ? null : (string)$pid;
 
-    <div class="table-responsive">
-        <table>
-            <thead>
-            <tr>
-                <th><?= $this->Paginator->sort('id') ?></th>
-                <th><?= $this->Paginator->sort('participant_id', __('Participant')) ?></th>
-                <th><?= $this->Paginator->sort('title') ?></th>
-                <th><?= $this->Paginator->sort('status') ?></th>
-                <th><?= $this->Paginator->sort('difficulty') ?></th>
-                <th><?= $this->Paginator->sort('target_date') ?></th>
-                <th class="actions"><?= __('Actions') ?></th>
-            </tr>
-            </thead>
-            <tbody>
-            <?php foreach ($ndisGoals as $ndisGoal): ?>
-                <tr>
-                    <td><?= $this->Number->format($ndisGoal->id) ?></td>
+                $canEdit = (!empty($g->can_edit))
+                    || ($canEditFor['*'] ?? false)
+                    || ($pid !== null && ($canEditFor[$pid] ?? false));
 
-                    <td>
-                        <?php if ($ndisGoal->hasValue('participant')): ?>
-                            <?= $this->Html->link(
-                                h($ndisGoal->participant->first_name ?? ('#' . $ndisGoal->participant_id)),
-                                ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant->id]
-                            ) ?>
-                        <?php else: ?>
-                            <?= h($ndisGoal->participant_id) ?>
-                        <?php endif; ?>
-                    </td>
+                $canDelete = ($role === 'admin')
+                    || ($canDeleteFor['*'] ?? false)
+                    || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
 
-                    <td><?= h($ndisGoal->title) ?></td>
-                    <td><?= h($ndisGoal->status_label ?? $ndisGoal->status) ?></td>
-                    <td><?= h($ndisGoal->difficulty) ?></td>
-                    <td><?= h($ndisGoal->target_date) ?></td>
+                // progress
+                $total = (int)($g->total_milestones ?? 0);
+                $done  = (int)($g->completed_milestones ?? 0);
+                $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
+                    : (($g->status === 'completed') ? 100 : 0);
+                ?>
+                <article class="goal-card card" data-goal-id="<?= (int)$g->id ?>">
+                    <div class="goal-main">
+                        <div class="goal-row">
+                            <h3 class="goal-title"><?= h($g->title) ?></h3>
 
-                    <td class="actions">
-                        <?= $this->Html->link(__('View'), ['action' => 'view', $ndisGoal->id]) ?>
+                            <div class="menu">
+                                <button
+                                    class="menu-btn"
+                                    aria-haspopup="true"
+                                    aria-expanded="false"
+                                    aria-controls="menu-<?= (int)$g->id ?>"
+                                    title="<?= __('Actions') ?>"
+                                >
+                                    <?= $this->Html->image('settings.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
+                                </button>
 
+                                <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
+                                    <div class="menu-list">
+                                        <?= $this->Html->link(__('View'), ['action' => 'view', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
 
-                        <?php if (!empty($ndisGoal->can_edit)): ?>
-                            <?= $this->Html->link(
-                                __('Edit'),
-                                ['action' => 'edit', $ndisGoal->id],
-                            ) ?>
+                                        <?php if ($canEdit): ?>
+                                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
 
+                                            <!-- Archived page shows UNARCHIVE -->
+                                            <?= $this->Form->postLink(
+                                                __('Unarchive'),
+                                                ['action' => 'unarchive', $g->id],
+                                                [
+                                                    'class'   => 'menu-item',
+                                                    'role'    => 'menuitem',
+                                                    'confirm' => __('Restore this goal to Active list?'),
+                                                ]
+                                            ) ?>
+                                        <?php endif; ?>
 
-                            <?= $this->Form->postLink(
-                                __('Unarchive'),
-                                ['action' => 'unarchive', $ndisGoal->id],
-                                ['confirm' => __('Restore this goal to Active list?')]
-                            ) ?>
-                        <?php endif; ?>
+                                        <?php if ($canDelete): ?>
+                                            <?= $this->Form->postLink(
+                                                __('Delete'),
+                                                ['action' => 'delete', $g->id],
+                                                [
+                                                    'class'   => 'menu-item danger',
+                                                    'role'    => 'menuitem',
+                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($g->title)),
+                                                ]
+                                            ) ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
+                        <p class="goal-desc"><?= h($short($g->description ?? null)) ?></p>
 
-                        <?php if (($role ?? '') === 'admin'): ?>
-                            <?= $this->Form->postLink(
-                                __('Delete'),
-                                ['action' => 'delete', $ndisGoal->id],
-                                ['confirm' => __('Are you sure you want to delete this goal ({0})? This action cannot be undone.', h($ndisGoal->title))]
-                            ) ?>
-                        <?php endif; ?>
-                    </td>
-                </tr>
+                        <div class="goal-tags">
+                            <span class="<?= $chipForStatus($g->status) ?>">
+                                <?= h($g->status_label ?? ucfirst((string)$g->status)) ?>
+                            </span>
+                            <span class="<?= $chipForDifficulty($g->difficulty) ?>">
+                                <?= h(ucfirst((string)$g->difficulty)) ?>
+                            </span>
+                        </div>
+
+                        <div class="goal-progress">
+                            <div class="gp-bar"><span style="width: <?= $pct ?>%"></span></div>
+                            <div class="gp-meta">
+                                <strong><?= $pct ?>%</strong>
+                                <?php if ($total > 0): ?>
+                                    <span><?= __('Milestones: {0}/{1}', $done, $total) ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                </article>
             <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-
+        </div>
+    <?php else: ?>
+        <div class="card empty"><?= __('No archived goals.') ?></div>
+    <?php endif; ?>
 
     <div class="paginator">
         <ul class="pagination">
@@ -94,5 +166,26 @@
                 __('Page {{page}} of {{pages}}, showing {{current}} record(s) out of {{count}} total')
             ) ?></p>
     </div>
-</div>
+</section>
 
+<script>
+    (function () {
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.menu-btn');
+            document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));
+            if (btn) {
+                const pop = btn.parentElement.querySelector('.menu-pop');
+                if (pop) {
+                    pop.classList.add('open');
+                    (pop.querySelector('.menu-item') || pop).focus();
+                    e.stopPropagation();
+                }
+            }
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
+            }
+        });
+    })();
+</script>
