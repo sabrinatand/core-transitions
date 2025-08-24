@@ -17,10 +17,38 @@ class ParticipantsController extends AppController
      */
     public function index()
     {
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+        // Base query
         $query = $this->Participants->find()
             ->contain(['Accounts']);
-        $participants = $this->paginate($query);
 
+        if ($role === 'supportworker') {
+            // Map the logged-in account -> support worker id
+            $sw = $this->fetchTable('SupportWorkers')
+                ->find()
+                ->select(['id'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+
+            if ($sw) {
+                // Only participants assigned to this support worker
+                $query = $query
+                    ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
+                        return $q->where([
+                            'ParticipantSupportWorkers.support_worker_id' => $sw->id,
+                        ]);
+                    })
+                    ->distinct(['Participants.id']);
+            } else {
+                // No SW profile linked to this account – return empty list
+                $query = $query->where(['1 = 0']);
+            }
+        }
+        // (Admins – and any other roles – see the full list)
+
+        $participants = $this->paginate($query);
         $this->set(compact('participants'));
     }
 
