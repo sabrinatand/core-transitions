@@ -83,7 +83,22 @@ class PagesController extends AppController
                 ->limit(3)
                 ->all();
 
-            $this->set(compact('participant','goals'));
+            $Activities = $this->fetchTable('Activities');
+            $A = $Activities->getAlias();
+
+            $activities = $Activities->find()
+                ->where([$A . '.participant_id' => $participant->id])
+                ->contain([
+                    'Goals' => fn($q) => $q->select(['id', 'title']),
+                    'Milestones' => fn($q) => $q->select(['id', 'title']),
+                ])
+                ->orderDesc($A . '.activity_date')
+                ->orderDesc($A . '.created')
+                ->limit(5)
+                ->all();
+
+
+            $this->set(compact('participant', 'goals', 'activities'));
         }
 
 

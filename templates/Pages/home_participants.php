@@ -241,5 +241,96 @@ foreach ($goals as $g) {
                 </script>
             <?php endif; ?>
         </main>
+
+        <?php
+        // Graceful default if controller doesn't set $activities
+        $activities = $activities ?? [];
+
+        // Pretty label for activity status
+        $activityStatus = function (?string $s): string {
+            return match ((string)$s) {
+                'scheduled'   => __('Scheduled'),
+                'in_progress' => __('In Progress'),
+                'done'        => __('Completed'),
+                'cancelled'   => __('Cancelled'),
+                default       => h((string)$s),
+            };
+        };
+
+        // Simple helper to build a small “pill class” per status
+        $activityStatusClass = function (?string $s): string {
+            $s = strtolower((string)$s);
+            return 'st-' . preg_replace('/[^a-z0-9]+/', '-', $s);
+        };
+        ?>
+
+        <!-- Activities header -->
+        <div class="section-title" style="margin-top:18px;">
+            <h2><?= __('Recent Activities') ?></h2>
+            <?= $this->Html->link(
+                __('View All'),
+                ['controller' => 'Activities', 'action' => 'index'],
+                ['class' => 'btn-sm outline']
+            ) ?>
+        </div>
+
+        <?php if (empty($activities) || (is_countable($activities) ? count($activities) : $activities->count()) === 0): ?>
+            <section class="card">
+                <strong><?= __('No recent activities found.') ?></strong>
+            </section>
+        <?php else: ?>
+            <?php
+            // show up to 5 most recent items
+            $shown = 0;
+            foreach ($activities as $a):
+                if ($shown >= 5) { break; }
+                $shown++;
+
+                // Title fallbacks: milestone > goal > generic
+                $title = $a->milestone->title
+                    ?? $a->goal->title
+                    ?? ($a->title ?? __('Activity #{0}', (int)$a->id));
+
+                // When text
+                $when = ($a->activity_date instanceof \Cake\I18n\FrozenTime)
+                    ? $a->activity_date->i18nFormat('d MMM y, h:mm a')
+                    : (string)($a->activity_date ?? '');
+                ?>
+                <article class="card" style="margin-bottom:.75rem;">
+                    <header class="goal-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <div class="goal-title" style="display:flex;align-items:center;gap:8px;">
+                            <?= $this->Html->image('/img/icons/checklist.svg', ['alt' => '', 'aria-hidden' => 'true']) ?>
+                            <h3 style="margin:0"><?= h($title) ?></h3>
+                        </div>
+                        <?php if (!empty($a->status)): ?>
+                            <span class="pill <?= $activityStatusClass($a->status) ?>">
+                        <?= $activityStatus($a->status) ?>
+                    </span>
+                        <?php endif; ?>
+                    </header>
+
+                    <div class="muted" style="margin:.25rem 0">
+                        <?= h($when) ?>
+                        <?php if (!empty($a->goal?->title)): ?> • <?= __('Goal: {0}', h($a->goal->title)) ?><?php endif; ?>
+                        <?php if (!empty($a->location)): ?> • <?= __('Location: {0}', h($a->location)) ?><?php endif; ?>
+                    </div>
+
+                    <?php if (!empty($a->description)): ?>
+                        <p style="margin:.35rem 0 0; white-space:pre-wrap;">
+                            <?= nl2br(h($a->description)) ?>
+                        </p>
+                    <?php endif; ?>
+                </article>
+            <?php endforeach; ?>
+        <?php endif; ?>
+
+        <!-- Small status pill styles -->
+        <style>
+            .pill { font-size:.85rem; border:1px solid #ddd; border-radius:999px; padding:.15rem .6rem }
+            .pill.st-scheduled   { background:#fff8e5; border-color:#e0c77a }
+            .pill.st-in-progress { background:#eef5ff; border-color:#7aa7e0 }
+            .pill.st-done        { background:#eaf7ea; border-color:#7ac27a }
+            .pill.st-cancelled   { background:#fdeaea; border-color:#e07a7a }
+        </style>
     </div>
 </section>
