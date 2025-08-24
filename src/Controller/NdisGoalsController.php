@@ -545,7 +545,7 @@ class NdisGoalsController extends AppController
 
         $goal->is_archived = 1;
         if ($this->NdisGoals->save($goal)) {
-            $this->Flash->success(__('Goal archived.'));
+            $this->Flash->success(__('Goal archived Successfully.'));
         } else {
             $this->Flash->error(__('Failed to archive the goal.'));
         }
