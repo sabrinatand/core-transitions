@@ -147,7 +147,52 @@ class NdisGoalsController extends AppController
      */
     public function add(?int $participant_id = null)
     {
-        $Participants = $this->fetchTable('Participants');
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
+        $Participants = $this->NdisGoals->Participants;
+
+        // Build participant list
+        $listQuery = $Participants->find('list', [
+            'keyField'   => 'id',
+            'valueField' => function ($row) {
+                $name = trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+                return $name !== '' ? $name : ('#' . $row->id);
+            },
+        ])->orderAsc('first_name')->orderAsc('last_name');
+
+        // Restrict list for Support Workers to their allocated participants
+        if ($role === 'supportworker') {
+            $sw = $this->fetchTable('SupportWorkers')
+                ->find()
+                ->select(['id'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+
+            if ($sw) {
+                if ($Participants->hasAssociation('ParticipantSupportWorkers')) {
+                    $listQuery = $listQuery
+                        ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
+                            return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
+                        })
+                        ->distinct(['Participants.id']);
+                } elseif ($Participants->hasAssociation('SupportWorkers')) {
+                    // fallback if you use a direct belongsToMany('SupportWorkers')
+                    $listQuery = $listQuery
+                        ->matching('SupportWorkers', fn($q) => $q->where(['SupportWorkers.id' => $sw->id]))
+                        ->distinct(['Participants.id']);
+                } else {
+                    // no association available => show none
+                    $listQuery = $listQuery->where(['1 = 0']);
+                }
+            } else {
+                // no SW profile => show none
+                $listQuery = $listQuery->where(['1 = 0']);
+            }
+        }
+
+        $participants = $listQuery->all(); // this is what the view uses
+
 
         $lockedParticipant = null;
         if ($participant_id !== null) {
@@ -155,9 +200,19 @@ class NdisGoalsController extends AppController
                 ->select(['id', 'first_name', 'last_name'])
                 ->where(['id' => $participant_id])
                 ->first();
+
             if (!$lockedParticipant) {
                 $this->Flash->error(__('Participant not found.'));
                 return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+            }
+
+            // If SW: ensure the locked participant is one they are allowed to see
+            if ($role === 'supportworker') {
+                $allowedIds = array_map('intval', array_keys($participants->toArray()));
+                if (!in_array((int)$lockedParticipant->id, $allowedIds, true)) {
+                    $this->Flash->error(__('You are not allowed to create goals for this participant.'));
+                    return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+                }
             }
         }
 
@@ -170,16 +225,25 @@ class NdisGoalsController extends AppController
             $data = $this->request->getData();
 
             if ($lockedParticipant) {
+                // keep it locked
                 $data['participant_id'] = $lockedParticipant->id;
             }
 
-            // Whitelist the expected fields (avoid mass-assignment)
-            $allowed = ['participant_id','title','description','status','target_date','difficulty'];
+            // If SW: enforce that submitted participant is allowed
+            if ($role === 'supportworker') {
+                $allowedIds = array_map('intval', array_keys($participants->toArray()));
+                if (!in_array((int)($data['participant_id'] ?? 0), $allowedIds, true)) {
+                    $this->Flash->error(__('You are not allowed to create goals for this participant.'));
+                    return $this->redirect($this->referer(['action' => 'index'], true));
+                }
+            }
 
+            // Whitelist expected fields
+            $allowedFields = ['participant_id','title','description','status','target_date','difficulty'];
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
                 $data,
-                ['fields' => $allowed, 'validate' => 'default']
+                ['fields' => $allowedFields, 'validate' => 'default']
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
@@ -189,10 +253,9 @@ class NdisGoalsController extends AppController
                 }
                 return $this->redirect(['action' => 'index']);
             }
+
             $this->Flash->error(__('The goal could not be saved. Please, fix the errors and try again.'));
         }
-
-        $participants = $this->NdisGoals->Participants->find('list', limit: 200)->all();
 
         $backUrl = $lockedParticipant
             ? ['controller' => 'Participants', 'action' => 'view', $lockedParticipant->id]
