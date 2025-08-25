@@ -118,7 +118,7 @@ class ActivitiesController extends AppController
         $goalOptions = $this->Activities->Goals->find()
             ->select(['id','title'])
             ->where(['participant_id' => (int)$participant->id])
-            ->orderAsc('title')
+            ->orderByAsc('title')
             ->all();
 
 
