@@ -150,7 +150,7 @@ class ActivitiesTable extends Table
 
         $q->where(['Activities.participant_id' => $pid])
             ->contain(['Goals'])
-            ->orderDesc('Activities.activity_date');   // or created/occurred_at as you prefer
+            ->orderByDesc('Activities.activity_date');   // or created/occurred_at as you prefer
 
         if ($goal) {
             $q->where(['Activities.goal_id' => $goal]);
