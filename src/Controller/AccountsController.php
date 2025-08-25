@@ -70,7 +70,7 @@ class AccountsController extends AppController
             $query->where(['Accounts.email LIKE' => "%{$q}%"]);
         }
 
-        $query->orderDesc('Accounts.created');
+        $query->orderByDesc('Accounts.created');
 
         $accounts = $this->paginate($query);
 
