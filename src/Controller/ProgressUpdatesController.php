@@ -23,7 +23,7 @@ class ProgressUpdatesController extends AppController
         $query = $this->ProgressUpdates
             ->find()
             ->contain(['Participants', 'Goals', 'Milestones', 'Accounts'])
-            ->order(['ProgressUpdates.created' => $dir]);
+            ->orderBy(['ProgressUpdates.created' => $dir]);
 
         $progressUpdates = $this->paginate($query);
 
