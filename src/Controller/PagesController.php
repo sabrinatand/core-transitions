@@ -75,8 +75,8 @@ class PagesController extends AppController
 
                     'NdisGoals.status IN'      => ['planned','in_progress','on_hold'],
                 ])
-                ->group('NdisGoals.id')
-                ->order([
+                ->groupBy('NdisGoals.id')
+                ->orderBy([
                     'NdisGoals.created' => 'ASC',
                     'NdisGoals.id'      => 'ASC',
                 ])
