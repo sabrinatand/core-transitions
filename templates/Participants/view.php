@@ -86,7 +86,9 @@ if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
             <div class="pv-card card">
                 <h3 class="pv-subtitle"><?= __('Overview') ?></h3>
                 <div class="pv-kv"><span><?= __('Email') ?></span><strong><?= $participant->hasValue('account') ? h($participant->account->email) : '—' ?></strong></div>
-                <div class="pv-kv"><span><?= __('DOB') ?></span><strong><?= h($participant->date_of_birth ?: '—') ?></strong></div>
+                <?php $dobText = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—'; ?>
+                <div class="pv-kv"><span><?= __('DOB') ?></span><strong><?= h($dobText) ?></strong></div>
+
                 <?php if (!empty($participant->diagnosis)): ?>
                     <div class="pv-notesbox">
                         <div class="muted" style="font-weight:700;"><?= __('Diagnosis') ?></div>
