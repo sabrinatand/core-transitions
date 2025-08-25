@@ -54,13 +54,13 @@ $kpis = [
 
             <?= $this->Html->link(
                 '+ Create Account',
-                '#',
+                ['controller' => 'Accounts', 'action' => 'add'],
                 ['class' => 'qa-btn fill']
             ) ?>
 
             <?= $this->Html->link(
                 '🧭  Create Goal',
-                '#',
+                ['controller' => 'NdisGoals', 'action' => 'add'],
                 ['class' => 'qa-btn success']
             ) ?>
 

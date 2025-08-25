@@ -5,6 +5,7 @@
  */
 $this->assign('title', __('Participants'));
 
+
 $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
 ?>
 <section class="pl-shell container">

@@ -2,10 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\ProgressUpdate $progressUpdate
- * @var \Cake\Collection\CollectionInterface|string[] $milestones
- * @var \Cake\Collection\CollectionInterface|string[] $participants
- * @var \Cake\Collection\CollectionInterface|string[] $goals
- * @var \Cake\Collection\CollectionInterface|string[] $accounts
+ * ...
  */
 
 $this->assign('title', __('Add Progress Update'));
@@ -18,14 +15,25 @@ $this->Form->setTemplates([
     'textarea'            => '<textarea class="rf-textarea{{class}}" name="{{name}}"{{attrs}}>{{value}}</textarea>',
     'select'              => '<select class="rf-input{{class}}" name="{{name}}"{{attrs}}>{{content}}</select>',
 ]);
+
+$current = $this->request->getRequestTarget();
+$backUrl = $this->request->getQuery('redirect');
+if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
+    $ref = $this->request->referer(true);
+    if (is_string($ref) && $ref !== '' && $ref !== $current) {
+        $backUrl = $ref;
+    } else {
+        $backUrl = ['action' => 'index'];
+    }
+}
 ?>
 
 <section class="rf-shell container">
     <header class="rf-header">
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
-            ['action' => 'index'],
-            ['escape' => false, 'class' => 'rf-back-link']
+            $backUrl,
+            ['escape' => false, 'class' => 'rf-back-link', 'rel' => 'prev']
         ) ?>
         <h1 class="rf-title"><?= __('Add Progress Update') ?></h1>
         <button type="submit" form="puForm" class="btn rf-btn primary"><?= __('Create') ?></button>
@@ -34,7 +42,6 @@ $this->Form->setTemplates([
     <div class="rf-card">
         <?= $this->Form->create($progressUpdate, ['id' => 'puForm']) ?>
 
-        <!-- Row 1: Participant + Goal -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('participant_id', __('Participant'), ['class' => 'rf-label']) ?>
