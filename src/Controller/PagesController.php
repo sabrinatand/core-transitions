@@ -92,8 +92,8 @@ class PagesController extends AppController
                     'Goals' => fn($q) => $q->select(['id', 'title']),
                     'Milestones' => fn($q) => $q->select(['id', 'title']),
                 ])
-                ->orderDesc($A . '.activity_date')
-                ->orderDesc($A . '.created')
+                ->orderByDesc($A . '.activity_date')
+                ->orderByDesc($A . '.created')
                 ->limit(5)
                 ->all();
 
