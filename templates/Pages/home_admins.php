@@ -15,8 +15,6 @@ $kpis = [
         'value'     => '--', // placeholder
         'icon'      => '/img/ico-support-workers.png', // your PNG
     ],
-    // Add more cards anytime:
-    // ['labelHtml' => "Pending<br>Approvals", 'value' => '--', 'icon' => '/img/admin/ico-approvals.png'],
 ];
 ?>
 
@@ -50,56 +48,22 @@ $kpis = [
             <?php endforeach; ?>
         </div>
 
-        <!-- Approvals Queue -->
-<!--        <section class="approvals card">-->
-<!--            <h3 class="section-title">Approvals Queue</h3>-->
-<!--            <ul class="approval-list">-->
-<!--                --><?php //foreach ($approvals as $row): ?>
-<!--                    <li class="approval-item">-->
-<!--                        <div class="item-left">-->
-<!--                            <div class="thumb" aria-hidden="true">🖼️</div>-->
-<!--                            <div class="meta">-->
-<!--                                <div class="title">--><?php //= h($row['title']) ?><!--</div>-->
-<!--                                <div class="time muted">--><?php //= h($row['time']) ?><!--</div>-->
-<!--                            </div>-->
-<!--                        </div>-->
-<!--                        --><?php //= $this->Html->link(
-//                            'APPROVE',
-//                            '#', // TODO: wire to action
-//                            ['class' => 'btn-pill']
-//                        ) ?>
-<!--                    </li>-->
-<!--                --><?php //endforeach; ?>
-<!--            </ul>-->
-<!--        </section>-->
 
-        <!-- Quick Actions -->
         <aside class="quick card">
             <h3 class="section-title">Quick Actions</h3>
 
             <?= $this->Html->link(
-                '+ Add Participant',
-                '#', // TODO
+                '+ Create Account',
+                ['controller' => 'Accounts', 'action' => 'add'],
                 ['class' => 'qa-btn fill']
             ) ?>
 
             <?= $this->Html->link(
-                '📣  Post Announcement',
-                '#', // TODO
-                ['class' => 'qa-btn soft']
-            ) ?>
-
-            <?= $this->Html->link(
                 '🧭  Create Goal',
-                '#', // TODO
+                ['controller' => 'NdisGoals', 'action' => 'add'],
                 ['class' => 'qa-btn success']
             ) ?>
 
-            <?= $this->Html->link(
-                '⚙️  Manage Settings',
-                '#', // TODO
-                ['class' => 'qa-btn dark']
-            ) ?>
         </aside>
     </div>
 </section>

@@ -4,125 +4,55 @@
  * @var \App\Model\Entity\Account $account
  */
 ?>
-<div class="row">
-    <div class="column column-80">
-        <div class="accounts view content">
-            <h3><?= h($account->email) ?></h3>
-            <table>
-                <tr>
-                    <th><?= __('Email') ?></th>
-                    <td><?= h($account->email) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Role') ?></th>
-                    <td><?= h($account->role) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Id') ?></th>
-                    <td><?= $this->Number->format($account->id) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Created') ?></th>
-                    <td><?= h($account->created) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Is Active') ?></th>
-                    <td><?= $account->is_active ? __('Yes') : __('No'); ?></td>
-                </tr>
-            </table>
-            <div class="related">
-                <h4><?= __('Related Photos') ?></h4>
-                <?php if (!empty($account->photos)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Activity Id') ?></th>
-                            <th><?= __('File Path') ?></th>
-                            <th><?= __('Caption') ?></th>
-                            <th><?= __('Account Id') ?></th>
-                            <th><?= __('Uploaded At') ?></th>
-                            <th><?= __('Is Visible') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($account->photos as $photo) : ?>
-                        <tr>
-                            <td><?= h($photo->id) ?></td>
-                            <td><?= h($photo->activity_id) ?></td>
-                            <td><?= h($photo->file_path) ?></td>
-                            <td><?= h($photo->caption) ?></td>
-                            <td><?= h($photo->account_id) ?></td>
-                            <td><?= h($photo->uploaded_at) ?></td>
-                            <td><?= h($photo->is_visible) ?></td>
-                            <td><?= h($photo->created) ?></td>
-                            <td><?= h($photo->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'Photos', 'action' => 'view', $photo->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'Photos', 'action' => 'edit', $photo->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'Photos', 'action' => 'delete', $photo->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $photo->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </table>
-                </div>
+<section class="pul-shell container">
+    <header class="pul-head">
+        <h1 class="pul-title"><?= __('Account') ?></h1>
+        <div class="pul-actions">
+            <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'btn rf-btn']) ?>
+            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $account->id], ['class' => 'btn rf-btn']) ?>
+            <?= $this->Form->postLink(
+                __('Delete'),
+                ['action' => 'delete', $account->id],
+                ['confirm' => __('Are you sure you want to delete # {0}?', $account->id), 'class' => 'btn rf-btn danger']
+            ) ?>
+        </div>
+    </header>
+
+    <!-- single-column version of your grid -->
+    <style>.pul-grid.pul-one{grid-template-columns:1fr;}</style>
+
+    <div class="pul-grid pul-one">
+
+        <!-- keep data exactly as previously shown (plain values) -->
+        <div class="pul-card">
+            <div class="pul-info">
+                <h4 class="pul-subtitle"><?= __('Details') ?></h4>
+
+                <p><strong><?= __('Email: ') ?></strong><?= h($account->email) ?></p>
+                <p><strong><?= __('Role: ') ?></strong><?= h($account->role) ?></p>
+                <p><strong><?= __('Active: ') ?></strong><?= $account->is_active ? __('Yes') : __('No') ?></p>
+
+
+                <?php if (!empty($account->first_name) || !empty($account->last_name)): ?>
+                    <p><strong><?= __('Name: ') ?></strong><?= h(trim(($account->first_name ?? '').' '.($account->last_name ?? ''))) ?></p>
                 <?php endif; ?>
-            </div>
-            <div class="related">
-                <h4><?= __('Related Progress Updates') ?></h4>
-                <?php if (!empty($account->progress_updates)) : ?>
-                <div class="table-responsive">
-                    <table>
-                        <tr>
-                            <th><?= __('Id') ?></th>
-                            <th><?= __('Milestone Id') ?></th>
-                            <th><?= __('Participant Id') ?></th>
-                            <th><?= __('Goal Id') ?></th>
-                            <th><?= __('Account Id') ?></th>
-                            <th><?= __('Notes') ?></th>
-                            <th><?= __('Created') ?></th>
-                            <th><?= __('Modified') ?></th>
-                            <th class="actions"><?= __('Actions') ?></th>
-                        </tr>
-                        <?php foreach ($account->progress_updates as $progressUpdate) : ?>
-                        <tr>
-                            <td><?= h($progressUpdate->id) ?></td>
-                            <td><?= h($progressUpdate->milestone_id) ?></td>
-                            <td><?= h($progressUpdate->participant_id) ?></td>
-                            <td><?= h($progressUpdate->goal_id) ?></td>
-                            <td><?= h($progressUpdate->account_id) ?></td>
-                            <td><?= h($progressUpdate->notes) ?></td>
-                            <td><?= h($progressUpdate->created) ?></td>
-                            <td><?= h($progressUpdate->modified) ?></td>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['controller' => 'ProgressUpdates', 'action' => 'view', $progressUpdate->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['controller' => 'ProgressUpdates', 'action' => 'edit', $progressUpdate->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['controller' => 'ProgressUpdates', 'action' => 'delete', $progressUpdate->id],
-                                    [
-                                        'method' => 'delete',
-                                        'confirm' => __('Are you sure you want to delete # {0}?', $progressUpdate->id),
-                                    ]
-                                ) ?>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    </table>
-                </div>
-                <?php endif; ?>
-            </div>
-            <div style="margin-top: 20px;">
-                <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
+
+                <p><strong><?= __('Created: ') ?></strong><?= h($account->created) ?></p>
+                <p><strong><?= __('Modified: ') ?></strong><?= h($account->modified) ?></p>
             </div>
         </div>
+
+
+
+
+        <?php if (!empty($account->notes)): ?>
+            <div class="pul-card">
+                <h4 class="pul-subtitle"><?= __('Notes') ?></h4>
+                <blockquote class="pul-notes">
+                    <?= $this->Text->autoParagraph(h($account->notes)); ?>
+                </blockquote>
+            </div>
+        <?php endif; ?>
+
     </div>
-</div>
+</section>

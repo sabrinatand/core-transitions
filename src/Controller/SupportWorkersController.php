@@ -103,56 +103,54 @@ class SupportWorkersController extends AppController
         return $this->redirect(['action' => 'index']);
     }
 
+    // src/Controller/SupportWorkersController.php
     public function dashboard()
     {
         $identity = $this->request->getAttribute('identity');
-        $accountId = $identity?->get('id');
 
-        if (!$accountId) {
-            $this->Flash->error(__('You must be logged in.'));
-
-            return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
-        }
-
-        $supportWorker = $this->SupportWorkers->find()
-            ->where(['SupportWorkers.account_id' => $accountId])
+        // find the support worker record linked to this account
+        $sw = $this->SupportWorkers->find()
+            ->select(['id', 'first_name', 'last_name'])
+            ->where(['account_id' => $identity->get('id')])
             ->first();
 
-        if (!$supportWorker) {
-            throw new RecordNotFoundException('Support Worker profile not found for this account.');
+        if (!$sw) {
+            // no SW profile -> show empty page (or redirect)
+            $this->set([
+                'supportWorker'       => null,
+                'assignedParticipants'=> [],
+                'todaysShifts'        => 0,
+                'pendingApprovals'    => 0,
+            ]);
+            return;
         }
 
-        $greetName = trim($supportWorker->first_name . ' ' . $supportWorker->last_name);
-        if ($greetName === '') {
-            $greetName = 'Support Worker';
-        }
-        $this->set(compact('greetName', 'supportWorker'));
-
-        $ParticipantSupportWorkers = $this->fetchTable('ParticipantSupportWorkers');
-        $ParticipantsTable = $this->fetchTable('Participants');
-        $NdisGoalsTable = $this->fetchTable('NdisGoals');
-        $MilestonesTable = $this->fetchTable('Milestones');
-
-        $assignedParticipants = $ParticipantSupportWorkers->find()
-            ->where(['support_worker_id' => $supportWorker->id])
+        // Bring participants assigned to this SW (via join table ParticipantSupportWorkers)
+        $assignedParticipants = $this->SupportWorkers->Participants->find()
+            ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
+                return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
+            })
             ->contain([
-                'Participants.NdisGoals' => function ($q) {
-                    return $q->order(['NdisGoals.created' => 'DESC']);
+                // email on the card
+                'Accounts' => fn($q) => $q->select(['Accounts.id','Accounts.email']),
+                // active goals only (and include milestones to compute progress)
+                'NdisGoals' => function ($q) {
+                    return $q->select(['NdisGoals.id','NdisGoals.participant_id','NdisGoals.title','NdisGoals.status'])
+                        ->where(['NdisGoals.status IN' => ['planned','in_progress','on_hold']])
+                        ->contain([
+                            'Milestones' => fn($m) => $m->select(['Milestones.id','Milestones.goal_id','Milestones.status'])
+                        ]);
                 },
             ])
-            ->all()
-            ->extract('participant')
-            ->toArray();
+            ->distinct(['Participants.id'])
+            ->orderAsc('Participants.first_name')
+            ->all();
 
-        $todaysShifts = null;
-        $pendingApprovals = null;
+        $todaysShifts     = 0;
+        $pendingApprovals = 0;
 
-        $this->set(compact(
-            'supportWorker',
-            'assignedParticipants',
-            'greetName',
-            'todaysShifts',
-            'pendingApprovals',
-        ));
+        $this->set(compact('sw', 'assignedParticipants', 'todaysShifts', 'pendingApprovals'));
+        $this->set('supportWorker', $sw);
     }
+
 }

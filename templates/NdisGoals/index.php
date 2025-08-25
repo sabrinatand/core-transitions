@@ -40,18 +40,20 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
     </header>
 
-    <!-- Tabs -->
-    <div class="tabs" style="margin:12px 0;">
-        <?= $this->Html->link(
-            __('Active Goals'),
-            ['action' => 'index'],
-            ['class' => 'button' . (!$inArchived ? '' : ' button-outline')]
-        ) ?>
-        <?= $this->Html->link(
-            __('Archived Goals'),
-            ['action' => 'archived'],
-            ['class' => 'button' . ($inArchived ? '' : ' button-outline')]
-        ) ?>
+    <div class="tabs-bar">
+        <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
+            <?php $isActiveTab = !$inArchived; ?>
+            <?= $this->Html->link(
+                __('Active Goals'),
+                ['action' => 'index'],
+                ['class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''), 'role' => 'tab', 'aria-current' => $isActiveTab ? 'page' : null]
+            ) ?>
+            <?= $this->Html->link(
+                __('Archived Goals'),
+                ['action' => 'archived'],
+                ['class' => 'tab-link' . ($inArchived ? ' is-active' : ''), 'role' => 'tab', 'aria-current' => $inArchived ? 'page' : null]
+            ) ?>
+        </nav>
     </div>
 
     <?php if (empty($ndisGoals) && $role !== 'participant'): ?>
@@ -74,7 +76,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
 
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                // permissions (main branch logic)
                 $pid    = $g->participant_id ?? null;
                 $pidKey = $pid === null ? null : (string)$pid;
 
@@ -86,7 +87,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                     || ($canDeleteFor['*'] ?? false)
                     || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
 
-                // progress
                 $total = (int)($g->total_milestones ?? 0);
                 $done  = (int)($g->completed_milestones ?? 0);
                 $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
@@ -118,27 +118,22 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                         ) ?>
 
                                         <?php if ($canEdit): ?>
-                                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                            <!-- open edit modal instead of navigating -->
+                                            <a href="#" class="menu-item js-open-edit" role="menuitem" data-goal-id="<?= (int)$g->id ?>">
+                                                <?= __('Edit') ?>
+                                            </a>
 
                                             <?php if ($inArchived): ?>
                                                 <?= $this->Form->postLink(
                                                     __('Unarchive'),
                                                     ['action' => 'unarchive', $g->id],
-                                                    [
-                                                        'class'   => 'menu-item',
-                                                        'role'    => 'menuitem',
-                                                        'confirm' => __('Restore this goal to Active list?')
-                                                    ]
+                                                    ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Restore this goal to Active list?')]
                                                 ) ?>
                                             <?php else: ?>
                                                 <?= $this->Form->postLink(
                                                     __('Archive'),
                                                     ['action' => 'archive', $g->id],
-                                                    [
-                                                        'class'   => 'menu-item',
-                                                        'role'    => 'menuitem',
-                                                        'confirm' => __('Archive this goal? You can restore it from Archived tab.')
-                                                    ]
+                                                    ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Archive this goal? You can restore it from Archived tab.')]
                                                 ) ?>
                                             <?php endif; ?>
                                         <?php endif; ?>
@@ -181,6 +176,14 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                         </div>
                     </div>
                 </article>
+
+                <template id="edit-tpl-<?= (int)$g->id ?>">
+                    <?= $this->element('edit_form', [
+                        'ndisGoal'          => $g,
+                        'participants'      => $participants ?? [],
+                        'lockedParticipant' => $lockedParticipant ?? null,
+                    ]) ?>
+                </template>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
@@ -199,7 +202,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
     </div>
 </section>
 
-<!-- Modal for "Create Goal" -->
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-lg">
         <header class="modal-header">
@@ -216,6 +218,16 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
     </div>
 </div>
 
+<div id="goalEditModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content modal-lg">
+        <header class="modal-header">
+            <h2 style="margin:0;"><?= __('Edit Goal') ?></h2>
+            <button type="button" class="modal-close" aria-label="<?= __('Close') ?>" data-close-modal="goalEditModal">×</button>
+        </header>
+        <div class="modal-body" id="goalEditBody"></div>
+    </div>
+</div>
+
 <script>
     (function(){
         function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
@@ -223,20 +235,12 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
 
         document.addEventListener('click', function(e){
             const openBtn = e.target.closest('.js-open-create');
-            if(openBtn){ e.preventDefault(); show('goalCreateModal'); return; }
-            const closeBtn = e.target.closest('[data-close-modal]');
-            if(closeBtn){ hide(closeBtn.getAttribute('data-close-modal')); }
-            if(e.target.classList.contains('modal-overlay')){ hide(e.target.id); }
+            if(openBtn){ e.preventDefault(); show('goalCreateModal'); }
         });
 
-        document.addEventListener('keydown', function(e){
-            if(e.key === 'Escape'){ hide('goalCreateModal'); }
-        });
-
-        // menu open/close
         document.addEventListener('click', function (e) {
             const btn = e.target.closest('.menu-btn');
-            document.querySelectorAll('.menu-pop').forEach(m => m.classList.remove('open'));
+            document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
             if (btn) {
                 const pop = btn.parentElement.querySelector('.menu-pop');
                 if (pop) {
@@ -246,8 +250,38 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 }
             }
         });
-        document.addEventListener('keydown', e => {
-            if (e.key === 'Escape') {
+
+        document.addEventListener('click', function(e){
+            const editBtn = e.target.closest('.js-open-edit');
+            if(!editBtn) return;
+            e.preventDefault();
+
+            document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
+
+            const goalId = editBtn.getAttribute('data-goal-id');
+            const tpl    = document.getElementById('edit-tpl-' + goalId);
+            const body   = document.getElementById('goalEditBody');
+
+            if(tpl && body){
+                body.innerHTML = '';
+                body.appendChild(tpl.content.cloneNode(true));
+                show('goalEditModal');
+            }
+        });
+
+        document.addEventListener('click', function(e){
+            const closeBtn = e.target.closest('[data-close-modal]');
+            if(closeBtn){ hide(closeBtn.getAttribute('data-close-modal')); }
+
+            if(e.target.classList && e.target.classList.contains('modal-overlay')){
+                hide(e.target.id);
+            }
+        });
+
+        document.addEventListener('keydown', function(e){
+            if (e.key === 'Escape'){
+                hide('goalCreateModal');
+                hide('goalEditModal');
                 document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
             }
         });

@@ -39,19 +39,31 @@ $inArchived   = true; // you're on Archived page
         <h1 class="goals-title"><?= __('NDIS Goals') ?></h1>
     </header>
 
-    <!-- same tabs -->
-    <div class="tabs" style="margin:12px 0;">
-        <?= $this->Html->link(
-            __('Active Goals'),
-            ['action' => 'index'],
-            ['class' => 'button button-outline']
-        ) ?>
-        <?= $this->Html->link(
-            __('Archived Goals'),
-            ['action' => 'archived'],
-            ['class' => 'button']   // current tab
-        ) ?>
+    <div class="tabs-bar">
+        <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
+            <?php $isActiveTab = !$inArchived; ?>
+            <?= $this->Html->link(
+                __('Active Goals'),
+                ['action' => 'index'],
+                [
+                    'class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''),
+                    'role' => 'tab',
+                    'aria-current' => $isActiveTab ? 'page' : null
+                ]
+            ) ?>
+
+            <?= $this->Html->link(
+                __('Archived Goals'),
+                ['action' => 'archived'],
+                [
+                    'class' => 'tab-link' . ($inArchived ? ' is-active' : ''),
+                    'role' => 'tab',
+                    'aria-current' => $inArchived ? 'page' : null
+                ]
+            ) ?>
+        </nav>
     </div>
+
 
     <?php if (!empty($ndisGoals)): ?>
         <div class="goals-grid">

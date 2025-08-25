@@ -93,9 +93,9 @@ $this->Form->setTemplates([
     </div>
 </div>
 
-<div class="modal-footer">
-    <button type="button" class="btn rf-btn" data-close-modal="goalCreateModal"><?= __('Cancel') ?></button>
+<div class="rf-actions">
     <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
+    <button type="button" class="btn rf-btn primary" data-close-modal="goalCreateModal"><?= __('Cancel') ?></button>
 </div>
 
 <?= $this->Form->end() ?>

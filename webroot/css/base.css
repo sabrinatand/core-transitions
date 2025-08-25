@@ -35,3 +35,9 @@ body {
     display: flex;
     min-height: 100vh;
 }
+
+.chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:.85rem; background:#f3f4f6; }
+.chip-red { background:#fee2e2; }
+.chip-blue { background:#e0f2fe; }
+.chip-green { background:#dcfce7; }
+.chip-grey { background:#e5e7eb; }
