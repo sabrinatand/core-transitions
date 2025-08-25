@@ -29,69 +29,103 @@ $label = function(string $status): string {
             <p class="muted">Here’s what’s happening today.</p>
         </div>
 
-        <div class="swd-pills">
-            <div class="pill">
-                <span>Today’s Shifts</span>
-                <strong><?= $todaysShifts ?? '--' ?></strong>
-            </div>
-            <div class="pill">
-                <span>Pending Approvals</span>
-                <strong><?= $pendingApprovals ?? '--' ?></strong>
-            </div>
-        </div>
+<!--        <div class="swd-pills">-->
+<!--            <div class="pill">-->
+<!--                <span>Today’s Shifts</span>-->
+<!--                <strong>--><?php //= $todaysShifts ?? '--' ?><!--</strong>-->
+<!--            </div>-->
+<!--            <div class="pill">-->
+<!--                <span>Pending Approvals</span>-->
+<!--                <strong>--><?php //= $pendingApprovals ?? '--' ?><!--</strong>-->
+<!--            </div>-->
+<!--        </div>-->
     </header>
 
-    <div class="swd-grid">
 
+    <div class="swd-grid">
+        <!-- Assigned Participants -->
         <section class="card">
-            <h3>Assigned Participants</h3>
+            <h3><?= __('Assigned Participants') ?></h3>
+
             <?php if (empty($assignedParticipants)): ?>
-                <p class="muted">No participants assigned yet.</p>
+                <p class="muted"><?= __('No participants assigned yet.') ?></p>
             <?php else: ?>
                 <?php foreach ($assignedParticipants as $p): ?>
-                    <article class="card">
-                        <header style="display:flex;justify-content:space-between;align-items:center;">
-                            <h4><?= h($p->first_name . ' ' . $p->last_name) ?></h4>
+                    <article class="card" style="margin-bottom:14px;">
+                        <header style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                            <div>
+                                <h4 style="margin:0;"><?= h(trim(($p->first_name ?? '').' '.($p->last_name ?? ''))) ?></h4>
+                                <div class="muted" style="font-size:0.95em;">
+                                    <?= h($p->account->email ?? '—') ?>
+                                </div>
+                            </div>
                             <?= $this->Html->link(
                                 __('Open profile'),
-                                ['controller' => 'Participants', 'action' => 'view', $p->id],
+                                ['controller' => 'Participants', 'action' => 'view', $p->id, '?' => ['redirect' => $this->request->getRequestTarget()]],
                                 ['class' => 'btn-sm outline']
                             ) ?>
                         </header>
 
                         <?php
-                        $activeGoals = array_filter((array)($p->ndis_goals ?? []), fn($g) => in_array($g->status, ['planned','in_progress','on_hold']));
+                        $goals = (array)($p->ndis_goals ?? []);
+                        // keep only active (contain already filtered, but safe if not)
+                        $activeGoals = array_filter($goals, fn($g) => in_array(($g->status ?? ''), $activeStatuses, true));
                         ?>
 
                         <?php if (!empty($activeGoals)): ?>
                             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px;">
                                 <?php foreach ($activeGoals as $g): ?>
-                                    <div class="mini-goal card">
-                                        <strong><?= h($g->title) ?></strong>
-                                        <span class="muted"><?= h($g->status) ?></span>
-                                        <div class="progress">
-                                            <div class="bar"><span style="width: <?= ($g->completed_milestones / $g->total_milestones) * 100 ?>%"></span></div>
+                                    <?php
+                                    $milestones = (array)($g->milestones ?? []);
+                                    $total      = count($milestones);
+                                    $completed  = 0;
+                                    foreach ($milestones as $m) {
+                                        if (($m->status ?? null) === 'completed') {
+                                            $completed++;
+                                        }
+                                    }
+                                    $percent = $total ? min(100, max(0, (int)round(($completed / $total) * 100))) : 0;
+                                    ?>
+                                    <div class="mini-goal card" style="padding:12px;">
+                                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                                            <strong><?= h($g->title) ?></strong>
+                                            <span class="chip chip-grey"><?= h($label($g->status ?? '')) ?></span>
                                         </div>
-                                        <?= $this->Html->link('Open Goal', ['controller' => 'NdisGoals', 'action' => 'view', $g->id], ['class' => 'btn-sm']) ?>
+
+                                        <div class="progress" style="margin-top:8px;">
+                                            <div class="bar" style="background:#eef; height:8px; border-radius:6px; overflow:hidden;">
+                                                <span style="display:block; height:100%; width: <?= $percent ?>%; background:#7c3aed;"></span>
+                                            </div>
+                                            <div class="muted" style="font-size:0.9em; margin-top:4px;">
+                                                <?= __("{0}% complete ({1}/{2} milestones)", $percent, $completed, $total) ?>
+                                            </div>
+                                        </div>
+
+                                        <div style="margin-top:8px;">
+                                            <?= $this->Html->link(
+                                                __('Open Goal'),
+                                                ['controller' => 'NdisGoals', 'action' => 'view', $g->id, '?' => ['redirect' => $this->request->getRequestTarget()]],
+                                                ['class' => 'btn-sm']
+                                            ) ?>
+                                        </div>
                                     </div>
                                 <?php endforeach; ?>
                             </div>
                         <?php else: ?>
-                            <p class="muted">No active goals for this participant.</p>
+                            <p class="muted" style="margin-top:8px;"><?= __('No active goals for this participant.') ?></p>
                         <?php endif; ?>
                     </article>
                 <?php endforeach; ?>
             <?php endif; ?>
         </section>
 
-        <!-- Quick Actions -->
         <aside class="swd-quick card">
             <h3 class="section-title">Quick Actions</h3>
 
-            <?= $this->Html->link('⤴︎ Upload Photo',
-                ['controller' => 'Photos', 'action' => 'add'],
-                ['class' => 'qa-btn fill']
-            ) ?>
+<!--            --><?php //= $this->Html->link('⤴︎ Upload Photo',
+//                ['controller' => 'Photos', 'action' => 'add'],
+//                ['class' => 'qa-btn fill']
+//            ) ?>
 
             <?= $this->Html->link('📝 Add Notes',
                 ['controller' => 'ProgressUpdates', 'action' => 'add'],
@@ -103,10 +137,10 @@ $label = function(string $status): string {
                 ['class' => 'qa-btn success']
             ) ?>
 
-            <?= $this->Html->link('⚙️ Manage Settings',
-                ['controller' => 'Accounts', 'action' => 'settings'],
-                ['class' => 'qa-btn dark']
-            ) ?>
+<!--            --><?php //= $this->Html->link('⚙️ Manage Settings',
+//                ['controller' => 'Accounts', 'action' => 'settings'],
+//                ['class' => 'qa-btn dark']
+//            ) ?>
         </aside>
     </div>
 </section>

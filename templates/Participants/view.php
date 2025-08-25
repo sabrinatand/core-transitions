@@ -6,17 +6,26 @@
 $this->assign('title', h(trim(($participant->first_name ?? '').' '.($participant->last_name ?? ''))));
 $fullName = trim(($participant->first_name ?? '').' '.($participant->last_name ?? ''));
 
-// handy counts (safe if not contained)
 $goals = $participant->ndis_goals ?? [];
 $acts  = $participant->activities ?? [];
 $ups   = $participant->progress_updates ?? [];
+$current = $this->request->getRequestTarget();
+$backUrl = $this->request->getQuery('redirect');
+if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
+    $ref = $this->request->referer(true);
+    if (is_string($ref) && $ref !== '' && $ref !== $current) {
+        $backUrl = $ref;
+    } else {
+        $backUrl = ['action' => 'index'];
+    }
+}
 ?>
 <section class="pv-shell container">
     <header class="rf-header">
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
-            $this->request->getQuery('redirect') ?: $this->request->referer(true) ?: ['action'=>'index'],
-            ['escape'=>false, 'class'=>'rf-back-link', 'onclick'=>"if(history.length>1){history.back();return false;}"]
+            $backUrl,
+            ['escape' => false, 'class' => 'rf-back-link', 'rel' => 'prev']
         ) ?>
         <h1 class="rf-title"><?= h($fullName ?: __('Participant')) ?></h1>
         <div></div>
@@ -36,7 +45,6 @@ $ups   = $participant->progress_updates ?? [];
     </div>
 
     <div class="pv-grid">
-        <!-- LEFT: Progress Updates list (like “Notes”) -->
         <div id="pv-notes" class="pv-card card">
             <div class="pv-headrow">
                 <h3 class="pv-subtitle"><?= __('Progress Updates') ?></h3>

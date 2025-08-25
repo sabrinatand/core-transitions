@@ -10,6 +10,16 @@ use Cake\I18n\FrozenDate;
 $today = FrozenDate::today();
 
 $this->assign('title', __('Add NDIS Goal'));
+$current = $this->request->getRequestTarget();
+$backUrl = $this->request->getQuery('redirect');
+if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
+    $ref = $this->request->referer(true);
+    if (is_string($ref) && $ref !== '' && $ref !== $current) {
+        $backUrl = $ref;
+    } else {
+        $backUrl = ['action' => 'index'];
+    }
+}
 
 /**
  * Form templates (unchanged styling, just explicit):
@@ -25,12 +35,14 @@ $this->Form->setTemplates([
 ]);
 ?>
 
+
+
 <section class="rf-shell container">
     <header class="rf-header">
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
-            $backUrl ?? ['action' => 'index'],
-            ['escape' => false, 'class' => 'rf-back-link']
+            $backUrl,
+            ['escape' => false, 'class' => 'rf-back-link', 'rel' => 'prev']
         ) ?>
         <h1 class="rf-title"><?= __('New goal') ?></h1>
         <button type="submit" form="goalForm" class="btn rf-btn primary"><?= __('Create') ?></button>
