@@ -29,6 +29,7 @@ $menus = [
     'admin' => [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
+        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
 //        ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
         ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],

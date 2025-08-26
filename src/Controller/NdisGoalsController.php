@@ -41,73 +41,44 @@ class NdisGoalsController extends AppController
     }
     public function index(?int $participantId = null)
     {
-        $identity = $this->request->getAttribute('identity');
-        $role     = strtolower((string)($identity?->get('role') ?? ''));
-        $isAdmin  = ($role === 'admin');
+        // Start with a proper Query (object) and minimal fields
+        $query = $this->NdisGoals->find('active')
+            ->select([
+                'NdisGoals.id','NdisGoals.participant_id','NdisGoals.title',
+                'NdisGoals.description','NdisGoals.status','NdisGoals.target_date'
+            ])
+            ->contain([
+                'Participants' => fn($q) => $q->select(['Participants.id','Participants.first_name','Participants.last_name'])
+            ]);
 
-
+        // Resolve requestedPid from URL param or querystring
         $requestedPid = $participantId;
         if ($requestedPid === null) {
             $qid = $this->request->getQuery('participant_id');
             $requestedPid = (is_numeric($qid) && (int)$qid > 0) ? (int)$qid : null;
         }
 
-
-        $query = $this->NdisGoals->find('active')->contain(['Participants']);
-
+        // If a participant is explicitly requested, authorize the Participant entity (not an id)
         if ($requestedPid !== null) {
-            if (!$this->canViewParticipantGoals((int)$requestedPid)) {
-                $this->Flash->error(__('You are not allowed to view this participant’s goals.'));
-                return $this->redirect(['controller' => 'Pages', 'action' => 'home']);
-            }
-            $query->where(['NdisGoals.participant_id' => (int)$requestedPid]);
-
-        } else {
-            if ($isAdmin) {
-            } elseif ($role === 'supportworker') {
-                $assignedIds = $this->assignedParticipantIds();
-                $query = $assignedIds
-                    ? $query->where(['NdisGoals.participant_id IN' => $assignedIds])
-                    : $query->where(['1 = 0']);
-            } elseif ($role === 'participant') {
-                $selfPid = $this->identityParticipantId();
-                $query = $selfPid
-                    ? $query->where(['NdisGoals.participant_id' => $selfPid])
-                    : $query->where(['1 = 0']);
-            } else {
-                $query = $query->where(['1 = 0']);
-            }
+            $participant = $this->NdisGoals->Participants->get($requestedPid, ['fields' => ['id']]);
+            $this->Authorization->authorize($participant, 'view'); // throws 403 if not allowed
+            $query->where(['NdisGoals.participant_id' => $requestedPid]);
         }
-        //enforce policy scope (blocks URL/query tampering at list level)
+
+        // Apply table policy scope (admin sees all; SW sees assigned-today; participant sees self)
         $query = $this->Authorization->applyScope($query, 'index');
 
         $ndisGoals = $this->paginate($query);
 
-
-        $editablePidMap = [];
-        if ($role === 'supportworker') {
-            foreach ($this->assignedParticipantIds() as $pid) {
-                $editablePidMap[(string)$pid] = true;
-            }
-        }
+        // Optional: compute can_edit using policy (source of truth)
         foreach ($ndisGoals as $g) {
-            $pidKey = (string)($g->participant_id ?? '');
-            $g->set('can_edit', $isAdmin || ($pidKey !== '' && !empty($editablePidMap[$pidKey])));
+            $g->set('can_edit', $this->Authorization->can($g, 'edit'));
         }
 
-
-        $canDeleteFor = [];
-        if ($isAdmin) {
-            $canDeleteFor = ['*' => true];
-        } elseif ($role === 'supportworker') {
-            $ids = $this->assignedParticipantIds();
-            if ($ids) {
-                $canDeleteFor = array_fill_keys(array_map('strval', $ids), true);
-            }
-        }
-
-        $this->set(compact('ndisGoals', 'canDeleteFor', 'role'));
+        $this->set(compact('ndisGoals'));
     }
+
+
 
     /**
      * View method
@@ -564,57 +535,92 @@ class NdisGoalsController extends AppController
 
         return false;
     }
+
     public function archived(?int $participantId = null)
     {
-        $identity = $this->request->getAttribute('identity');
-        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $query = $this->NdisGoals->find('archived')
+            ->select([
+                'NdisGoals.id','NdisGoals.participant_id','NdisGoals.title',
+                'NdisGoals.description','NdisGoals.status','NdisGoals.target_date'
+            ])
+            ->contain([
+                'Participants' => fn($q) => $q->select(['Participants.id','Participants.first_name','Participants.last_name'])
+            ]);
 
-        $requestedPid = $participantId ?? (int)($this->request->getQuery('participant_id') ?? 0) ?: null;
-
-        $query = $this->NdisGoals->find('archived')->contain(['Participants']);
+        $requestedPid = $participantId ?? (is_numeric($this->request->getQuery('participant_id') ?? null)
+            ? (int)$this->request->getQuery('participant_id') : null);
 
         if ($requestedPid !== null) {
-            if (method_exists($this, 'canViewParticipantGoals') && !$this->canViewParticipantGoals((int)$requestedPid)) {
-                $this->Flash->error(__('You are not allowed to view this participant’s goals.'));
-                return $this->redirect(['controller' => 'Pages', 'action' => 'home']);
-            }
-            $query->where(['NdisGoals.participant_id' => (int)$requestedPid]);
-        } else {
-            if ($role === 'admin') {
-            } elseif ($role === 'supportworker') {
-                $assignedIds = $this->assignedParticipantIds();
-                $query = $assignedIds
-                    ? $query->where(['NdisGoals.participant_id IN' => $assignedIds])
-                    : $query->where(['1 = 0']);
-            } elseif ($role === 'participant') {
-                $selfPid = method_exists($this, 'identityParticipantId') ? $this->identityParticipantId() : ($identity?->get('participant_id') ?? null);
-                $query = $selfPid
-                    ? $query->where(['NdisGoals.participant_id' => $selfPid])
-                    : $query->where(['1 = 0']);
-            } else {
-                $query = $query->where(['1 = 0']);
-            }
+            $participant = $this->NdisGoals->Participants->get($requestedPid, ['fields' => ['id']]);
+            $this->Authorization->authorize($participant, 'view'); // 403 if not allowed
+            $query->where(['NdisGoals.participant_id' => $requestedPid]);
         }
-        // URL Tampering
+
         $query = $this->Authorization->applyScope($query, 'archived');
 
         $ndisGoals = $this->paginate($query);
 
-        $isAdmin = ($role === 'admin');
-        $editablePidMap = [];
-        if ($role === 'supportworker') {
-            foreach ($this->assignedParticipantIds() as $pid) {
-                $editablePidMap[(string)$pid] = true;
-            }
-        }
         foreach ($ndisGoals as $g) {
-            $pidKey = (string)($g->participant_id ?? '');
-            $g->set('can_edit', $isAdmin || ($pidKey !== '' && !empty($editablePidMap[$pidKey])));
+            $g->set('can_edit', $this->Authorization->can($g, 'edit'));
         }
 
-        $this->set(compact('ndisGoals', 'role'));
+        $this->set(compact('ndisGoals'));
         $this->render('archived');
     }
+
+
+
+//    public function archived(?int $participantId = null)
+//    {
+//        $identity = $this->request->getAttribute('identity');
+//        $role     = strtolower((string)($identity?->get('role') ?? ''));
+//
+//        $requestedPid = $participantId ?? (int)($this->request->getQuery('participant_id') ?? 0) ?: null;
+//
+//        $query = $this->NdisGoals->find('archived')->contain(['Participants']);
+//
+//        if ($requestedPid !== null) {
+//            if (method_exists($this, 'canViewParticipantGoals') && !$this->canViewParticipantGoals((int)$requestedPid)) {
+//                $this->Flash->error(__('You are not allowed to view this participant’s goals.'));
+//                return $this->redirect(['controller' => 'Pages', 'action' => 'home']);
+//            }
+//            $query->where(['NdisGoals.participant_id' => (int)$requestedPid]);
+//        } else {
+//            if ($role === 'admin') {
+//            } elseif ($role === 'supportworker') {
+//                $assignedIds = $this->assignedParticipantIds();
+//                $query = $assignedIds
+//                    ? $query->where(['NdisGoals.participant_id IN' => $assignedIds])
+//                    : $query->where(['1 = 0']);
+//            } elseif ($role === 'participant') {
+//                $selfPid = method_exists($this, 'identityParticipantId') ? $this->identityParticipantId() : ($identity?->get('participant_id') ?? null);
+//                $query = $selfPid
+//                    ? $query->where(['NdisGoals.participant_id' => $selfPid])
+//                    : $query->where(['1 = 0']);
+//            } else {
+//                $query = $query->where(['1 = 0']);
+//            }
+//        }
+//        // URL Tampering
+//        $query = $this->Authorization->applyScope($query, 'archived');
+//
+//        $ndisGoals = $this->paginate($query);
+//
+//        $isAdmin = ($role === 'admin');
+//        $editablePidMap = [];
+//        if ($role === 'supportworker') {
+//            foreach ($this->assignedParticipantIds() as $pid) {
+//                $editablePidMap[(string)$pid] = true;
+//            }
+//        }
+//        foreach ($ndisGoals as $g) {
+//            $pidKey = (string)($g->participant_id ?? '');
+//            $g->set('can_edit', $isAdmin || ($pidKey !== '' && !empty($editablePidMap[$pidKey])));
+//        }
+//
+//        $this->set(compact('ndisGoals', 'role'));
+//        $this->render('archived');
+//    }
 
     public function archive($id = null)
     {
