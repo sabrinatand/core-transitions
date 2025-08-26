@@ -246,8 +246,39 @@
     padding:12px 14px;
     outline:none;
     transition:border-color .15s ease, box-shadow .15s ease;
-
 }
+
+/* --- Selects: remove any library/browser background (purple pattern) --- */
+.rf-card select,
+.rf-field select,
+select.rf-input,
+.rf-form select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+
+    background-color: #fff;
+    background-image: none;
+    background-repeat: no-repeat;
+
+    padding-right: 2rem;
+}
+
+.rf-form select::-ms-expand,
+.rf-card select::-ms-expand,
+select.rf-input::-ms-expand { display: none; }
+
+.rf-card input[type="date"],
+.rf-card input[type="time"],
+.rf-form input[type="date"],
+.rf-form input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: none !important;
+    background-color: #fff;
+}
+
+
 .rf-textarea { min-height: 120px; resize: vertical; }
 .rf-input:focus, .rf-textarea:focus, .rf-card select:focus {
     border-color:#cdb898; box-shadow:0 0 0 3px rgba(205,184,152,.2);
