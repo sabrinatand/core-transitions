@@ -250,10 +250,14 @@ class NdisGoalsController extends AppController
      */
     public function edit($id = null)
     {
-        $ndisGoal = $this->NdisGoals->get($id, [
-            'contain' => ['Participants' => fn($q) => $q->select(['id','first_name','last_name'])],
-            'fields'  => ['id','participant_id','title','status','difficulty','target_date','description'],
-        ]);
+        $ndisGoal = $this->NdisGoals->find()
+            ->select(['id', 'participant_id', 'title', 'status', 'difficulty', 'target_date', 'description'])
+            ->contain([
+                'Participants' => fn($q) => $q->select(['id', 'first_name', 'last_name'])
+            ])
+            ->where(['NdisGoals.id' => $id])
+            ->firstOrFail();
+
 
         // central authorization
         $this->Authorization->authorize($ndisGoal, 'edit');
@@ -366,9 +370,11 @@ class NdisGoalsController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $ndisGoal = $this->NdisGoals->get($id, [
-            'fields' => ['id', 'participant_id', 'is_archived', 'title']
-        ]);
+        $ndisGoal = $this->NdisGoals->find()
+            ->select(['id', 'participant_id', 'is_archived', 'title'])
+            ->where(['id' => $id])
+            ->firstOrFail();
+
         $this->Authorization->authorize($ndisGoal, 'delete');
         $hasUnfinished = $this->NdisGoals->Milestones->exists([
             'goal_id' => $ndisGoal->id,
