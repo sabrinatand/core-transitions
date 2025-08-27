@@ -34,7 +34,7 @@ class ParticipantsController extends AppController
                 'goals_count' => $Goals->find()->func()->count('DISTINCT NdisGoals.id'),
             ])
             ->leftJoinWith('NdisGoals')
-            ->group([$P->aliasField('id')]); // group by participant
+            ->groupBy([$P->aliasField('id')]); // group by participant
 
         if ($role === 'supportworker') {
             $sw = $this->fetchTable('SupportWorkers')
