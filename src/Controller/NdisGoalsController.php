@@ -603,10 +603,10 @@ class NdisGoalsController extends AppController
     {
         $this->request->allowMethod(['post', 'patch', 'put']);
 
-        $goal = $this->NdisGoals->get(
-            id: $id,
-            fields: ['id', 'participant_id', 'is_archived']
-        );
+        $goal = $this->NdisGoals->find()
+            ->select(['id', 'participant_id', 'is_archived'])
+            ->where(['id' => $id])
+            ->firstOrFail();
 
         $this->Authorization->authorize($goal, 'archive');
 
