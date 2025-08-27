@@ -524,9 +524,12 @@ class NdisGoalsController extends AppController
 
         $requestedPid = $participantId ?? (is_numeric($this->request->getQuery('participant_id') ?? null)
             ? (int)$this->request->getQuery('participant_id') : null);
-
         if ($requestedPid !== null) {
-            $participant = $this->NdisGoals->Participants->get($requestedPid, ['fields' => ['id']]);
+            $participant = $this->Participants->find()
+                ->select(['id'])
+                ->where(['id' => $requestedPid])
+                ->firstOrFail();
+
             $this->Authorization->authorize($participant, 'view');
             $query->where(['NdisGoals.participant_id' => $requestedPid]);
         }
