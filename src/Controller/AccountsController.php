@@ -135,6 +135,8 @@ class AccountsController extends AppController
             return;
         }
 
+        /*
+        // Temporarily disable recaptcha verification
         $token = (string)($post['g-recaptcha-response'] ?? '');
         try {
             $recaptchaOk = $this->Recaptcha->verify();
@@ -146,6 +148,7 @@ class AccountsController extends AppController
             $this->Flash->error(__('Please verify that you are not a robot.'));
             return;
         }
+        */
 
         $result = $this->Authentication->getResult();
         if ($result && $result->isValid()) {
