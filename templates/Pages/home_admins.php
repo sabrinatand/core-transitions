@@ -7,13 +7,13 @@ $this->assign('title', 'Admin Dashboard');
 $kpis = [
     [
         'labelHtml' => "Active<br>Participants",
-        'value'     => '--', // placeholder
-        'icon'      => '/img/ico-participants.png', // your PNG
+        'value'     => '--',
+        'icon'      => '/img/ico-participants.png',
     ],
     [
         'labelHtml' => "Active<br>Support Workers",
-        'value'     => '--', // placeholder
-        'icon'      => '/img/ico-support-workers.png', // your PNG
+        'value'     => '--',
+        'icon'      => '/img/ico-support-workers.png',
     ],
 ];
 ?>

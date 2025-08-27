@@ -8,6 +8,19 @@ $links     = $links ?? [];
 $authLinks = $authLinks ?? [];
 $brand     = $brand ?? 'App';
 $menuId    = 'sidebar-nav';
+
+$defaultIcon = 'navbar/home.png';
+$resolveIcon = function(array $link) use ($defaultIcon): string {
+    if (!empty($link['icon'])) return $link['icon'];
+
+    $label = strtolower(preg_replace('/[^a-z0-9]+/i', '', $link['label'] ?? ''));
+    $cands = [$label, rtrim($label, 's')];
+    foreach ($cands as $c) {
+        $p = WWW_ROOT . 'img' . DS . 'navbar' . DS . $c . '.png';
+        if (is_file($p)) return 'navbar/' . $c . '.png';
+    }
+    return $defaultIcon;
+};
 ?>
 <nav class="sidebar" aria-label="Main navigation">
     <div class="sidebar__header">
@@ -19,37 +32,51 @@ $menuId    = 'sidebar-nav';
         <ul class="sidebar__list">
             <?php foreach ($links as $link):
                 [$matchController, $matchAction] = $link['match'];
-                $isActive = ($currentController === $matchController) && ($matchAction === null || $currentAction === $matchAction);
-                ?>
+    $isActive = ($currentController === $matchController) && ($matchAction === null || $currentAction === $matchAction);
+    $iconPath = $resolveIcon($link);
+    $iconHtml = $this->Html->image($iconPath, [
+        'class' => 'sidebar__icon',
+        'alt'   => ''
+    ]);
+                $labelHtml = '<span class="sidebar__text">'.h($link['label']).'</span>';
+                echo '<li>'.
+                    $this->Html->link(
+                        $iconHtml.$labelHtml,
+                        $link['url'],
+                        [
+                            'escape'       => false,
+                            'class'        => 'sidebar__link'.($isActive ? ' is-active' : ''),
+                            'aria-current' => $isActive ? 'page' : null
+                        ]
+                    ).
+                    '</li>';
+            endforeach; ?>
+
+            <?php if (!empty($authLinks) && $identity): ?>
+                <?php foreach ($authLinks as $link):
+                    $iconPath = $resolveIcon($link);
+                    $iconHtml = $this->Html->image($iconPath, ['class'=>'sidebar__icon','alt'=>'']);
+                    $labelHtml = '<span class="sidebar__text">'.h($link['label']).'</span>';
+                    echo '<li>';
+                    if (!empty($link['method']) && strtolower($link['method']) === 'post') {
+                        echo $this->Form->postLink($iconHtml.$labelHtml, $link['url'], [
+                            'escape'  => false,
+                            'class'   => 'sidebar__link',
+                            'confirm' => $link['confirm'] ?? null,
+                        ]);
+                    } else {
+                        echo $this->Html->link($iconHtml.$labelHtml, $link['url'], ['escape'=>false,'class'=>'sidebar__link']);
+                    }
+                    echo '</li>';
+                endforeach; ?>
+            <?php else: ?>
                 <li>
                     <?= $this->Html->link(
-                        h($link['label']),
-                        $link['url'],
-                        ['class' => 'sidebar__link' . ($isActive ? ' is-active' : ''), 'aria-current' => $isActive ? 'page' : null]
+                        $this->Html->image('navbar/home.png',['class'=>'sidebar__icon','alt'=>'']).'<span class="sidebar__text">Login</span>',
+                        ['controller'=>'Accounts','action'=>'login'],
+                        ['escape'=>false,'class'=>'sidebar__link']
                     ) ?>
                 </li>
-            <?php endforeach; ?>
-
-            <?php if ($identity && !empty($authLinks)): ?>
-                <?php foreach ($authLinks as $link): ?>
-                    <li>
-                        <?php
-                        $label = h($link['label']);
-                        $url   = $link['url'];
-                        $class = 'sidebar__link';
-                        if (!empty($link['method']) && strtolower($link['method']) === 'post') {
-                            echo $this->Form->postLink($label, $url, [
-                                'class' => $class,
-                                'confirm' => $link['confirm'] ?? null,
-                            ]);
-                        } else {
-                            echo $this->Html->link($label, $url, ['class' => $class]);
-                        }
-                        ?>
-                    </li>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <li><?= $this->Html->link('Login', ['controller' => 'Accounts', 'action' => 'login'], ['class' => 'sidebar__link']) ?></li>
             <?php endif; ?>
         </ul>
     </div>

@@ -20,6 +20,9 @@
     --ink:#2B2B2B;
     --line:#E8E0D6;
     --focus:#C9AE7A;
+    --sb-bg-active: #B98C3E;
+    --sb-fg-dim: rgba(255,255,255,.85);
+    --sb-hover: rgba(255,255,255,.12);
 }
 html {
     font-size: 12px;
@@ -69,7 +72,7 @@ button, input, select, textarea, .sidebar__link, .btn {
 .sidebar {
     background: var(--sidebar-bg);
     color: var(--sidebar-fg);
-    width: 240px;
+    width: 260px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -79,7 +82,8 @@ button, input, select, textarea, .sidebar__link, .btn {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1rem;
+    padding: 14px 16px;
+    font-size: 1.1rem;
 }
 
 .sidebar__brand {
@@ -89,24 +93,32 @@ button, input, select, textarea, .sidebar__link, .btn {
 
 .sidebar__toggle {
     display: none;
-    background: none;
-    border: none;
+    background: transparent;
+    border: 0;
     color: var(--sidebar-fg);
     font-size: 1.5rem;
     cursor: pointer;
 }
 
-.sidebar__list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+
+.sidebar__menu{ padding: 8px; }
+.sidebar__icon{
+    width: 22px; height: 22px; object-fit:contain;
+    filter: brightness(0) invert(1);
+    opacity: .95;
 }
 
+.sidebar__list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+
+
 .sidebar__link {
-    display: block;
-    padding: 0.75rem 1rem;
-    text-decoration: none;
+    display:flex; align-items:center; gap:12px;
+    padding: 12px 14px;
+    border-radius: 10px;
     color: var(--sidebar-fg);
+    text-decoration:none;
+    font-weight:600;
+    line-height:1;
 }
 .sidebar__link:hover,
 .sidebar__link:focus {
