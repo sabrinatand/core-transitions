@@ -653,10 +653,9 @@ class NdisGoalsController extends AppController
     {
         $this->request->allowMethod(['post', 'patch', 'put']);
 
-        if (!$id) {
+        if ($id === null) {
             throw new \Cake\Http\Exception\NotFoundException(__('Missing goal ID'));
         }
-
         $goal = $this->NdisGoals->get($id, [
             'fields' => ['id', 'participant_id', 'is_archived']
         ]);
