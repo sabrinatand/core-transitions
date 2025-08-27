@@ -89,7 +89,11 @@ class NdisGoalsController extends AppController
      */
     public function view($id = null)
     {
-        $ndisGoal = $this->NdisGoals->get($id, contain: ['Participants']);
+        $ndisGoal = $this->NdisGoals->find()
+            ->where(['NdisGoals.id' => $id])
+            ->contain(['Participants'])
+            ->firstOrFail();
+
         //entity-level authorization (prevents URL tampering)
         $this->Authorization->authorize($ndisGoal, 'view');
 
