@@ -23,6 +23,10 @@ class ParticipantPolicy
         if ($role === 'supportworker') {
             return $this->access->isAssignedTodayByAccount((int)$u->get('id'), (int)$p->id);
         }
+        //guardians can view their linked participants
+        if ($role === 'guardian') {
+            return $this->access->isGuardianOfByAccount((int)$u->get('id'), (int)$p->id);
+        }
         return false;
     }
 }
