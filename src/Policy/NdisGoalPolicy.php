@@ -74,4 +74,9 @@ class NdisGoalPolicy
         }
         return false; // participants/guardians cannot add
     }
+    public function delete(IdentityInterface $user, NdisGoal $goal)
+    {
+        return $user->get('role') === 'admin';
+    }
+
 }

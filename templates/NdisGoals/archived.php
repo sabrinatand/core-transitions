@@ -122,14 +122,14 @@ $inArchived   = true; // you're on Archived page
                                             ) ?>
                                         <?php endif; ?>
 
-                                        <?php if ($canDelete): ?>
+                                        <?php if ($g->is_archived && $canDelete): ?>
                                             <?= $this->Form->postLink(
                                                 __('Delete'),
                                                 ['action' => 'delete', $g->id],
                                                 [
-                                                    'class'   => 'menu-item danger',
-                                                    'role'    => 'menuitem',
-                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($g->title)),
+                                                    'class' => 'menu-item text-danger',
+                                                    'role' => 'menuitem',
+                                                    'confirm' => __('Are you sure you want to permanently delete this goal: "{0}"? This action cannot be undone.', [$g->title]),
                                                 ]
                                             ) ?>
                                         <?php endif; ?>

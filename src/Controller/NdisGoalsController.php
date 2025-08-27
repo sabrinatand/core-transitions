@@ -366,69 +366,32 @@ class NdisGoalsController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-
         $ndisGoal = $this->NdisGoals->get($id, [
-            'fields' => ['id', 'participant_id']
+            'fields' => ['id', 'participant_id', 'is_archived', 'title']
         ]);
         $this->Authorization->authorize($ndisGoal, 'delete');
-
-//        $identity = $this->request->getAttribute('identity');
-//        $role = strtolower((string)($identity?->get('role') ?? ''));
-
-//        if ($role !== 'admin') {
-//            if ($role !== 'supportworker') {
-//                $this->Flash->error(__('You are not allowed to delete this goal.'));
-//                return $this->redirect($this->referer(['action' => 'index'], true));
-//            }
-//
-//            $swId = $this->fetchTable('SupportWorkers')
-//                ->find()
-//                ->select(['id'])
-//                ->where(['account_id' => $identity->get('id')])
-//                ->first()?->id;
-//
-//
-//
-//            if (!$swId) {
-//                $this->Flash->error(__('You are not allowed to delete this goal.'));
-//                return $this->redirect($this->referer(['action' => 'index'], true));
-//            }
-
-//            $today = \Cake\I18n\FrozenDate::today();
-//            $assigned = $this->fetchTable('ParticipantSupportWorkers')->exists([
-//                'participant_id'    => $ndisGoal->participant_id,
-//                'support_worker_id' => $swId,
-//                'start_date <='     => $today,
-//                'OR' => [
-//                    ['end_date IS' => null],
-//                    ['end_date >=' => $today],
-//                ],
-//            ]);
-//
-//            if (!$assigned) {
-//                $this->Flash->error(__('You are not allowed to delete this goal.'));
-//                return $this->redirect($this->referer(['action' => 'index'], true));
-//            }
-
-        //check active milestones
         $hasUnfinished = $this->NdisGoals->Milestones->exists([
-            'goal_id'      => $ndisGoal->id,
-            'is_completed' => 0,
+            'goal_id' => $ndisGoal->id,
+            'is_completed' => false,
         ]);
-
         if ($hasUnfinished) {
             $this->Flash->error(__('This goal has unfinished milestones and cannot be deleted.'));
             return $this->redirect($this->referer(['action' => 'index'], true));
         }
+        if (!$ndisGoal->is_archived) {
+            $this->Flash->error(__('Only archived goals can be deleted.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
 
         if ($this->NdisGoals->delete($ndisGoal)) {
-            $this->Flash->success(__('The ndis goal has been deleted.'));
+            $this->Flash->success(__('The goal "{0}" has been permanently deleted.', $ndisGoal->title));
         } else {
-            $this->Flash->error(__('The ndis goal could not be deleted. Please, try again.'));
+            $this->Flash->error(__('The goal could not be deleted. Please try again.'));
         }
 
         return $this->redirect($this->referer(['action' => 'index'], true));
     }
+
 
     protected function assignedParticipantIds(): array
     {
@@ -452,7 +415,6 @@ class NdisGoalsController extends AppController
         if (!$swId) {
             return [];
         }
-
         $today = \Cake\I18n\FrozenDate::today();
         $rows = $this->fetchTable('ParticipantSupportWorkers')->find()
             ->select(['participant_id'])
@@ -472,6 +434,8 @@ class NdisGoalsController extends AppController
 
         return $ids;
     }
+
+
     private function identityParticipantId(): ?int
     {
         $identity = $this->request->getAttribute('identity');
@@ -541,7 +505,8 @@ class NdisGoalsController extends AppController
         $query = $this->NdisGoals->find('archived')
             ->select([
                 'NdisGoals.id','NdisGoals.participant_id','NdisGoals.title',
-                'NdisGoals.description','NdisGoals.status','NdisGoals.target_date'
+                'NdisGoals.description','NdisGoals.status','NdisGoals.target_date',
+                'NdisGoals.is_archived'
             ])
             ->contain([
                 'Participants' => fn($q) => $q->select(['Participants.id','Participants.first_name','Participants.last_name'])
@@ -552,7 +517,7 @@ class NdisGoalsController extends AppController
 
         if ($requestedPid !== null) {
             $participant = $this->NdisGoals->Participants->get($requestedPid, ['fields' => ['id']]);
-            $this->Authorization->authorize($participant, 'view'); // 403 if not allowed
+            $this->Authorization->authorize($participant, 'view');
             $query->where(['NdisGoals.participant_id' => $requestedPid]);
         }
 
@@ -560,11 +525,23 @@ class NdisGoalsController extends AppController
 
         $ndisGoals = $this->paginate($query);
 
+
+        $canDeleteFor = [];
         foreach ($ndisGoals as $g) {
             $g->set('can_edit', $this->Authorization->can($g, 'edit'));
+
+
+            $canDelete = $this->Authorization->can($g, 'delete');
+            $pidKey = (string)$g->participant_id;
+            if ($canDelete) {
+                $canDeleteFor[$pidKey] = true;
+            }
         }
 
-        $this->set(compact('ndisGoals'));
+
+        $role = $this->request->getAttribute('identity')->get('role');
+
+        $this->set(compact('ndisGoals', 'canDeleteFor', 'role'));
         $this->render('archived');
     }
 
