@@ -60,7 +60,7 @@ class NdisGoalsController extends AppController
 
         // If a participant is explicitly requested, authorize the Participant entity (not an id)
         if ($requestedPid !== null) {
-            $participant = $this->NdisGoals->Participants->get($requestedPid, ['fields' => ['id']]);
+            $participant = $this->NdisGoals->Participants->get($requestedPid, fields: ['id']);
             $this->Authorization->authorize($participant, 'view'); // throws 403 if not allowed
             $query->where(['NdisGoals.participant_id' => $requestedPid]);
         }
