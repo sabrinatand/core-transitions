@@ -23,7 +23,7 @@ class ActivitiesController extends AppController
      */
     public function index()
     {
-        $this->Authorization->skipAuthorization();
+        // $this->Authorization->skipAuthorization(); // keep skipped (we WANT auth scopes)
 
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
@@ -87,6 +87,15 @@ class ActivitiesController extends AppController
                 }
             }
 
+            // Admin: default to first participant if none provided
+            if ($role === 'admin' && !$participantId) {
+                $first = $Participants->find()
+                    ->select(['id', 'first_name', 'last_name'])
+                    ->orderByAsc('first_name')
+                    ->first();
+                $participantId = $first?->id ?? 0;
+            }
+
             if ($participantId) {
                 $participant = $Participants->find()
                     ->select(['id', 'first_name', 'last_name'])
@@ -94,9 +103,59 @@ class ActivitiesController extends AppController
                     ->first();
             }
 
+            // === IMPORTANT CHANGE: no redirect anymore ===
+            // If we still have no participant (e.g., SW with no links; empty system),
+            // render the page with an empty list rather than erroring out.
             if (!$participant) {
-                $this->Flash->error(__('Please choose a participant to view activities.'));
-                return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+                if ($role === 'supportworker') {
+                    $this->Flash->info(__('You are not currently linked to any participants.'));
+                } else {
+                    $this->Flash->info(__('No participants found.'));
+                }
+
+                $activities = $this->paginate(
+                    $this->Activities->find()->where(['1 = 0']),
+                    ['limit' => 20]
+                );
+
+                // Goals for filter dropdown
+                $goalOptions = [];
+
+                $participantOptions = null;
+                if ($role !== 'participant') {
+                    if ($role === 'supportworker') {
+                        $participantOptions = $Participants->find()
+                            ->select(['Participants.id','Participants.first_name','Participants.last_name'])
+                            ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
+                                return $q->matching('SupportWorkers', function ($q2) use ($identity) {
+                                    return $q2->where(['SupportWorkers.account_id' => $identity->get('id')]);
+                                });
+                            })
+                            ->orderByAsc('Participants.first_name')
+                            ->distinct(['Participants.id'])
+                            ->all();
+                    } else {
+                        $participantOptions = $Participants->find()
+                            ->select(['id','first_name','last_name'])
+                            ->orderByAsc('first_name')
+                            ->all();
+                    }
+                }
+
+                $from   = $this->request->getQuery('from') ?: null;
+                $to     = $this->request->getQuery('to')   ?: null;
+                $goalId = $this->request->getQuery('goal_id') ?: null;
+
+                $this->set(compact(
+                    'activities',
+                    'participant',
+                    'goalOptions',
+                    'from',
+                    'to',
+                    'goalId',
+                    'participantOptions'
+                ));
+                return; // render with empty list
             }
         }
 
@@ -112,6 +171,9 @@ class ActivitiesController extends AppController
             'goal_id' => $goalId,
         ]);
 
+        // Keep authorization scope!
+        $query = $this->Authorization->applyScope($query, 'index');
+
         $activities = $this->paginate($query, ['limit' => 20]);
 
         // Goals for filter dropdown
@@ -120,7 +182,6 @@ class ActivitiesController extends AppController
             ->where(['participant_id' => (int)$participant->id])
             ->orderByAsc('title')
             ->all();
-
 
         $participantOptions = null;
         if ($role !== 'participant') {
@@ -165,6 +226,10 @@ class ActivitiesController extends AppController
     public function view($id = null)
     {
         $activity = $this->Activities->get($id, contain: ['Goals', 'Milestones', 'SupportWorkers', 'Participants', 'Photos']);
+
+        // entity authorization (view)
+        $this->Authorization->authorize($activity, 'view');
+
         $this->set(compact('activity'));
     }
 
@@ -214,6 +279,9 @@ class ActivitiesController extends AppController
                 $activity->support_worker_id = $sw->id;
             }
 
+            // entity authorization (add) — supports admin or support worker assigned to the participant
+            $this->Authorization->authorize($activity, 'add');
+
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
@@ -261,6 +329,10 @@ class ActivitiesController extends AppController
     public function edit($id = null)
     {
         $activity = $this->Activities->get($id, contain: []);
+
+        // entity authorization (edit) — admin OR support worker assigned to the participant
+        $this->Authorization->authorize($activity, 'edit');
+
         if ($this->request->is(['patch', 'post', 'put'])) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
             if ($this->Activities->save($activity)) {
@@ -304,6 +376,10 @@ class ActivitiesController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
         $activity = $this->Activities->get($id);
+
+        // entity authorization (delete) — admin OR support worker assigned to the participant
+        $this->Authorization->authorize($activity, 'delete');
+
         if ($this->Activities->delete($activity)) {
             $this->Flash->success(__('The activity has been deleted.'));
         } else {
