@@ -652,13 +652,11 @@ class NdisGoalsController extends AppController
     public function unarchive($id = null)
     {
         $this->request->allowMethod(['post', 'patch', 'put']);
+        $goal = $this->NdisGoals->find()
+            ->select(['id', 'participant_id', 'is_archived'])
+            ->where(['id' => $id])
+            ->firstOrFail();
 
-        if ($id === null) {
-            throw new \Cake\Http\Exception\NotFoundException(__('Missing goal ID'));
-        }
-        $goal = $this->NdisGoals->get($id, [
-            'fields' => ['id', 'participant_id', 'is_archived']
-        ]);
 
         $this->Authorization->authorize($goal, 'unarchive');
 
