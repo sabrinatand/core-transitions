@@ -20,10 +20,22 @@ class ProgressUpdatesController extends AppController
         $order = $this->request->getQuery('order', 'latest');
         $dir   = ($order === 'oldest') ? 'ASC' : 'DESC';
 
+        // Only admin/support worker may access index
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+        $allowed = ['admin', 'supportworker'];
+        if (!$identity || !in_array($role, $allowed, true)) {
+            $this->Flash->error(__('You are not allowed to access Progress Updates.'));
+            return $this->redirect('/');
+        }
+
         $query = $this->ProgressUpdates
             ->find()
             ->contain(['Participants', 'Goals', 'Milestones', 'Accounts'])
             ->orderBy(['ProgressUpdates.created' => $dir]);
+
+        // Apply table policy scope
+        $query = $this->Authorization->applyScope($query, 'index');
 
         $progressUpdates = $this->paginate($query);
 
@@ -41,6 +53,10 @@ class ProgressUpdatesController extends AppController
     public function view($id = null)
     {
         $progressUpdate = $this->ProgressUpdates->get($id, contain: ['Milestones', 'Participants', 'Goals', 'Accounts']);
+
+        // Entity authorization (view) — admin or assigned support worker only
+        $this->Authorization->authorize($progressUpdate, 'view');
+
         $this->set(compact('progressUpdate'));
     }
 
@@ -54,6 +70,10 @@ class ProgressUpdatesController extends AppController
         $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
         if ($this->request->is('post')) {
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
+
+            // Entity authorization (add) — admin or assigned support worker only
+            $this->Authorization->authorize($progressUpdate, 'add');
+
             if ($this->ProgressUpdates->save($progressUpdate)) {
                 $this->Flash->success(__('The progress update has been saved.'));
 
@@ -94,6 +114,10 @@ class ProgressUpdatesController extends AppController
     public function edit($id = null)
     {
         $progressUpdate = $this->ProgressUpdates->get($id, contain: []);
+
+        // Entity authorization (edit) — admin or assigned support worker only
+        $this->Authorization->authorize($progressUpdate, 'edit');
+
         if ($this->request->is(['patch', 'post', 'put'])) {
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
             if ($this->ProgressUpdates->save($progressUpdate)) {
@@ -137,6 +161,10 @@ class ProgressUpdatesController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
         $progressUpdate = $this->ProgressUpdates->get($id);
+
+        // Entity authorization (delete) — admin or assigned support worker only
+        $this->Authorization->authorize($progressUpdate, 'delete');
+
         if ($this->ProgressUpdates->delete($progressUpdate)) {
             $this->Flash->success(__('The progress update has been deleted.'));
         } else {

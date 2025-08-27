@@ -86,10 +86,10 @@ return [
 //        ],
         'activities' => [
             'index' => ['admin','supportworker','guardian','participant'],
-            'add' => ['admin','supportworker','guardian','participant'],
-            'edit' => ['admin','supportworker','guardian','participant'],
-            'delete' => ['admin','supportworker','guardian','participant'],
-            'toggleactive' => ['admin','supportworker','guardian'],
+            'add' => ['admin','supportworker'],
+            'edit' => ['admin','supportworker'],
+            'delete' => ['admin','supportworker'],
+            'toggleactive' => ['admin','supportworker'],
             'view' => ['admin','supportworker','guardian','participant'],
         ],
         'progressupdates' => [
