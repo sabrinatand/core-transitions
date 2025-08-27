@@ -67,9 +67,23 @@ class ParticipantsController extends AppController
      */
     public function view($id = null)
     {
-        $participant = $this->Participants->get($id, contain: ['Accounts', 'Activities', 'Messages', 'NdisGoals', 'ParticipantRewards', 'ParticipantSupportWorkers', 'ProgressUpdates']);
+        $participant = $this->Participants->get($id, [
+            'contain' => [
+                'Accounts',
+                'Activities',
+                'Messages',
+                'NdisGoals' => function ($q) {
+                    return $q->where(['NdisGoals.is_archived' => false]);
+                },
+                'ParticipantRewards',
+                'ParticipantSupportWorkers',
+                'ProgressUpdates'
+            ]
+        ]);
+
         $this->set(compact('participant'));
     }
+
 
     /**
      * Add method
