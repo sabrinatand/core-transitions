@@ -10,18 +10,32 @@ $excerpt = function (?string $text, int $len = 240): string {
 <section class="pu-shell container">
     <header class="pu-head">
         <h1 class="pu-title"><?= __('Progress Updates') ?></h1>
-        <?= $this->Form->create(null, ['type' => 'get', 'class' => 'pu-sort']) ?>
-        <?= $this->Form->control('order', [
-            'type'    => 'select',
-            'label'   => false,
-            'class'   => 'rf-input',
-            'options' => ['latest' => __('Latest first'), 'oldest' => __('Oldest first')],
-            'value'   => $order ?? 'latest',
-            'onchange'=> 'this.form.submit()',
-        ]) ?>
-        <?= $this->Form->end() ?>
-        <?= $this->Html->link('+ ' . __('New Progress Update'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
+
+        <div class="pu-right">
+            <?= $this->Form->create(null, ['type' => 'get', 'class' => 'pu-sort']) ?>
+
+            <?= $this->Form->select('order',
+                ['latest' => __('Latest first'), 'oldest' => __('Oldest first')],
+                [
+                    'value'      => $order ?? 'latest',
+                    'class'      => 'rf-input--ghost',
+                    'onchange'   => 'this.form.submit()',
+                    'templates'  => [
+                        'inputContainer'  => '{{content}}',
+                        'selectContainer' => '{{content}}',
+                        'label'           => ''
+                    ],
+                ]
+            ) ?>
+
+            <?= $this->Form->end() ?>
+
+            <?= $this->Form->end() ?>
+
+            <?= $this->Html->link('+ ' . __('New Progress Update'), ['action' => 'add'], ['class' => 'btn rf-btn primary pu-new']) ?>
+        </div>
     </header>
+
 
     <?php if (empty($progressUpdates)): ?>
         <div class="card empty"><?= __('No progress updates yet.') ?></div>
