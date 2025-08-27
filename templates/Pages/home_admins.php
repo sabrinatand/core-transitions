@@ -1,18 +1,20 @@
 <?php
 /** @var \App\View\AppView $this */
 /** @var \App\Model\Entity\Admin|null $admin */
+
 $this->assign('title', 'Admin Dashboard');
 
-/** Placeholders only – replace later with live queries */
 $kpis = [
     [
+        'key'       => 'participants',
         'labelHtml' => "Active<br>Participants",
-        'value'     => '--',
+        'value'     => $participantsActive ?? 0,
         'icon'      => '/img/ico-participants.png',
     ],
     [
+        'key'       => 'supportworkers',
         'labelHtml' => "Active<br>Support Workers",
-        'value'     => '--',
+        'value'     => $supportWorkersActive ?? 0,
         'icon'      => '/img/ico-support-workers.png',
     ],
 ];
@@ -43,7 +45,9 @@ $kpis = [
                         <?= $this->Html->image($kpi['icon'], ['alt' => '', 'loading' => 'lazy']) ?>
                     </div>
                     <div class="kpi-label"><?= $kpi['labelHtml'] ?></div>
-                    <div class="kpi-value"><?= h($kpi['value']) ?></div>
+                    <div class="kpi-value" data-kpi="<?= h($kpi['key']) ?>">
+                        <?= $this->Number->format($kpi['value']) ?>
+                    </div>
                 </article>
             <?php endforeach; ?>
         </div>
@@ -67,3 +71,22 @@ $kpis = [
         </aside>
     </div>
 </section>
+
+<script>
+    (async function refreshKpis(){
+        try {
+            const res = await fetch('<?= $this->Url->build(['controller' => 'Admins', 'action' => 'kpis']) ?>', {cache:'no-store'});
+            if (res.ok) {
+                const data = await res.json();
+                const set = (key,val)=>{
+                    const el = document.querySelector(`.kpi-value[data-kpi="${key}"]`);
+                    if (el) el.textContent = new Intl.NumberFormat().format(val ?? 0);
+                };
+                set('participants',   data.participants);
+                set('supportworkers', data.supportWorkers);
+            }
+        } catch(e) {}
+        setTimeout(refreshKpis, 15000); // every 15s
+    })();
+</script>
+

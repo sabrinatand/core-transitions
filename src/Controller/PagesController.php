@@ -24,6 +24,7 @@ class PagesController extends AppController
 
     public function display(string ...$path): ?Response
     {
+
         if (!$path) {
             return $this->redirect('/');
         }
@@ -34,6 +35,36 @@ class PagesController extends AppController
         $page = $path[0] ?? null;
         $subpage = $path[1] ?? null;
         $this->set(compact('page', 'subpage'));
+
+        if ($page === 'home_admins') {
+            $result = $this->Authentication->getResult();
+            if (!$result || !$result->isValid()) {
+                return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
+            }
+
+            $identity       = $this->Authentication->getIdentity();
+            $Participants   = $this->fetchTable('Participants');
+            $SupportWorkers = $this->fetchTable('SupportWorkers');
+
+            $participantsActive = $Participants->find()
+                ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+                ->count();
+
+            $supportWorkersActive = $SupportWorkers->find()
+                ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+                ->count();
+
+            $Admins = $this->fetchTable('Admins');
+            $admin  = $Admins->find()
+                ->contain(['Accounts'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+
+            $this->set(compact('admin', 'participantsActive', 'supportWorkersActive'));
+
+            $this->viewBuilder()->setTemplatePath('Pages')->setTemplate('home_admins');
+            return $this->render();
+        }
 
         // ============ Participant Dashboard ============
         if ($page === 'home_participants') {

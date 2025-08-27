@@ -100,4 +100,56 @@ class AdminsController extends AppController
 
         return $this->redirect(['action' => 'index']);
     }
+
+    /**
+     * Dashboard (admin landing page)
+     */
+    public function dashboard()
+    {
+        $Participants    = $this->fetchTable('Participants');
+        $SupportWorkers  = $this->fetchTable('SupportWorkers');
+
+        $participantsActive = $Participants->find()
+            ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+            ->count();
+
+        $supportWorkersActive = $SupportWorkers->find()
+            ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+            ->count();
+
+        $admin = null;
+        $identity = $this->request->getAttribute('identity');
+        if ($identity) {
+            $admin = $this->Admins->find()
+                ->contain(['Accounts'])
+                ->where(['account_id' => $identity->get('id')])
+                ->first();
+        }
+
+        $this->set(compact('admin', 'participantsActive', 'supportWorkersActive'));
+    }
+
+    /**
+     * Kpis function
+    **/
+    public function kpis()
+    {
+        $this->request->allowMethod(['get']);
+
+        $Participants    = $this->fetchTable('Participants');
+        $SupportWorkers  = $this->fetchTable('SupportWorkers');
+
+        $data = [
+            'participants'   => $Participants->find()
+                ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+                ->count(),
+            'supportWorkers' => $SupportWorkers->find()
+                ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+                ->count(),
+        ];
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode($data));
+    }
+
 }
