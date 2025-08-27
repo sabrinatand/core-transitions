@@ -128,7 +128,7 @@ class NdisGoalsController extends AppController
         $Participants = $this->NdisGoals->Participants;
 
         // Build participant list
-        $listQuery = $Participants->find('list', [
+        $listQuery = $Participants->find(type: 'list', options: [
             'keyField'   => 'id',
             'valueField' => function ($row) {
                 $name = trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));

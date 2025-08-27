@@ -61,10 +61,26 @@ class ProgressUpdatesController extends AppController
             }
             $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
         }
-        $milestones = $this->ProgressUpdates->Milestones->find('list', limit: 200)->all();
-        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $goals = $this->ProgressUpdates->Goals->find('list', limit: 200)->all();
-        $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+        $milestones = $this->ProgressUpdates->Milestones->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $participants = $this->ProgressUpdates->Participants->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $goals = $this->ProgressUpdates->Goals->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $accounts = $this->ProgressUpdates->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('progressUpdate', 'milestones', 'participants', 'goals', 'accounts'));
     }
 
@@ -87,10 +103,26 @@ class ProgressUpdatesController extends AppController
             }
             $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
         }
-        $milestones = $this->ProgressUpdates->Milestones->find('list', limit: 200)->all();
-        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $goals = $this->ProgressUpdates->Goals->find('list', limit: 200)->all();
-        $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+        $milestones = $this->ProgressUpdates->Milestones->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $participants = $this->ProgressUpdates->Participants->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $goals = $this->ProgressUpdates->Goals->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $accounts = $this->ProgressUpdates->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('progressUpdate', 'milestones', 'participants', 'goals', 'accounts'));
     }
 

@@ -54,8 +54,16 @@ class PhotosController extends AppController
             }
             $this->Flash->error(__('The photo could not be saved. Please, try again.'));
         }
-        $activities = $this->Photos->Activities->find('list', limit: 200)->all();
-        $accounts = $this->Photos->Accounts->find('list', limit: 200)->all();
+        $activities = $this->Photos->Activities->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $accounts = $this->Photos->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('photo', 'activities', 'accounts'));
     }
 
@@ -78,8 +86,16 @@ class PhotosController extends AppController
             }
             $this->Flash->error(__('The photo could not be saved. Please, try again.'));
         }
-        $activities = $this->Photos->Activities->find('list', limit: 200)->all();
-        $accounts = $this->Photos->Accounts->find('list', limit: 200)->all();
+        $activities = $this->Photos->Activities->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $accounts = $this->Photos->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('photo', 'activities', 'accounts'));
     }
 

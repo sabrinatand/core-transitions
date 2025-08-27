@@ -54,9 +54,9 @@ class MessagesController extends AppController
             }
             $this->Flash->error(__('The message could not be saved. Please, try again.'));
         }
-        $senders = $this->Messages->Senders->find('list', limit: 200)->all();
-        $receivers = $this->Messages->Receivers->find('list', limit: 200)->all();
-        $participants = $this->Messages->Participants->find('list', limit: 200)->all();
+        $senders = $this->Messages->Senders->find(type:'list', limit: 200)->all();
+        $receivers = $this->Messages->Receivers->find(type:'list', limit: 200)->all();
+        $participants = $this->Messages->Participants->find(type:'list', limit: 200)->all();
         $this->set(compact('message', 'senders', 'receivers', 'participants'));
     }
 
@@ -79,9 +79,21 @@ class MessagesController extends AppController
             }
             $this->Flash->error(__('The message could not be saved. Please, try again.'));
         }
-        $senders = $this->Messages->Senders->find('list', limit: 200)->all();
-        $receivers = $this->Messages->Receivers->find('list', limit: 200)->all();
-        $participants = $this->Messages->Participants->find('list', limit: 200)->all();
+        $senders = $this->Messages->Senders->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $receivers = $this->Messages->Receivers->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $participants = $this->Messages->Participants->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('message', 'senders', 'receivers', 'participants'));
     }
 

@@ -226,11 +226,26 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        $goals        = $contextGoal ? [] : $this->Activities->Goals->find('list', limit: 200)->all();
-        $participants = $contextGoal ? [] : $this->Activities->Participants->find('list', limit: 200)->all();
+        $goals = $contextGoal ? [] : $this->Activities->Goals->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
 
-        $milestones     = $this->Activities->Milestones->find('list', limit: 200)->all();
-        $supportWorkers = $this->Activities->SupportWorkers->find('list', limit: 200)->all();
+        $participants = $contextGoal ? [] : $this->Activities->Participants->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $milestones = $this->Activities->Milestones->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $supportWorkers = $this->Activities->SupportWorkers->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
 
         $this->set(compact('activity', 'contextGoal', 'goals', 'milestones', 'supportWorkers', 'participants'));
     }
@@ -255,10 +270,26 @@ class ActivitiesController extends AppController
             }
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
-        $goals = $this->Activities->Goals->find('list', limit: 200)->all();
-        $milestones = $this->Activities->Milestones->find('list', limit: 200)->all();
-        $supportWorkers = $this->Activities->SupportWorkers->find('list', limit: 200)->all();
-        $participants = $this->Activities->Participants->find('list', limit: 200)->all();
+        $goals = $this->Activities->Goals->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $milestones = $this->Activities->Milestones->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $supportWorkers = $this->Activities->SupportWorkers->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
+        $participants = $this->Activities->Participants->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('activity', 'goals', 'milestones', 'supportWorkers', 'participants'));
     }
 

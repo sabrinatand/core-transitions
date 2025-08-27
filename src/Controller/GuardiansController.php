@@ -54,7 +54,11 @@ class GuardiansController extends AppController
             }
             $this->Flash->error(__('The guardian could not be saved. Please, try again.'));
         }
-        $accounts = $this->Guardians->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Guardians->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('guardian', 'accounts'));
     }
 
@@ -77,7 +81,11 @@ class GuardiansController extends AppController
             }
             $this->Flash->error(__('The guardian could not be saved. Please, try again.'));
         }
-        $accounts = $this->Guardians->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Guardians->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('guardian', 'accounts'));
     }
 

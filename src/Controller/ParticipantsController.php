@@ -102,7 +102,7 @@ class ParticipantsController extends AppController
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Participants->Accounts->find(type:'list', limit: 200)->all();
         $this->set(compact('participant', 'accounts'));
     }
 
@@ -125,7 +125,11 @@ class ParticipantsController extends AppController
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Participants->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('participant', 'accounts'));
     }
 

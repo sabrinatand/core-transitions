@@ -54,8 +54,8 @@ class ParticipantRewardsController extends AppController
             }
             $this->Flash->error(__('The participant reward could not be saved. Please, try again.'));
         }
-        $rewards = $this->ParticipantRewards->Rewards->find('list', limit: 200)->all();
-        $participants = $this->ParticipantRewards->Participants->find('list', limit: 200)->all();
+        $rewards = $this->ParticipantRewards->Rewards->find(type:'list', limit: 200)->all();
+        $participants = $this->ParticipantRewards->Participants->find(type:'list', limit: 200)->all();
         $this->set(compact('participantReward', 'rewards', 'participants'));
     }
 
@@ -78,8 +78,8 @@ class ParticipantRewardsController extends AppController
             }
             $this->Flash->error(__('The participant reward could not be saved. Please, try again.'));
         }
-        $rewards = $this->ParticipantRewards->Rewards->find('list', limit: 200)->all();
-        $participants = $this->ParticipantRewards->Participants->find('list', limit: 200)->all();
+        $rewards = $this->ParticipantRewards->Rewards->find(type:'list', limit: 200)->all();
+        $participants = $this->ParticipantRewards->Participants->find(type:'list', limit: 200)->all();
         $this->set(compact('participantReward', 'rewards', 'participants'));
     }
 

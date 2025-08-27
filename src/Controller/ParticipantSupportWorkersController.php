@@ -54,8 +54,8 @@ class ParticipantSupportWorkersController extends AppController
             }
             $this->Flash->error(__('The participant support worker could not be saved. Please, try again.'));
         }
-        $participants = $this->ParticipantSupportWorkers->Participants->find('list', limit: 200)->all();
-        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers->find('list', limit: 200)->all();
+        $participants = $this->ParticipantSupportWorkers->Participants->find(type:'list', limit: 200)->all();
+        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers->find(type:'list', limit: 200)->all();
         $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
     }
 
@@ -78,8 +78,8 @@ class ParticipantSupportWorkersController extends AppController
             }
             $this->Flash->error(__('The participant support worker could not be saved. Please, try again.'));
         }
-        $participants = $this->ParticipantSupportWorkers->Participants->find('list', limit: 200)->all();
-        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers->find('list', limit: 200)->all();
+        $participants = $this->ParticipantSupportWorkers->Participants->find(type: 'list', limit: 200)->all();
+        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers->find(type: 'list', limit: 200)->all();
         $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
     }
 

@@ -56,7 +56,11 @@ class SupportWorkersController extends AppController
             }
             $this->Flash->error(__('The support worker could not be saved. Please, try again.'));
         }
-        $accounts = $this->SupportWorkers->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->SupportWorkers->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('supportWorker', 'accounts'));
     }
 
@@ -79,7 +83,11 @@ class SupportWorkersController extends AppController
             }
             $this->Flash->error(__('The support worker could not be saved. Please, try again.'));
         }
-        $accounts = $this->SupportWorkers->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->SupportWorkers->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('supportWorker', 'accounts'));
     }
 
