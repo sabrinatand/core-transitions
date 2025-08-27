@@ -80,6 +80,18 @@ class ParticipantsTable extends Table
             'fields' => ['first_name', 'last_name'],
             'on' => 'create',
         ]);
+        $this->hasMany('GuardiansParticipants', [
+            'foreignKey' => 'participant_id',
+            'dependent' => true,
+            'cascadeCallbacks' => true,
+        ]);
+
+        $this->belongsToMany('Guardians', [
+            'through' => 'GuardiansParticipants',
+            'foreignKey' => 'participant_id',
+            'targetForeignKey' => 'guardian_id',
+            'joinTable' => 'guardians_participants',
+        ]);
     }
 
     /**

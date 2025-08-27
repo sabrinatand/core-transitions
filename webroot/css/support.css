@@ -324,8 +324,9 @@ select.rf-input::-ms-expand { display: none; }
     height: 30px;
     padding: 12px 30px;
     border-radius: 999px;
-    border: 1px solid #e6e0d6;
-    background: #fff;
+    border: 2px solid #6b5125;
+    background: #f3efe8;
+    color: #6b5125;
     font-size: 16px;
     font-weight: 600;
     line-height: 1;
@@ -342,7 +343,7 @@ select.rf-input::-ms-expand { display: none; }
     border-color: transparent;
 }
 
-.btn.rf-btn:hover { background:#523e19; color: #fff; }
+.btn.rf-btn:hover { background:#977635;}
 .btn.rf-btn.primary:hover { background: #332710; color: #fff; }
 
 .btn.rf-btn,

@@ -73,6 +73,28 @@ class GuardiansParticipantsController extends AppController
 
         $links = $query->limit(500)->all();
         $this->set(compact('links', 'q', 'in'));
+
+        $Guardians = $this->fetchTable('Guardians');
+
+        $guardians = $Guardians->find()
+            ->select(['Guardians.id', 'Guardians.name'])
+            ->contain([
+                'Participants' => function ($q) {
+                    /** @var \Cake\ORM\Query $q */
+                    return $q->select([
+                        'Participants.id',
+                        'Participants.first_name',
+                        'Participants.last_name',
+                        // include the join table column explicitly
+                        'GuardiansParticipants.relationship',
+                    ])
+                        ->orderAsc('Participants.first_name');
+                }
+            ])
+            ->orderAsc('Guardians.name')
+            ->all();
+
+        $this->set(compact('guardians'));
     }
 
     /**
@@ -156,13 +178,16 @@ class GuardiansParticipantsController extends AppController
         $this->request->allowMethod(['get']);
         $this->viewBuilder()->setClassName('Json');
 
-        $q     = trim((string)$this->request->getQuery('q', ''));
-        $limit = min((int)($this->request->getQuery('limit') ?? 20), 100);
+        $q          = trim((string)$this->request->getQuery('q', ''));
+        $limit      = min((int)($this->request->getQuery('limit') ?? 20), 100);
+        $guardianId = (int)($this->request->getQuery('guardian_id') ?? 0);
 
         $items = [];
         if ($q !== '') {
             $like  = '%' . addcslashes($q, '%_') . '%';
-            $items = $this->fetchTable('Participants')->find()
+
+            $Participants = $this->fetchTable('Participants');
+            $query = $Participants->find()
                 ->select(['id', 'first_name', 'last_name'])
                 ->where([
                     'OR' => [
@@ -172,18 +197,25 @@ class GuardiansParticipantsController extends AppController
                     ],
                 ])
                 ->orderAsc('first_name')->orderAsc('last_name')
-                ->limit($limit)
-                ->all()
-                ->map(fn($p) => [
-                    'id'    => (int)$p->id,
-                    'label' => trim((string)$p->first_name . ' ' . (string)$p->last_name),
-                ])
-                ->toList();
+                ->limit($limit);
+
+            if ($guardianId > 0) {
+                $linked = $this->GuardiansParticipants->find()
+                    ->select(['participant_id'])
+                    ->where(['guardian_id' => $guardianId]);
+                $query->where(['Participants.id NOT IN' => $linked]);
+            }
+
+            $items = $query->all()->map(fn($p) => [
+                'id'    => (int)$p->id,
+                'label' => trim((string)$p->first_name . ' ' . (string)$p->last_name),
+            ])->toList();
         }
 
         $this->set(compact('items'));
         $this->viewBuilder()->setOption('serialize', ['items']);
     }
+
 
 
 
@@ -264,4 +296,56 @@ class GuardiansParticipantsController extends AppController
 
         return [$g, $p];
     }
+
+    // POST /guardians-participants/add-link
+    public function addLink()
+    {
+        $this->request->allowMethod(['post']);
+
+        $data = $this->request->getData();
+        $link = $this->GuardiansParticipants->newEmptyEntity();
+        $link = $this->GuardiansParticipants->patchEntity($link, [
+            'guardian_id'     => (int)($data['guardian_id'] ?? 0),
+            'participant_id'  => (int)($data['participant_id'] ?? 0),
+            'relationship'    => trim((string)($data['relationship'] ?? '')),
+        ]);
+
+        if ($this->GuardiansParticipants->save($link)) {
+            $p = $this->GuardiansParticipants->Participants->get($link->participant_id, [
+                'fields' => ['id','first_name','last_name']
+            ]);
+            $payload = [
+                'ok' => true,
+                'participant' => [
+                    'id'   => (int)$p->id,
+                    'name' => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')),
+                ],
+                'relationship' => $link->relationship,
+            ];
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode($payload));
+        }
+
+        return $this->response->withType('application/json')
+            ->withStatus(422)
+            ->withStringBody(json_encode(['ok' => false, 'errors' => $link->getErrors()]));
+    }
+
+// POST/DELETE /guardians-participants/unlink
+    public function unlink()
+    {
+        $this->request->allowMethod(['post','delete']);
+
+        $gid = (int)($this->request->getData('guardian_id') ?? 0);
+        $pid = (int)($this->request->getData('participant_id') ?? 0);
+
+        $deleted = $this->GuardiansParticipants->deleteAll([
+            'guardian_id'    => $gid,
+            'participant_id' => $pid,
+        ]);
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode(['ok' => (bool)$deleted]));
+    }
+
 }

@@ -53,8 +53,21 @@ class GuardiansTable extends Table
         ]);
         $this->addBehavior('NameCase', [
             'className' => \App\Model\Behavior\NameCaseBehavior::class,
-            'fields' => ['name'], // optionally add 'relationship_with_participant'
+            'fields' => ['name'],
             'on' => 'create',
+        ]);
+        $this->hasMany('GuardiansParticipants', [
+            'foreignKey' => 'guardian_id',
+            'dependent' => true,
+            'cascadeCallbacks' => true,
+        ]);
+
+        $this->belongsToMany('Participants', [
+            'through' => 'GuardiansParticipants',
+            'foreignKey' => 'guardian_id',
+            'targetForeignKey' => 'participant_id',
+            // optional: eager-load join data name
+            'joinTable' => 'guardians_participants',
         ]);
     }
 

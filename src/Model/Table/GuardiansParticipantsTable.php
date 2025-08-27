@@ -40,19 +40,15 @@ class GuardiansParticipantsTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->integer('guardian_id')
-            ->requirePresence('guardian_id', 'create')
-            ->notEmptyString('guardian_id');
+            ->integer('guardian_id')->greaterThanOrEqual('guardian_id', 1)
+            ->requirePresence('guardian_id', 'create')->notEmptyString('guardian_id');
 
         $validator
-            ->integer('participant_id')
-            ->requirePresence('participant_id', 'create')
-            ->notEmptyString('participant_id');
+            ->integer('participant_id')->greaterThanOrEqual('participant_id', 1)
+            ->requirePresence('participant_id', 'create')->notEmptyString('participant_id');
 
         $validator
-            ->scalar('relationship')
-            ->maxLength('relationship', 32)
-            ->allowEmptyString('relationship');
+            ->scalar('relationship')->maxLength('relationship', 32)->allowEmptyString('relationship');
 
         return $validator;
     }
@@ -62,6 +58,19 @@ class GuardiansParticipantsTable extends Table
         $rules->add($rules->existsIn(['guardian_id'], 'Guardians'));
         $rules->add($rules->existsIn(['participant_id'], 'Participants'));
 
+        // ⬅️ important: stop duplicate links
+        $rules->add($rules->isUnique(
+            ['guardian_id', 'participant_id'],
+            'This guardian is already linked to that participant.'
+        ));
+
         return $rules;
+    }
+
+    public function beforeMarshal(\Cake\Event\EventInterface $event, \ArrayObject $data, \ArrayObject $options): void
+    {
+        if (isset($data['relationship'])) {
+            $data['relationship'] = trim((string)$data['relationship']);
+        }
     }
 }

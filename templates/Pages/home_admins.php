@@ -9,13 +9,13 @@ $kpis = [
         'key'       => 'participants',
         'labelHtml' => "Active<br>Participants",
         'value'     => $participantsActive ?? 0,
-        'icon'      => '/img/ico-participants.png',
+        'icon'      => '/img/user2.png',
     ],
     [
         'key'       => 'supportworkers',
         'labelHtml' => "Active<br>Support Workers",
         'value'     => $supportWorkersActive ?? 0,
-        'icon'      => '/img/ico-support-workers.png',
+        'icon'      => '/img/user3.png',
     ],
 ];
 ?>
@@ -42,7 +42,7 @@ $kpis = [
             <?php foreach ($kpis as $kpi): ?>
                 <article class="kpi card" data-source="placeholder">
                     <div class="kpi-icon">
-                        <?= $this->Html->image($kpi['icon'], ['alt' => '', 'loading' => 'lazy']) ?>
+                        <?= $this->Html->image($kpi['icon'], ['alt' => '', 'loading' => 'lazy', 'class' => 'kpi-icon-img']) ?>
                     </div>
                     <div class="kpi-label"><?= $kpi['labelHtml'] ?></div>
                     <div class="kpi-value" data-kpi="<?= h($kpi['key']) ?>">

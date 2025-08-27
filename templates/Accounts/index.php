@@ -93,7 +93,7 @@ $roleChip = function (?string $role): string {
     </div>
 
 
-    <div class="table-responsive card">
+        <div class="table-responsive card">
         <table>
             <thead>
             <tr>
@@ -140,7 +140,6 @@ $roleChip = function (?string $role): string {
                             'data-current' => $current,
                             'aria-label' => __('Change status'),
                         ]);
-
                         ?>
                         <?= $this->Form->end() ?>
                     </td>
@@ -173,40 +172,14 @@ $roleChip = function (?string $role): string {
             </tbody>
         </table>
     </div>
-
-    <div class="paginator" style="margin-top:12px;">
-        <ul class="pagination">
-            <?= $this->Paginator->first('<< ' . __('first')) ?>
-            <?= $this->Paginator->prev('< ' . __('previous')) ?>
-            <?= $this->Paginator->numbers() ?>
-            <?= $this->Paginator->next(__('next') . ' >') ?>
-            <?= $this->Paginator->last(__('last') . ' >>') ?>
-        </ul>
-        <p><?= $this->Paginator->counter(__('Page {{page}} of {{pages}}, showing {{current}} of {{count}}')) ?></p>
-    </div>
 </section>
 
-<!-- Minimal styles + menu behaviour -->
 <style>
     .muted{color:#6b7280}
     .card{background:#fff;border:1px solid #eee;border-radius:12px;padding:0}
-    .chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:.85rem;background:#f3f4f6}
-    .chip-lg{font-size:.95rem;padding:6px 12px}
-    .chip-red{background:#fee2e2}
-    .chip-blue{background:#e0f2fe}
-    .chip-green{background:#dcfce7}
-    .chip-grey{background:#e5e7eb}
-
-    .icon-btn{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:6px 8px;cursor:pointer}
-    .icon-btn:hover{background:#f9fafb}
     .menu-pop{position:absolute;top:36px;display:none;background:#fff;border:1px solid #e5e7eb;border-radius:10px;min-width:140px;box-shadow:0 8px 24px rgba(0,0,0,.07);z-index:10}
     .menu-pop.open{display:block}
     .menu-list{display:flex;flex-direction:column;padding:6px}
-    .menu-item{padding:8px 10px;border-radius:8px;display:block}
-    .menu-item:hover{background:#f3f4f6}
-    .menu-item.danger{color:#b91c1c}
-    /* make the status select a bit tighter */
-    .account-status-select{min-width:140px}
 </style>
 
 <script>

@@ -43,6 +43,10 @@ if ($rawLog !== '') {
     $history = array_reverse($history);
 }
 
+$identity = $this->request->getAttribute('identity');
+$isAdmin = strtolower((string)($identity?->get('role'))) === 'admin';
+$isArchived = (int)($ndisGoal->is_archived ?? 0) === 1;
+
 $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
 ?>
 
@@ -63,13 +67,36 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
                 ['class' => 'btn rf-btn primary']
             ) ?>
+
             <button type="button" class="btn rf-btn primary" onclick="openGoalEditModal()">
                 <?= __('Edit Goal') ?>
             </button>
+
+            <?php if ($isAdmin): ?>
+                <?php if ($isArchived): ?>
+                    <?= $this->Form->postLink(
+                        __('Unarchive'),
+                        ['controller' => 'NdisGoals', 'action' => 'unarchive', $ndisGoal->id],
+                        [
+                            'class' => 'btn rf-btn',
+                            'confirm' => __('Restore this goal to the Active list?')
+                        ]
+                    ) ?>
+                <?php else: ?>
+                    <?= $this->Form->postLink(
+                        __('Archive'),
+                        ['controller' => 'NdisGoals', 'action' => 'archive', $ndisGoal->id],
+                        [
+                            'class' => 'btn rf-btn',
+                            'confirm' => __('Archive this goal? You can restore it from the Archived tab.')
+                        ]
+                    ) ?>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
+
     </header>
 
-    <!-- Edit Modal (loads element/edit_form.php) -->
     <div id="goalEditModal" class="modal-overlay" style="display:none;">
         <div class="modal-content modal-lg">
             <header class="modal-header">
@@ -78,15 +105,10 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             </header>
             <div class="modal-body">
                 <?= $this->element('edit_form', ['ndisGoal' => $ndisGoal]) ?>
-                <!-- Make sure the Cancel button inside edit_form has:
-                     - either: data-close-modal="goalEditModal"
-                     - or:     onclick="closeGoalEditModal()" and type="button"
-                -->
             </div>
         </div>
     </div>
 
-    <!-- Body -->
     <div class="pul-grid">
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Goal Overview') ?></h4>
@@ -196,7 +218,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 </script>
 
 <style>
-    /* Clean, consistent fields inside the edit modal only */
     .rf-form input,
     .rf-form textarea,
     .rf-form select {
