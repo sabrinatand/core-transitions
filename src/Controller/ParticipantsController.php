@@ -68,6 +68,7 @@ class ParticipantsController extends AppController
     public function view($id = null)
     {
         $participant = $this->Participants->find()
+            ->where(['Participants.id' => $id])
             ->contain([
                 'Accounts',
                 'Activities',
@@ -79,8 +80,8 @@ class ParticipantsController extends AppController
                 'ParticipantSupportWorkers',
                 'ProgressUpdates'
             ])
-            ->where(['Participants.id' => $id])
             ->firstOrFail();
+
         $this->set(compact('participant'));
     }
 
