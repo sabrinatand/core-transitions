@@ -151,7 +151,7 @@ class SupportWorkersController extends AppController
                 },
             ])
             ->distinct(['Participants.id'])
-            ->orderAsc('Participants.first_name')
+            ->orderByAsc('Participants.first_name')
             ->all();
 
         $todaysShifts     = 0;

@@ -70,7 +70,7 @@ class ActivitiesController extends AppController
                         $first = $Links->find()
                             ->select(['participant_id'])
                             ->where(['support_worker_id' => $sw->id])
-                            ->orderAsc('participant_id')
+                            ->orderByAsc('participant_id')
                             ->first();
                         $participantId = $first?->participant_id ?? 0;
                     } else {
@@ -133,13 +133,13 @@ class ActivitiesController extends AppController
                             return $q2->where(['SupportWorkers.account_id' => $identity->get('id')]);
                         });
                     })
-                    ->orderAsc('Participants.first_name')
+                    ->orderByAsc('Participants.first_name')
                     ->distinct(['Participants.id'])
                     ->all();
             } else {
                 $participantOptions = $Participants->find()
                     ->select(['id','first_name','last_name'])
-                    ->orderAsc('first_name')
+                    ->orderByAsc('first_name')
                     ->all();
             }
         }

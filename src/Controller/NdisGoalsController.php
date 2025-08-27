@@ -134,7 +134,7 @@ class NdisGoalsController extends AppController
                 $name = trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
                 return $name !== '' ? $name : ('#' . $row->id);
             },
-        ])->orderAsc('first_name')->orderAsc('last_name');
+        ])->orderByAsc('first_name')->orderByAsc('last_name');
 
         // Restrict list for Support Workers to their allocated participants
         if ($role === 'supportworker') {
