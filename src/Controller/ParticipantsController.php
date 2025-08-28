@@ -34,24 +34,27 @@ class ParticipantsController extends AppController
                 'goals_count' => $Goals->find()->func()->count('DISTINCT NdisGoals.id'),
             ])
             ->leftJoinWith('NdisGoals')
-            ->group([$P->aliasField('id')]); // group by participant
+            ->groupBy([$P->aliasField('id')]); // group by participant
 
-        if ($role === 'supportworker') {
-            $sw = $this->fetchTable('SupportWorkers')
-                ->find()->select(['id'])
-                ->where(['account_id' => $identity->get('id')])
-                ->first();
+        // Apply authorization scope (admin: all; participant: self; supportworker: assigned; guardian: linked)
+        $query = $this->Authorization->applyScope($query, 'index');
 
-            if ($sw) {
-                $query = $query
-                    ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
-                        return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
-                    })
-                    ->distinct([$P->aliasField('id')]);
-            } else {
-                $query = $query->where(['1 = 0']);
-            }
-        }
+//        if ($role === 'supportworker') {
+//            $sw = $this->fetchTable('SupportWorkers')
+//                ->find()->select(['id'])
+//                ->where(['account_id' => $identity->get('id')])
+//                ->first();
+//
+//            if ($sw) {
+//                $query = $query
+//                    ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
+//                        return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
+//                    })
+//                    ->distinct([$P->aliasField('id')]);
+//            } else {
+//                $query = $query->where(['1 = 0']);
+//            }
+//        }
 
         $participants = $this->paginate($query);
         $this->set(compact('participants'));
@@ -67,9 +70,27 @@ class ParticipantsController extends AppController
      */
     public function view($id = null)
     {
-        $participant = $this->Participants->get($id, contain: ['Accounts', 'Activities', 'Messages', 'NdisGoals', 'ParticipantRewards', 'ParticipantSupportWorkers', 'ProgressUpdates']);
+        $participant = $this->Participants->find()
+            ->where(['Participants.id' => $id])
+            ->contain([
+                'Accounts',
+                'Activities',
+                'Messages',
+                'NdisGoals' => function ($q) {
+                    return $q->where(['NdisGoals.is_archived' => false]);
+                },
+                'ParticipantRewards',
+                'ParticipantSupportWorkers',
+                'ProgressUpdates'
+            ])
+            ->firstOrFail();
+
+        // Entity authorization: view
+        $this->Authorization->authorize($participant, 'view');
+
         $this->set(compact('participant'));
     }
+
 
     /**
      * Add method
@@ -79,6 +100,10 @@ class ParticipantsController extends AppController
     public function add()
     {
         $participant = $this->Participants->newEmptyEntity();
+
+        // Entity authorization: add
+        $this->Authorization->authorize($participant, 'add');
+
         if ($this->request->is('post')) {
             $participant = $this->Participants->patchEntity($participant, $this->request->getData());
             if ($this->Participants->save($participant)) {
@@ -88,7 +113,7 @@ class ParticipantsController extends AppController
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Participants->Accounts->find(type:'list', limit: 200)->all();
         $this->set(compact('participant', 'accounts'));
     }
 
@@ -102,6 +127,10 @@ class ParticipantsController extends AppController
     public function edit($id = null)
     {
         $participant = $this->Participants->get($id, contain: []);
+
+        // Entity authorization: edit
+        $this->Authorization->authorize($participant, 'edit');
+
         if ($this->request->is(['patch', 'post', 'put'])) {
             $participant = $this->Participants->patchEntity($participant, $this->request->getData());
             if ($this->Participants->save($participant)) {
@@ -111,7 +140,11 @@ class ParticipantsController extends AppController
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Participants->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('participant', 'accounts'));
     }
 
@@ -126,6 +159,10 @@ class ParticipantsController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
         $participant = $this->Participants->get($id);
+
+        // Entity authorization: delete
+        $this->Authorization->authorize($participant, 'delete');
+
         if ($this->Participants->delete($participant)) {
             $this->Flash->success(__('The participant has been deleted.'));
         } else {

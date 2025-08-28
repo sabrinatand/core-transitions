@@ -218,7 +218,7 @@ class NdisGoalsTable extends Table
                 'NdisGoals.participant_id' => $participantId,
                 'NdisGoals.status IN'      => $active,
             ])
-            ->group('NdisGoals.id');
+            ->groupBy('NdisGoals.id');
     }
 
     public function findActive(SelectQuery $q, array $opts = [])

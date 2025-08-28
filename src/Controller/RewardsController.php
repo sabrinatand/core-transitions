@@ -54,7 +54,7 @@ class RewardsController extends AppController
             }
             $this->Flash->error(__('The reward could not be saved. Please, try again.'));
         }
-        $milestones = $this->Rewards->Milestones->find('list', limit: 200)->all();
+        $milestones = $this->Rewards->Milestones->find(type:'list', limit: 200)->all();
         $this->set(compact('reward', 'milestones'));
     }
 
@@ -77,7 +77,11 @@ class RewardsController extends AppController
             }
             $this->Flash->error(__('The reward could not be saved. Please, try again.'));
         }
-        $milestones = $this->Rewards->Milestones->find('list', limit: 200)->all();
+        $milestones = $this->Rewards->Milestones->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('reward', 'milestones'));
     }
 

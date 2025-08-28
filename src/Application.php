@@ -69,6 +69,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
         parent::bootstrap();
         $this->addPlugin('Authentication');
         $this->addPlugin('Authorization'); // security - authorisation
+
         if (PHP_SAPI !== 'cli') {
             // The bake plugin requires fallback table classes to work properly
             FactoryLocator::add('Table', (new TableLocator())->allowFallbackClass(false));

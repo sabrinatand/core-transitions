@@ -161,7 +161,7 @@ class GuardiansParticipantsController extends AppController
             $items = $this->fetchTable('Guardians')->find()
                 ->select(['id', 'name'])
                 ->where(['name LIKE' => $like])
-                ->orderAsc('name')
+                ->orderByAsc('name')
                 ->limit($limit)
                 ->all()
                 ->map(fn($g) => ['id' => (int)$g->id, 'label' => (string)$g->name])
@@ -196,8 +196,14 @@ class GuardiansParticipantsController extends AppController
                         ["CONCAT(first_name,' ',last_name) LIKE" => $like],
                     ],
                 ])
-                ->orderAsc('first_name')->orderAsc('last_name')
-                ->limit($limit);
+                ->orderByAsc('first_name')->orderByAsc('last_name')
+                ->limit($limit)
+                ->all()
+                ->map(fn($p) => [
+                    'id'    => (int)$p->id,
+                    'label' => trim((string)$p->first_name . ' ' . (string)$p->last_name),
+                ])
+                ->toList();
 
             if ($guardianId > 0) {
                 $linked = $this->GuardiansParticipants->find()
@@ -215,7 +221,6 @@ class GuardiansParticipantsController extends AppController
         $this->set(compact('items'));
         $this->viewBuilder()->setOption('serialize', ['items']);
     }
-
 
 
 
@@ -285,12 +290,12 @@ class GuardiansParticipantsController extends AppController
     private function buildOptions(): array
     {
         $g = $this->GuardiansParticipants->Guardians->find()
-            ->select(['id','name'])->orderAsc('name')->all()
+            ->select(['id','name'])->orderByAsc('name')->all()
             ->combine('id', fn($x) => sprintf('%s (#%d)', (string)$x->name, (int)$x->id))
             ->toArray();
 
         $p = $this->GuardiansParticipants->Participants->find()
-            ->select(['id','first_name','last_name'])->orderAsc('first_name')->all()
+            ->select(['id','first_name','last_name'])->orderByAsc('first_name')->all()
             ->combine('id', fn($x) => sprintf('%s %s (#%d)', (string)$x->first_name, (string)$x->last_name, (int)$x->id))
             ->toArray();
 

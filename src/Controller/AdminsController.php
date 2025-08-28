@@ -54,7 +54,11 @@ class AdminsController extends AppController
             }
             $this->Flash->error(__('The admin could not be saved. Please, try again.'));
         }
-        $accounts = $this->Admins->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Admins->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('admin', 'accounts'));
     }
 
@@ -77,7 +81,11 @@ class AdminsController extends AppController
             }
             $this->Flash->error(__('The admin could not be saved. Please, try again.'));
         }
-        $accounts = $this->Admins->Accounts->find('list', limit: 200)->all();
+        $accounts = $this->Admins->Accounts->find(
+            type: 'list',
+            options: ['limit' => 200]
+        )->all();
+
         $this->set(compact('admin', 'accounts'));
     }
 

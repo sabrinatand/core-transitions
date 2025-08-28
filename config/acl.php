@@ -29,16 +29,16 @@ return [
         ],
 
         // Menus → allowed roles (unchanged)
-        'photos' => [
-            'index' => ['admin','participant'],
-        ],
+//        'photos' => [
+//            'index' => ['admin','participant'],
+//        ],
         'ndisgoals' => [
-            'index' => ['admin','supportworker'],
+            'index' => ['admin','supportworker','guardian'],
             'add' => ['admin', 'supportworker'],
             'edit' => ['admin', 'supportworker'],
             'delete' => ['admin', 'supportworker'],
             'toggleactive' => ['admin', 'supportworker'],
-            'view' => ['admin', 'supportworker','participant'],
+            'view' => ['admin', 'supportworker','participant','guardian'],
             'archived' => ['admin', 'supportworker','participant'],
             'archive'    => ['admin','supportworker'],
             'unarchive'  => ['admin','supportworker'],
@@ -75,21 +75,21 @@ return [
             'toggleactive' => ['admin'],
             'view' => ['admin', 'supportworker'],
         ],
-        'messages' => [
-            'index' => ['admin'.'supportworker', 'guardian'],
-            'add' => ['admin'.'supportworker', 'guardian'],
-            'edit' => ['admin'.'supportworker', 'guardian'],
-            'delete' => ['admin'.'supportworker', 'guardian'],
-            'toggleactive' => ['admin'.'supportworker', 'guardian'],
-            'view' => ['admin'.'supportworker', 'guardian'],
-
-        ],
+//        'messages' => [
+//            'index' => ['admin'.'supportworker', 'guardian'],
+//            'add' => ['admin'.'supportworker', 'guardian'],
+//            'edit' => ['admin'.'supportworker', 'guardian'],
+//            'delete' => ['admin'.'supportworker', 'guardian'],
+//            'toggleactive' => ['admin'.'supportworker', 'guardian'],
+//            'view' => ['admin'.'supportworker', 'guardian'],
+//
+//        ],
         'activities' => [
             'index' => ['admin','supportworker','guardian','participant'],
-            'add' => ['admin','supportworker','guardian','participant'],
-            'edit' => ['admin','supportworker','guardian','participant'],
-            'delete' => ['admin','supportworker','guardian','participant'],
-            'toggleactive' => ['admin','supportworker','guardian'],
+            'add' => ['admin','supportworker'],
+            'edit' => ['admin','supportworker'],
+            'delete' => ['admin','supportworker'],
+            'toggleactive' => ['admin','supportworker'],
             'view' => ['admin','supportworker','guardian','participant'],
         ],
         'progressupdates' => [

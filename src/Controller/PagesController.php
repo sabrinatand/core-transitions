@@ -166,14 +166,14 @@ class PagesController extends AppController
                         /** @var \Cake\ORM\Query $q */
                         return $q->find('active')
                             ->select(['id','participant_id','title','description','status','target_date'])
-                            ->orderAsc('NdisGoals.created');
+                            ->orderByAsc('NdisGoals.created');
                     },
                     'NdisGoals.Milestones' => function ($q) {
                         /** @var \Cake\ORM\Query $q */
                         return $q->select(['id','goal_id','is_completed']);
                     }
                 ])
-                ->orderAsc('first_name')
+                ->orderByAsc('first_name')
                 ->all();
 
 

@@ -32,6 +32,13 @@ class NdisGoalsTablePolicy
             return $ids ? $query->where(['NdisGoals.participant_id IN' => $ids]) : $query->where(['1 = 0']);
         }
 
+        // guardians see only goals for their linked participants
+        if ($role === 'guardian') {
+            $ids = $this->access->participantIdsForGuardianByAccount((int)$user->get('id'));
+            return $ids ? $query->where(['NdisGoals.participant_id IN' => $ids])
+                : $query->where(['1 = 0']);
+        }
+
         return $query->where(['1 = 0']);
     }
 }

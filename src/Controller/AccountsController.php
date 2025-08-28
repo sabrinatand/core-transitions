@@ -13,6 +13,7 @@ use Cake\Http\Cookie\Cookie;
 use Cake\Cache\Cache;
 
 use App\Model\Table\AccountsTable;
+use Cake\Log\Log;
 
 /**
  * Accounts Controller
@@ -91,22 +92,21 @@ class AccountsController extends AppController
     }
 
 
+
+
     public function login()
     {
         $this->request->allowMethod(['get', 'post']);
 
-        // If already authenticated, bounce to home
-        $result = $this->Authentication->getResult();
-        if ($result && $result->isValid()) {
+        $preResult = $this->Authentication->getResult();
+        if (!$this->request->is('post') && $preResult && $preResult->isValid()) {
             return $this->redirect('/');
         }
 
-        // Unlock reCAPTCHA field for FormProtection
         if ($this->components()->has('FormProtection')) {
             $this->FormProtection->setConfig('unlockedFields', ['g-recaptcha-response']);
         }
 
-        // Provide entity so form errors render
         $loginEntity = $this->Accounts->newEmptyEntity();
         $this->set(compact('loginEntity'));
 
@@ -114,8 +114,9 @@ class AccountsController extends AppController
             return;
         }
 
-        // 1) Basic input validation
-        $validator = new \Cake\Validation\Validator();
+        $post = $this->request->getData();
+
+        $validator = new Validator();
         $validator
             ->requirePresence('email', true)
             ->notEmptyString('email', 'Email is required.')
@@ -125,65 +126,27 @@ class AccountsController extends AppController
             ->requirePresence('password', true)
             ->notEmptyString('password', 'Password is required.');
 
-        $data   = $this->request->getData();
-        $errors = $validator->validate($data);
-
+        $errors = $validator->validate($post);
         if ($errors) {
-            $loginEntity = $this->Accounts->newEmptyEntity();
-            $loginEntity->set($data);
+            $loginEntity->set($post);
             $loginEntity->setErrors($errors);
             $this->set(compact('loginEntity'));
             $this->Flash->error(__('Please fix the errors and try again.'));
             return;
         }
 
-        // Normalized identifiers for throttling
-        $email = $this->normEmail($data['email'] ?? '');
-        $ip    = (string)$this->request->clientIp();
-
-        // 2) Throttle keys
-        $accKey   = 'acc:' . sha1($email);
-        $lockKey  = 'acc_lock:' . sha1($email);
-        $ipKey    = 'ip:' . sha1($ip);
-        $ipLock   = 'ip_lock:' . sha1($ip);
-
-        // 3) Check existing locks
-        $now        = time();
-        $accLocked  = (int)(Cache::read($lockKey, 'auth_throttle') ?: 0);
-        $ipLocked   = (int)(Cache::read($ipLock, 'auth_throttle') ?: 0);
-
-        if ($ipLocked > $now) {
-            $mins = ceil(($ipLocked - $now) / 60);
-            $this->Flash->error(__('Too many attempts from your network. Try again in {0} minute(s).', $mins));
-            return;
-        }
-        if ($accLocked > $now) {
-            $mins = ceil(($accLocked - $now) / 60);
-            $this->Flash->error(__('Too many failed logins for this account. Try again in {0} minute(s).', $mins));
-            return;
+        $token = (string)($post['g-recaptcha-response'] ?? '');
+        try {
+            $recaptchaOk = $this->Recaptcha->verify();
+        } catch (\Throwable $e) {
+            $recaptchaOk = false;
         }
 
-        // 4) reCAPTCHA
-        if (!$this->Recaptcha->verify()) {
-            // Count as failed attempt
-            $accFails = (int)(Cache::read($accKey, 'auth_throttle') ?: 0);
-            $ipFails  = (int)(Cache::read($ipKey,  'auth_throttle') ?: 0);
-            Cache::write($accKey, $accFails + 1, 'auth_throttle');
-            Cache::write($ipKey,  $ipFails + 1,  'auth_throttle');
-
-            $cooldown = $this->lockoutCooldown($accFails + 1);
-            if ($cooldown > 0) {
-                Cache::write($lockKey, $now + $cooldown, 'auth_throttle');
-            }
-            if (($ipFails + 1) >= 20) {
-                Cache::write($ipLock, $now + 300, 'auth_throttle'); // 5 min
-            }
-
+        if (!$recaptchaOk) {
             $this->Flash->error(__('Please verify that you are not a robot.'));
             return;
         }
 
-        // 5) Authenticate
         $result = $this->Authentication->getResult();
         if ($result && $result->isValid()) {
             $identity = $this->Authentication->getIdentity();
@@ -194,13 +157,6 @@ class AccountsController extends AppController
                 return $this->redirect(['action' => 'login']);
             }
 
-            // Clear throttle state
-            Cache::delete($accKey,  'auth_throttle');
-            Cache::delete($lockKey, 'auth_throttle');
-            Cache::delete($ipKey,   'auth_throttle');
-            Cache::delete($ipLock,  'auth_throttle');
-
-            // Safe redirect param?
             $redirect = $this->request->getQuery('redirect');
             $useRedirect = is_string($redirect)
                 && strlen($redirect) > 0
@@ -210,34 +166,6 @@ class AccountsController extends AppController
                 && stripos($redirect, '/users/login') !== 0;
 
             return $this->redirect($useRedirect ? $redirect : '/');
-        }
-
-        // 6) Auth failed -> increment counters
-        $accFails = (int)(Cache::read($accKey, 'auth_throttle') ?: 0) + 1;
-        $ipFails  = (int)(Cache::read($ipKey,  'auth_throttle') ?: 0) + 1;
-        Cache::write($accKey, $accFails, 'auth_throttle');
-        Cache::write($ipKey,  $ipFails,  'auth_throttle');
-
-        $cooldown = $this->lockoutCooldown($accFails);
-        if ($cooldown > 0) {
-            Cache::write($lockKey, $now + $cooldown, 'auth_throttle');
-        }
-        if ($ipFails >= 20) {
-            Cache::write($ipLock, $now + 300, 'auth_throttle'); // 5 min
-        }
-
-        // Optional: inactive message if email exists but inactive
-        $emailStr = (string)$this->request->getData('email');
-        if ($emailStr !== '') {
-            $user = $this->fetchTable('Accounts')
-                ->find()
-                ->select(['id', 'is_active'])
-                ->where(['email' => $emailStr])
-                ->first();
-            if ($user && empty($user->is_active)) {
-                $this->Flash->error(__('Your account is inactive. Please contact the admin (phone:0403333333 or email: admin@gmail.com).'));
-                return;
-            }
         }
 
         $this->Flash->error(__('Invalid email or password'));

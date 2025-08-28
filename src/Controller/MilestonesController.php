@@ -54,7 +54,7 @@ class MilestonesController extends AppController
             }
             $this->Flash->error(__('The milestone could not be saved. Please, try again.'));
         }
-        $goals = $this->Milestones->Goals->find('list', limit: 200)->all();
+        $goals = $this->Milestones->Goals->find(type:'list', limit: 200)->all();
         $this->set(compact('milestone', 'goals'));
     }
 
@@ -77,7 +77,7 @@ class MilestonesController extends AppController
             }
             $this->Flash->error(__('The milestone could not be saved. Please, try again.'));
         }
-        $goals = $this->Milestones->Goals->find('list', limit: 200)->all();
+        $goals = $this->Milestones->Goals->find(type:'list', limit: 200)->all();
         $this->set(compact('milestone', 'goals'));
     }
 
