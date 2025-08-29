@@ -17,20 +17,6 @@ use Cake\Validation\Validator;
  * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\BelongsTo $Participants
  * @property \App\Model\Table\PhotosTable&\Cake\ORM\Association\HasMany $Photos
  *
- * @method \App\Model\Entity\Activity newEmptyEntity()
- * @method \App\Model\Entity\Activity newEntity(array $data, array $options = [])
- * @method array<\App\Model\Entity\Activity> newEntities(array $data, array $options = [])
- * @method \App\Model\Entity\Activity get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
- * @method \App\Model\Entity\Activity findOrCreate($search, ?callable $callback = null, array $options = [])
- * @method \App\Model\Entity\Activity patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
- * @method array<\App\Model\Entity\Activity> patchEntities(iterable $entities, array $data, array $options = [])
- * @method \App\Model\Entity\Activity|false save(\Cake\Datasource\EntityInterface $entity, array $options = [])
- * @method \App\Model\Entity\Activity saveOrFail(\Cake\Datasource\EntityInterface $entity, array $options = [])
- * @method iterable<\App\Model\Entity\Activity>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Activity>|false saveMany(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\Activity>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Activity> saveManyOrFail(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\Activity>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Activity>|false deleteMany(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\Activity>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\Activity> deleteManyOrFail(iterable $entities, array $options = [])
- *
  * @mixin \Cake\ORM\Behavior\TimestampBehavior
  */
 class ActivitiesTable extends Table
@@ -89,32 +75,33 @@ class ActivitiesTable extends Table
         $validator
             ->notEmptyString('goal_id');
 
-        $validator
-            ->allowEmptyString('milestone_id');
+        $validator->allowEmptyString('milestone_id');
+        $validator->allowEmptyString('support_worker_id');
 
-        $validator
-            ->allowEmptyString('support_worker_id');
+        // Title (already enforced at 120)
+        $validator->scalar('title')
+            ->maxLength('title', 120)
+            ->notEmptyString('title');
 
-        $validator->scalar('title')->maxLength('title', 120)->notEmptyString('title');
+        $validator->notEmptyString('participant_id');
 
-        $validator
-            ->notEmptyString('participant_id');
-
-        $validator
-            ->scalar('description')
+        // Description: match Add/Edit UI at 400 chars
+        $validator->scalar('description')
+            ->maxLength('description', 400)
             ->allowEmptyString('description');
 
-        $validator
-            ->scalar('location')
-            ->maxLength('location', 200)
+        // Location: match Add/Edit UI at 120 chars
+        $validator->scalar('location')
+            ->maxLength('location', 120)
             ->allowEmptyString('location');
 
-        $validator
-            ->date('activity_date')
+        // activity_date is a DATE (Add & Edit use date input)
+        $validator->date('activity_date')
             ->requirePresence('activity_date', 'create')
             ->notEmptyDate('activity_date');
 
-        $validator->scalar('status')->inList('status',
+        $validator->scalar('status')->inList(
+            'status',
             ['scheduled','in_progress','done','cancelled'],
             'Invalid status.'
         )->notEmptyString('status');
@@ -125,11 +112,7 @@ class ActivitiesTable extends Table
     }
 
     /**
-     * Returns a rules checker object that will be used for validating
-     * application integrity.
-     *
-     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
-     * @return \Cake\ORM\RulesChecker
+     * Integrity rules.
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {

@@ -16,6 +16,7 @@ class ActivitiesController extends AppController
     {
         parent::initialize();
     }
+
     /**
      * Index method
      *
@@ -39,9 +40,29 @@ class ActivitiesController extends AppController
         $participantId = null;
 
         // ----- Filters -----
-        $from   = $this->request->getQuery('from') ?: null;
-        $to     = $this->request->getQuery('to')   ?: null;
+        $from = $this->request->getQuery('from') ?: null;
+        $to   = $this->request->getQuery('to')   ?: null;
         $goalId = $this->request->getQuery('goal_id') ?: null;
+
+        // Sanitize filter inputs: enforce 4-digit year (1000–9999), else discard & notify
+        $sanitizeDt = function (?string $s): ?string {
+            if (!$s) return null;
+            // Expect: YYYY-MM-DDTHH:MM
+            if (!preg_match('/^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}$/', $s, $m)) {
+                return null;
+            }
+            $y = (int)$m[1];
+            if ($y < 1000 || $y > 9999) {
+                return null;
+            }
+            return $s;
+        };
+        $rawFrom = $from; $rawTo = $to;
+        $from = $sanitizeDt($from);
+        $to   = $sanitizeDt($to);
+        if (($rawFrom && !$from) || ($rawTo && !$to)) {
+            $this->Flash->error(__('Please enter dates with a 4-digit year (1000–9999).'));
+        }
 
         // Who are we viewing?
         if ($role === 'participant') {
@@ -209,14 +230,10 @@ class ActivitiesController extends AppController
         ));
     }
 
-
-
     /**
      * View method
      *
      * @param string|null $id Activity id.
-     * @return \Cake\Http\Response|null|void Renders view
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
     public function view($id = null)
     {
@@ -230,8 +247,6 @@ class ActivitiesController extends AppController
 
     /**
      * Add method
-     *
-     * @return \Cake\Http\Response|null|void Redirects on successful add, renders view otherwise.
      */
     public function add()
     {
@@ -310,18 +325,13 @@ class ActivitiesController extends AppController
             options: ['limit' => 200]
         )->all();
 
-
         $this->set(compact('activity', 'contextGoal', 'goals', 'milestones', 'supportWorkers', 'participants'));
     }
-
-
 
     /**
      * Edit method
      *
      * @param string|null $id Activity id.
-     * @return \Cake\Http\Response|null|void Redirects on successful edit, renders view otherwise.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
     public function edit($id = null)
     {
@@ -372,6 +382,7 @@ class ActivitiesController extends AppController
             }
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
+
         $goals = $this->Activities->Goals->find(
             type: 'list',
             options: ['limit' => 200]
@@ -395,14 +406,10 @@ class ActivitiesController extends AppController
         $this->set(compact('activity', 'goals', 'milestones', 'supportWorkers', 'participants'));
     }
 
-
-
     /**
      * Delete method
      *
      * @param string|null $id Activity id.
-     * @return \Cake\Http\Response|null Redirects to index.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
     public function delete($id = null)
     {
@@ -433,7 +440,6 @@ class ActivitiesController extends AppController
         return $this->redirect(['action' => 'index']);
     }
 
-
     public function feed()
     {
         $this->request->allowMethod(['get']);
@@ -451,7 +457,6 @@ class ActivitiesController extends AppController
             ->select(['id'])
             ->where(['account_id' => $identity->get('id')])
             ->first();
-
 
         if (!$participant) {
             $this->set('items', []);
@@ -484,5 +489,4 @@ class ActivitiesController extends AppController
 
         $this->set(compact('items'));
     }
-
 }

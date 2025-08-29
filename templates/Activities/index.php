@@ -98,12 +98,20 @@ $statusClass = function (?string $s): string {
 
             <div class="rf-col rf-col-4 rf-col-6-md">
                 <label class="rf-label" for="from"><?= __('From') ?></label>
-                <input id="from" type="datetime-local" name="from" value="<?= h($from ?? '') ?>" class="rf-input">
+                <input id="from" type="datetime-local" name="from"
+                       value="<?= h($from ?? '') ?>"
+                       class="rf-input"
+                       min="1000-01-01T00:00"
+                       max="9999-12-31T23:59">
             </div>
 
             <div class="rf-col rf-col-4 rf-col-6-md">
                 <label class="rf-label" for="to"><?= __('To') ?></label>
-                <input id="to" type="datetime-local" name="to" value="<?= h($to ?? '') ?>" class="rf-input">
+                <input id="to" type="datetime-local" name="to"
+                       value="<?= h($to ?? '') ?>"
+                       class="rf-input"
+                       min="1000-01-01T00:00"
+                       max="9999-12-31T23:59">
             </div>
 
             <div class="rf-col rf-col-6 rf-col-4-md">
@@ -128,6 +136,36 @@ $statusClass = function (?string $s): string {
         </div>
         <?= $this->Form->end() ?>
     </div>
+
+    <!-- Enforce 4-digit year on filter inputs -->
+    <script>
+        (function(){
+            function enforceFourDigitYear(input){
+                const v = input.value || "";
+                const m = v.match(/^(-?\d+)(.*)$/);
+                if (m) {
+                    let y = m[1];
+                    if (y.length > 4) {
+                        input.value = y.slice(0,4) + (m[2] || "");
+                    }
+                }
+                const year = (input.value || "").slice(0,4);
+                const yNum = parseInt(year, 10);
+                if (input.value && (!/^\d{4}/.test(input.value) || isNaN(yNum) || yNum < 1000 || yNum > 9999)) {
+                    input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
+                } else {
+                    input.setCustomValidity('');
+                }
+            }
+            ['from','to'].forEach(id=>{
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('input', () => enforceFourDigitYear(el));
+                el.addEventListener('blur',  () => enforceFourDigitYear(el));
+                enforceFourDigitYear(el);
+            });
+        })();
+    </script>
 
     <?php if ($showTable): ?>
         <!-- TABLE VIEW -->
@@ -316,7 +354,7 @@ $statusClass = function (?string $s): string {
                             const card = document.createElement('article');
                             card.className = 'card act-card';
                             card.dataset.id = item.id;
-                            // Feed returns 'occurred_at' – use that
+                            // Feed returns 'occurred_at' – use that if present (fallback to created)
                             card.dataset.at = item.occurred_at ?? '';
                             const title = item.milestone?.title || item.goal?.title || `Activity #${item.id}`;
                             card.innerHTML = `

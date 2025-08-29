@@ -16,13 +16,11 @@ $authz    = $this->request->getAttribute('authorization');
 
 // Inline, helper-free permission check
 $can = function (string $ability, $resource) use ($authz, $identity): bool {
-    if (!$authz || !$identity || !is_object($resource)) {
-        return false;
-    }
+    if (!$authz || !$identity || !is_object($resource)) return false;
     return (bool)$authz->can($identity, $ability, $resource);
 };
 
-// Reuse the same form templates as the Goals edit page
+// Reuse the same form templates as Add
 $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
@@ -34,9 +32,6 @@ $this->Form->setTemplates([
 ]);
 
 $back = $backUrl ?? ['action' => 'index'];
-
-$role = strtolower((string)($identity?->get('role') ?? ''));
-$isSupportWorker = $role === 'supportworker';
 ?>
 
 <section class="rf-shell container">
@@ -51,7 +46,7 @@ $isSupportWorker = $role === 'supportworker';
     </header>
 
     <div class="rf-card">
-        <?= $this->Form->create($activity, ['id' => 'activityForm', 'novalidate' => true, 'class' => 'rf-form']) ?>
+        <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form']) ?>
 
         <!-- Participant / Support Worker -->
         <div class="rf-row rf-gap">
@@ -63,7 +58,6 @@ $isSupportWorker = $role === 'supportworker';
                         'label'   => false,
                         'options' => $participants,
                         'required'=> true,
-                        // 'disabled'=> $isSupportWorker, // controller already enforces
                     ]) ?>
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
@@ -77,7 +71,6 @@ $isSupportWorker = $role === 'supportworker';
                         'label'   => false,
                         'options' => $supportWorkers,
                         'empty'   => __('— None —'),
-                        // 'disabled'=> $isSupportWorker, // controller locks to current SW if needed
                     ]) ?>
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
@@ -116,9 +109,10 @@ $isSupportWorker = $role === 'supportworker';
         <!-- When / Location -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('activity_date', __('When*')) ?>
+                <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                 <?= $this->Form->control('activity_date', [
-                    'type'     => 'datetime-local',
+                    'type'     => 'date',       // match Add page & model validator
+                    'id'       => 'activity_date',
                     'label'    => false,
                     'required' => true,
                     'class'    => 'rf-input',
@@ -131,7 +125,7 @@ $isSupportWorker = $role === 'supportworker';
                     'type'        => 'text',
                     'label'       => false,
                     'placeholder' => __('e.g. Community pool, Library, Home visit'),
-                    'maxlength'   => 120,
+                    'maxlength'   => 120,   // match Add + model
                     'class'       => 'rf-input',
                 ]) ?>
                 <small class="char-hint" data-for="location"></small>
@@ -146,7 +140,7 @@ $isSupportWorker = $role === 'supportworker';
                     'type'        => 'textarea',
                     'label'       => false,
                     'rows'        => 4,
-                    'maxlength'   => 600,
+                    'maxlength'   => 400,  // match Add + model
                     'placeholder' => __('Add notes about the activity…'),
                     'class'       => 'rf-textarea',
                 ]) ?>
@@ -161,7 +155,6 @@ $isSupportWorker = $role === 'supportworker';
 
         <?= $this->Form->end() ?>
 
-        <!-- Delete moved OUTSIDE the edit form to avoid FormProtection conflicts -->
         <?php if ($can('delete', $activity)) : ?>
             <div class="rf-actions" style="margin-top:1rem">
                 <?= $this->Form->postLink(
@@ -174,25 +167,45 @@ $isSupportWorker = $role === 'supportworker';
     </div>
 </section>
 
+<!-- Character counter (same as Add) -->
 <script>
     (function(){
-        // Simple character countdown for any field with a matching .char-hint[data-for="<id>"]
-        function updateHint(el){
-            if(!el) return;
-            const id   = el.getAttribute('id');
-            const hint = document.querySelector('.char-hint[data-for="'+id+'"]');
-            const max  = parseInt(el.getAttribute('maxlength')||'0',10);
-            if(!hint || !max) return;
-            const left = Math.max(0, max - (el.value?.length || 0));
-            hint.textContent = left + ' <?= __('characters remaining') ?>';
+        function updateCharHint(el){
+            const name = el.getAttribute('name');
+            const max  = parseInt(el.getAttribute('maxlength') || '0', 10);
+            const hint = document.querySelector(`.char-hint[data-for="${name}"]`);
+            if (!hint || !max) return;
+            if (el.value.length > max) el.value = el.value.slice(0, max);
+            const remaining = max - el.value.length;
+            hint.textContent = `${remaining} characters remaining`;
+            hint.classList.toggle('too-long', remaining < 0);
         }
-        function bind(id){
-            const el = document.getElementById(id);
-            if(!el) return;
-            ['input','change'].forEach(ev => el.addEventListener(ev, () => updateHint(el)));
-            updateHint(el);
+        document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
+            ['input','paste','change'].forEach(evt =>
+                el.addEventListener(evt, () => updateCharHint(el))
+            );
+            updateCharHint(el);
+        });
+    })();
+</script>
+
+<!-- Enforce 4-digit year on date input -->
+<script>
+    (function(){
+        const input = document.getElementById('activity_date');
+        if (!input) return;
+        function checkYear(){
+            const v = input.value || "";      // format YYYY-MM-DD (for type="date")
+            const y = v.split('-')[0] || "";
+            const yNum = parseInt(y, 10);
+            if (v && (!/^\d{4}$/.test(y) || isNaN(yNum) || yNum < 1000 || yNum > 9999)) {
+                input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
+            } else {
+                input.setCustomValidity('');
+            }
         }
-        bind('location');
-        bind('description');
+        input.addEventListener('input', checkYear);
+        input.addEventListener('blur',  checkYear);
+        checkYear();
     })();
 </script>
