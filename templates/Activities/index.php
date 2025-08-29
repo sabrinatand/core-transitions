@@ -2,7 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var \Cake\Datasource\ResultSetInterface|\App\Model\Entity\Activity[] $activities
- * @var \App\Model\Entity\Participant $participant
+ * @var \App\Model\Entity\Participant|null $participant
  * @var \Cake\Collection\CollectionInterface $goalOptions
  * @var \Cake\Collection\CollectionInterface|null $participantOptions
  * @var string|null $from
@@ -12,7 +12,18 @@
 
 $this->assign('title', __('Activities'));
 
-$role = strtolower((string)($this->Identity?->get('role') ?? ''));
+$identity = $this->request->getAttribute('identity');
+$authz    = $this->request->getAttribute('authorization');
+
+// Inline, helper-free permission check
+$can = function (string $ability, $resource) use ($authz, $identity): bool {
+    if (!$authz || !$identity || !is_object($resource)) {
+        return false;
+    }
+    return (bool)$authz->can($identity, $ability, $resource);
+};
+
+$role = strtolower((string)($identity?->get('role') ?? ''));
 $isParticipant   = $role === 'participant';
 $isSupportWorker = $role === 'supportworker';
 $isAdmin         = $role === 'admin';
@@ -50,7 +61,6 @@ $statusClass = function (?string $s): string {
                 ['?' => array_merge($this->request->getQueryParams(), ['view' => $toggleTo])],
                 ['class' => 'btn rf-btn view-toggle']
             ) ?>
-
 
             <?php if ($isAdmin || $isSupportWorker): ?>
                 <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
@@ -186,8 +196,8 @@ $statusClass = function (?string $s): string {
                         <td>
                             <?php if (!empty($activity->status)): ?>
                                 <span class="pill status <?= $statusClass($activity->status) ?>">
-                                        <?= $prettyStatus($activity->status) ?>
-                                    </span>
+                                    <?= $prettyStatus($activity->status) ?>
+                                </span>
                             <?php endif; ?>
                         </td>
 
@@ -198,12 +208,18 @@ $statusClass = function (?string $s): string {
                         <?php if ($isAdmin || $isSupportWorker): ?>
                             <td class="actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['action' => 'delete', $activity->id],
-                                    ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
-                                ) ?>
+
+                                <?php if ($can('edit', $activity)) : ?>
+                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
+                                <?php endif; ?>
+
+                                <?php if ($can('delete', $activity)) : ?>
+                                    <?= $this->Form->postLink(
+                                        __('Delete'),
+                                        ['action' => 'delete', $activity->id],
+                                        ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
+                                    ) ?>
+                                <?php endif; ?>
                             </td>
                         <?php endif; ?>
                     </tr>
@@ -255,12 +271,18 @@ $statusClass = function (?string $s): string {
                         <?php if ($isAdmin || $isSupportWorker): ?>
                             <div class="act-card__actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['class'=>'btn rf-btn']) ?>
-                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['class'=>'btn rf-btn']) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['action' => 'delete', $a->id],
-                                    ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']
-                                ) ?>
+
+                                <?php if ($can('edit', $a)) : ?>
+                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['class'=>'btn rf-btn']) ?>
+                                <?php endif; ?>
+
+                                <?php if ($can('delete', $a)) : ?>
+                                    <?= $this->Form->postLink(
+                                        __('Delete'),
+                                        ['action' => 'delete', $a->id],
+                                        ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']
+                                    ) ?>
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
                     </article>
@@ -294,7 +316,8 @@ $statusClass = function (?string $s): string {
                             const card = document.createElement('article');
                             card.className = 'card act-card';
                             card.dataset.id = item.id;
-                            card.dataset.at = item.activity_date ?? '';
+                            // Feed returns 'occurred_at' – use that
+                            card.dataset.at = item.occurred_at ?? '';
                             const title = item.milestone?.title || item.goal?.title || `Activity #${item.id}`;
                             card.innerHTML = `
                                 <div class="act-card__top">
@@ -305,7 +328,7 @@ $statusClass = function (?string $s): string {
                             `;
                             card.querySelector('.act-card__title').textContent = title;
                             const meta = [];
-                            if(item.activity_date){ meta.push(new Date(item.activity_date).toLocaleString()); }
+                            if(item.occurred_at){ meta.push(new Date(item.occurred_at).toLocaleString()); }
                             if(item.goal?.title){ meta.push('<?= __('Goal') ?>: ' + item.goal.title); }
                             if(item.milestone?.title){ meta.push('<?= __('Milestone') ?>: ' + item.milestone.title); }
                             if(item.location){ meta.push('<?= __('Location') ?>: ' + item.location); }

@@ -11,6 +11,17 @@
 
 $this->assign('title', __('Edit Activity'));
 
+$identity = $this->request->getAttribute('identity');
+$authz    = $this->request->getAttribute('authorization');
+
+// Inline, helper-free permission check
+$can = function (string $ability, $resource) use ($authz, $identity): bool {
+    if (!$authz || !$identity || !is_object($resource)) {
+        return false;
+    }
+    return (bool)$authz->can($identity, $ability, $resource);
+};
+
 // Reuse the same form templates as the Goals edit page
 $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
@@ -23,6 +34,9 @@ $this->Form->setTemplates([
 ]);
 
 $back = $backUrl ?? ['action' => 'index'];
+
+$role = strtolower((string)($identity?->get('role') ?? ''));
+$isSupportWorker = $role === 'supportworker';
 ?>
 
 <section class="rf-shell container">
@@ -49,6 +63,7 @@ $back = $backUrl ?? ['action' => 'index'];
                         'label'   => false,
                         'options' => $participants,
                         'required'=> true,
+                        // 'disabled'=> $isSupportWorker, // controller already enforces
                     ]) ?>
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
@@ -62,6 +77,7 @@ $back = $backUrl ?? ['action' => 'index'];
                         'label'   => false,
                         'options' => $supportWorkers,
                         'empty'   => __('— None —'),
+                        // 'disabled'=> $isSupportWorker, // controller locks to current SW if needed
                     ]) ?>
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
@@ -102,7 +118,6 @@ $back = $backUrl ?? ['action' => 'index'];
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('activity_date', __('When*')) ?>
                 <?= $this->Form->control('activity_date', [
-                    // Use a single HTML5 field rather than multi-selects
                     'type'     => 'datetime-local',
                     'label'    => false,
                     'required' => true,
@@ -141,30 +156,43 @@ $back = $backUrl ?? ['action' => 'index'];
 
         <div class="rf-actions">
             <?= $this->Html->link(__('Cancel'), $back, ['class' => 'btn rf-btn']) ?>
-            <?= $this->Form->postLink(
-                __('Delete'),
-                ['action' => 'delete', $activity->id],
-                ['confirm' => __('Delete this activity?'), 'class' => 'btn rf-btn']
-            ) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Save changes') ?></button>
         </div>
 
         <?= $this->Form->end() ?>
+
+        <!-- Delete moved OUTSIDE the edit form to avoid FormProtection conflicts -->
+        <?php if ($can('delete', $activity)) : ?>
+            <div class="rf-actions" style="margin-top:1rem">
+                <?= $this->Form->postLink(
+                    __('Delete'),
+                    ['action' => 'delete', $activity->id],
+                    ['confirm' => __('Delete this activity?'), 'class' => 'btn rf-btn danger-soft']
+                ) ?>
+            </div>
+        <?php endif; ?>
     </div>
 </section>
 
 <script>
     (function(){
-        // Simple character countdown (reuses .char-hint CSS you already have)
-        function esc(s){ try{ return CSS && CSS.escape ? CSS.escape(s) : s; }catch(e){ return s; } }
-        function bindCounter(id){
-            const el = document.getElementById(id); if(!el) return;
-            const max = parseInt(el.getAttribute('maxlength')||'0',10); if(!max) return;
-            const hint = document.querySelector(`.char-hint[data-for="${esc(id)}"]`); if(!hint) return;
-            const paint = ()=>{ const left = max - el.value.length; hint.textContent = `${left} ${left===1?'character':'characters'} remaining`; hint.classList.toggle('too-long', left<0); };
-            el.addEventListener('input', paint); paint();
+        // Simple character countdown for any field with a matching .char-hint[data-for="<id>"]
+        function updateHint(el){
+            if(!el) return;
+            const id   = el.getAttribute('id');
+            const hint = document.querySelector('.char-hint[data-for="'+id+'"]');
+            const max  = parseInt(el.getAttribute('maxlength')||'0',10);
+            if(!hint || !max) return;
+            const left = Math.max(0, max - (el.value?.length || 0));
+            hint.textContent = left + ' <?= __('characters remaining') ?>';
         }
-        bindCounter('description');
-        bindCounter('location');
+        function bind(id){
+            const el = document.getElementById(id);
+            if(!el) return;
+            ['input','change'].forEach(ev => el.addEventListener(ev, () => updateHint(el)));
+            updateHint(el);
+        }
+        bind('location');
+        bind('description');
     })();
 </script>
