@@ -23,8 +23,12 @@ class ParticipantsController extends AppController
         $P     = $this->Participants;
         $Goals = $P->NdisGoals;
 
+        $q          = trim((string)$this->request->getQuery('q', ''));
+        $goalFilter = (string)$this->request->getQuery('goal_filter', 'all'); // all|has-goals|no-goals
+        $sortOpt    = (string)$this->request->getQuery('sort', '');           // ''|newest|oldest|name_asc|name_desc
+
         $query = $P->find()
-            ->enableAutoFields(true) // keep ALL participant columns incl. account_id
+            ->enableAutoFields(true)
             ->contain([
                 'Accounts' => function ($q) {
                     return $q->select(['Accounts.id', 'Accounts.email']);
@@ -36,28 +40,38 @@ class ParticipantsController extends AppController
             ->leftJoinWith('NdisGoals')
             ->groupBy([$P->aliasField('id')]); // group by participant
 
-        // Apply authorization scope (admin: all; participant: self; supportworker: assigned; guardian: linked)
         $query = $this->Authorization->applyScope($query, 'index');
 
-//        if ($role === 'supportworker') {
-//            $sw = $this->fetchTable('SupportWorkers')
-//                ->find()->select(['id'])
-//                ->where(['account_id' => $identity->get('id')])
-//                ->first();
-//
-//            if ($sw) {
-//                $query = $query
-//                    ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
-//                        return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
-//                    })
-//                    ->distinct([$P->aliasField('id')]);
-//            } else {
-//                $query = $query->where(['1 = 0']);
-//            }
-//        }
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $query
+                ->leftJoinWith('Accounts') // only to allow Accounts.email in WHERE
+                ->where([
+                    'OR' => [
+                        $P->aliasField('first_name') . ' LIKE' => $like,
+                        $P->aliasField('last_name')  . ' LIKE' => $like,
+                        "CONCAT({$P->aliasField('first_name')},' ',{$P->aliasField('last_name')}) LIKE" => $like,
+                        'Accounts.email LIKE' => $like,
+                    ]
+                ]);
+        }
+
+        if ($goalFilter === 'has-goals') {
+            $query->having(['goals_count >' => 0]);
+        } elseif ($goalFilter === 'no-goals') {
+            $query->having(['goals_count' => 0]);
+        }
+
+        switch ($sortOpt) {
+            case 'newest':    $query->orderDesc($P->aliasField('created')); break;
+            case 'oldest':    $query->orderAsc($P->aliasField('created'));  break;
+            case 'name_desc': $query->orderDesc($P->aliasField('last_name'))->orderDesc($P->aliasField('first_name')); break;
+            case 'name_asc':  $query->orderAsc($P->aliasField('last_name'))->orderAsc($P->aliasField('first_name'));   break;
+            default:          $query->orderAsc($P->aliasField('first_name'));
+        }
 
         $participants = $this->paginate($query);
-        $this->set(compact('participants'));
+        $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt'));
     }
 
 

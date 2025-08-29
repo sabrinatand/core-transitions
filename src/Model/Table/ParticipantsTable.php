@@ -71,6 +71,14 @@ class ParticipantsTable extends Table
         ]);
         $this->hasMany('ParticipantSupportWorkers', [
             'foreignKey' => 'participant_id',
+            'dependent' => true,
+            'cascadeCallbacks' => true,
+        ]);
+        $this->belongsToMany('SupportWorkers', [
+            'through'          => 'ParticipantSupportWorkers',
+            'foreignKey'       => 'participant_id',
+            'targetForeignKey' => 'support_worker_id',
+            'joinTable'        => 'participant_support_workers',
         ]);
         $this->hasMany('ProgressUpdates', [
             'foreignKey' => 'participant_id',

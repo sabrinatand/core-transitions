@@ -53,11 +53,19 @@ class SupportWorkersTable extends Table
             'foreignKey' => 'account_id',
             'joinType' => 'INNER',
         ]);
+        $this->belongsToMany('Participants', [
+            'through'          => 'ParticipantSupportWorkers',
+            'foreignKey'       => 'support_worker_id',
+            'targetForeignKey' => 'participant_id',
+            'joinTable'        => 'participant_support_workers',
+        ]);
         $this->hasMany('Activities', [
             'foreignKey' => 'support_worker_id',
         ]);
         $this->hasMany('ParticipantSupportWorkers', [
             'foreignKey' => 'support_worker_id',
+            'dependent' => true,
+            'cascadeCallbacks' => true,
         ]);
         $this->addBehavior('NameCase', [
             'className' => \App\Model\Behavior\NameCaseBehavior::class,
