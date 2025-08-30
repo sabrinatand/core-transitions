@@ -50,7 +50,13 @@ return [
             'delete' => ['admin'],
             'toggleactive' => ['admin'],
             'view' => ['admin', 'supportworker'],
+            // Allow the AJAX endpoints to roles that can use add/edit
+            'supportworkeroptions' => ['admin','supportworker'],
+            'participantoptions'   => ['admin','supportworker'],
         ],
+
+
+
         'participants' => [
             'index' => ['admin','supportworker','guardian'],
             'add' => ['admin','supportworker'],
