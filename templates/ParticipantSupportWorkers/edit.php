@@ -92,7 +92,7 @@ $ptUrl  = $this->Url->build(
             opt0.value = '';
             opt0.textContent = keys.length ? placeholder : '(none available)';
             opt0.disabled = !keys.length;
-            // ❗ don't mark placeholder selected here; we'll explicitly set the value after
+            // don't mark selected here
             select.appendChild(opt0);
 
             for (const k of keys) {
@@ -102,39 +102,26 @@ $ptUrl  = $this->Url->build(
             }
         }
 
+        function selectBest(select, data, preferredId, previousValue) {
+            const hasPreferred = preferredId && Object.prototype.hasOwnProperty.call(data, String(preferredId));
+            const hasPrev = previousValue && Object.prototype.hasOwnProperty.call(data, String(previousValue));
+            if (hasPreferred) { select.value = String(preferredId); return; }
+            if (hasPrev)      { select.value = String(previousValue); return; }
+        }
+
         async function fetchJSON(url) {
             try {
                 const res = await fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }});
                 const ct = res.headers.get('content-type') || '';
-                if (!res.ok || !ct.includes('application/json')) {
-                    console.error('Fetch failed or non-JSON:', url, res.status, await res.text());
-                    return {};
-                }
+                if (!res.ok || !ct.includes('application/json')) return {};
                 return await res.json();
-            } catch (e) {
-                console.error('Fetch error', url, e);
-                return {};
-            }
-        }
-
-        // After rebuilding, explicitly select includeId if present, otherwise try to keep prior value
-        function selectBest(select, data, includeId, previousValue) {
-            const hasInclude = includeId && Object.prototype.hasOwnProperty.call(data, String(includeId));
-            if (hasInclude) {
-                select.value = String(includeId);
-                return;
-            }
-            if (previousValue && Object.prototype.hasOwnProperty.call(data, String(previousValue))) {
-                select.value = String(previousValue);
-                return;
-            }
-            // else leave placeholder
+            } catch { return {}; }
         }
 
         async function loadSWForParticipant(pid, includeId=0) {
             const prev = swSel.value;
             disableWhileLoading(swSel);
-            const url = `${'<?= h($swUrl) ?>'}/${encodeURIComponent(pid)}${includeId?`?include_id=${includeId}`:''}`;
+            const url = `${'<?= h($swUrl) ?>'}/${encodeURIComponent(pid)}${includeId>0?`?include_id=${includeId}`:''}`;
             const data = await fetchJSON(url);
             rebuild(swSel, data, 'Select support worker…');
             selectBest(swSel, data, includeId, prev);
@@ -144,32 +131,32 @@ $ptUrl  = $this->Url->build(
         async function loadParticipantsForSW(swid, includeId=0) {
             const prev = pidSel.value;
             disableWhileLoading(pidSel);
-            const url = `${'<?= h($ptUrl) ?>'}/${encodeURIComponent(swid)}${includeId?`?include_id=${includeId}`:''}`;
+            const url = `${'<?= h($ptUrl) ?>'}/${encodeURIComponent(swid)}${includeId>0?`?include_id=${includeId}`:''}`;
             const data = await fetchJSON(url);
             rebuild(pidSel, data, 'Select participant…');
             selectBest(pidSel, data, includeId, prev);
             enable(pidSel);
         }
 
-        const curSW  = <?= $curSW ?>;   // current record’s support_worker_id
-        const curPID = <?= $curPID ?>;  // current record’s participant_id
-
-        // On change, filter the opposite list but keep current selection valid
+        // On change, preserve the *currently chosen* opposite value
         pidSel.addEventListener('change', () => {
-            const pid = pidSel.value || 0;
-            if (pid) loadSWForParticipant(pid, curSW);
+            const pid = Number(pidSel.value || 0);
+            const keepSW = Number(swSel.value || 0);             // if user already changed SW, keep that
+            if (pid) loadSWForParticipant(pid, keepSW);
         });
 
         swSel.addEventListener('change', () => {
-            const sw = swSel.value || 0;
-            if (sw) loadParticipantsForSW(sw, curPID);
+            const sw = Number(swSel.value || 0);
+            const keepPID = Number(pidSel.value || 0);           // if user already changed PID, keep that
+            if (sw) loadParticipantsForSW(sw, keepPID);
         });
 
-        // 🔧 On initial load of the edit page, pre-filter AND re-select the current values
-        if (pidSel.value) loadSWForParticipant(pidSel.value, curSW);
-        if (swSel.value)  loadParticipantsForSW(swSel.value,  curPID);
+        // Initial pre-filter using the record's current values (so both stay selected on load)
+        if (pidSel.value) loadSWForParticipant(Number(pidSel.value), <?= $curSW ?>);
+        if (swSel.value)  loadParticipantsForSW(Number(swSel.value), <?= $curPID ?>);
     });
 </script>
+
 
 
 

@@ -65,14 +65,13 @@ $ptUrl = $this->Url->build(
         function enable(select) { select.disabled = false; }
 
         function rebuild(select, data, placeholder) {
-            const current = select.value;
             const keys = Object.keys(data || {});
             select.innerHTML = '';
             const opt0 = document.createElement('option');
             opt0.value = '';
             opt0.textContent = keys.length ? placeholder : '(none available)';
             opt0.disabled = !keys.length;
-            opt0.selected = true;
+            // don't mark selected here; we'll choose explicitly
             select.appendChild(opt0);
 
             for (const k of keys) {
@@ -81,41 +80,60 @@ $ptUrl = $this->Url->build(
                 o.textContent = data[k];
                 select.appendChild(o);
             }
-            if (current && data[current]) select.value = current;
+        }
+
+        function selectBest(select, data, preferredId, previousValue) {
+            const hasPreferred = preferredId && Object.prototype.hasOwnProperty.call(data, String(preferredId));
+            const hasPrev = previousValue && Object.prototype.hasOwnProperty.call(data, String(previousValue));
+            if (hasPreferred) { select.value = String(preferredId); return; }
+            if (hasPrev)      { select.value = String(previousValue); return; }
+            // else leave placeholder
         }
 
         async function fetchJSON(url) {
-            const res = await fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }});
-            if (!res.ok) { console.error('Fetch failed', url, res.status, await res.text()); return {}; }
-            return res.json();
+            try {
+                const res = await fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                const ct = res.headers.get('content-type') || '';
+                if (!res.ok || !ct.includes('application/json')) return {};
+                return await res.json();
+            } catch { return {}; }
         }
 
-        async function loadSWForParticipant(pid) {
+        async function loadSWForParticipant(pid, includeId=0) {
+            const prev = swSel.value;
             disableWhileLoading(swSel);
-            const url = `${'<?= h($swUrl) ?>'}/${encodeURIComponent(pid)}`;
+            const url = `${'<?= h($swUrl) ?>'}/${encodeURIComponent(pid)}${includeId>0?`?include_id=${includeId}`:''}`;
             const data = await fetchJSON(url);
             rebuild(swSel, data, 'Select support worker…');
+            selectBest(swSel, data, includeId, prev);
             enable(swSel);
         }
 
-        async function loadParticipantsForSW(swid) {
+        async function loadParticipantsForSW(swid, includeId=0) {
+            const prev = pidSel.value;
             disableWhileLoading(pidSel);
-            const url = `${'<?= h($ptUrl) ?>'}/${encodeURIComponent(swid)}`;
+            const url = `${'<?= h($ptUrl) ?>'}/${encodeURIComponent(swid)}${includeId>0?`?include_id=${includeId}`:''}`;
             const data = await fetchJSON(url);
             rebuild(pidSel, data, 'Select participant…');
+            selectBest(pidSel, data, includeId, prev);
             enable(pidSel);
         }
 
+        // When participant changes, filter SWs but keep currently chosen SW (if any)
         pidSel.addEventListener('change', () => {
-            const pid = pidSel.value || 0;
-            if (pid) loadSWForParticipant(pid);
+            const pid = Number(pidSel.value || 0);
+            const keepSW = Number(swSel.value || 0);              // <-- preserve current SW
+            if (pid) loadSWForParticipant(pid, keepSW);
         });
 
+        // When SW changes, filter participants but keep currently chosen participant (if any)
         swSel.addEventListener('change', () => {
-            const sw = swSel.value || 0;
-            if (sw) loadParticipantsForSW(sw);
+            const sw = Number(swSel.value || 0);
+            const keepPID = Number(pidSel.value || 0);            // <-- preserve current PID
+            if (sw) loadParticipantsForSW(sw, keepPID);
         });
     });
 </script>
+
 
 
