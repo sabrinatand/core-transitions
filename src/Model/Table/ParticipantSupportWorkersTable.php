@@ -32,12 +32,6 @@ use Cake\Validation\Validator;
  */
 class ParticipantSupportWorkersTable extends Table
 {
-    /**
-     * Initialize method
-     *
-     * @param array<string, mixed> $config The configuration for the Table.
-     * @return void
-     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -58,24 +52,18 @@ class ParticipantSupportWorkersTable extends Table
         ]);
     }
 
-    /**
-     * Default validation rules.
-     *
-     * @param \Cake\Validation\Validator $validator Validator instance.
-     * @return \Cake\Validation\Validator
-     */
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->notEmptyString('participant_id');
+            ->notEmptyString('participant_id', 'Select a participant.');
 
         $validator
-            ->notEmptyString('support_worker_id');
+            ->notEmptyString('support_worker_id', 'Select a support worker.');
 
         $validator
             ->date('start_date')
             ->requirePresence('start_date', 'create')
-            ->notEmptyDate('start_date');
+            ->notEmptyDate('start_date', 'Start date is required.');
 
         $validator
             ->date('end_date')
@@ -84,18 +72,19 @@ class ParticipantSupportWorkersTable extends Table
         return $validator;
     }
 
-    /**
-     * Returns a rules checker object that will be used for validating
-     * application integrity.
-     *
-     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
-     * @return \Cake\ORM\RulesChecker
-     */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->isUnique(['participant_id', 'support_worker_id', 'start_date']), ['errorField' => 'participant_id']);
-        $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
-        $rules->add($rules->existsIn(['support_worker_id'], 'SupportWorkers'), ['errorField' => 'support_worker_id']);
+        $rules->add($rules->existsIn(['participant_id'], 'Participants'));
+        $rules->add($rules->existsIn(['support_worker_id'], 'SupportWorkers'));
+
+        // Enforce one record per pair (dates ignored)
+        $rules->add(
+            $rules->isUnique(
+                ['participant_id', 'support_worker_id'],
+                'This participant is already linked to this support worker.'
+            ),
+            ['errorField' => 'support_worker_id']
+        );
 
         return $rules;
     }

@@ -11,7 +11,16 @@
 
 $this->assign('title', __('Edit Activity'));
 
-// Reuse the same form templates as the Goals edit page
+$identity = $this->request->getAttribute('identity');
+$authz    = $this->request->getAttribute('authorization');
+
+// Inline, helper-free permission check
+$can = function (string $ability, $resource) use ($authz, $identity): bool {
+    if (!$authz || !$identity || !is_object($resource)) return false;
+    return (bool)$authz->can($identity, $ability, $resource);
+};
+
+// Reuse the same form templates as Add
 $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
@@ -37,7 +46,7 @@ $back = $backUrl ?? ['action' => 'index'];
     </header>
 
     <div class="rf-card">
-        <?= $this->Form->create($activity, ['id' => 'activityForm', 'novalidate' => true, 'class' => 'rf-form']) ?>
+        <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form']) ?>
 
         <!-- Participant / Support Worker -->
         <div class="rf-row rf-gap">
@@ -100,10 +109,10 @@ $back = $backUrl ?? ['action' => 'index'];
         <!-- When / Location -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('activity_date', __('When*')) ?>
+                <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                 <?= $this->Form->control('activity_date', [
-                    // Use a single HTML5 field rather than multi-selects
-                    'type'     => 'datetime-local',
+                    'type'     => 'date',       // match Add page & model validator
+                    'id'       => 'activity_date',
                     'label'    => false,
                     'required' => true,
                     'class'    => 'rf-input',
@@ -116,7 +125,7 @@ $back = $backUrl ?? ['action' => 'index'];
                     'type'        => 'text',
                     'label'       => false,
                     'placeholder' => __('e.g. Community pool, Library, Home visit'),
-                    'maxlength'   => 120,
+                    'maxlength'   => 120,   // match Add + model
                     'class'       => 'rf-input',
                 ]) ?>
                 <small class="char-hint" data-for="location"></small>
@@ -131,7 +140,7 @@ $back = $backUrl ?? ['action' => 'index'];
                     'type'        => 'textarea',
                     'label'       => false,
                     'rows'        => 4,
-                    'maxlength'   => 600,
+                    'maxlength'   => 400,  // match Add + model
                     'placeholder' => __('Add notes about the activity…'),
                     'class'       => 'rf-textarea',
                 ]) ?>
@@ -141,30 +150,62 @@ $back = $backUrl ?? ['action' => 'index'];
 
         <div class="rf-actions">
             <?= $this->Html->link(__('Cancel'), $back, ['class' => 'btn rf-btn']) ?>
-            <?= $this->Form->postLink(
-                __('Delete'),
-                ['action' => 'delete', $activity->id],
-                ['confirm' => __('Delete this activity?'), 'class' => 'btn rf-btn']
-            ) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Save changes') ?></button>
         </div>
 
         <?= $this->Form->end() ?>
+
+        <?php if ($can('delete', $activity)) : ?>
+            <div class="rf-actions" style="margin-top:1rem">
+                <?= $this->Form->postLink(
+                    __('Delete'),
+                    ['action' => 'delete', $activity->id],
+                    ['confirm' => __('Delete this activity?'), 'class' => 'btn rf-btn danger-soft']
+                ) ?>
+            </div>
+        <?php endif; ?>
     </div>
 </section>
 
+<!-- Character counter (same as Add) -->
 <script>
     (function(){
-        // Simple character countdown (reuses .char-hint CSS you already have)
-        function esc(s){ try{ return CSS && CSS.escape ? CSS.escape(s) : s; }catch(e){ return s; } }
-        function bindCounter(id){
-            const el = document.getElementById(id); if(!el) return;
-            const max = parseInt(el.getAttribute('maxlength')||'0',10); if(!max) return;
-            const hint = document.querySelector(`.char-hint[data-for="${esc(id)}"]`); if(!hint) return;
-            const paint = ()=>{ const left = max - el.value.length; hint.textContent = `${left} ${left===1?'character':'characters'} remaining`; hint.classList.toggle('too-long', left<0); };
-            el.addEventListener('input', paint); paint();
+        function updateCharHint(el){
+            const name = el.getAttribute('name');
+            const max  = parseInt(el.getAttribute('maxlength') || '0', 10);
+            const hint = document.querySelector(`.char-hint[data-for="${name}"]`);
+            if (!hint || !max) return;
+            if (el.value.length > max) el.value = el.value.slice(0, max);
+            const remaining = max - el.value.length;
+            hint.textContent = `${remaining} characters remaining`;
+            hint.classList.toggle('too-long', remaining < 0);
         }
-        bindCounter('description');
-        bindCounter('location');
+        document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
+            ['input','paste','change'].forEach(evt =>
+                el.addEventListener(evt, () => updateCharHint(el))
+            );
+            updateCharHint(el);
+        });
+    })();
+</script>
+
+<!-- Enforce 4-digit year on date input -->
+<script>
+    (function(){
+        const input = document.getElementById('activity_date');
+        if (!input) return;
+        function checkYear(){
+            const v = input.value || "";      // format YYYY-MM-DD (for type="date")
+            const y = v.split('-')[0] || "";
+            const yNum = parseInt(y, 10);
+            if (v && (!/^\d{4}$/.test(y) || isNaN(yNum) || yNum < 1000 || yNum > 9999)) {
+                input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
+            } else {
+                input.setCustomValidity('');
+            }
+        }
+        input.addEventListener('input', checkYear);
+        input.addEventListener('blur',  checkYear);
+        checkYear();
     })();
 </script>

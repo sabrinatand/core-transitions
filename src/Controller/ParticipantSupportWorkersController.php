@@ -138,4 +138,83 @@ class ParticipantSupportWorkersController extends AppController
         $this->set(compact('supportWorker', 'assignedParticipants', 'todaysShifts', 'pendingApprovals'));
     }
 
+
+    public function supportWorkerOptions($participantId = null)
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['get']);
+        $participantId = (int)$participantId;
+        if ($participantId <= 0) {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([]));
+        }
+
+        // allow keeping the currently-selected SW on edit
+        $includeId = (int)($this->request->getQuery('include_id') ?? 0);
+
+        // all support workers as an id=>label array
+        $all = $this->ParticipantSupportWorkers->SupportWorkers
+            ->find('list')
+            ->toArray();
+
+        // ids already linked to this participant
+        $rows = $this->ParticipantSupportWorkers->find()
+            ->select(['support_worker_id'])
+            ->where(['participant_id' => $participantId])
+            ->all();
+
+        $linkedIds = array_map(fn($r) => (int)$r->support_worker_id, $rows->toArray());
+
+        // remove linked ones (but keep the current selection when editing)
+        foreach ($linkedIds as $id) {
+            if ($includeId > 0 && $id === $includeId) {
+                continue;
+            }
+            // keys in $all may be strings, so unset both types defensively
+            unset($all[$id], $all[(string)$id]);
+        }
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode($all));
+    }
+
+    public function participantOptions($supportWorkerId = null)
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['get']);
+        $supportWorkerId = (int)$supportWorkerId;
+        if ($supportWorkerId <= 0) {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([]));
+        }
+
+        // allow keeping the currently-selected participant on edit
+        $includeId = (int)($this->request->getQuery('include_id') ?? 0);
+
+        // all participants as an id=>label array
+        $all = $this->ParticipantSupportWorkers->Participants
+            ->find('list')
+            ->toArray();
+
+        // ids already linked to this support worker
+        $rows = $this->ParticipantSupportWorkers->find()
+            ->select(['participant_id'])
+            ->where(['support_worker_id' => $supportWorkerId])
+            ->all();
+
+        $linkedIds = array_map(fn($r) => (int)$r->participant_id, $rows->toArray());
+
+        // remove linked ones (but keep the current selection when editing)
+        foreach ($linkedIds as $id) {
+            if ($includeId > 0 && $id === $includeId) {
+                continue;
+            }
+            unset($all[$id], $all[(string)$id]);
+        }
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode($all));
+    }
+
+
 }

@@ -101,22 +101,22 @@ class AppController extends Controller
             return;
         }
 
-        // Enforce ACL via RequestPolicy for everything else,
-        // but catch and redirect instead of showing an error page.
-        try {
-            $this->Authorization->authorize($this->request, 'access');
-
-        } catch (AuthorizationRequiredException|ForbiddenException $e) {
-            \Cake\Log\Log::warning(sprintf(
-                'Forbidden [%s/%s] user=%s role=%s: %s',
-                $controller, $action, (string)$id->get('id'), $role, $e->getMessage()
-            ));
-
-            $event->stopPropagation();
-            $this->Flash->error(__('You are not allowed to access that page.'));
-            $this->redirect('/'); // safe because Pages/display is public (above)
-            return;
-        }
+        // Enforce ACL via RequestPolicy for everything else (no try/catch here)
+        $this->Authorization->authorize($this->request, 'access');
+//        try {
+//            $this->Authorization->authorize($this->request, 'access');
+//
+//        } catch (AuthorizationRequiredException|ForbiddenException $e) {
+//            \Cake\Log\Log::warning(sprintf(
+//                'Forbidden [%s/%s] user=%s role=%s: %s',
+//                $controller, $action, (string)$id->get('id'), $role, $e->getMessage()
+//            ));
+//
+//            $event->stopPropagation();
+//            $this->Flash->error(__('You are not allowed to access that page.'));
+//            $this->redirect('/'); // safe because Pages/display is public (above)
+//            return;
+//        }
     }
 
     protected function currentSupportWorkerId(): ?int

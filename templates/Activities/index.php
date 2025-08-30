@@ -2,7 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var \Cake\Datasource\ResultSetInterface|\App\Model\Entity\Activity[] $activities
- * @var \App\Model\Entity\Participant $participant
+ * @var \App\Model\Entity\Participant|null $participant
  * @var \Cake\Collection\CollectionInterface $goalOptions
  * @var \Cake\Collection\CollectionInterface|null $participantOptions
  * @var string|null $from
@@ -12,7 +12,18 @@
 
 $this->assign('title', __('Activities'));
 
-$role = strtolower((string)($this->Identity?->get('role') ?? ''));
+$identity = $this->request->getAttribute('identity');
+$authz    = $this->request->getAttribute('authorization');
+
+// Inline, helper-free permission check
+$can = function (string $ability, $resource) use ($authz, $identity): bool {
+    if (!$authz || !$identity || !is_object($resource)) {
+        return false;
+    }
+    return (bool)$authz->can($identity, $ability, $resource);
+};
+
+$role = strtolower((string)($identity?->get('role') ?? ''));
 $isParticipant   = $role === 'participant';
 $isSupportWorker = $role === 'supportworker';
 $isAdmin         = $role === 'admin';
@@ -51,7 +62,6 @@ $statusClass = function (?string $s): string {
                 ['class' => 'btn rf-btn view-toggle']
             ) ?>
 
-
             <?php if ($isAdmin || $isSupportWorker): ?>
                 <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
             <?php endif; ?>
@@ -88,12 +98,20 @@ $statusClass = function (?string $s): string {
 
             <div class="rf-col rf-col-4 rf-col-6-md">
                 <label class="rf-label" for="from"><?= __('From') ?></label>
-                <input id="from" type="datetime-local" name="from" value="<?= h($from ?? '') ?>" class="rf-input">
+                <input id="from" type="datetime-local" name="from"
+                       value="<?= h($from ?? '') ?>"
+                       class="rf-input"
+                       min="1000-01-01T00:00"
+                       max="9999-12-31T23:59">
             </div>
 
             <div class="rf-col rf-col-4 rf-col-6-md">
                 <label class="rf-label" for="to"><?= __('To') ?></label>
-                <input id="to" type="datetime-local" name="to" value="<?= h($to ?? '') ?>" class="rf-input">
+                <input id="to" type="datetime-local" name="to"
+                       value="<?= h($to ?? '') ?>"
+                       class="rf-input"
+                       min="1000-01-01T00:00"
+                       max="9999-12-31T23:59">
             </div>
 
             <div class="rf-col rf-col-6 rf-col-4-md">
@@ -118,6 +136,36 @@ $statusClass = function (?string $s): string {
         </div>
         <?= $this->Form->end() ?>
     </div>
+
+    <!-- Enforce 4-digit year on filter inputs -->
+    <script>
+        (function(){
+            function enforceFourDigitYear(input){
+                const v = input.value || "";
+                const m = v.match(/^(-?\d+)(.*)$/);
+                if (m) {
+                    let y = m[1];
+                    if (y.length > 4) {
+                        input.value = y.slice(0,4) + (m[2] || "");
+                    }
+                }
+                const year = (input.value || "").slice(0,4);
+                const yNum = parseInt(year, 10);
+                if (input.value && (!/^\d{4}/.test(input.value) || isNaN(yNum) || yNum < 1000 || yNum > 9999)) {
+                    input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
+                } else {
+                    input.setCustomValidity('');
+                }
+            }
+            ['from','to'].forEach(id=>{
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('input', () => enforceFourDigitYear(el));
+                el.addEventListener('blur',  () => enforceFourDigitYear(el));
+                enforceFourDigitYear(el);
+            });
+        })();
+    </script>
 
     <?php if ($showTable): ?>
         <!-- TABLE VIEW -->
@@ -186,8 +234,8 @@ $statusClass = function (?string $s): string {
                         <td>
                             <?php if (!empty($activity->status)): ?>
                                 <span class="pill status <?= $statusClass($activity->status) ?>">
-                                        <?= $prettyStatus($activity->status) ?>
-                                    </span>
+                                    <?= $prettyStatus($activity->status) ?>
+                                </span>
                             <?php endif; ?>
                         </td>
 
@@ -198,12 +246,18 @@ $statusClass = function (?string $s): string {
                         <?php if ($isAdmin || $isSupportWorker): ?>
                             <td class="actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['action' => 'delete', $activity->id],
-                                    ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
-                                ) ?>
+
+                                <?php if ($can('edit', $activity)) : ?>
+                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
+                                <?php endif; ?>
+
+                                <?php if ($can('delete', $activity)) : ?>
+                                    <?= $this->Form->postLink(
+                                        __('Delete'),
+                                        ['action' => 'delete', $activity->id],
+                                        ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
+                                    ) ?>
+                                <?php endif; ?>
                             </td>
                         <?php endif; ?>
                     </tr>
@@ -255,12 +309,18 @@ $statusClass = function (?string $s): string {
                         <?php if ($isAdmin || $isSupportWorker): ?>
                             <div class="act-card__actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['class'=>'btn rf-btn']) ?>
-                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['class'=>'btn rf-btn']) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['action' => 'delete', $a->id],
-                                    ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']
-                                ) ?>
+
+                                <?php if ($can('edit', $a)) : ?>
+                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['class'=>'btn rf-btn']) ?>
+                                <?php endif; ?>
+
+                                <?php if ($can('delete', $a)) : ?>
+                                    <?= $this->Form->postLink(
+                                        __('Delete'),
+                                        ['action' => 'delete', $a->id],
+                                        ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']
+                                    ) ?>
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
                     </article>
@@ -294,7 +354,8 @@ $statusClass = function (?string $s): string {
                             const card = document.createElement('article');
                             card.className = 'card act-card';
                             card.dataset.id = item.id;
-                            card.dataset.at = item.activity_date ?? '';
+                            // Feed returns 'occurred_at' – use that if present (fallback to created)
+                            card.dataset.at = item.occurred_at ?? '';
                             const title = item.milestone?.title || item.goal?.title || `Activity #${item.id}`;
                             card.innerHTML = `
                                 <div class="act-card__top">
@@ -305,7 +366,7 @@ $statusClass = function (?string $s): string {
                             `;
                             card.querySelector('.act-card__title').textContent = title;
                             const meta = [];
-                            if(item.activity_date){ meta.push(new Date(item.activity_date).toLocaleString()); }
+                            if(item.occurred_at){ meta.push(new Date(item.occurred_at).toLocaleString()); }
                             if(item.goal?.title){ meta.push('<?= __('Goal') ?>: ' + item.goal.title); }
                             if(item.milestone?.title){ meta.push('<?= __('Milestone') ?>: ' + item.milestone.title); }
                             if(item.location){ meta.push('<?= __('Location') ?>: ' + item.location); }
