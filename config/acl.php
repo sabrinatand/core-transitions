@@ -80,6 +80,12 @@ return [
             'delete' => ['admin'],
             'toggleactive' => ['admin'],
             'view' => ['admin', 'supportworker'],
+            'addlink' => ['admin'],
+            'editlink' => ['admin'],
+            'unlink' => ['admin'],
+            'typeaheadparticipants' => ['admin'],
+            'typeaheadguardians' => ['admin'],
+
         ],
 //        'messages' => [
 //            'index' => ['admin'.'supportworker', 'guardian'],

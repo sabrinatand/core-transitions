@@ -84,15 +84,29 @@ return function (RouteBuilder $routes): void {
             ->setPass(['participant_id'])
             ->setPatterns(['participant_id' => '\d+']);
 
+        // ---------- GuardiansParticipants: typeahead ----------
         $builder->connect(
             '/guardians-participants/typeahead-guardians',
             ['controller' => 'GuardiansParticipants', 'action' => 'typeaheadGuardians']
-        );
+        )->setMethods(['GET']);
+
         $builder->connect(
             '/guardians-participants/typeahead-participants',
             ['controller' => 'GuardiansParticipants', 'action' => 'typeaheadParticipants']
-        );
+        )->setMethods(['GET']);
 
+        // ---------- GuardiansParticipants: AJAX write endpoints ----------
+        // POST /guardians-participants/add-link  → GuardiansParticipants::addLink
+        $builder->connect(
+            '/guardians-participants/add-link',
+            ['controller' => 'GuardiansParticipants', 'action' => 'addLink']
+        )->setMethods(['POST']);
+
+        // POST/DELETE /guardians-participants/unlink → GuardiansParticipants::unlink
+        $builder->connect(
+            '/guardians-participants/unlink',
+            ['controller' => 'GuardiansParticipants', 'action' => 'unlink']
+        )->setMethods(['POST', 'DELETE']);
 
 
 

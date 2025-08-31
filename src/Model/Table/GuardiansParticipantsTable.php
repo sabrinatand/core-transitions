@@ -58,7 +58,8 @@ class GuardiansParticipantsTable extends Table
         $rules->add($rules->existsIn(['guardian_id'], 'Guardians'));
         $rules->add($rules->existsIn(['participant_id'], 'Participants'));
 
-        // ⬅️ important: stop duplicate links
+
+        // important: stop duplicate links
         $rules->add($rules->isUnique(
             ['guardian_id', 'participant_id'],
             'This guardian is already linked to that participant.'
