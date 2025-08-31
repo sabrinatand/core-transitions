@@ -30,16 +30,84 @@ $initial = strtoupper(mb_substr($participant->first_name ?: $participant->last_n
         <h3 class="pvm-sec"><?= __('Notes') ?></h3>
         <div class="pvm-box"><?= $participant->notes ? nl2br(h($participant->notes)) : '—' ?></div>
 
+
         <div class="pvm-guardian">
             <div class="pvm-callout pvm-callout--warn">
                 <span class="pvm-ico" aria-hidden="true"></span>
                 <?= __('No guardian connected') ?>
             </div>
+
             <?= $this->Html->link(
                 __('Connect guardian'),
-                ['controller'=>'Guardians','action'=>'connect','?' => ['participant_id'=>$participant->id]],
-                ['class'=>'btn rf-btn']
+                // graceful fallback if JS disabled:
+                ['controller' => 'GuardiansParticipants', 'action' => 'add', '?' => ['participant_id' => $participant->id]],
+                [
+                    'class' => 'btn rf-btn js-open-gp',
+                    'data-open-modal'   => 'gpQuickModal',
+                    'data-participant'  => (int)$participant->id,   // used by JS
+                    'data-participant-name' => h(trim(($participant->first_name ?? '').' '.($participant->last_name ?? '')))
+                ]
             ) ?>
+        </div>
+
+        <!-- Quick-connect modal (small) -->
+        <div id="gpQuickModal" class="modal-overlay" style="display:none;">
+            <div class="modal-content modal-sm">
+                <header class="modal-header">
+                    <h3 class="modal-title" style="margin:0;"><?= __('Connect guardian') ?></h3>
+                    <button type="button" class="modal-close ico-btn" data-close-modal="gpQuickModal" aria-label="<?= h(__('Close')) ?>">
+                        <?= $this->Html->image('close.png', ['alt' => '']) ?>
+                    </button>
+                </header>
+
+                <div class="modal-body">
+                    <form id="gpQuickForm">
+                        <input type="hidden" name="participant_id" id="gpParticipantId" value="<?= (int)$participant->id ?>">
+
+                        <!-- Guardian combobox -->
+                        <div class="rf-field">
+                            <label class="rf-label" for="gpGInput"><?= __('Guardian') ?></label>
+
+                            <div class="combo" id="gpGCombo">
+                                <div class="combo-field">
+                                <input
+                                    class="rf-input" id="gpGInput" type="text"
+                                    placeholder="<?= h(__('Type guardian name…')) ?>"
+                                    autocomplete="off"
+                                    role="combobox" aria-autocomplete="list"
+                                    aria-expanded="false" aria-owns="gpGList"
+                                />
+
+                                <!-- Clear (×) -->
+                                <button type="button" class="combo-clear" id="gpGClear"
+                                        aria-label="<?= h(__('Clear selection')) ?>"
+                                        hidden>×</button>
+                                </div>
+
+                                <input id="gpGuardianId" name="guardian_id" type="hidden">
+                                <ul class="combo-list" id="gpGList" role="listbox" hidden></ul>
+
+                                <div class="combo-hint muted" id="gpGHint">
+                                    <div class="combo-hint muted"><?= __('Type to search. ↑/↓ to navigate, Enter to select.') ?></div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div class="rf-field" style="margin-top:10px;">
+                            <label class="rf-label" for="gpRelationship"><?= __('Relationship (optional)') ?></label>
+                            <input id="gpRelationship" name="relationship" type="text" class="rf-input" maxlength="32">
+                        </div>
+
+                        <div class="rf-actions" style="display:flex;gap:10px;margin-top:14px;">
+                            <button type="submit" class="btn rf-btn primary"><?= __('Connect') ?></button>
+                            <button type="button" class="btn rf-btn" data-close-modal="gpQuickModal"><?= __('Cancel') ?></button>
+                        </div>
+
+                        <div id="gpQuickMsg" class="muted" style="display:none;margin-top:8px;"></div>
+                    </form>
+                </div>
+            </div>
         </div>
     </aside>
 

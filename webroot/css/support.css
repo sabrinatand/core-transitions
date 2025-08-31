@@ -1012,3 +1012,58 @@ select.rf-input::-ms-expand { display: none; }
 .pvm-bar > span{ display:block; height:100%; background:#6b5125; }
 .pv-loading, .pv-error{ padding: 16px; }
 
+/* small modal width */
+.modal-content.modal-sm{ width: min(520px, 94vw); }
+
+/* bare-bones typeahead dropdown */
+.typeahead { position: relative; }
+.typeahead .ta-box{ position:absolute; z-index:30; width:100%; max-height:260px; overflow:auto;
+    margin:.25rem 0 0; padding:0; list-style:none; background:#fff; border:1px solid #ccc; border-radius:8px; }
+.typeahead .ta-item{ padding:.55rem .75rem; cursor:pointer; }
+.typeahead .ta-item:hover, .typeahead .ta-item.ta-active{ background:#f5f5f5; }
+.typeahead .ta-empty, .typeahead .ta-loading{ padding:.55rem .75rem; color:#666; }
+
+/* icon-only close button you already introduced */
+.ico-btn{ background:transparent; border:0; padding:6px; width:36px; height:36px; border-radius:999px;
+    display:inline-flex; align-items:center; justify-content:center; line-height:0; cursor:pointer; }
+.ico-btn img{ width:20px; height:20px; display:block; }
+
+.combo { position: relative; }
+.combo-field { position: relative; }
+.combo-field .rf-input.has-value { padding-right: 36px; }
+.combo-field .combo-clear{
+    position: absolute;
+    right: 8px;
+    top: 20%;
+    transform: translateY(-50%);
+    width: 24px; height: 24px;
+    padding: 0; margin: 0;
+
+    display: grid; place-items: center;
+    background: transparent;
+    border: 0; border-radius: 50%;
+    color: #55493e;
+    cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    box-shadow: none;
+    z-index: 2;
+}
+
+.combo-clear:hover { background: transparent; opacity: .85; }
+.combo-field .combo-clear:focus-visible { outline: 2px solid #cdb898; outline-offset: 2px; }
+
+
+.rf-input.has-value{ padding-right:36px; }
+
+.combo-list{
+    position:absolute; left:0; right:0; top:calc(100% + 6px);
+    list-style:none; margin:0; padding:6px 0; max-height:260px; overflow:auto;
+    background:#fff; border:1px solid #e5e7eb; border-radius:10px;
+    box-shadow:0 6px 18px rgba(0,0,0,.06); z-index:60;
+}
+.combo-list li{ padding:8px 10px; cursor:pointer; display:flex; gap:8px; align-items:center; }
+.combo-list li .id{ margin-left:auto; opacity:.6; font-size:.85em; }
+.combo-list li.is-active, .combo-list li:hover{ background:#f3f4f6; }
+.combo-empty, .combo-loading{ padding:8px 10px; color:#6b7280; }
+.combo mark{ background:#ffe08a; border-radius:3px; padding:0 2px; }
+

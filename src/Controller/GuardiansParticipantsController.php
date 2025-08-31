@@ -190,22 +190,26 @@ class GuardiansParticipantsController extends AppController
         $q     = trim((string)$this->request->getQuery('q', ''));
         $limit = min((int)($this->request->getQuery('limit') ?? 20), 100);
 
-        $items = [];
+        $query = $this->fetchTable('Guardians')->find()
+            ->select(['id','name'])
+            ->orderByAsc('name')
+            ->limit($limit);
+
         if ($q !== '') {
-            $like  = '%' . addcslashes($q, '%_') . '%';
-            $items = $this->fetchTable('Guardians')->find()
-                ->select(['id', 'name'])
-                ->where(['name LIKE' => $like])
-                ->orderByAsc('name')
-                ->limit($limit)
-                ->all()
-                ->map(fn($g) => ['id' => (int)$g->id, 'label' => (string)$g->name])
-                ->toList();
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $query->where(['name LIKE' => $like]);
         }
+
+        $items = $query->all()
+            ->map(fn($g) => ['id' => (int)$g->id, 'label' => (string)$g->name])
+            ->toList();
 
         $this->set(compact('items'));
         $this->viewBuilder()->setOption('serialize', ['items']);
     }
+
+
+
 
     /** JSON: search participants by first_name/last_name or "first last" */
     public function typeaheadParticipants()
