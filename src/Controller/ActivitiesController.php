@@ -250,47 +250,94 @@ class ActivitiesController extends AppController
      */
     public function add()
     {
-        $activity = $this->Activities->newEmptyEntity();
+        $activity  = $this->Activities->newEmptyEntity();
+        $identity  = $this->request->getAttribute('identity');
+        $role      = strtolower((string)($identity?->get('role') ?? ''));
+        $accountId = (int)($identity?->get('id') ?? 0);
 
-        $goalId = (int)$this->request->getQuery('goal_id');
-        $contextGoal = null;
+        $goalIdQuery        = (int)($this->request->getQuery('goal_id') ?? 0);
+        $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
 
-        if ($goalId) {
+        $contextGoal        = null;
+        $contextParticipant = null;
+
+        // Context by goal (existing behavior)
+        if ($goalIdQuery) {
             $contextGoal = $this->Activities->Goals->find()
                 ->contain(['Participants'])
-                ->where(['Goals.id' => $goalId])
+                ->where(['Goals.id' => $goalIdQuery])
                 ->first();
+
             if ($contextGoal) {
-                $activity->goal_id        = $contextGoal->id;
-                $activity->participant_id = $contextGoal->participant_id;
+                $activity->goal_id        = (int)$contextGoal->id;
+                $activity->participant_id = (int)$contextGoal->participant_id;
             }
         }
 
-        $identity = $this->request->getAttribute('identity');
-        if ($identity && $identity->get('role') === 'supportworker') {
+        // NEW: Context by participant (from /activities/add?participant_id=2)
+        if (!$contextGoal && $participantIdQuery) {
+            $contextParticipant = $this->Activities->Participants->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where(['Participants.id' => $participantIdQuery])
+                ->first();
+
+            if ($contextParticipant) {
+                $activity->participant_id = (int)$contextParticipant->id;
+            }
+        }
+
+        // If current user is a support worker, lock the support_worker_id to themselves
+        $sw = null;
+        if ($role === 'supportworker') {
             $SupportWorkers = $this->fetchTable('SupportWorkers');
             $sw = $SupportWorkers->find()
-                ->where(['account_id' => $identity->get('id')])
+                ->select(['id'])
+                ->where(['account_id' => $accountId])
                 ->first();
             if ($sw) {
-                $activity->support_worker_id = $sw->id;
+                $activity->support_worker_id = (int)$sw->id;
+            }
+        }
+
+        // HARD GUARD on GET: support worker must be actively assigned to locked participant
+        if ($role === 'supportworker' && ($contextParticipant || $contextGoal)) {
+            $lockedPid = $contextGoal ? (int)$contextGoal->participant_id : (int)$contextParticipant->id;
+            $aa = new \App\Service\Access\AssignmentAccess();
+            $isAssignedToday = $aa->isAssignedTodayByAccount($accountId, $lockedPid);
+            if (!$isAssignedToday) {
+                $this->Flash->error(__('You must be actively assigned to this participant to add an activity.'));
+                return $this->redirect(['controller' => 'Participants', 'action' => 'view', $lockedPid]);
             }
         }
 
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
+            // Enforce context locks server-side
             if ($contextGoal) {
-                $activity->goal_id        = $contextGoal->id;
-                $activity->participant_id = $contextGoal->participant_id;
+                $activity->goal_id        = (int)$contextGoal->id;
+                $activity->participant_id = (int)$contextGoal->participant_id;
+            } elseif ($contextParticipant) {
+                $activity->participant_id = (int)$contextParticipant->id;
             }
 
-            if (isset($sw) && $sw) {
-                // NEW: force to current SW to prevent forging another SW id
-                $activity->support_worker_id = $sw->id;
+            // Support worker: prevent forging another SW/participant
+            if ($role === 'supportworker') {
+                if ($sw) {
+                    $activity->support_worker_id = (int)$sw->id;
+                }
+                $pidForCheck = (int)($activity->participant_id ?? 0);
+                if ($pidForCheck) {
+                    $aa = new \App\Service\Access\AssignmentAccess();
+                    $isAssignedToday = $aa->isAssignedTodayByAccount($accountId, $pidForCheck);
+                    if (!$isAssignedToday) {
+                        $this->Flash->error(__('You must be actively assigned to this participant to add an activity.'));
+                        return $this->redirect(['controller' => 'Participants', 'action' => 'view', $pidForCheck]);
+                    }
+                }
             }
 
-            // entity authorization (add) — supports admin or support worker assigned to the participant
+            // Policy authorization (also checks your rules)
             $this->Authorization->authorize($activity, 'add');
 
             if ($this->Activities->save($activity)) {
@@ -299,34 +346,40 @@ class ActivitiesController extends AppController
                 if ($contextGoal) {
                     return $this->redirect(['controller' => 'NdisGoals', 'action' => 'view', $contextGoal->id]);
                 }
+                if ($contextParticipant) {
+                    return $this->redirect(['controller' => 'Participants', 'action' => 'view', $contextParticipant->id]);
+                }
                 return $this->redirect(['action' => 'index']);
             }
 
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        $goals = $contextGoal ? [] : $this->Activities->Goals->find(
-            type: 'list',
-            options: ['limit' => 200]
-        )->all();
+        // Build option lists
+        // If context goal: we lock both goal and participant -> no need to show their selects
+        if ($contextGoal) {
+            $goals       = []; // locked
+            $participants= []; // locked
+        } else {
+            // If context participant: filter goals to that participant and lock the participant field
+            if ($contextParticipant) {
+                $goals = $this->Activities->Goals->find(type: 'list')
+                    ->where(['participant_id' => (int)$contextParticipant->id])
+                    ->orderByAsc('title')
+                    ->all();
+                $participants = []; // locked in the view
+            } else {
+                $goals = $this->Activities->Goals->find(type: 'list', options: ['limit' => 200])->all();
+                $participants = $this->Activities->Participants->find(type: 'list', options: ['limit' => 200])->all();
+            }
+        }
 
-        $participants = $contextGoal ? [] : $this->Activities->Participants->find(
-            type: 'list',
-            options: ['limit' => 200]
-        )->all();
+        $milestones = $this->Activities->Milestones->find(type: 'list', options: ['limit' => 200])->all();
+        $supportWorkers = $this->Activities->SupportWorkers->find(type: 'list', options: ['limit' => 200])->all();
 
-        $milestones = $this->Activities->Milestones->find(
-            type: 'list',
-            options: ['limit' => 200]
-        )->all();
-
-        $supportWorkers = $this->Activities->SupportWorkers->find(
-            type: 'list',
-            options: ['limit' => 200]
-        )->all();
-
-        $this->set(compact('activity', 'contextGoal', 'goals', 'milestones', 'supportWorkers', 'participants'));
+        $this->set(compact('activity', 'contextGoal', 'contextParticipant', 'goals', 'milestones', 'supportWorkers', 'participants'));
     }
+
 
     /**
      * Edit method

@@ -9,6 +9,7 @@ $fullName = trim(($participant->first_name ?? '').' '.($participant->last_name ?
 $goals = $participant->ndis_goals ?? [];
 $acts  = $participant->activities ?? [];
 $ups   = $participant->progress_updates ?? [];
+
 $current = $this->request->getRequestTarget();
 $backUrl = $this->request->getQuery('redirect');
 if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
@@ -19,6 +20,12 @@ if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
         $backUrl = ['action' => 'index'];
     }
 }
+
+// Role checks (used to show/hide toolbar actions)
+$identity = $this->request->getAttribute('identity');
+$role     = strtolower((string)($identity?->get('role') ?? ''));
+$isAdmin  = $role === 'admin';
+$isSW     = $role === 'supportworker';
 ?>
 <section class="pv-shell container">
     <header class="rf-header">
@@ -33,14 +40,24 @@ if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
 
     <div class="pv-toolbar card">
         <div class="pv-tabs" role="tablist">
-            <a href="#pv-goals"     class="pv-tab" role="tab"><?= __('Goals') ?> <span class="count"><?= count($goals) ?></span></a>
+            <a href="#pv-goals"      class="pv-tab" role="tab"><?= __('Goals') ?> <span class="count"><?= count($goals) ?></span></a>
             <a href="#pv-activities" class="pv-tab" role="tab"><?= __('Activities') ?> <span class="count"><?= count($acts) ?></span></a>
-            <a href="#pv-notes"     class="pv-tab active" role="tab"><?= __('Progress Updates') ?> <span class="count"><?= count($ups) ?></span></a>
+            <a href="#pv-notes"      class="pv-tab active" role="tab"><?= __('Progress Updates') ?> <span class="count"><?= count($ups) ?></span></a>
         </div>
 
         <div class="pv-tools">
-            <?= $this->Html->link('+ ' . __('Add Goal'), ['controller'=>'NdisGoals','action'=>'add',$participant->id], ['class'=>'btn rf-btn']) ?>
-            <?= $this->Html->link('+ ' . __('Add Activity'), ['controller'=>'Activities','action'=>'add','?' => ['participant_id'=>$participant->id]], ['class'=>'btn rf-btn primary']) ?>
+            <?php if ($isAdmin || $isSW): ?>
+                <?= $this->Html->link(
+                    '+ ' . __('Add Goal'),
+                    ['controller' => 'NdisGoals','action' => 'add', $participant->id],
+                    ['class' => 'btn rf-btn']
+                ) ?>
+                <?= $this->Html->link(
+                    '+ ' . __('Add Activity'),
+                    ['controller' => 'Activities','action' => 'add','?' => ['participant_id' => $participant->id]],
+                    ['class' => 'btn rf-btn primary']
+                ) ?>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -48,7 +65,11 @@ if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
         <div id="pv-notes" class="pv-card card">
             <div class="pv-headrow">
                 <h3 class="pv-subtitle"><?= __('Progress Updates') ?></h3>
-                <?= $this->Html->link('+ ' . __('New Update'), ['controller'=>'ProgressUpdates','action'=>'add','?' => ['participant_id'=>$participant->id]], ['class'=>'btn rf-btn']) ?>
+                <?= $this->Html->link(
+                    '+ ' . __('New Update'),
+                    ['controller' => 'ProgressUpdates','action' => 'add','?' => ['participant_id' => $participant->id]],
+                    ['class' => 'btn rf-btn']
+                ) ?>
             </div>
 
             <?php if (empty($ups)): ?>
