@@ -227,7 +227,52 @@ $role = strtolower((string)$account->role);
             });
         }
 
-        // 🔔 Friendlier confirmation (Edit)
+        // --- Auto-capitalize name fields (Title Case) ---
+        function titleCasePiece(piece){
+            // Handle apostrophes and hyphens within a word: O'neill -> O'Neill, mary-jane -> Mary-Jane
+            return piece.split(/([-'’])/).map(seg => {
+                if (seg === '-' || seg === "'" || seg === "’") return seg;
+                if (!seg) return seg;
+                return seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase();
+            }).join('');
+        }
+        function toTitleCaseName(v){
+            return (v || '')
+                .trim()
+                .split(/\s+/)                // collapse extra spaces
+                .map(titleCasePiece)
+                .join(' ');
+        }
+        function bindAutoCap(selector){
+            const el = document.querySelector(selector);
+            if (!el) return;
+            const apply = () => {
+                const v  = el.value || '';
+                const nv = toTitleCaseName(v);
+                if (nv !== v) el.value = nv;
+            };
+            el.addEventListener('blur', apply);      // format when leaving the field
+            // Ensure it’s applied when the form is submitted too
+            const form = document.getElementById('accountForm');
+            form && form.addEventListener('submit', apply);
+        }
+
+        // Admin
+        bindAutoCap('input[name="admin[first_name]"]');
+        bindAutoCap('input[name="admin[last_name]"]');
+
+        // Guardian (single "name" field)
+        bindAutoCap('input[name="guardian[name]"]');
+
+        // Participant
+        bindAutoCap('input[name="participant[first_name]"]');
+        bindAutoCap('input[name="participant[last_name]"]');
+
+        // Support Worker
+        bindAutoCap('input[name="support_worker[first_name]"]');
+        bindAutoCap('input[name="support_worker[last_name]"]');
+
+        // Friendlier confirmation (Edit)
         const form = document.getElementById('accountForm');
         if (form){
             form.addEventListener('submit', function(e){

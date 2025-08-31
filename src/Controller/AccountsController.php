@@ -319,6 +319,35 @@ class AccountsController extends AppController
                 }
             }
 
+            // 4) Normalize names to Title Case (server-side safety)
+            $title = static function (?string $s): string {
+                $s = trim((string)$s);
+                if ($s === '') return $s;
+                return mb_convert_case($s, MB_CASE_TITLE, 'UTF-8');
+            };
+
+            switch ($role) {
+                case 'admin':
+                    if (isset($data['admin']['first_name'])) $data['admin']['first_name'] = $title($data['admin']['first_name']);
+                    if (isset($data['admin']['last_name']))  $data['admin']['last_name']  = $title($data['admin']['last_name']);
+                    break;
+
+                case 'guardian':
+                    if (isset($data['guardian']['name']))     $data['guardian']['name']    = $title($data['guardian']['name']);
+                    break;
+
+                case 'participant':
+                    if (isset($data['participant']['first_name'])) $data['participant']['first_name'] = $title($data['participant']['first_name']);
+                    if (isset($data['participant']['last_name']))  $data['participant']['last_name']  = $title($data['participant']['last_name']);
+                    break;
+
+                case 'supportworker':
+                    if (isset($data['support_worker']['first_name'])) $data['support_worker']['first_name'] = $title($data['support_worker']['first_name']);
+                    if (isset($data['support_worker']['last_name']))  $data['support_worker']['last_name']  = $title($data['support_worker']['last_name']);
+                    break;
+            }
+
+            // 5) Patch + save
             $account = $this->Accounts->patchEntity($account, $data, ['associated' => $associated]);
 
             if (!$account->getErrors() && $this->Accounts->save($account, ['associated' => $associated])) {
@@ -331,6 +360,7 @@ class AccountsController extends AppController
 
         $this->set(compact('account'));
     }
+
 
 
     /**
