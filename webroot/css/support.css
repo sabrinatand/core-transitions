@@ -137,25 +137,63 @@
 }
 
 /** List NDIS Goals **/
+.tabs-bar{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+.tabs-nav{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+}
+@media (max-width: 560px){
+    .tabs-bar{ flex-wrap:wrap; }
+    .tabs-add{ margin-left:0; order:2; } /* button drops below tabs on small widths */
+}
+.tabs-add{ margin-left:auto; }
 .goals-shell.container{max-width:min(1200px,94vw);margin:0 auto;padding:clamp(12px,2vw,24px)}
 .goals-head{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;margin-bottom:10px}
 .goals-title{margin:0;color:var(--brand,#5B4424);font-weight:800}
 .btn.goals-btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border-radius:999px;border:1px solid #e6e0d6;background:#fff;font-weight:700;text-decoration:none;cursor:pointer}
 .btn.goals-btn.primary{background:#6b5125;color:#fff;border-color:transparent}
+.goal-title{
+    font-size:22px;
+    line-height: 1.25;
+}
 
-.goals-grid{display:grid;gap:12px;grid-template-columns:1fr}
-@media(min-width:700px){.goals-grid{grid-template-columns:repeat(2,1fr)}}
-@media(min-width:1100px){.goals-grid{grid-template-columns:repeat(3,1fr)}}
-@media(min-width:1400px){.goals-grid{grid-template-columns:repeat(4,1fr)}}
+.goal-desc{
+    font-size: 14px;
+    line-height: 1.2;
+    color:#4b5563;             /* slightly softer than pure black */
+}
+.goals-grid{
+    display:grid;
+    gap:12px;
+    grid-template-columns:minmax(0,1fr);
+}
+@media (min-width:700px){  .goals-grid{ grid-template-columns:minmax(0,1fr) !important; } }
+@media (min-width:1100px){ .goals-grid{ grid-template-columns:minmax(0,1fr) !important; } }
+@media (min-width:1400px){ .goals-grid{ grid-template-columns:minmax(0,1fr) !important; } }
+
 
 .card{background:#fff;border:1px solid #eee6d9;border-radius:16px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
 .card.empty{text-align:center;padding:28px}
 
-.goal-card{display:block}
-.goal-main{padding:12px;display:grid;gap:8px}
-.goal-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
-.goal-title{margin:0;font:700 20px/1.2 var(--font-heading,"Poppins",system-ui)}
-.goal-desc{margin:2px 0 4px;color:#6b6b6b; font-size:16px;}
+.goal-card{ transition:box-shadow .15s ease;position: relative; cursor: pointer;}
+.goal-card:focus-visible{ outline:3px solid #cdb898; outline-offset:3px; }
+.goal-card .menu, .goal-card .menu *{ cursor: default; }
+.goal-card:hover{ box-shadow:0 6px 24px rgba(0,0,0,.06); }
+.goal-main{ padding:16px 56px 14px 16px;  }
+.goal-row{ grid-template-columns: 1fr auto; display:block; }
+.goal-desc{ margin-top:4px; }
+.goal-progress{ margin-top:6px; }
+.goal-card .menu{
+    position:absolute;
+    top:10px;
+    right:10px;
+    z-index:10;
+}
 
 .goal-tags{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #E8E0D6;background:#fff;color:#2B2B2B;border-radius:999px;padding:4px 10px;font-weight:600;font-size:12px}
@@ -165,15 +203,19 @@
 .chip-orange{background:#fff3e6;border-color:#ffd6a8;color:#b86209}
 .chip-red{background:#ffecec;border-color:#ffc9c9;color:#a33333}
 
-.goal-progress{display:grid;gap:6px;margin-top:4px}
+
 .gp-bar{height:10px;border-radius:999px;background:#f2ede6;border:1px solid #e6e0d6;overflow:hidden}
 .gp-bar span{display:block;height:100%;background:#6b5125}
 .gp-meta{display:flex;gap:10px;align-items:center;color:#6B5E52}
 .gp-meta strong{color:#2B2B2B}
 
 .menu{position:relative}
-.menu-btn{background:none;border:none;padding:0;cursor:pointer}
-.menu-icon{width:27px;height:27px;display:block}
+.menu-btn{
+    width:36px; height:36px;
+    display:inline-flex; align-items:center; justify-content:center;
+    border:0; background:transparent; border-radius:999px; padding:6px; cursor:pointer;
+}
+.menu-icon{ width:20px; height:20px; display:block; }
 .menu-pop{position:absolute;top:calc(100% + 8px);right:0;min-width:190px;background:#fff;border:1px solid #e8e0d6;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.08);padding:6px;display:none;z-index:5}
 .menu-pop.open{display:block}
 .menu-list{display:flex;flex-direction:column}

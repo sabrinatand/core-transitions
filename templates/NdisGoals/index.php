@@ -54,29 +54,18 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 ['class' => 'tab-link' . ($inArchived ? ' is-active' : ''), 'role' => 'tab', 'aria-current' => $inArchived ? 'page' : null]
             ) ?>
         </nav>
+
+        <?php if ($role !== 'participant'): ?>
+            <!-- Use js-open-create if you want the modal; or remove that class to go to /add page -->
+            <a href="<?= $this->Url->build(['action'=>'add']) ?>"
+               class="btn goals-btn primary js-open-create tabs-add"
+               aria-label="<?= __('Create Goal') ?>">
+                <?= __('New goal') ?>
+            </a>
+        <?php endif; ?>
     </div>
 
-    <?php if (empty($ndisGoals) && $role !== 'participant'): ?>
         <div class="goals-grid">
-            <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
-                <div class="goal-add__icon" aria-hidden="true">
-                    <?= $this->Html->image('plus.png', ['alt' => '', 'aria-hidden' => 'true', 'style' => 'width:44px;height:44px;']) ?>
-                </div>
-                <div class="goal-add__text"><?= __('New goal') ?></div>
-            </a>
-        </div>
-    <?php elseif (!empty($ndisGoals)): ?>
-        <div class="goals-grid">
-            <?php if ($role !== 'participant'): ?>
-                <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
-                    <div class="goal-add__icon" aria-hidden="true">
-                        <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
-                    </div>
-
-                    <div class="goal-add__text"><?= __('New goal') ?></div>
-                </a>
-            <?php endif; ?>
-
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
                 $pid    = $g->participant_id ?? null;
@@ -85,9 +74,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 $canEdit = (!empty($g->can_edit))
                     || ($canEditFor['*'] ?? false)
                     || ($pid !== null && ($canEditFor[$pid] ?? false));
-
-                // keep delete permission calc if you use it elsewhere,
-                // but we won't render Delete here on the index page
                 $canDelete = ($role === 'admin')
                     || ($canDeleteFor['*'] ?? false)
                     || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
@@ -97,7 +83,13 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
                     : (($g->status === 'completed') ? 100 : 0);
                 ?>
-                <article class="goal-card card" data-goal-id="<?= (int)$g->id ?>">
+                <article
+                    class="goal-card card"
+                    data-goal-id="<?= (int)$g->id ?>"
+                    data-href="<?= $this->Url->build(['action' => 'view', $g->id]) ?>"
+                    tabindex="0" role="link"
+                    aria-label="<?= h(sprintf(__('Open goal: %s'), $g->title)) ?>"
+                >
                     <div class="goal-main">
                         <div class="goal-row">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
@@ -108,9 +100,9 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                     aria-haspopup="true"
                                     aria-expanded="false"
                                     aria-controls="menu-<?= (int)$g->id ?>"
-                                    title="<?= __('Actions') ?>"
+                                     title="<?= __('Actions') ?>"
                                 >
-                                    <?= $this->Html->image('settings.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
+                                    <?= $this->Html->image('dots.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
                                 </button>
 
                                 <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
@@ -182,7 +174,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 </template>
             <?php endforeach; ?>
         </div>
-    <?php endif; ?>
 
     <div class="paginator">
         <ul class="pagination">
@@ -225,6 +216,45 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
 </div>
 
 <script>
+    document.addEventListener('click', function(e){
+        const card = e.target.closest('.goal-card');
+        if (!card) return;
+
+        if (e.target.closest('a, button, input, textarea, select, [role="button"], .menu, .menu-pop')) {
+            return;
+        }
+
+        const href = card.getAttribute('data-href');
+        if (!href) return;
+
+        if (e.metaKey || e.ctrlKey) {
+            window.open(href, '_blank');
+        } else {
+            window.location.assign(href);
+        }
+    });
+
+    document.addEventListener('auxclick', function(e){
+        if (e.button !== 1) return; // only middle mouse
+        const card = e.target.closest('.goal-card');
+        if (!card) return;
+        if (e.target.closest('a, button, input, textarea, select, [role="button"], .menu, .menu-pop')) {
+            return;
+        }
+        const href = card.getAttribute('data-href');
+        if (href) window.open(href, '_blank');
+    });
+
+    document.addEventListener('keydown', function(e){
+        if (!(e.key === 'Enter' || e.key === ' ')) return;
+        const card = e.target.closest('.goal-card[tabindex]');
+        if (!card) return;
+        const href = card.getAttribute('data-href');
+        if (!href) return;
+        e.preventDefault();
+        window.location.assign(href);
+    });
+
     (function(){
         function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
         function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
