@@ -210,7 +210,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
 
             fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(r => r.text())
-                .then(html => { body.innerHTML = html; })
+                .then(html => { body.innerHTML = html;  window.initPV && window.initPV();})
                 .catch(() => {
                     body.innerHTML = '<div class="pv-error" style="padding:16px;">' +
                         '<?= h(__('Couldn’t load.')) ?> ' +
@@ -228,4 +228,152 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
             if (e.key === 'Escape'){ hide('pvModal'); }
         });
     })();
+
+    function createAjaxCombo({ root, inputSel, listSel, hiddenSel, clearSel, url, min = 1, onPick }) {
+        const input  = root.querySelector(inputSel);
+        const list   = root.querySelector(listSel);
+        const hidden = root.querySelector(hiddenSel);
+        const clear  = root.querySelector(clearSel);
+
+        let items = [], active = -1, t = null;
+        const T_LOADING   = '<?= h(__('Loading…')) ?>';
+        const T_NOMATCH   = '<?= h(__('No matches')) ?>';
+        const T_ERROR     = '<?= h(__('Error')) ?>';
+
+        const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        const hi  = (text,q) => !q ? esc(text)
+            : esc(text).replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'), '<mark>$1</mark>');
+
+        const open  = () => { list.hidden = false; input.setAttribute('aria-expanded','true'); };
+        const close = () => { list.hidden = true;  input.setAttribute('aria-expanded','false'); };
+        const showClear = v => { if (clear) { clear.hidden = !v; input.classList.toggle('has-value', !!v); } };
+        const highlight = () => {
+            list.querySelectorAll('li[role="option"]')
+                .forEach((li,i)=>li.classList.toggle('is-active', i===active));
+            list.querySelector('.is-active')?.scrollIntoView({block:'nearest'});
+        };
+        const render = q => {
+            list.innerHTML = items.length
+                ? items.map((it,i)=>`<li role="option" data-i="${i}" class="${i===active?'is-active':''}">
+            <span>${hi(it.label,q)}</span><span class="id">#${it.id}</span>
+         </li>`).join('')
+                : `<li class="combo-empty" aria-disabled="true">${T_NOMATCH}</li>`;
+            list.querySelectorAll('li[role="option"]').forEach(li=>{
+                li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
+                li.addEventListener('mousedown', e => { e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
+            });
+        };
+        const pick = i => {
+            if (!items[i]) return;
+            const it = items[i];
+            input.value  = `${it.label} (#${it.id})`;
+            hidden.value = it.id;
+            showClear(true); close();
+            onPick && onPick(it);
+        };
+        const fetchItems = q => {
+            list.innerHTML = `<li class="combo-loading">${T_LOADING}</li>`; open();
+            clearTimeout(t);
+            t = setTimeout(async ()=>{
+                try {
+                    const res  = await fetch(url + encodeURIComponent(q), { headers: { 'Accept': 'application/json', 'X-Requested-With':'XMLHttpRequest' }});
+                    const data = await res.json();
+                    items  = (data.items || []).slice(0, 50);
+                    active = items.length ? 0 : -1;
+                    render(q);
+                } catch {
+                    list.innerHTML = `<li class="combo-empty">${T_ERROR}</li>`;
+                }
+            }, 180);
+        };
+
+        input.addEventListener('input', ()=>{
+            hidden.value = '';
+            showClear(false);
+            const q = input.value.trim();
+            if (q.length < min) { list.innerHTML = ''; close(); return; }
+            fetchItems(q);
+        });
+        input.addEventListener('focus', ()=>{
+            if (min === 0 && list.innerHTML === '') { fetchItems(''); }
+            open();
+        });
+        input.addEventListener('keydown', (e)=>{
+            if (e.key === 'ArrowDown'){ e.preventDefault(); if(items.length){ active = Math.min(items.length-1, active+1); highlight(); open(); } }
+            if (e.key === 'ArrowUp')  { e.preventDefault(); if(items.length){ active = Math.max(0, active-1); highlight(); } }
+            if (e.key === 'Enter')    { if (!list.hidden){ e.preventDefault(); pick(active>=0 ? active : 0); } }
+            if (e.key === 'Escape')   { close(); }
+        });
+        document.addEventListener('click', e => { if (!root.querySelector('#gpGCombo').contains(e.target)) close(); });
+        clear?.addEventListener('click', ()=>{ hidden.value=''; input.value=''; showClear(false); input.focus(); });
+    }
+
+
+    function initPV(){
+        const bodyEl = document.getElementById('pvModalBody');
+
+        // open the quick-connect modal
+        const openBtn = bodyEl.querySelector('.js-open-gp[data-open-modal="gpQuickModal"]');
+        if (openBtn){
+            openBtn.addEventListener('click', function(e){
+                e.preventDefault();
+                bodyEl.querySelector('#gpParticipantId').value = this.dataset.participant || '';
+                bodyEl.querySelector('#gpQuickMsg').style.display = 'none';
+
+                // reset the NEW combobox fields
+                bodyEl.querySelector('#gpGInput').value = '';
+                bodyEl.querySelector('#gpGuardianId').value = '';
+
+                document.getElementById('gpQuickModal').style.display = 'flex';
+            });
+        }
+
+        // wire guardian typeahead
+
+        createAjaxCombo({
+            root: bodyEl,
+            inputSel:  '#gpGInput',
+            listSel:   '#gpGList',
+            hiddenSel: '#gpGuardianId',
+            clearSel:  '#gpGClear',
+            url: '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'typeaheadGuardians']) ?>?q=',
+            min: 0
+        });
+
+        // submit quick connect
+        const form = bodyEl.querySelector('#gpQuickForm');
+        if (form){
+            form.addEventListener('submit', async function(e){
+                e.preventDefault();
+
+                const gHidden = bodyEl.querySelector('#gpGuardianId');
+                const gInput  = bodyEl.querySelector('#gpGInput');
+                const guardianId    = (gHidden.value || '').trim();
+                const participantId = (bodyEl.querySelector('#gpParticipantId').value || '').trim();
+                const relationship  = (bodyEl.querySelector('#gpRelationship').value || '').trim();
+
+                if(!guardianId){ gInput.focus(); return; }
+
+                const res = await fetch('<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'addLink']) ?>', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/x-www-form-urlencoded'},
+                    body: new URLSearchParams({ guardian_id: guardianId, participant_id: participantId, relationship })
+                });
+
+                if(res.ok){
+                    document.getElementById('gpQuickModal').style.display = 'none'; // close
+                    const warn = bodyEl.querySelector('.pvm-callout');
+                    if (warn){ warn.textContent = '<?= h(__('Guardian connected.')) ?>'; warn.classList.remove('pvm-callout--warn'); }
+                }else{
+                    const msg = bodyEl.querySelector('#gpQuickMsg');
+                    msg.textContent = '<?= h(__('Could not connect. Please try again.')) ?>';
+                    msg.style.display = 'block';
+                }
+            });
+        }
+
+    }
+
+    // make it callable after we inject modal HTML
+    window.initPV = initPV;
 </script>
