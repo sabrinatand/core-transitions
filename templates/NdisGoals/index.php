@@ -86,6 +86,8 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                     || ($canEditFor['*'] ?? false)
                     || ($pid !== null && ($canEditFor[$pid] ?? false));
 
+                // keep delete permission calc if you use it elsewhere,
+                // but we won't render Delete here on the index page
                 $canDelete = ($role === 'admin')
                     || ($canDeleteFor['*'] ?? false)
                     || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
@@ -140,17 +142,9 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                             <?php endif; ?>
                                         <?php endif; ?>
 
-                                        <?php if ($canDelete): ?>
-                                            <?= $this->Form->postLink(
-                                                __('Delete'),
-                                                ['action' => 'delete', $g->id],
-                                                [
-                                                    'class'   => 'menu-item danger',
-                                                    'role'    => 'menuitem',
-                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($g->title)),
-                                                ]
-                                            ) ?>
-                                        <?php endif; ?>
+                                        <?php
+                                        // NOTE: No Delete option on index page
+                                        ?>
                                     </div>
                                 </div>
                             </div>
@@ -235,6 +229,65 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
         function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
 
+        // ----- Flash banner (page-level) -----
+        function ensureFlashRoot(){
+            let r = document.querySelector('.flash-banner-root');
+            if (!r) {
+                r = document.createElement('div');
+                r.className = 'flash-banner-root';
+                r.style.position = 'fixed';
+                r.style.top = '12px';
+                r.style.left = '50%';
+                r.style.transform = 'translateX(-50%)';
+                r.style.zIndex = '2000';
+                document.body.appendChild(r);
+            }
+            return r;
+        }
+        function showFlash(type, message){
+            const root = ensureFlashRoot();
+            const el = document.createElement('div');
+            el.className = 'flash-banner ' + (type === 'error' ? 'error' : 'success');
+            el.textContent = message || 'Saved.';
+            // minimal inline style (match your look & feel)
+            el.style.background   = (type === 'error') ? '#fef2f2' : '#ecfdf5';
+            el.style.border       = '1px solid ' + ((type === 'error') ? '#ef4444' : '#10b981');
+            el.style.color        = (type === 'error') ? '#7f1d1d' : '#065f46';
+            el.style.padding      = '10px 12px';
+            el.style.borderRadius = '10px';
+            el.style.boxShadow    = '0 6px 18px rgba(0,0,0,.06)';
+            el.style.fontWeight   = '600';
+            root.appendChild(el);
+            setTimeout(()=> el.remove(), 3500);
+        }
+        // Show any persisted flash after a reload
+        (function restoreFlash(){
+            const raw = sessionStorage.getItem('ndisgoal_flash');
+            if (!raw) return;
+            try {
+                const f = JSON.parse(raw);
+                if (f && f.ts && (Date.now() - f.ts) < 8000) {
+                    showFlash(f.t || 'success', f.m || 'Saved.');
+                }
+            } catch(_) {}
+            sessionStorage.removeItem('ndisgoal_flash');
+        })();
+        // Listen for popup's success broadcast; persist so it survives reloads
+        window.addEventListener('ndisgoal:flash', (e) => {
+            const d = e.detail || {};
+            const payload = { t: d.type || 'success', m: d.message || 'Saved.', ts: Date.now() };
+            sessionStorage.setItem('ndisgoal_flash', JSON.stringify(payload));
+            showFlash(payload.t, payload.m);
+            // If we don't reload, clear the stored flash shortly so it doesn't reappear later
+            setTimeout(()=> sessionStorage.removeItem('ndisgoal_flash'), 5000);
+        });
+
+        // Provide a simple list refresh hook used by the popup (will reload)
+        window.refreshGoalsList = function(){ location.reload(); };
+        // Provide a close hook used by the popup
+        window.closeGoalEditModal = function(){ hide('goalEditModal'); };
+
+        // ----- Existing behaviours -----
         document.addEventListener('click', function(e){
             const openBtn = e.target.closest('.js-open-create');
             if(openBtn){ e.preventDefault(); show('goalCreateModal'); }
@@ -274,10 +327,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         document.addEventListener('click', function(e){
             const closeBtn = e.target.closest('[data-close-modal]');
             if(closeBtn){ hide(closeBtn.getAttribute('data-close-modal')); }
-
-            if(e.target.classList && e.target.classList.contains('modal-overlay')){
-                hide(e.target.id);
-            }
+            if(e.target.classList && e.target.classList.contains('modal-overlay')){ hide(e.target.id); }
         });
 
         document.addEventListener('keydown', function(e){
@@ -289,3 +339,4 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         });
     })();
 </script>
+
