@@ -73,6 +73,15 @@ return [
             'toggleactive' => ['admin','supportworker'],
             'view' => ['admin','supportworker'],
         ],
+//        'guardians' => [
+//            'index' => ['admin','supportworker'],
+//            'add' => ['admin','supportworker'],
+//            'edit' => ['admin','supportworker'],
+//            'delete' => ['admin','supportworker'],
+//            'toggleactive' => ['admin','supportworker'],
+//            'view' => ['admin','supportworker'],
+//            'dashboard' => ['admin','supportworker'],
+//        ],
         'guardiansparticipants' => [
             'index' => ['admin'],
             'add' => ['admin'],

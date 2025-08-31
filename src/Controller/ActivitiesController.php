@@ -184,18 +184,79 @@ class ActivitiesController extends AppController
 
         // Goals for filter dropdown (include participant_id for filtering logic)
         if ($participant) {
+            // Already filtered by the chosen participant
             $goalOptions = $this->Activities->Goals->find()
-                ->select(['id','title','participant_id'])   // include participant_id
+                ->select(['id','title','participant_id'])
                 ->where(['participant_id' => (int)$participant->id])
                 ->orderByAsc('title')
                 ->all();
+
+        } elseif ($role === 'supportworker') {
+            // SHOW ONLY goals that belong to participants actively assigned to this SW (today)
+
+            // Preferred: use your AssignmentAccess service if available
+            $activePids = [];
+            if (class_exists(\App\Service\Access\AssignmentAccess::class)) {
+                $aa = new \App\Service\Access\AssignmentAccess();
+                // Implement/ensure this returns int[] of participant IDs for which the SW is "active today"
+                if (method_exists($aa, 'activeParticipantIdsByAccount')) {
+                    $activePids = (array)$aa->activeParticipantIdsByAccount((int)$identity->get('id'));
+                }
+            }
+
+            // Fallback (if you don't have the service method): derive active PIDs via a query.
+            // Adjust field names/logic to match your schema (e.g., status/active, start_date/end_date).
+            if (!$activePids) {
+                $SupportWorkers = $this->fetchTable('SupportWorkers');
+                $sw = $SupportWorkers->find()
+                    ->select(['id'])
+                    ->where(['account_id' => $identity->get('id')])
+                    ->first();
+
+                if ($sw) {
+                    $PSW = $this->fetchTable('ParticipantSupportWorkers');
+                    // Example active logic: today within date window and not archived
+                    $today = FrozenTime::now()->format('Y-m-d');
+                    $activePids = $PSW->find()
+                        ->select(['participant_id'])
+                        ->where([
+                            'support_worker_id' => (int)$sw->id,
+                            // Tweak these predicates to your real columns that define "active today":
+                            // 'is_active' => true,
+                            // 'start_date <=' => $today,
+                            // 'end_date IS' => null,
+                            // OR 'end_date >=' => $today,
+                        ])
+                        ->enableHydration(false)
+                        ->all()
+                        ->extract('participant_id')
+                        ->map(fn($v) => (int)$v)
+                        ->toList();
+                }
+            }
+
+            // If no active participants, show an empty goal list (the view still shows "All goals")
+            if (empty($activePids)) {
+                $goalOptions = $this->Activities->Goals->find()
+                    ->select(['id','title','participant_id'])
+                    ->where(['1 = 0'])
+                    ->all();
+            } else {
+                $goalOptions = $this->Activities->Goals->find()
+                    ->select(['id','title','participant_id'])
+                    ->where(['participant_id IN' => $activePids])
+                    ->orderByAsc('title')
+                    ->all();
+            }
+
         } else {
-            // Admin/SW "all": show all goals (simple approach; scope still applies to activities)
+            // Admin "all": show every goal
             $goalOptions = $this->Activities->Goals->find()
-                ->select(['id','title','participant_id'])   // include participant_id
+                ->select(['id','title','participant_id'])
                 ->orderByAsc('title')
                 ->all();
         }
+
 
 
         $participantOptions = null;

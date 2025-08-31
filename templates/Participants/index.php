@@ -5,6 +5,9 @@
  */
 $this->assign('title', __('Participants'));
 
+$identity = $this->request->getAttribute('identity');
+$role     = strtolower((string)($identity?->get('role') ?? ''));
+$isAdmin  = ($role === 'admin');
 
 $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
 ?>
@@ -35,7 +38,6 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
             </div>
             <?= $this->Form->end() ?>
         </div>
-
 
         <div class="filter-bar">
             <?= $this->Form->create(null, ['type' => 'get', 'class' => 'filter-form']) ?>
@@ -87,19 +89,22 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         </div>
     </header>
 
-        <?php if (empty($participants)): ?>
+    <?php if (empty($participants)): ?>
         <div class="card empty"><?= __('No participants yet.') ?></div>
     <?php else: ?>
         <ul class="pl-list" id="plList">
-            <li class="pl-item card">
-                <a class="pl-link pl-link--add"
-                   href="<?= $this->Url->build(['controller'=>'Participants','action'=>'add']) ?>">
-    <span class="goal-add__icon" aria-hidden="true">
-      <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
-    </span>
-                    <span class="goal-add__text"><?= __('Add participant') ?></span>
-                </a>
-            </li>
+            <?php if ($isAdmin): // show Add only to admins ?>
+                <li class="pl-item card">
+                    <a class="pl-link pl-link--add"
+                       href="<?= $this->Url->build(['controller'=>'Participants','action'=>'add']) ?>">
+                        <span class="goal-add__icon" aria-hidden="true">
+                          <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
+                        </span>
+                        <span class="goal-add__text"><?= __('Add participant') ?></span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
             <?php foreach ($participants as $p): ?>
                 <?php
                 $name   = $fullName($p);
@@ -122,8 +127,8 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
                                 <?php if (!empty($p->date_of_birth)): ?>
                                     <span class="chip chip-grey">
-                                    <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
-                                </span>
+                                        <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
+                                    </span>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -131,7 +136,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                 </li>
             <?php endforeach; ?>
         </ul>
-        <?php endif; ?>
+    <?php endif; ?>
 
     <?php
     $this->Paginator->options([
