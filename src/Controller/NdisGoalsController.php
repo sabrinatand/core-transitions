@@ -41,6 +41,9 @@ class NdisGoalsController extends AppController
     }
     public function index(?int $participantId = null)
     {
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+
         // Start with a proper Query (object) and minimal fields
         $query = $this->NdisGoals->find('active')
             ->select([
@@ -70,13 +73,44 @@ class NdisGoalsController extends AppController
 
         $ndisGoals = $this->paginate($query);
 
-        // Optional: compute can_edit using policy (source of truth)
+        // ---- Build participant list for the "New goal" popup form ----
+        // (Admins: all participants; Support Workers: only actively-assigned-today)
+        $participants = [];
+        if ($role !== 'participant') {
+            $Participants = $this->NdisGoals->Participants;
+
+            $listQuery = $Participants->find('list', [
+                'keyField'   => 'id',
+                'valueField' => function ($row) {
+                    $name = trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+                    return $name !== '' ? $name : ('#' . $row->id);
+                },
+            ])->orderByAsc('first_name')->orderByAsc('last_name');
+
+            if ($role === 'supportworker') {
+                // Actively assigned participants (today)
+                $ids = $this->assignedParticipantIds(); // uses date-bounded assignment logic
+                if (!empty($ids)) {
+                    $listQuery->where(['Participants.id IN' => $ids]);
+                } else {
+                    // No active assignments -> no options
+                    $listQuery->where(['1 = 0']);
+                }
+            }
+            // Admin falls through (sees all)
+            $participants = $listQuery->all();
+        }
+
+        // (Optional) compute can_edit flag using policy
         foreach ($ndisGoals as $g) {
             $g->set('can_edit', $this->Authorization->can($g, 'edit'));
         }
 
-        $this->set(compact('ndisGoals'));
+        // Pass role and participants so the view can show the "New goal" button
+        // and populate the popup form's participant dropdown.
+        $this->set(compact('ndisGoals', 'role', 'participants'));
     }
+
 
 
 
