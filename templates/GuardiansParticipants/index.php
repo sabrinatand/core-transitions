@@ -1,46 +1,51 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Guardian[] $guardians
- * @var array<int,array{id:int,label:string}> $allParticipants
+ * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Participant[] $participants
+ * @var array<int,array{id:int,label:string}> $allGuardians
  */
-$this->assign('title', __('Guardian ⇆ Participant Links'));
+$this->assign('title', __('Participant ⇆ Guardian Links'));
 $csrf = $this->request->getAttribute('csrfToken');
 ?>
 
 <section class="container">
     <header class="rf-header" style="margin-bottom:12px;">
-        <h1 class="rf-title"><?= __('Guardian ⇆ Participant Links') ?></h1>
+        <h1 class="rf-title"><?= __('Participant ⇆ Guardian Links') ?></h1>
     </header>
 
     <div class="gp-grid">
-        <?php foreach ($guardians as $g): ?>
-            <article class="card gp-card" data-guardian-id="<?= (int)$g->id ?>">
+        <?php foreach ($participants as $p): ?>
+            <?php
+            $pName = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+            if ($pName === '') { $pName = '#'.(int)$p->id; }
+            ?>
+            <article class="card gp-card" data-participant-id="<?= (int)$p->id ?>">
                 <div class="gp-card-head">
                     <div>
-                        <h3 class="gp-title"><?= h($g->name) ?></h3>
-                        <div class="muted">#<?= (int)$g->id ?></div>
+                        <h3 class="gp-title"><?= h($pName) ?></h3>
+                        <div class="muted">#<?= (int)$p->id ?></div>
                     </div>
 
                     <button
                         class="btn rf-btn small js-open-add"
-                        data-guardian-id="<?= (int)$g->id ?>"
-                        data-guardian-name="<?= h($g->name) ?>"
+                        data-participant-id="<?= (int)$p->id ?>"
+                        data-participant-name="<?= h($pName) ?>"
                         type="button">
-                        + <?= __('Add Participant') ?>
+                        + <?= __('Add Guardian') ?>
                     </button>
                 </div>
 
-                <ul class="gp-list" id="list-<?= (int)$g->id ?>">
-                    <?php if (empty($g->participants)): ?>
-                        <li class="muted"><?= __('No participants yet.') ?></li>
+                <ul class="gp-list" id="list-<?= (int)$p->id ?>">
+                    <?php if (empty($p->guardians)): ?>
+                        <li class="muted"><?= __('No guardians yet.') ?></li>
                     <?php else: ?>
-                        <?php foreach ($g->participants as $p):
-                            $rel = $p->_joinData->relationship ?? null;
+                        <?php foreach ($p->guardians as $g):
+                            /** @var \App\Model\Entity\Guardian $g */
+                            $rel = $g->_joinData->relationship ?? null;
                             ?>
-                            <li class="gp-item" data-pid="<?= (int)$p->id ?>">
+                            <li class="gp-item" data-gid="<?= (int)$g->id ?>">
                                 <div class="gp-left">
-                                    <strong><?= h(trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?></strong>
+                                    <strong><?= h($g->name) ?></strong>
                                     <?php if ($rel): ?>
                                         <span class="chip"><?= h($rel) ?></span>
                                     <?php endif; ?>
@@ -48,7 +53,7 @@ $csrf = $this->request->getAttribute('csrfToken');
 
                                 <div class="gp-right">
                                     <a class="menu-item"
-                                       href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view',$p->id]) ?>">
+                                       href="<?= $this->Url->build(['controller'=>'Guardians','action'=>'view',$g->id]) ?>">
                                         <?= __('View') ?>
                                     </a>
                                     <button class="link danger js-remove"
@@ -65,30 +70,30 @@ $csrf = $this->request->getAttribute('csrfToken');
     </div>
 </section>
 
-<!-- Assign Participant Modal -->
+<!-- Assign Guardian Modal -->
 <div class="modal-overlay" id="assignModal" style="display:none;">
     <div class="modal-content" style="max-width:520px;">
         <header class="modal-header">
-            <h2 class="modal-title"><?= __('Assign Participant') ?></h2>
+            <h2 class="modal-title"><?= __('Assign Guardian') ?></h2>
             <button type="button" class="modal-close" data-close-modal="assignModal">×</button>
         </header>
 
         <div class="modal-body">
             <form id="assignForm">
-                <input type="hidden" name="guardian_id" id="am_guardian_id">
-                <div class="muted" id="am_guardian_label" style="margin-bottom:10px;"></div>
+                <input type="hidden" name="participant_id" id="am_participant_id">
+                <div class="muted" id="am_participant_label" style="margin-bottom:10px;"></div>
 
                 <!-- Searchable combobox with clear (×) -->
-                <label class="rf-label" for="pcombo_input"><?= __('Participant') ?></label>
-                <div class="combo" id="pcombo">
-                    <input class="rf-input" id="pcombo_input" type="text"
+                <label class="rf-label" for="gcombo_input"><?= __('Guardian') ?></label>
+                <div class="combo" id="gcombo">
+                    <input class="rf-input" id="gcombo_input" type="text"
                            placeholder="<?= __('Type a name…') ?>" autocomplete="off"
-                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-owns="pcombo_list" />
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-owns="gcombo_list" />
                     <!-- CLEAR BUTTON -->
-                    <button type="button" class="combo-clear" id="pcombo_clear" aria-label="<?= __('Clear selection') ?>" hidden>×</button>
-                    <input type="hidden" id="am_participant_id" name="participant_id" />
-                    <ul class="combo-list" id="pcombo_list" role="listbox" hidden></ul>
-                    <div class="combo-hint muted" id="pcombo_hint">
+                    <button type="button" class="combo-clear" id="gcombo_clear" aria-label="<?= __('Clear selection') ?>" hidden>×</button>
+                    <input type="hidden" id="am_guardian_id" name="guardian_id" />
+                    <ul class="combo-list" id="gcombo_list" role="listbox" hidden></ul>
+                    <div class="combo-hint muted" id="gcombo_hint">
                         <?= __('Type to search. ↑/↓ to navigate, Enter to select.') ?>
                     </div>
                 </div>
@@ -155,26 +160,30 @@ $csrf = $this->request->getAttribute('csrfToken');
 </style>
 
 <script>
-    // Preloaded participants (from controller)
-    const ALL_PARTICIPANTS = <?= json_encode(
-        $allParticipants ?? [],
+    // Preloaded guardians (from controller)
+    const ALL_GUARDIANS = <?= json_encode(
+        $allGuardians ?? [],
         JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT
     ) ?>;
 
     (function(){
         const CSRF = '<?= h($csrf) ?>';
-        const T_PLEASE_CHOOSE    = <?= json_encode(__('Please choose a participant from the dropdown.')) ?>;
+        const T_PLEASE_CHOOSE    = <?= json_encode(__('Please choose a guardian from the dropdown.')) ?>;
         const T_COULD_NOT_CREATE = <?= json_encode(__('Could not create link.')) ?>;
         const T_REMOVE_LINK_Q    = <?= json_encode(__('Remove this link?')) ?>;
         const T_FAILED_REMOVE    = <?= json_encode(__('Failed to remove link.')) ?>;
-        const T_NONE_YET         = <?= json_encode(__('No participants yet.')) ?>;
+        const T_NONE_YET         = <?= json_encode(__('No guardians yet.')) ?>;
 
         // helpers
         const $  = (sel, root=document) => root.querySelector(sel);
         const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
         function openModal(id){ const m=$(id); if(m) m.style.display='flex'; }
         function closeModal(id){ const m=$(id); if(m) m.style.display='none'; }
-        function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+        function escapeHtml(s){
+            return String(s).replace(/[&<>"']/g, m => (
+                {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]
+            ));
+        }
         function parseJsonSafe(txt){ try { return JSON.parse(txt); } catch { return {}; } }
         function firstErrorText(errors){
             if (!errors) return '';
@@ -199,36 +208,36 @@ $csrf = $this->request->getAttribute('csrfToken');
         // Close handlers (modal X, backdrop)
         document.addEventListener('click', e=>{
             const closeBtn = e.target.closest('[data-close-modal]');
-            if(closeBtn){ closeModal('#'+closeBtn.getAttribute('data-close-modal')); }
-            if(e.target.classList && e.target.classList.contains('modal-overlay')){ e.target.style.display='none'; }
+            if (closeBtn) { closeModal('#'+closeBtn.getAttribute('data-close-modal')); }
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) { e.target.style.display='none'; }
         });
 
-        // ---------- Participant Combobox (with clear) ----------
+        // ---------- Guardian Combobox (with clear) ----------
         (function(){
-            const input   = $('#pcombo_input');
-            const list    = $('#pcombo_list');
-            const hidden  = $('#am_participant_id');
+            const input   = $('#gcombo_input');
+            const list    = $('#gcombo_list');
+            const hidden  = $('#am_guardian_id');
             const submit  = $('#am_submit');
-            const clear   = $('#pcombo_clear');
+            const clear   = $('#gcombo_clear');
 
-            let baseItems = []; // available for current guardian
+            let baseItems = []; // available for current participant
             let items = [];     // filtered visible items
             let active = -1;
 
             function hi(text, q){
-                if(!q) return escapeHtml(text);
-                const re = new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');
+                if (!q) return escapeHtml(text);
+                const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
                 return escapeHtml(text).replace(re,'<mark>$1</mark>');
             }
-            function buildParticipantOptions(guardianId){
-                const assigned = $$('#list-' + guardianId + ' .gp-item').map(li => parseInt(li.dataset.pid, 10));
-                return (ALL_PARTICIPANTS || []).filter(p => !assigned.includes(p.id));
+            function buildGuardianOptions(participantId){
+                const assigned = $$('#list-' + participantId + ' .gp-item').map(li => parseInt(li.dataset.gid, 10));
+                return (ALL_GUARDIANS || []).filter(g => !assigned.includes(g.id));
             }
             function openList(){ list.hidden = false; input.setAttribute('aria-expanded','true'); }
             function closeList(){ list.hidden = true; input.setAttribute('aria-expanded','false'); }
             function highlight(){
-                $$('#pcombo_list li').forEach((li,i)=>li.classList.toggle('is-active', i===active));
-                const el = $('#pcombo_list li.is-active'); el && el.scrollIntoView({block:'nearest'});
+                $$('#gcombo_list li').forEach((li,i)=>li.classList.toggle('is-active', i===active));
+                const el = $('#gcombo_list li.is-active'); el && el.scrollIntoView({block:'nearest'});
             }
             function render(q){
                 list.innerHTML = '';
@@ -237,18 +246,18 @@ $csrf = $this->request->getAttribute('csrfToken');
                     return;
                 }
                 list.innerHTML = items.map((it,i)=>
-                    `<li role="option" id="popt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
-                        <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
-                    </li>`).join('');
-                $$('#pcombo_list li').forEach(li=>{
+                    `<li role="option" id="gopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
+            <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
+          </li>`).join('');
+                $$('#gcombo_list li').forEach(li=>{
                     li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
                     li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
                 });
             }
             function filter(q){
                 q = (q||'').trim().toLowerCase();
-                items = !q ? baseItems.slice(0,50) : baseItems.filter(p =>
-                    p.label.toLowerCase().includes(q) || String(p.id).includes(q)
+                items = !q ? baseItems.slice(0,50) : baseItems.filter(g =>
+                    g.label.toLowerCase().includes(q) || String(g.id).includes(q)
                 ).slice(0,50);
                 active = items.length ? 0 : -1;
                 render(q);
@@ -272,14 +281,14 @@ $csrf = $this->request->getAttribute('csrfToken');
                 input.value = '';
                 submit?.setAttribute('disabled','disabled');
                 showClear(false);
-                filter(''); // reopen list to choose again
+                filter('');
                 input.focus();
             }
 
             // Public API for modal open
-            window.ParticipantCombo = {
-                resetForGuardian(gid){
-                    baseItems = buildParticipantOptions(gid);
+            window.GuardianCombo = {
+                resetForParticipant(pid){
+                    baseItems = buildGuardianOptions(pid);
                     items = baseItems.slice(0,50);
                     active = items.length ? 0 : -1;
                     hidden.value = '';
@@ -294,7 +303,6 @@ $csrf = $this->request->getAttribute('csrfToken');
 
             // wire input
             input.addEventListener('input', ()=>{
-                // typing after selection clears it
                 if (hidden.value) {
                     hidden.value = '';
                     submit?.setAttribute('disabled','disabled');
@@ -310,26 +318,26 @@ $csrf = $this->request->getAttribute('csrfToken');
                 if (e.key==='Enter'){ e.preventDefault(); pick(active>=0?active:0); }
                 if (e.key==='Escape'){ closeList(); }
             });
-            document.addEventListener('click', (e)=>{ if (!$('#pcombo').contains(e.target)) closeList(); });
+            document.addEventListener('click', (e)=>{ if (!$('#gcombo').contains(e.target)) closeList(); });
 
             // clear button
             clear.addEventListener('click', clearSelection);
         })();
-        // ---------- /Participant Combobox ----------
+        // ---------- /Guardian Combobox ----------
 
         // Open modal
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-add');
             if(!btn) return;
 
-            const gid   = btn.dataset.guardianId;
-            const gname = btn.dataset.guardianName;
+            const pid   = btn.dataset.participantId;
+            const pname = btn.dataset.participantName;
 
-            $('#am_guardian_id').value = gid;
-            $('#am_guardian_label').textContent = '<?= __('Guardian:') ?> ' + gname + ' (#' + gid + ')';
+            $('#am_participant_id').value = pid;
+            $('#am_participant_label').textContent = '<?= __('Participant:') ?> ' + pname + ' (#' + pid + ')';
             $('#am_relationship').value = '';
 
-            window.ParticipantCombo.resetForGuardian(gid);
+            window.GuardianCombo.resetForParticipant(pid);
             openModal('#assignModal');
         });
 
@@ -374,21 +382,21 @@ $csrf = $this->request->getAttribute('csrfToken');
 
                 const data = payload;
 
-                // inject row into guardian card list
-                const ul = $('#list-'+gid);
+                // inject row into participant card list
+                const ul = $('#list-'+pid);
                 if (!ul) { closeModal('#assignModal'); return; }
                 ul.querySelector('.muted')?.remove();
 
                 const li = document.createElement('li');
                 li.className = 'gp-item';
-                li.setAttribute('data-pid', data.participant.id);
+                li.setAttribute('data-gid', data.guardian.id);
                 li.innerHTML =
-                    '<div class="gp-left"><strong>'+escapeHtml(data.participant.name)+'</strong>' +
+                    '<div class="gp-left"><strong>'+escapeHtml(data.guardian.name)+'</strong>' +
                     (data.relationship ? ' <span class="chip">'+escapeHtml(data.relationship)+'</span>' : '') +
                     '</div>' +
                     '<div class="gp-right">' +
-                    '  <a class="menu-item" href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view']) ?>/'+data.participant.id+'"><?= __('View') ?></a>' +
-                    '  <button class="link danger js-remove" data-guardian-id="'+gid+'" data-participant-id="'+data.participant.id+'" type="button"><?= __('Remove') ?></button>' +
+                    '  <a class="menu-item" href="<?= $this->Url->build(['controller'=>'Guardians','action'=>'view']) ?>/'+data.guardian.id+'"><?= __('View') ?></a>' +
+                    '  <button class="link danger js-remove" data-guardian-id="'+data.guardian.id+'" data-participant-id="'+pid+'" type="button"><?= __('Remove') ?></button>' +
                     '</div>';
                 ul.appendChild(li);
 
@@ -434,7 +442,7 @@ $csrf = $this->request->getAttribute('csrfToken');
                 const li = btn.closest('.gp-item');
                 if(li) li.remove();
 
-                const ul = $('#list-'+gid);
+                const ul = $('#list-'+pid);
                 if(ul && ul.children.length === 0){
                     const placeholder = document.createElement('li');
                     placeholder.className = 'muted';
@@ -448,3 +456,4 @@ $csrf = $this->request->getAttribute('csrfToken');
         });
     })();
 </script>
+

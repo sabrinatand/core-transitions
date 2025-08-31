@@ -62,9 +62,12 @@ class GuardiansParticipantsController extends AppController
      */
     public function index()
     {
+        // --- keep your search (q / in=both|guardian|participant) ---
         $q  = trim((string)$this->request->getQuery('q', ''));
         $in = strtolower((string)$this->request->getQuery('in', 'both')); // both|guardian|participant
 
+        // Build a lightweight list of links for any UI that still uses it (unchanged logic,
+        // but order participants first now, then guardians).
         $query = $this->GuardiansParticipants
             ->find()
             ->contain([
@@ -74,8 +77,8 @@ class GuardiansParticipantsController extends AppController
             ->leftJoinWith('Guardians')
             ->leftJoinWith('Participants')
             ->distinct(['GuardiansParticipants.guardian_id','GuardiansParticipants.participant_id'])
-            ->orderByAsc('Guardians.name')
-            ->orderByAsc('Participants.first_name');
+            ->orderByAsc('Participants.first_name')
+            ->orderByAsc('Guardians.name');
 
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
@@ -98,39 +101,41 @@ class GuardiansParticipantsController extends AppController
         $links = $query->limit(500)->all();
         $this->set(compact('links', 'q', 'in'));
 
-        $Guardians = $this->fetchTable('Guardians');
+        // --- NEW: participant-centric dataset for the page cards ---
+        $Participants = $this->fetchTable('Participants');
 
-        $guardians = $Guardians->find()
-            ->select(['Guardians.id', 'Guardians.name'])
+        $participants = $Participants->find()
+            ->select(['Participants.id', 'Participants.first_name', 'Participants.last_name'])
             ->contain([
-                'Participants' => function ($q) {
+                'Guardians' => function ($q) {
                     /** @var \Cake\ORM\Query $q */
                     return $q->select([
-                        'Participants.id',
-                        'Participants.first_name',
-                        'Participants.last_name',
-                        // include the join table column explicitly
+                        'Guardians.id',
+                        'Guardians.name',
+                        // expose join-table column on _joinData
                         'GuardiansParticipants.relationship',
                     ])
-                        ->orderAsc('Participants.first_name');
+                        ->orderAsc('Guardians.name');
                 }
             ])
-            ->orderAsc('Guardians.name')
+            ->orderByAsc('Participants.first_name')
+            ->orderByAsc('Participants.last_name')
             ->all();
 
-        // Preload all participants once for the searchable dropdown
-        $allParticipants = $this->fetchTable('Participants')->find()
-            ->select(['id','first_name','last_name'])
-            ->orderByAsc('first_name')->orderByAsc('last_name')
+        // Preload all guardians once for the "Add Guardian" searchable dropdown
+        $allGuardians = $this->fetchTable('Guardians')->find()
+            ->select(['id','name'])
+            ->orderByAsc('name')
             ->all()
-            ->map(fn($p) => [
-                'id'    => (int)$p->id,
-                'label' => trim((string)$p->first_name . ' ' . (string)$p->last_name),
+            ->map(fn($g) => [
+                'id'    => (int)$g->id,
+                'label' => (string)$g->name,
             ])
             ->toList();
 
-        $this->set(compact('guardians', 'allParticipants'));
+        $this->set(compact('participants', 'allGuardians'));
     }
+
 
     /**
      * View method
@@ -408,10 +413,15 @@ class GuardiansParticipantsController extends AppController
         }
 
         if ($this->GuardiansParticipants->save($link)) {
+            $g = $Guardians->get($gid, ['fields' => ['id','name']]);
             $p = $Participants->get($pid, ['fields' => ['id','first_name','last_name']]);
             return $this->response->withType('application/json')
                 ->withStringBody(json_encode([
                     'ok' => true,
+                    'guardian' => [
+                        'id'   => (int)$g->id,
+                        'name' => (string)$g->name,
+                    ],
                     'participant' => [
                         'id'   => (int)$p->id,
                         'name' => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')),
@@ -428,6 +438,7 @@ class GuardiansParticipantsController extends AppController
                 'message' => __('Failed to save link (database error).'),
             ]));
     }
+
 
 
 // POST/DELETE /guardians-participants/unlink
