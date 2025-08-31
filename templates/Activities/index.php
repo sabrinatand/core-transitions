@@ -32,10 +32,6 @@ $viewMode  = (string)($this->request->getQuery('view') ?? 'cards'); // 'cards'|'
 $showTable = $viewMode === 'table';
 $toggleTo  = $showTable ? 'cards' : 'table';
 
-$backTarget = $isParticipant
-    ? ['controller' => 'Pages','action' => 'display','home_participants']
-    : ['controller' => 'Pages','action' => 'display','home'];
-
 $prettyStatus = function (?string $s): string {
     return match ((string)$s) {
         'scheduled'   => __('Scheduled'),
@@ -81,7 +77,11 @@ $statusClass = function (?string $s): string {
                         <select id="participant_id" name="participant_id" class="rf-input">
                             <?php
                             $currentPid = (int)($this->request->getQuery('participant_id') ?? ($participant->id ?? 0));
-                            foreach ($participantOptions as $p):
+                            ?>
+                            <option value="" <?= $currentPid === 0 ? 'selected' : '' ?>>
+                                <?= __('All participants') ?>
+                            </option>
+                            <?php foreach ($participantOptions as $p):
                                 $pid  = (int)$p->id;
                                 $name = trim(($p->first_name ?? '').' '.($p->last_name ?? ''));
                                 $sel  = $pid === $currentPid ? 'selected' : '';
@@ -120,7 +120,10 @@ $statusClass = function (?string $s): string {
                     <select id="goal_id" name="goal_id" class="rf-input">
                         <option value=""><?= __('All goals') ?></option>
                         <?php foreach ($goalOptions ?? [] as $g): ?>
-                            <option value="<?= (int)$g->id ?>" <?= ((string)$goalId === (string)$g->id) ? 'selected' : '' ?>>
+                            <option
+                                value="<?= (int)$g->id ?>"
+                                data-pid="<?= (int)($g->participant_id ?? 0) ?>"
+                                <?= ((string)$goalId === (string)$g->id) ? 'selected' : '' ?>>
                                 <?= h($g->title) ?>
                             </option>
                         <?php endforeach; ?>
@@ -137,7 +140,7 @@ $statusClass = function (?string $s): string {
         <?= $this->Form->end() ?>
     </div>
 
-    <!-- Enforce 4-digit year on filter inputs -->
+    <!-- Enforce 4-digit year on filter inputs + link Participant/Goal selects -->
     <script>
         (function(){
             function enforceFourDigitYear(input){
@@ -164,6 +167,71 @@ $statusClass = function (?string $s): string {
                 el.addEventListener('blur',  () => enforceFourDigitYear(el));
                 enforceFourDigitYear(el);
             });
+
+            // ----- Link participant <-> goal filters -----
+            const pSel = document.getElementById('participant_id'); // may not exist for participants
+            const gSel = document.getElementById('goal_id');
+
+            if (gSel) {
+                // Snapshot all goal options once
+                const allGoalOpts = Array.from(gSel.options).map(o => ({
+                    value: o.value,
+                    text:  o.textContent,
+                    pid:   o.getAttribute('data-pid') || '',
+                }));
+
+                function rebuildGoals(pid){
+                    const prev = gSel.value;
+                    const match = (opt) => opt.value === '' || pid === '' || String(opt.pid) === String(pid);
+
+                    // Determine if previously selected goal still valid under new pid
+                    const prevStillValid = allGoalOpts.some(o => o.value === prev && match(o));
+
+                    // Build new list (always keep "All goals")
+                    const newOpts = [];
+                    const placeholder = allGoalOpts.find(o => o.value === '');
+                    if (placeholder) newOpts.push(placeholder);
+                    allGoalOpts.forEach(o => {
+                        if (o.value === '') return;
+                        if (match(o)) newOpts.push(o);
+                    });
+
+                    // Rebuild <select>
+                    gSel.innerHTML = '';
+                    newOpts.forEach(o => {
+                        const opt = document.createElement('option');
+                        opt.value = o.value;
+                        opt.textContent = o.text;
+                        if (o.pid) opt.setAttribute('data-pid', o.pid);
+                        gSel.appendChild(opt);
+                    });
+
+                    // Restore selection if valid, else clear to placeholder
+                    gSel.value = prevStillValid ? prev : '';
+                }
+
+                function onParticipantChange(){
+                    const pid = pSel ? (pSel.value || '') : '';
+                    rebuildGoals(pid);
+                }
+
+                function onGoalChange(){
+                    const sel = gSel.options[gSel.selectedIndex];
+                    if (!sel) return;
+                    const pid = sel.getAttribute('data-pid') || '';
+                    // If participant select exists and a concrete goal is chosen, sync the participant
+                    if (pSel && pid) {
+                        pSel.value = pid;
+                        rebuildGoals(pid);
+                    }
+                }
+
+                // Init: filter goals based on current participant (or show all if none)
+                onParticipantChange();
+
+                pSel && pSel.addEventListener('change', onParticipantChange);
+                gSel.addEventListener('change', onGoalChange);
+            }
         })();
     </script>
 
@@ -354,7 +422,6 @@ $statusClass = function (?string $s): string {
                             const card = document.createElement('article');
                             card.className = 'card act-card';
                             card.dataset.id = item.id;
-                            // Feed returns 'occurred_at' – use that if present (fallback to created)
                             card.dataset.at = item.occurred_at ?? '';
                             const title = item.milestone?.title || item.goal?.title || `Activity #${item.id}`;
                             card.innerHTML = `

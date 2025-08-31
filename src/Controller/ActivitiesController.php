@@ -182,20 +182,21 @@ class ActivitiesController extends AppController
 
         $activities = $this->paginate($query, ['limit' => 20]);
 
-        // Goals for filter dropdown
+        // Goals for filter dropdown (include participant_id for filtering logic)
         if ($participant) {
             $goalOptions = $this->Activities->Goals->find()
-                ->select(['id','title'])
+                ->select(['id','title','participant_id'])   // include participant_id
                 ->where(['participant_id' => (int)$participant->id])
                 ->orderByAsc('title')
                 ->all();
         } else {
             // Admin/SW "all": show all goals (simple approach; scope still applies to activities)
             $goalOptions = $this->Activities->Goals->find()
-                ->select(['id','title'])
+                ->select(['id','title','participant_id'])   // include participant_id
                 ->orderByAsc('title')
                 ->all();
         }
+
 
         $participantOptions = null;
         if ($role !== 'participant') {
