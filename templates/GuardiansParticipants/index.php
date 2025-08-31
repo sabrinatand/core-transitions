@@ -2,7 +2,7 @@
 /**
  * @var \App\View\AppView $this
  * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Guardian[] $guardians
- * @var array<int,array{id:int,label:string}> $allParticipants  // preloaded in controller
+ * @var array<int,array{id:int,label:string}> $allParticipants
  */
 $this->assign('title', __('Guardian ⇆ Participant Links'));
 $csrf = $this->request->getAttribute('csrfToken');
@@ -78,14 +78,20 @@ $csrf = $this->request->getAttribute('csrfToken');
                 <input type="hidden" name="guardian_id" id="am_guardian_id">
                 <div class="muted" id="am_guardian_label" style="margin-bottom:10px;"></div>
 
-                <label class="rf-label" for="am_filter"><?= __('Participant') ?></label>
-                <input class="rf-input" id="am_filter" type="text" placeholder="<?= __('Type to filter…') ?>" autocomplete="off" />
-
-                <div class="rf-select-wrapper" style="margin-top:6px;">
-                    <select class="rf-input" id="am_select" size="6" style="height:auto;"></select>
+                <!-- Searchable combobox with clear (×) -->
+                <label class="rf-label" for="pcombo_input"><?= __('Participant') ?></label>
+                <div class="combo" id="pcombo">
+                    <input class="rf-input" id="pcombo_input" type="text"
+                           placeholder="<?= __('Type a name…') ?>" autocomplete="off"
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-owns="pcombo_list" />
+                    <!-- CLEAR BUTTON -->
+                    <button type="button" class="combo-clear" id="pcombo_clear" aria-label="<?= __('Clear selection') ?>" hidden>×</button>
+                    <input type="hidden" id="am_participant_id" name="participant_id" />
+                    <ul class="combo-list" id="pcombo_list" role="listbox" hidden></ul>
+                    <div class="combo-hint muted" id="pcombo_hint">
+                        <?= __('Type to search. ↑/↓ to navigate, Enter to select.') ?>
+                    </div>
                 </div>
-
-                <input type="hidden" id="am_participant_id" name="participant_id">
 
                 <label class="rf-label" for="am_relationship" style="margin-top:12px;"><?= __('Relationship (optional)') ?></label>
                 <input class="rf-input" id="am_relationship" name="relationship" maxlength="32" type="text" placeholder="<?= __('e.g. Dad, Mum, GP') ?>">
@@ -93,7 +99,7 @@ $csrf = $this->request->getAttribute('csrfToken');
         </div>
 
         <footer class="modal-footer">
-            <button class="btn rf-btn" id="am_submit" type="button"><?= __('Add link') ?></button>
+            <button class="btn rf-btn" id="am_submit" type="button" disabled><?= __('Add link') ?></button>
             <button class="btn rf-btn" data-close-modal="assignModal" type="button"><?= __('Cancel') ?></button>
         </footer>
     </div>
@@ -119,13 +125,33 @@ $csrf = $this->request->getAttribute('csrfToken');
     .modal-body{ padding:14px; }
     .modal-close{ background:none; border:0; font-size:1.4rem; cursor:pointer; }
 
-    .rf-input{ width:100%; border:1px solid #e5e7eb; border-radius:10px; padding:8px 10px; }
+    .rf-input{ width:100%; border:1px solid #e5e7eb; border-radius:10px; padding:8px 36px 8px 10px; } /* leave space for clear button */
+    .rf-input.has-value{ padding-right:36px; }
     .rf-label{ display:block; font-weight:600; margin:6px 0 6px; }
     .chip{ display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; background:#e5e7eb; font-size:.85rem; }
 
-    /* dropdown options spacing */
-    #am_select option { padding:6px 8px; }
     .muted{ color:#6b7280; }
+
+    /* Combobox styles */
+    .combo { position: relative; }
+    .combo-clear{
+        position:absolute; right:8px; top:25%; transform:translateY(-50%);
+        width:24px; height:24px; border:0; border-radius:999px; background:transparent;
+        color:#9ca3af; font-size:18px; line-height:1; cursor:pointer;
+    }
+    .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
+    .combo-list {
+        position: absolute; left: 0; right: 0; top: calc(100% + 6px);
+        list-style: none; margin: 0; padding: 6px 0; max-height: 260px;
+        overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+        box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 60;
+    }
+    .combo-list li { padding: 8px 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+    .combo-list li .id { margin-left: auto; opacity: .6; font-size: .85em; }
+    .combo-list li.is-active, .combo-list li:hover { background: #f3f4f6; }
+    .combo-empty, .combo-loading { padding: 8px 10px; color: #6b7280; }
+    .combo-hint { margin-top: 6px; font-size: .9em; }
+    .combo mark { background: #ffe08a; border-radius: 3px; padding: 0 2px; }
 </style>
 
 <script>
@@ -137,12 +163,11 @@ $csrf = $this->request->getAttribute('csrfToken');
 
     (function(){
         const CSRF = '<?= h($csrf) ?>';
-        const T_NO_AVAILABLE      = <?= json_encode(__('No available participants')) ?>;
-        const T_PLEASE_CHOOSE     = <?= json_encode(__('Please choose a participant from the dropdown.')) ?>;
-        const T_COULD_NOT_CREATE  = <?= json_encode(__('Could not create link.')) ?>;
-        const T_REMOVE_LINK_Q     = <?= json_encode(__('Remove this link?')) ?>;
-        const T_FAILED_REMOVE     = <?= json_encode(__('Failed to remove link.')) ?>;
-        const T_NONE_YET          = <?= json_encode(__('No participants yet.')) ?>;
+        const T_PLEASE_CHOOSE    = <?= json_encode(__('Please choose a participant from the dropdown.')) ?>;
+        const T_COULD_NOT_CREATE = <?= json_encode(__('Could not create link.')) ?>;
+        const T_REMOVE_LINK_Q    = <?= json_encode(__('Remove this link?')) ?>;
+        const T_FAILED_REMOVE    = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_NONE_YET         = <?= json_encode(__('No participants yet.')) ?>;
 
         // helpers
         const $  = (sel, root=document) => root.querySelector(sel);
@@ -150,7 +175,6 @@ $csrf = $this->request->getAttribute('csrfToken');
         function openModal(id){ const m=$(id); if(m) m.style.display='flex'; }
         function closeModal(id){ const m=$(id); if(m) m.style.display='none'; }
         function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-
         function parseJsonSafe(txt){ try { return JSON.parse(txt); } catch { return {}; } }
         function firstErrorText(errors){
             if (!errors) return '';
@@ -179,45 +203,121 @@ $csrf = $this->request->getAttribute('csrfToken');
             if(e.target.classList && e.target.classList.contains('modal-overlay')){ e.target.style.display='none'; }
         });
 
-        // Build options excluding already-linked participants
-        function buildParticipantOptions(guardianId){
-            const assigned = $$('#list-' + guardianId + ' .gp-item').map(li => parseInt(li.dataset.pid, 10));
-            return ALL_PARTICIPANTS.filter(p => !assigned.includes(p.id));
-        }
+        // ---------- Participant Combobox (with clear) ----------
+        (function(){
+            const input   = $('#pcombo_input');
+            const list    = $('#pcombo_list');
+            const hidden  = $('#am_participant_id');
+            const submit  = $('#am_submit');
+            const clear   = $('#pcombo_clear');
 
-        function paintSelect(options){
-            const sel = $('#am_select');
-            const hidden = $('#am_participant_id');
-            if(!sel || !hidden) return;
+            let baseItems = []; // available for current guardian
+            let items = [];     // filtered visible items
+            let active = -1;
 
-            hidden.value = '';
-            sel.innerHTML = '';
-
-            if (!options.length) {
-                sel.disabled = true;
-                sel.innerHTML = '<option value="">' + escapeHtml(T_NO_AVAILABLE) + '</option>';
-                return;
+            function hi(text, q){
+                if(!q) return escapeHtml(text);
+                const re = new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');
+                return escapeHtml(text).replace(re,'<mark>$1</mark>');
+            }
+            function buildParticipantOptions(guardianId){
+                const assigned = $$('#list-' + guardianId + ' .gp-item').map(li => parseInt(li.dataset.pid, 10));
+                return (ALL_PARTICIPANTS || []).filter(p => !assigned.includes(p.id));
+            }
+            function openList(){ list.hidden = false; input.setAttribute('aria-expanded','true'); }
+            function closeList(){ list.hidden = true; input.setAttribute('aria-expanded','false'); }
+            function highlight(){
+                $$('#pcombo_list li').forEach((li,i)=>li.classList.toggle('is-active', i===active));
+                const el = $('#pcombo_list li.is-active'); el && el.scrollIntoView({block:'nearest'});
+            }
+            function render(q){
+                list.innerHTML = '';
+                if (!items.length) {
+                    list.innerHTML = '<li class="combo-empty" aria-disabled="true"><?= __('No matches') ?></li>';
+                    return;
+                }
+                list.innerHTML = items.map((it,i)=>
+                    `<li role="option" id="popt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
+                        <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
+                    </li>`).join('');
+                $$('#pcombo_list li').forEach(li=>{
+                    li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
+                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
+                });
+            }
+            function filter(q){
+                q = (q||'').trim().toLowerCase();
+                items = !q ? baseItems.slice(0,50) : baseItems.filter(p =>
+                    p.label.toLowerCase().includes(q) || String(p.id).includes(q)
+                ).slice(0,50);
+                active = items.length ? 0 : -1;
+                render(q);
+                openList();
+            }
+            function showClear(show){
+                clear.hidden = !show;
+                input.classList.toggle('has-value', !!show);
+            }
+            function pick(i){
+                if (i<0 || !items[i]) return;
+                const it = items[i];
+                input.value = `${it.label} (#${it.id})`;
+                hidden.value = it.id;
+                submit?.removeAttribute('disabled');
+                showClear(true);
+                closeList();
+            }
+            function clearSelection(){
+                hidden.value = '';
+                input.value = '';
+                submit?.setAttribute('disabled','disabled');
+                showClear(false);
+                filter(''); // reopen list to choose again
+                input.focus();
             }
 
-            sel.disabled = false;
-            sel.innerHTML = options
-                .map(p => `<option value="${p.id}">${escapeHtml(p.label)} (#${p.id})</option>`)
-                .join('');
+            // Public API for modal open
+            window.ParticipantCombo = {
+                resetForGuardian(gid){
+                    baseItems = buildParticipantOptions(gid);
+                    items = baseItems.slice(0,50);
+                    active = items.length ? 0 : -1;
+                    hidden.value = '';
+                    input.value = '';
+                    submit?.setAttribute('disabled','disabled');
+                    showClear(false);
+                    render('');
+                    closeList();
+                    setTimeout(()=>input.focus(), 20);
+                }
+            };
 
-            sel.selectedIndex = 0;
-            hidden.value = sel.value;
-        }
+            // wire input
+            input.addEventListener('input', ()=>{
+                // typing after selection clears it
+                if (hidden.value) {
+                    hidden.value = '';
+                    submit?.setAttribute('disabled','disabled');
+                    showClear(false);
+                }
+                filter(input.value);
+            });
+            input.addEventListener('focus', ()=>{ if (input.value==='') { filter(''); } openList(); });
+            input.addEventListener('keydown', (e)=>{
+                if (list.hidden && (e.key==='ArrowDown' || e.key==='ArrowUp')) { openList(); }
+                if (e.key==='ArrowDown'){ e.preventDefault(); if(items.length){ active = Math.min(items.length-1, active+1); highlight(); } }
+                if (e.key==='ArrowUp'){ e.preventDefault(); if(items.length){ active = Math.max(0, active-1); highlight(); } }
+                if (e.key==='Enter'){ e.preventDefault(); pick(active>=0?active:0); }
+                if (e.key==='Escape'){ closeList(); }
+            });
+            document.addEventListener('click', (e)=>{ if (!$('#pcombo').contains(e.target)) closeList(); });
 
-        function applyFilter(options, q){
-            q = (q || '').trim().toLowerCase();
-            if (!q) return options;
-            return options.filter(p =>
-                p.label.toLowerCase().includes(q) ||
-                String(p.id).includes(q)
-            );
-        }
+            // clear button
+            clear.addEventListener('click', clearSelection);
+        })();
+        // ---------- /Participant Combobox ----------
 
-        // --- open assign modal
+        // Open modal
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-add');
             if(!btn) return;
@@ -225,129 +325,81 @@ $csrf = $this->request->getAttribute('csrfToken');
             const gid   = btn.dataset.guardianId;
             const gname = btn.dataset.guardianName;
 
-            const gidInput = $('#am_guardian_id');
-            const gLabel   = $('#am_guardian_label');
-            const relIn    = $('#am_relationship');
-            const filtIn   = $('#am_filter');
-            const selectEl = $('#am_select');
+            $('#am_guardian_id').value = gid;
+            $('#am_guardian_label').textContent = '<?= __('Guardian:') ?> ' + gname + ' (#' + gid + ')';
+            $('#am_relationship').value = '';
 
-            if(!gidInput || !gLabel || !relIn || !filtIn || !selectEl){
-                console.error('Assign modal inputs not found');
+            window.ParticipantCombo.resetForGuardian(gid);
+            openModal('#assignModal');
+        });
+
+        // Create link
+        $('#am_submit').addEventListener('click', async ()=>{
+            const gid = $('#am_guardian_id').value;
+            const pid = $('#am_participant_id').value;
+            const rel = $('#am_relationship').value.trim();
+
+            if(!gid || !pid){
+                alert(T_PLEASE_CHOOSE);
                 return;
             }
 
-            gidInput.value = gid;
-            gLabel.textContent = '<?= __('Guardian:') ?> ' + gname + ' (#' + gid + ')';
-            relIn.value = '';
-            filtIn.value = '';
+            try {
+                const body = new URLSearchParams({guardian_id:gid, participant_id:pid, relationship:rel});
+                const url  = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'addLink']) ?>';
+                const res  = await fetch(url, {
+                    method:'POST',
+                    credentials:'same-origin',
+                    headers:{
+                        'X-CSRF-Token': CSRF || '',
+                        'Content-Type':'application/x-www-form-urlencoded',
+                        'Accept':'application/json',
+                        'X-Requested-With':'XMLHttpRequest'
+                    },
+                    body: body.toString()
+                });
 
-            // Build base list on open (excludes already-linked)
-            let baseOptions = buildParticipantOptions(gid);
-            paintSelect(baseOptions);
+                const raw = await res.text().catch(()=> '');
+                const payload = parseJsonSafe(raw);
 
-            // filter as you type
-            filtIn.oninput = () => {
-                const filtered = applyFilter(baseOptions, filtIn.value);
-                paintSelect(filtered);
-            };
-
-            // keyboard helpers
-            filtIn.onkeydown = (ev) => {
-                if (ev.key === 'ArrowDown') { ev.preventDefault(); selectEl.focus(); }
-                if (ev.key === 'Enter')     { ev.preventDefault(); $('#am_submit')?.click(); }
-            };
-
-            selectEl.onchange = () => {
-                const hidden = $('#am_participant_id');
-                if (hidden) hidden.value = selectEl.value || '';
-            };
-            selectEl.onkeydown = (ev) => {
-                if (ev.key === 'Enter') { ev.preventDefault(); $('#am_submit')?.click(); }
-            };
-            selectEl.ondblclick = () => $('#am_submit')?.click();
-
-            openModal('#assignModal');
-            setTimeout(()=>filtIn.focus(), 40);
-        });
-
-        // --- create link
-        const submitBtn = $('#am_submit');
-        if (submitBtn) {
-            submitBtn.addEventListener('click', async ()=>{
-                const gid = $('#am_guardian_id')?.value || '';
-                const sel = $('#am_select');
-                const hidden = $('#am_participant_id');
-                const rel = $('#am_relationship')?.value.trim() || '';
-
-                let pid = (hidden?.value || '') || (sel?.value || '');
-
-                if(!gid || !pid){
-                    alert(T_PLEASE_CHOOSE);
+                if(!res.ok || !payload.ok){
+                    const detail =
+                        payload.message ||
+                        firstErrorText(payload.errors) ||
+                        (`${T_COULD_NOT_CREATE} [${res.status}]`);
+                    console.error('addLink failed', { status: res.status, body: raw || payload });
+                    alert(detail);
                     return;
                 }
 
-                try {
-                    const body = new URLSearchParams({guardian_id:gid, participant_id:pid, relationship:rel});
-                    const url = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'addLink']) ?>';
-                    const res = await fetch(url, {
-                        method:'POST',
-                        credentials:'same-origin', // ← send session cookie
-                        headers:{
-                            'X-CSRF-Token': CSRF || '',
-                            'Content-Type':'application/x-www-form-urlencoded',
-                            'Accept':'application/json',
-                            'X-Requested-With':'XMLHttpRequest'
-                        },
-                        body: body.toString()
-                    });
+                const data = payload;
 
-                    const raw = await res.text().catch(()=> '');
-                    const payload = parseJsonSafe(raw);
+                // inject row into guardian card list
+                const ul = $('#list-'+gid);
+                if (!ul) { closeModal('#assignModal'); return; }
+                ul.querySelector('.muted')?.remove();
 
-                    if(!res.ok || !payload.ok){
-                        const detail =
-                            payload.message ||
-                            firstErrorText(payload.errors) ||
-                            (`${T_COULD_NOT_CREATE} [${res.status}]`);
-                        console.error('addLink failed', { status: res.status, body: raw || payload });
-                        alert(detail);
-                        return;
-                    }
+                const li = document.createElement('li');
+                li.className = 'gp-item';
+                li.setAttribute('data-pid', data.participant.id);
+                li.innerHTML =
+                    '<div class="gp-left"><strong>'+escapeHtml(data.participant.name)+'</strong>' +
+                    (data.relationship ? ' <span class="chip">'+escapeHtml(data.relationship)+'</span>' : '') +
+                    '</div>' +
+                    '<div class="gp-right">' +
+                    '  <a class="menu-item" href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view']) ?>/'+data.participant.id+'"><?= __('View') ?></a>' +
+                    '  <button class="link danger js-remove" data-guardian-id="'+gid+'" data-participant-id="'+data.participant.id+'" type="button"><?= __('Remove') ?></button>' +
+                    '</div>';
+                ul.appendChild(li);
 
-                    const data = payload;
+                closeModal('#assignModal');
+            } catch (err) {
+                console.error('addLink exception', err);
+                alert(T_COULD_NOT_CREATE);
+            }
+        });
 
-                    // inject row into guardian card list
-                    const ul = $('#list-'+gid);
-                    if (!ul) { closeModal('#assignModal'); return; }
-                    ul.querySelector('.muted')?.remove();
-
-                    const li = document.createElement('li');
-                    li.className = 'gp-item';
-                    li.setAttribute('data-pid', data.participant.id);
-                    li.innerHTML =
-                        '<div class="gp-left"><strong>'+escapeHtml(data.participant.name)+'</strong>' +
-                        (data.relationship ? ' <span class="chip">'+escapeHtml(data.relationship)+'</span>' : '') +
-                        '</div>' +
-                        '<div class="gp-right">' +
-                        '  <a class="menu-item" href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view']) ?>/'+data.participant.id+'"><?= __('View') ?></a>' +
-                        '  <button class="link danger js-remove" data-guardian-id="'+gid+'" data-participant-id="'+data.participant.id+'" type="button"><?= __('Remove') ?></button>' +
-                        '</div>';
-                    ul.appendChild(li);
-
-                    // also remove the just-linked participant from the select so it can't be added twice
-                    $('#am_select')?.querySelector(`option[value="${data.participant.id}"]`)?.remove();
-
-                    closeModal('#assignModal');
-                } catch (err) {
-                    console.error('addLink exception', err);
-                    alert(T_COULD_NOT_CREATE);
-                }
-            });
-        } else {
-            console.error('#am_submit not found at bind time');
-        }
-
-        // --- unlink
+        // Unlink
         document.addEventListener('click', async (e)=>{
             const btn = e.target.closest('.js-remove');
             if(!btn) return;
@@ -358,10 +410,10 @@ $csrf = $this->request->getAttribute('csrfToken');
 
             try{
                 const body = new URLSearchParams({guardian_id:gid, participant_id:pid});
-                const url = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>';
-                const res = await fetch(url, {
+                const url  = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>';
+                const res  = await fetch(url, {
                     method:'POST',
-                    credentials:'same-origin', // ← send session cookie
+                    credentials:'same-origin',
                     headers:{
                         'X-CSRF-Token': CSRF || '',
                         'Content-Type':'application/x-www-form-urlencoded',
