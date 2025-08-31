@@ -96,7 +96,7 @@ $role = strtolower((string)$account->role);
             <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Guardian Profile') ?></h4>
             <?= $this->Form->control('guardian.name', [
                 'label' => __('Name *'),
-                'maxlength' => 120,
+                'maxlength' => 60,
                 'class' => 'rf-input',
                 'placeholder' => __('Enter guardian full name')
             ]) ?>
