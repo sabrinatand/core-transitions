@@ -35,7 +35,25 @@ class SupportWorkersController extends AppController
      */
     public function view(?string $id = null)
     {
-        $supportWorker = $this->SupportWorkers->get($id, contain: ['Accounts', 'Activities', 'ParticipantSupportWorkers']);
+        $supportWorker = $this->SupportWorkers->get((int)$id, [
+            'contain' => [
+                'Accounts' => fn($q) => $q->select(['id','email']),
+                'Participants' => function ($q) {
+                    // If you want only active links, uncomment the next line and keep the join:
+                    // return $q->innerJoinWith('ParticipantSupportWorkers', fn($jq) => $jq->find('active'))
+                    return $q
+                        ->select([
+                            'Participants.id','Participants.first_name','Participants.last_name',
+                            // include junction fields in the select if you select explicitly
+                            'ParticipantSupportWorkers.start_date',
+                            'ParticipantSupportWorkers.end_date',
+                        ])
+                        ->innerJoinWith('ParticipantSupportWorkers')
+                        ->orderAsc('Participants.first_name');
+                },
+            ],
+        ]);
+
         $this->set(compact('supportWorker'));
     }
 
@@ -133,15 +151,12 @@ class SupportWorkersController extends AppController
             return;
         }
 
-        // Bring participants assigned to this SW (via join table ParticipantSupportWorkers)
         $assignedParticipants = $this->SupportWorkers->Participants->find()
             ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
                 return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
             })
             ->contain([
-                // email on the card
                 'Accounts' => fn($q) => $q->select(['Accounts.id','Accounts.email']),
-                // active goals only (and include milestones to compute progress)
                 'NdisGoals' => function ($q) {
                     return $q->select(['NdisGoals.id','NdisGoals.participant_id','NdisGoals.title','NdisGoals.status'])
                         ->where(['NdisGoals.status IN' => ['planned','in_progress','on_hold']])

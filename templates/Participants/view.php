@@ -9,7 +9,6 @@ $fullName = trim(($participant->first_name ?? '').' '.($participant->last_name ?
 $goals = $participant->ndis_goals ?? [];
 $acts  = $participant->activities ?? [];
 $ups   = $participant->progress_updates ?? [];
-
 $current = $this->request->getRequestTarget();
 $backUrl = $this->request->getQuery('redirect');
 if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
@@ -20,6 +19,10 @@ if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
         $backUrl = ['action' => 'index'];
     }
 }
+if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+    echo $this->element('participant_modal', compact('participant'));
+    return;
+}
 
 // Role checks (used to show/hide toolbar actions)
 $identity = $this->request->getAttribute('identity');
@@ -27,6 +30,7 @@ $role     = strtolower((string)($identity?->get('role') ?? ''));
 $isAdmin  = $role === 'admin';
 $isSW     = $role === 'supportworker';
 ?>
+
 <section class="pv-shell container">
     <header class="rf-header">
         <?= $this->Html->link(

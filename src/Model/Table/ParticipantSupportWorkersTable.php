@@ -88,4 +88,14 @@ class ParticipantSupportWorkersTable extends Table
 
         return $rules;
     }
+
+    public function findActive($q)
+    {
+        $today = FrozenDate::today();
+        return $q->where([
+            'start_date <=' => $today,
+        ])->andWhere(function ($exp) use ($today) {
+            return $exp->isNull('end_date')->or_(['end_date >=' => $today]);
+        });
+    }
 }

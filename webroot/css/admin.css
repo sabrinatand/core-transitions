@@ -164,43 +164,6 @@
 }
 
 .rf-actions { display:flex; justify-content:flex-end; gap:10px; margin-top: 16px; }
-.btn.rf-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    height: 30px;
-    padding: 12px 30px;
-    border-radius: 999px;
-    border: 2px solid #6b5125;
-    background: #f3efe8;
-    color: #6b5125;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1;
-    text-decoration: none;
-    text-transform: none;
-    cursor: pointer;
-    -webkit-appearance: none;
-    appearance: none;
-}
-
-.btn.rf-btn.primary {
-    background: #6b5125;
-    color: #fff;
-    border-color: transparent;
-}
-
-.btn.rf-btn:hover { background: #977635; }
-.btn.rf-btn.primary:hover { filter:brightness(.96); }
-
-.btn.rf-btn,
-.btn.rf-btn.primary {
-    font-size: 18px;
-    font-weight: 700;
-    text-transform: none;
-    letter-spacing: normal;
-}
 
 .rf-back-link {
     display: inline-flex;
