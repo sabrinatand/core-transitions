@@ -183,7 +183,7 @@ $statusClass = function (?string $s): string {
                     <th><?= $this->Paginator->sort('activity_date', __('When')) ?></th>
                     <th><?= $this->Paginator->sort('created') ?></th>
                     <th><?= $this->Paginator->sort('modified') ?></th>
-                    <?php if ($isAdmin || $isSupportWorker): ?>
+                    <?php if ($isAdmin || $isSupportWorker || $isParticipant): ?>
                         <th class="actions"><?= __('Actions') ?></th>
                     <?php endif; ?>
                 </tr>
@@ -243,7 +243,7 @@ $statusClass = function (?string $s): string {
                         <td><?= h($activity->created) ?></td>
                         <td><?= h($activity->modified) ?></td>
 
-                        <?php if ($isAdmin || $isSupportWorker): ?>
+                        <?php if ($isAdmin || $isSupportWorker ): ?>
                             <td class="actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
 
@@ -306,7 +306,7 @@ $statusClass = function (?string $s): string {
                             <p class="act-card__desc"><?= nl2br(h($a->description)) ?></p>
                         <?php endif; ?>
 
-                        <?php if ($isAdmin || $isSupportWorker): ?>
+                        <?php if ($isAdmin || $isSupportWorker || $isParticipant): ?>
                             <div class="act-card__actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['class'=>'btn rf-btn']) ?>
 
