@@ -86,11 +86,6 @@ foreach ($goals as $g) {
         <main class="pdb-main">
             <div class="section-title">
                 <h2><?= __('Your Progress') ?></h2>
-                <?= $this->Html->link(
-                    __('View All Goals'),
-                    ['controller' => 'NdisGoals', 'action' => 'index'],
-                    ['class' => 'btn-sm outline']
-                ) ?>
             </div>
 
             <?php if (empty($visibleGoals)): ?>
