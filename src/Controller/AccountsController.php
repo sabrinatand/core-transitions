@@ -280,21 +280,58 @@ class AccountsController extends AppController
      */
     public function edit($id = null)
     {
-        $account = $this->Accounts->get($id, contain: []);
+        // Load with all associations so the form can prefill correctly
+        $account = $this->Accounts->get($id, contain: ['Admins','Guardians','Participants','SupportWorkers']);
+
         if ($this->request->is(['patch','post','put'])) {
             $data = $this->request->getData();
+
+            // 1) Role is immutable on edit — enforce server-side
+            $data['role'] = $account->role;
+
+            // 2) Remove password fields if empty/not provided (edit doesn't change password)
             if (empty($data['password'])) {
-                unset($data['password']);
+                unset($data['password'], $data['confirm_password']);
             }
-            $account = $this->Accounts->patchEntity($account, $data);
-            if ($this->Accounts->save($account)) {
+
+            // 3) Work out which sub-entity to patch/save
+            $map = [
+                'participant'   => ['alias' => 'Participants',   'prop' => 'participant'],
+                'guardian'      => ['alias' => 'Guardians',      'prop' => 'guardian'],
+                'supportworker' => ['alias' => 'SupportWorkers', 'prop' => 'support_worker'],
+                'admin'         => ['alias' => 'Admins',         'prop' => 'admin'],
+            ];
+            $associated = [];
+            $role = strtolower((string)$account->role);
+
+            if (isset($map[$role])) {
+                $prop  = $map[$role]['prop'];
+                $alias = $map[$role]['alias'];
+                $associated[] = $alias;
+
+                // Ensure key exists so patchEntity can bind sub-entity (also handles create-if-missing)
+                if (!array_key_exists($prop, $data)) {
+                    $data[$prop] = [];
+                }
+                if (!$account->get($prop)) {
+                    // If this account somehow lacks its profile row, create an empty one to patch
+                    $account->set($prop, $this->Accounts->{$alias}->newEmptyEntity());
+                }
+            }
+
+            $account = $this->Accounts->patchEntity($account, $data, ['associated' => $associated]);
+
+            if (!$account->getErrors() && $this->Accounts->save($account, ['associated' => $associated])) {
                 $this->Flash->success(__('The account has been saved.'));
                 return $this->redirect(['action' => 'index']);
             }
+
             $this->Flash->error(__('The account could not be saved. Please, try again.'));
         }
+
         $this->set(compact('account'));
     }
+
 
     /**
      * Delete method
