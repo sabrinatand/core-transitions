@@ -134,7 +134,14 @@ $statusClass = function (?string $s): string {
 
             <div class="rf-col rf-col-6 rf-col-4-md act-filter-cta">
                 <label class="rf-label" style="visibility:hidden">.</label>
-                <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
+                    <?= $this->Html->link(
+                        __('Clear'),
+                        ['action' => 'index', '?' => ['view' => $viewMode]],
+                        ['class' => 'btn rf-btn']
+                    ) ?>
+                </div>
             </div>
         </div>
         <?= $this->Form->end() ?>
