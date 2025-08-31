@@ -103,6 +103,11 @@ class ParticipantsController extends AppController
         $this->Authorization->authorize($participant, 'view');
 
         $this->set(compact('participant'));
+
+        if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+            $this->viewBuilder()->disableAutoLayout();
+            return $this->render('/element/participant_modal');
+        }
     }
 
 

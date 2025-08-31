@@ -19,7 +19,12 @@ if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
         $backUrl = ['action' => 'index'];
     }
 }
+if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+    echo $this->element('participant_modal', compact('participant'));
+    return;
+}
 ?>
+
 <section class="pv-shell container">
     <header class="rf-header">
         <?= $this->Html->link(

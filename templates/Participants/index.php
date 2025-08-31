@@ -91,6 +91,15 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         <div class="card empty"><?= __('No participants yet.') ?></div>
     <?php else: ?>
         <ul class="pl-list" id="plList">
+            <li class="pl-item card">
+                <a class="pl-link pl-link--add"
+                   href="<?= $this->Url->build(['controller'=>'Participants','action'=>'add']) ?>">
+    <span class="goal-add__icon" aria-hidden="true">
+      <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
+    </span>
+                    <span class="goal-add__text"><?= __('Add participant') ?></span>
+                </a>
+            </li>
             <?php foreach ($participants as $p): ?>
                 <?php
                 $name   = $fullName($p);
@@ -98,7 +107,11 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                 $tag    = $goalsN > 0 ? 'has-goals' : 'no-goals';
                 ?>
                 <li class="pl-item card" data-name="<?= h(mb_strtolower($name)) ?>" data-tag="<?= h($tag) ?>">
-                    <a class="pl-link" href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>">
+                    <a
+                        class="pl-link js-open-pv"
+                        href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>"
+                        data-pv-url="<?= $this->Url->build(['action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
+                    >
                         <div class="pl-avatar" aria-hidden="true"><?= strtoupper(mb_substr($p->first_name ?? $name, 0, 1)) ?></div>
                         <div class="pl-main">
                             <div class="pl-name"><?= h($name ?: __('(No name)')) ?></div>
@@ -109,27 +122,25 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
                                 <?php if (!empty($p->date_of_birth)): ?>
                                     <span class="chip chip-grey">
-                                        <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
-                                      </span>
+                                    <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
+                                </span>
                                 <?php endif; ?>
                             </div>
                         </div>
-                        <span class="pl-cta" aria-hidden="true">›</span>
                     </a>
                 </li>
             <?php endforeach; ?>
         </ul>
-    <?php endif; ?>
+        <?php endif; ?>
 
-
-            <?php
-            $this->Paginator->options([
-                'url' => [
-                    'action' => 'index',
-                    '?'      => $this->request->getQueryParams(),
-                ],
-            ]);
-            ?>
+    <?php
+    $this->Paginator->options([
+        'url' => [
+            'action' => 'index',
+            '?'      => $this->request->getQueryParams(),
+        ],
+    ]);
+    ?>
     <div class="paginator" style="margin-top:12px;">
         <ul class="pagination">
             <?= $this->Paginator->first('<< ' . __('first')) ?>
@@ -141,18 +152,75 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
     </div>
 </section>
 
+<!-- Participant View Modal (content loaded via AJAX) -->
+<div id="pvModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content modal-xl">
+        <header class="modal-header center-title">
+            <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
+
+            <button
+                type="button"
+                class="modal-close ico-btn"
+                data-close-modal="pvModal"
+                aria-label="<?= h(__('Close')) ?>"
+                title="<?= h(__('Close')) ?>"
+            >
+                <?= $this->Html->image('close.png', ['alt' => '']) ?>
+            </button>
+        </header>
+        <div id="pvModalBody" class="modal-body is-pv"></div>
+    </div>
+</div>
+
 <script>
     (function(){
+        // inline search fade
         const input = document.getElementById('plSearchInput');
         const list  = document.getElementById('plList');
-        if(!input || !list) return;
-        input.addEventListener('input', () => {
-            const term = input.value.trim().toLowerCase();
-            list.querySelectorAll('.pl-item').forEach(li => {
-                const name = (li.dataset.name || '').toLowerCase();
-                li.style.opacity = (!term || name.includes(term)) ? '1' : '0.35';
+        if (input && list){
+            input.addEventListener('input', () => {
+                const term = input.value.trim().toLowerCase();
+                list.querySelectorAll('.pl-item').forEach(li => {
+                    const name = (li.dataset.name || '').toLowerCase();
+                    li.style.opacity = (!term || name.includes(term)) ? '1' : '0.35';
+                });
             });
-        });
-    })()
+        }
 
+        // modal helpers
+        function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
+        function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
+
+        // open participant modal
+        document.addEventListener('click', function(e){
+            const a = e.target.closest('.js-open-pv');
+            if(!a) return;
+
+            e.preventDefault();
+            const url  = a.getAttribute('data-pv-url') || (a.href + (a.href.includes('?')?'&':'?') + 'modal=1');
+            const body = document.getElementById('pvModalBody');
+
+            body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
+            show('pvModal');
+
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(r => r.text())
+                .then(html => { body.innerHTML = html; })
+                .catch(() => {
+                    body.innerHTML = '<div class="pv-error" style="padding:16px;">' +
+                        '<?= h(__('Couldn’t load.')) ?> ' +
+                        '<a href="'+ a.href +'"><?= h(__('Open full page')) ?></a></div>';
+                });
+        });
+
+        // close modal
+        document.addEventListener('click', function(e){
+            const closeBtn = e.target.closest('[data-close-modal]');
+            if(closeBtn){ hide(closeBtn.getAttribute('data-close-modal')); }
+            if(e.target.classList && e.target.classList.contains('modal-overlay')){ hide(e.target.id); }
+        });
+        document.addEventListener('keydown', function(e){
+            if (e.key === 'Escape'){ hide('pvModal'); }
+        });
+    })();
 </script>

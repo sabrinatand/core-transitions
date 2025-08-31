@@ -69,7 +69,10 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         <div class="goals-grid">
             <?php if ($role !== 'participant'): ?>
                 <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
-                    <div class="goal-add__icon" aria-hidden="true">+</div>
+                    <div class="goal-add__icon" aria-hidden="true">
+                        <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
+                    </div>
+
                     <div class="goal-add__text"><?= __('New goal') ?></div>
                 </a>
             <?php endif; ?>
@@ -118,7 +121,6 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                         ) ?>
 
                                         <?php if ($canEdit): ?>
-                                            <!-- open edit modal instead of navigating -->
                                             <a href="#" class="menu-item js-open-edit" role="menuitem" data-goal-id="<?= (int)$g->id ?>">
                                                 <?= __('Edit') ?>
                                             </a>
