@@ -29,6 +29,14 @@ $short = function (?string $t, int $limit = 110): string {
     if ($t === '') return '—';
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
+$rawDiff  = $g->difficulty ?? $g->difficulty_level ?? null;
+$diffKey  = strtolower((string)$rawDiff);
+
+if ($diffKey !== '' && ctype_digit($diffKey)) {
+    $diffKey = ['1' => 'easy', '2' => 'medium', '3' => 'hard'][$diffKey] ?? '';
+}
+
+$diffLabel = $diffKey ? ucfirst($diffKey) : null;
 
 $role         = $role         ?? '';
 $canEditFor   = $canEditFor   ?? [];

@@ -15,7 +15,7 @@ $this->assign('title', __('Activities'));
 $identity = $this->request->getAttribute('identity');
 $authz    = $this->request->getAttribute('authorization');
 
-// Inline, helper-free permission check
+// Inline, helper-free permission check (kept in case you re-enable actions later)
 $can = function (string $ability, $resource) use ($authz, $identity): bool {
     if (!$authz || !$identity || !is_object($resource)) {
         return false;
@@ -23,41 +23,17 @@ $can = function (string $ability, $resource) use ($authz, $identity): bool {
     return (bool)$authz->can($identity, $ability, $resource);
 };
 
-$role = strtolower((string)($identity?->get('role') ?? ''));
+$role            = strtolower((string)($identity?->get('role') ?? ''));
 $isParticipant   = $role === 'participant';
 $isSupportWorker = $role === 'supportworker';
 $isAdmin         = $role === 'admin';
-
-$viewMode  = (string)($this->request->getQuery('view') ?? 'cards'); // 'cards'|'table'
-$showTable = $viewMode === 'table';
-$toggleTo  = $showTable ? 'cards' : 'table';
-
-$prettyStatus = function (?string $s): string {
-    return match ((string)$s) {
-        'scheduled'   => __('Scheduled'),
-        'in_progress' => __('In Progress'),
-        'done'        => __('Completed'),
-        'cancelled'   => __('Cancelled'),
-        default       => (string)$s,
-    };
-};
-$statusClass = function (?string $s): string {
-    $s = strtolower((string)$s);
-    return 'st-' . preg_replace('/[^a-z0-9]+/', '-', $s);
-};
 ?>
 
 <section class="rf-shell container act-shell">
     <header class="rf-header act-head">
-        <h1 class="rf-title"><?= $showTable ? __('Activities (Table)') : __('Recent Activities') ?></h1>
+        <h1 class="rf-title"><?= __('Activities') ?></h1>
 
         <div class="act-actions">
-            <?= $this->Html->link(
-                $showTable ? __('Card view') : __('Table view'),
-                ['?' => array_merge($this->request->getQueryParams(), ['view' => $toggleTo])],
-                ['class' => 'btn rf-btn view-toggle']
-            ) ?>
-
             <?php if ($isAdmin || $isSupportWorker): ?>
                 <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
             <?php endif; ?>
@@ -67,7 +43,6 @@ $statusClass = function (?string $s): string {
     <!-- Filters -->
     <div class="rf-card act-filters">
         <?= $this->Form->create(null, ['type' => 'get', 'id' => 'filters', 'class' => 'rf-form']) ?>
-        <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
 
         <div class="rf-row rf-gap">
             <?php if (!$isParticipant && !empty($participantOptions)): ?>
@@ -138,7 +113,7 @@ $statusClass = function (?string $s): string {
                     <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
                     <?= $this->Html->link(
                         __('Clear'),
-                        ['action' => 'index', '?' => ['view' => $viewMode]],
+                        ['action' => 'index'],
                         ['class' => 'btn rf-btn']
                     ) ?>
                 </div>
@@ -242,218 +217,165 @@ $statusClass = function (?string $s): string {
         })();
     </script>
 
-    <?php if ($showTable): ?>
-        <!-- TABLE VIEW -->
-        <div class="table-responsive card">
-            <table>
-                <thead>
-                <tr>
-                    <th><?= $this->Paginator->sort('id') ?></th>
-                    <th><?= $this->Paginator->sort('goal_id', __('Goal')) ?></th>
-                    <th><?= $this->Paginator->sort('milestone_id', __('Milestone')) ?></th>
-                    <th><?= $this->Paginator->sort('support_worker_id', __('Support Worker')) ?></th>
-                    <th><?= $this->Paginator->sort('participant_id', __('Participant')) ?></th>
-                    <th><?= $this->Paginator->sort('location', __('Location')) ?></th>
-                    <th><?= $this->Paginator->sort('status', __('Status')) ?></th>
-                    <th><?= $this->Paginator->sort('activity_date', __('When')) ?></th>
-                    <th><?= $this->Paginator->sort('created') ?></th>
-                    <th><?= $this->Paginator->sort('modified') ?></th>
-                    <?php if ($isAdmin || $isSupportWorker || $isParticipant): ?>
-                        <th class="actions"><?= __('Actions') ?></th>
-                    <?php endif; ?>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($activities as $activity): ?>
-                    <tr>
-                        <td><?= $this->Number->format($activity->id) ?></td>
-
-                        <td>
-                            <?php if ($activity->hasValue('goal') && $activity->goal): ?>
-                                <?= $this->Html->link(
-                                    $activity->goal->title,
-                                    ['controller'=>'NdisGoals','action'=>'view',$activity->goal->id]
-                                ) ?>
-                            <?php endif; ?>
-                        </td>
-
-                        <td>
-                            <?php if ($activity->hasValue('milestone') && $activity->milestone): ?>
-                                <?= $this->Html->link(
-                                    $activity->milestone->title,
-                                    ['controller'=>'Milestones','action'=>'view',$activity->milestone->id]
-                                ) ?>
-                            <?php endif; ?>
-                        </td>
-
-                        <td>
-                            <?php if ($activity->hasValue('support_worker') && $activity->support_worker): ?>
-                                <?= $this->Html->link(
-                                    trim($activity->support_worker->first_name.' '.($activity->support_worker->last_name ?? '')),
-                                    ['controller'=>'SupportWorkers','action'=>'view',$activity->support_worker->id]
-                                ) ?>
-                            <?php endif; ?>
-                        </td>
-
-                        <td>
-                            <?php if ($activity->hasValue('participant') && $activity->participant): ?>
-                                <?= $this->Html->link(
-                                    trim($activity->participant->first_name.' '.($activity->participant->last_name ?? '')),
-                                    ['controller'=>'Participants','action'=>'view',$activity->participant->id]
-                                ) ?>
-                            <?php endif; ?>
-                        </td>
-
-                        <td><?= h($activity->location) ?></td>
-
-                        <td>
-                            <?php if (!empty($activity->status)): ?>
-                                <span class="pill status <?= $statusClass($activity->status) ?>">
-                                    <?= $prettyStatus($activity->status) ?>
-                                </span>
-                            <?php endif; ?>
-                        </td>
-
-                        <td><?= h($activity->activity_date) ?></td>
-                        <td><?= h($activity->created) ?></td>
-                        <td><?= h($activity->modified) ?></td>
-
-                        <?php if ($isAdmin || $isSupportWorker ): ?>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
-
-                                <?php if ($can('edit', $activity)) : ?>
-                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
-                                <?php endif; ?>
-
-                                <?php if ($can('delete', $activity)) : ?>
-                                    <?= $this->Form->postLink(
-                                        __('Delete'),
-                                        ['action' => 'delete', $activity->id],
-                                        ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
-                                    ) ?>
-                                <?php endif; ?>
-                            </td>
-                        <?php endif; ?>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-
-    <?php else: ?>
-        <!-- CARD VIEW -->
-        <div id="activity-list" class="act-cards">
-            <?php if (empty($activities) || $activities->count() === 0): ?>
-                <div class="card empty"><?= __('No recent activities found.') ?></div>
-            <?php else: ?>
-                <?php foreach ($activities as $a): ?>
-                    <?php
+    <!-- CARD VIEW (only Title, Description, Date, Participant) -->
+    <div id="activity-list" class="act-cards">
+        <?php if (empty($activities) || $activities->count() === 0): ?>
+            <div class="card empty"><?= __('No recent activities found.') ?></div>
+        <?php else: ?>
+            <?php foreach ($activities as $a): ?>
+                <?php
+                // Title
+                $title = trim((string)($a->title ?? ''));
+                if ($title === '') {
                     $title = $a->milestone->title
                         ?? $a->goal->title
                         ?? __('Activity #{0}', $a->id);
-                    ?>
-                    <article class="card act-card"
-                             data-id="<?= (int)$a->id ?>"
-                             data-at="<?= h(($a->activity_date instanceof \Cake\I18n\FrozenTime)
-                                 ? $a->activity_date->i18nFormat("yyyy-MM-dd'T'HH:mm:ss")
-                                 : (string)$a->activity_date) ?>">
+                }
 
-                        <div class="act-card__top">
-                            <h3 class="act-card__title"><?= h($title) ?></h3>
-                            <?php if (!empty($a->status)): ?>
-                                <span class="pill status <?= $statusClass($a->status) ?>">
-                                    <?= $prettyStatus($a->status) ?>
-                                </span>
-                            <?php endif; ?>
-                        </div>
+                // Date
+                $when = $a->activity_date instanceof \Cake\I18n\FrozenTime
+                    ? $a->activity_date->i18nFormat('d MMM y, h:mm a')
+                    : (string)$a->activity_date;
 
-                        <div class="act-card__meta muted">
-                            <?= h($a->activity_date instanceof \Cake\I18n\FrozenTime
-                                ? $a->activity_date->i18nFormat('d MMM y, h:mm a')
-                                : (string)$a->activity_date) ?>
-                            <?php if ($a->goal): ?> • <?= __('Goal: {0}', h($a->goal->title)) ?><?php endif; ?>
-                            <?php if ($a->milestone): ?> • <?= __('Milestone: {0}', h($a->milestone->title)) ?><?php endif; ?>
-                            <?php if (!empty($a->location)): ?> • <?= __('Location: {0}', h($a->location)) ?><?php endif; ?>
-                        </div>
+                // Participant name
+                $pName = '';
+                if ($a->hasValue('participant') && $a->participant) {
+                    $pName = trim(($a->participant->first_name ?? '') . ' ' . ($a->participant->last_name ?? ''));
+                    if ($pName === '') $pName = '#' . (int)$a->participant->id;
+                }
+                ?>
+                <article
+                    class="card act-card"
+                    data-id="<?= (int)$a->id ?>"
+                    data-at="<?= h(($a->activity_date instanceof \Cake\I18n\FrozenTime)
+                        ? $a->activity_date->i18nFormat("yyyy-MM-dd'T'HH:mm:ss")
+                        : (string)$a->activity_date) ?>"
+                    data-href="<?= $this->Url->build(['action' => 'view', $a->id]) ?>"
+                    tabindex="0"
+                    role="link"
+                    aria-label="<?= h(sprintf(__('Open activity: %s'), $title)) ?>"
+                >
 
-                        <?php if (!empty($a->description)): ?>
-                            <p class="act-card__desc"><?= nl2br(h($a->description)) ?></p>
-                        <?php endif; ?>
 
-                        <?php if ($isAdmin || $isSupportWorker || $isParticipant): ?>
-                            <div class="act-card__actions">
-                                <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['class'=>'btn rf-btn']) ?>
+                <div class="act-card__top">
+                        <h3 class="act-card__title"><?= h($title) ?></h3>
+                    </div>
 
-                                <?php if ($can('edit', $a)) : ?>
-                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['class'=>'btn rf-btn']) ?>
-                                <?php endif; ?>
+                    <div class="act-card__meta muted">
+                        <?= h($when) ?>
+                        <?php if ($pName !== ''): ?> • <?= __('Participant: {0}', h($pName)) ?><?php endif; ?>
+                    </div>
 
-                                <?php if ($can('delete', $a)) : ?>
-                                    <?= $this->Form->postLink(
-                                        __('Delete'),
-                                        ['action' => 'delete', $a->id],
-                                        ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']
-                                    ) ?>
-                                <?php endif; ?>
+                    <?php if (!empty($a->description)): ?>
+                        <p class="act-card__desc"><?= nl2br(h($a->description)) ?></p>
+                    <?php endif; ?>
+                </article>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </div>
+
+    <script>
+        (() => {
+            const listEl = document.getElementById('activity-list');
+            function latestISO(){
+                const first = listEl?.querySelector('article');
+                return first ? first.dataset.at : '';
+            }
+            function paramsWithAfter(){
+                const form = document.getElementById('filters');
+                const p = new URLSearchParams(new FormData(form));
+                const after = latestISO();
+                if(after) p.set('after', after);
+                return p.toString();
+            }
+            async function poll(){
+                try{
+                    const url = '<?= $this->Url->build(['controller'=>'Activities','action'=>'feed','_ext'=>'json']) ?>?' + paramsWithAfter();
+                    const res = await fetch(url, {headers:{'Accept':'application/json'}});
+                    if(!res.ok) return;
+                    const data = await res.json();
+                    if(!data.items || !data.items.length) return;
+
+                    for(const item of data.items){
+                        const card = document.createElement('article');
+                        card.className = 'card act-card';
+                        card.dataset.id = item.id;
+                        card.dataset.at = item.occurred_at ?? '';
+
+                        const title = (item.title && item.title.trim())
+                            ? item.title
+                            : (item.milestone?.title || item.goal?.title || `Activity #${item.id}`);
+
+                        const when = item.occurred_at
+                            ? new Date(item.occurred_at).toLocaleString()
+                            : '';
+
+                        const pName = item.participant?.name
+                            || [item.participant?.first_name, item.participant?.last_name].filter(Boolean).join(' ')
+                            || (item.participant?.id ? `#${item.participant.id}` : '');
+
+                        card.innerHTML = `
+                            <div class="act-card__top">
+                                <h3 class="act-card__title"></h3>
                             </div>
-                        <?php endif; ?>
-                    </article>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
+                            <div class="act-card__meta muted"></div>
+                            ${item.description ? `<p class="act-card__desc"></p>` : ``}
+                        `;
+                        card.querySelector('.act-card__title').textContent = title;
 
-        <script>
-            (() => {
-                const listEl = document.getElementById('activity-list');
-                function latestISO(){
-                    const first = listEl?.querySelector('article');
-                    return first ? first.dataset.at : '';
-                }
-                function paramsWithAfter(){
-                    const form = document.getElementById('filters');
-                    const p = new URLSearchParams(new FormData(form));
-                    const after = latestISO();
-                    if(after) p.set('after', after);
-                    return p.toString();
-                }
-                async function poll(){
-                    try{
-                        const url = '<?= $this->Url->build(['controller'=>'Activities','action'=>'feed','_ext'=>'json']) ?>?' + paramsWithAfter();
-                        const res = await fetch(url, {headers:{'Accept':'application/json'}});
-                        if(!res.ok) return;
-                        const data = await res.json();
-                        if(!data.items || !data.items.length) return;
+                        const meta = [];
+                        if (when) meta.push(when);
+                        if (pName) meta.push('<?= __('Participant') ?>: ' + pName);
+                        card.querySelector('.act-card__meta').textContent = meta.join(' • ');
 
-                        for(const item of data.items){
-                            const card = document.createElement('article');
-                            card.className = 'card act-card';
-                            card.dataset.id = item.id;
-                            card.dataset.at = item.occurred_at ?? '';
-                            const title = item.milestone?.title || item.goal?.title || `Activity #${item.id}`;
-                            card.innerHTML = `
-                                <div class="act-card__top">
-                                    <h3 class="act-card__title"></h3>
-                                </div>
-                                <div class="act-card__meta muted"></div>
-                                ${item.description ? `<p class="act-card__desc"></p>` : ``}
-                            `;
-                            card.querySelector('.act-card__title').textContent = title;
-                            const meta = [];
-                            if(item.occurred_at){ meta.push(new Date(item.occurred_at).toLocaleString()); }
-                            if(item.goal?.title){ meta.push('<?= __('Goal') ?>: ' + item.goal.title); }
-                            if(item.milestone?.title){ meta.push('<?= __('Milestone') ?>: ' + item.milestone.title); }
-                            if(item.location){ meta.push('<?= __('Location') ?>: ' + item.location); }
-                            card.querySelector('.act-card__meta').textContent = meta.join(' • ');
-                            if(item.description){ card.querySelector('.act-card__desc').textContent = item.description; }
-                            listEl.prepend(card);
+                        if(item.description){
+                            card.querySelector('.act-card__desc').textContent = item.description;
                         }
-                    }catch(e){ /* silent */ }
-                }
-                setInterval(poll, 30000);
-            })();
-        </script>
-    <?php endif; ?>
+
+                        listEl.prepend(card);
+                    }
+                }catch(e){ /* silent */ }
+            }
+            setInterval(poll, 30000);
+        })();
+        document.addEventListener('click', function (e) {
+            const card = e.target.closest('.act-card[data-href]');
+            if (!card) return;
+
+            // Don't hijack clicks on real controls inside the card
+            if (e.target.closest('a, button, input, textarea, select, [role="button"]')) return;
+
+            const href = card.getAttribute('data-href');
+            if (!href) return;
+
+            if (e.metaKey || e.ctrlKey) {
+                window.open(href, '_blank');
+            } else {
+                window.location.assign(href);
+            }
+        });
+
+        // Middle-click support
+        document.addEventListener('auxclick', function (e) {
+            if (e.button !== 1) return; // middle mouse only
+            const card = e.target.closest('.act-card[data-href]');
+            if (!card) return;
+            if (e.target.closest('a, button, input, textarea, select, [role="button"]')) return;
+            const href = card.getAttribute('data-href');
+            if (href) window.open(href, '_blank');
+        });
+
+        // Keyboard accessibility (Enter/Space)
+        document.addEventListener('keydown', function (e) {
+            if (!(e.key === 'Enter' || e.key === ' ')) return;
+            const card = e.target.closest('.act-card[tabindex]');
+            if (!card) return;
+            const href = card.getAttribute('data-href');
+            if (!href) return;
+            e.preventDefault();
+            window.location.assign(href);
+        });
+    </script>
 
     <?= $this->element('pagination') ?>
 </section>
