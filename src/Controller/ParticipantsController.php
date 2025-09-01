@@ -63,11 +63,11 @@ class ParticipantsController extends AppController
         }
 
         switch ($sortOpt) {
-            case 'newest':    $query->orderDesc($P->aliasField('created')); break;
-            case 'oldest':    $query->orderAsc($P->aliasField('created'));  break;
-            case 'name_desc': $query->orderDesc($P->aliasField('last_name'))->orderDesc($P->aliasField('first_name')); break;
-            case 'name_asc':  $query->orderAsc($P->aliasField('last_name'))->orderAsc($P->aliasField('first_name'));   break;
-            default:          $query->orderAsc($P->aliasField('first_name'));
+            case 'newest':    $query->orderByDesc($P->aliasField('created')); break;
+            case 'oldest':    $query->orderByAsc($P->aliasField('created'));  break;
+            case 'name_desc': $query->orderByDesc($P->aliasField('last_name'))->orderDesc($P->aliasField('first_name')); break;
+            case 'name_asc':  $query->orderByAsc($P->aliasField('last_name'))->orderAsc($P->aliasField('first_name'));   break;
+            default:          $query->orderByAsc($P->aliasField('first_name'));
         }
 
         $participants = $this->paginate($query);
