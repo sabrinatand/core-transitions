@@ -93,7 +93,7 @@ class GuardiansParticipantsController extends AppController
                         // expose join-table column on _joinData
                         'GuardiansParticipants.relationship',
                     ])
-                        ->orderAsc('Guardians.name');
+                        ->orderByAsc('Guardians.name');
                 }
             ])
             ->orderByAsc('Participants.first_name')
