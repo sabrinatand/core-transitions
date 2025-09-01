@@ -178,6 +178,9 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
 </div>
 
 <script>
+    // === CSRF token available to all modal/ajax code ===
+    const CSRF = '<?= h($this->request->getAttribute('csrfToken')) ?>';
+
     (function(){
         // inline search fade
         const input = document.getElementById('plSearchInput');
@@ -229,6 +232,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         });
     })();
 
+    // Generic AJAX combobox (used inside the participant modal)
     function createAjaxCombo({ root, inputSel, listSel, hiddenSel, clearSel, url, min = 1, onPick }) {
         const input  = root.querySelector(inputSel);
         const list   = root.querySelector(listSel);
@@ -276,7 +280,12 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
             clearTimeout(t);
             t = setTimeout(async ()=>{
                 try {
-                    const res  = await fetch(url + encodeURIComponent(q), { headers: { 'Accept': 'application/json', 'X-Requested-With':'XMLHttpRequest' }});
+                    const res  = await fetch(url + encodeURIComponent(q), {
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
                     const data = await res.json();
                     items  = (data.items || []).slice(0, 50);
                     active = items.length ? 0 : -1;
@@ -308,7 +317,6 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         clear?.addEventListener('click', ()=>{ hidden.value=''; input.value=''; showClear(false); input.focus(); });
     }
 
-
     function initPV(){
         const bodyEl = document.getElementById('pvModalBody');
 
@@ -317,28 +325,48 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         if (openBtn){
             openBtn.addEventListener('click', function(e){
                 e.preventDefault();
-                bodyEl.querySelector('#gpParticipantId').value = this.dataset.participant || '';
+
+                const pid = this.dataset.participant || '';
+                bodyEl.querySelector('#gpParticipantId').value = pid;
                 bodyEl.querySelector('#gpQuickMsg').style.display = 'none';
 
-                // reset the NEW combobox fields
-                bodyEl.querySelector('#gpGInput').value = '';
-                bodyEl.querySelector('#gpGuardianId').value = '';
+                // reset combobox fields
+                const gInput  = bodyEl.querySelector('#gpGInput');
+                const gHidden = bodyEl.querySelector('#gpGuardianId');
+                const gList   = bodyEl.querySelector('#gpGList');
 
+                gInput.value = '';
+                gHidden.value = '';
+
+                // clear any cached results so the next focus/input forces a fresh fetch
+                if (gList) gList.innerHTML = '';
+
+                // show modal
                 document.getElementById('gpQuickModal').style.display = 'flex';
+
+                // (optional but nice) prefetch updated list immediately (min=0 allows empty query)
+                setTimeout(() => {
+                    gInput.focus();
+                    gInput.dispatchEvent(new Event('input', { bubbles: true }));
+                }, 50);
             });
         }
 
-        // wire guardian typeahead
 
+        // guardian typeahead
+        // Include the participant_id so already-linked guardians are excluded
+        const _pidForFilter = bodyEl.querySelector('#gpParticipantId')?.value || '';
         createAjaxCombo({
             root: bodyEl,
             inputSel:  '#gpGInput',
             listSel:   '#gpGList',
             hiddenSel: '#gpGuardianId',
             clearSel:  '#gpGClear',
-            url: '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'typeaheadGuardians']) ?>?q=',
+            url: '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'typeaheadGuardians']) ?>'
+                + '?participant_id=' + encodeURIComponent(_pidForFilter) + '&q=',
             min: 0
         });
+
 
         // submit quick connect
         const form = bodyEl.querySelector('#gpQuickForm');
@@ -352,26 +380,50 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                 const participantId = (bodyEl.querySelector('#gpParticipantId').value || '').trim();
                 const relationship  = (bodyEl.querySelector('#gpRelationship').value || '').trim();
 
-                if(!guardianId){ gInput.focus(); return; }
+                if (!guardianId) { gInput.focus(); return; }
 
-                const res = await fetch('<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'addLink']) ?>', {
+                const url = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'addLink']) ?>';
+                const headers = {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': CSRF || (document.cookie.match(/(?:^|;)\s*csrfToken=([^;]+)/)?.[1] ? decodeURIComponent(document.cookie.match(/(?:^|;)\s*csrfToken=([^;]+)/)[1]) : '')
+                };
+
+                const res = await fetch(url, {
                     method: 'POST',
-                    headers: {'Content-Type':'application/x-www-form-urlencoded'},
-                    body: new URLSearchParams({ guardian_id: guardianId, participant_id: participantId, relationship })
+                    credentials: 'same-origin',
+                    headers,
+                    body: new URLSearchParams({ guardian_id: guardianId, participant_id: participantId, relationship }).toString()
                 });
 
-                if(res.ok){
-                    document.getElementById('gpQuickModal').style.display = 'none'; // close
-                    const warn = bodyEl.querySelector('.pvm-callout');
-                    if (warn){ warn.textContent = '<?= h(__('Guardian connected.')) ?>'; warn.classList.remove('pvm-callout--warn'); }
-                }else{
+                const raw = await res.text().catch(()=> '');
+                let payload = {};
+                try { payload = JSON.parse(raw); } catch {}
+
+                if (res.ok && payload.ok) {
+                    // close modal
+                    document.getElementById('gpQuickModal').style.display = 'none';
+
+                    // invalidate combobox state so next open re-fetches
+                    const gList = bodyEl.querySelector('#gpGList');
+                    if (gList) gList.innerHTML = '';
+                    gInput.value = '';
+                    gHidden.value = '';
+
+                    // update the callout
+                    const callout = bodyEl.querySelector('.pvm-callout');
+                    if (callout){
+                        callout.textContent = '<?= h(__('Guardian connected.')) ?>';
+                        callout.classList.remove('pvm-callout--warn');
+                    }
+                } else {
                     const msg = bodyEl.querySelector('#gpQuickMsg');
-                    msg.textContent = '<?= h(__('Could not connect. Please try again.')) ?>';
+                    msg.textContent = (payload && payload.message) ? payload.message : '<?= h(__('Could not connect. Please try again.')) ?>';
                     msg.style.display = 'block';
                 }
             });
         }
-
     }
 
     // make it callable after we inject modal HTML

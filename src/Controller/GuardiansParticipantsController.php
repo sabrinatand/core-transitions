@@ -29,32 +29,10 @@ class GuardiansParticipantsController extends AppController
     public function beforeFilter(EventInterface $event): void
     {
         parent::beforeFilter($event);
-
-        // detect ajax/json
-        $isAjax = $this->request->is('ajax') || $this->request->accepts('application/json');
-
-        $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
-
-        if ($role !== 'admin') {
-            if ($isAjax) {
-                // respond with json, no redirect — your JS will show this message
-                $this->response = $this->response->withType('application/json')
-                    ->withStatus($identity ? 403 : 401);
-                $this->set('ok', false);
-                $this->set('message', $identity ? __('Admins only.') : __('Please login.'));
-                $this->viewBuilder()->setOption('serialize', ['ok','message']);
-                $event->stopPropagation();
-                return;
-            }
-
-            // normal browser navigation: flash + redirect
-            $this->Flash->error(__('Admins only.'));
-            $event->stopPropagation();
-            $this->redirect(['controller' => 'Pages', 'action' => 'display', 'home']);
-            return;
-        }
+        // Defer all authorization to RequestAcl (as configured in config/acl.php).
+        // No per-controller role checks here.
     }
+
     /**
      * Index method
      *
@@ -192,17 +170,28 @@ class GuardiansParticipantsController extends AppController
         $this->request->allowMethod(['get']);
         $this->viewBuilder()->setClassName('Json');
 
-        $q     = trim((string)$this->request->getQuery('q', ''));
-        $limit = min((int)($this->request->getQuery('limit') ?? 20), 100);
+        $q             = trim((string)$this->request->getQuery('q', ''));
+        $limit         = min((int)($this->request->getQuery('limit') ?? 20), 100);
+        $participantId = (int)($this->request->getQuery('participant_id') ?? 0);
 
-        $query = $this->fetchTable('Guardians')->find()
-            ->select(['id','name'])
-            ->orderByAsc('name')
+        $Guardians = $this->fetchTable('Guardians');
+
+        $query = $Guardians->find()
+            ->select(['Guardians.id','Guardians.name'])
+            ->orderByAsc('Guardians.name')
             ->limit($limit);
 
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
-            $query->where(['name LIKE' => $like]);
+            $query->where(['Guardians.name LIKE' => $like]);
+        }
+
+        // NEW: when a participant_id is given, hide guardians already linked to that participant
+        if ($participantId > 0) {
+            $linked = $this->GuardiansParticipants->find()
+                ->select(['guardian_id'])
+                ->where(['participant_id' => $participantId]);
+            $query->where(['Guardians.id NOT IN' => $linked]);
         }
 
         $items = $query->all()
@@ -212,6 +201,7 @@ class GuardiansParticipantsController extends AppController
         $this->set(compact('items'));
         $this->viewBuilder()->setOption('serialize', ['items']);
     }
+
 
 
 

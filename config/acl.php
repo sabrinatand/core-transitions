@@ -88,14 +88,17 @@ return [
             'edit' => ['admin'],
             'delete' => ['admin'],
             'toggleactive' => ['admin'],
-            'view' => ['admin', 'supportworker'],
-            'addlink' => ['admin'],
-            'editlink' => ['admin'],
-            'unlink' => ['admin'],
-            'typeaheadparticipants' => ['admin'],
-            'typeaheadguardians' => ['admin'],
+            'view' => ['admin','supportworker'],
 
+            // allow quick-connect & search from participant modal
+            'addlink' => ['admin','supportworker'],
+            'unlink'  => ['admin','supportworker'],
+
+            // typeaheads used by the modal + index
+            'typeaheadparticipants' => ['admin','supportworker'],
+            'typeaheadguardians'    => ['admin','supportworker'],
         ],
+
 //        'messages' => [
 //            'index' => ['admin'.'supportworker', 'guardian'],
 //            'add' => ['admin'.'supportworker', 'guardian'],
