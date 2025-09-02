@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- 主机： 127.0.0.1
--- 生成日期： 2025-09-02 15:49:10
+-- 生成日期： 2025-09-02 17:32:49
 -- 服务器版本： 10.4.32-MariaDB
 -- PHP 版本： 8.2.12
 
@@ -77,6 +77,8 @@ CREATE TABLE `activities` (
   `milestone_id` bigint(20) UNSIGNED DEFAULT NULL,
   `participant_id` bigint(20) UNSIGNED NOT NULL,
   `account_id` bigint(20) UNSIGNED DEFAULT NULL,
+  `start_time` datetime DEFAULT NULL,
+  `finish_time` datetime DEFAULT NULL,
   `title` varchar(120) NOT NULL,
   `status` enum('scheduled','in_progress','done','cancelled') NOT NULL DEFAULT 'done',
   `occurred_at` datetime DEFAULT NULL,
@@ -91,10 +93,10 @@ CREATE TABLE `activities` (
 -- 转存表中的数据 `activities`
 --
 
-INSERT INTO `activities` (`id`, `goal_id`, `milestone_id`, `participant_id`, `account_id`, `title`, `status`, `occurred_at`, `description`, `location`, `activity_date`, `created`, `modified`) VALUES
-(1, 2, 1, 2, NULL, '', 'done', '2025-08-07 12:00:00', 'dsaiugdaujhgdhsuagdahj', 'sajkdgbhasjbdsjadgbahjbdja', '2025-08-07', '2025-08-16 16:27:11', '2025-08-24 18:34:04'),
-(2, 6, 1, 2, NULL, 'swimming', 'scheduled', NULL, 'swim', 'pool', '2025-08-27', '2025-08-24 20:33:04', '2025-08-24 20:33:04'),
-(3, 2, 1, 3, NULL, 'test', 'scheduled', NULL, 'test', 'test', '2025-08-28', '2025-08-24 20:42:18', '2025-08-24 20:42:18');
+INSERT INTO `activities` (`id`, `goal_id`, `milestone_id`, `participant_id`, `account_id`, `start_time`, `finish_time`, `title`, `status`, `occurred_at`, `description`, `location`, `activity_date`, `created`, `modified`) VALUES
+(1, 2, 1, 2, NULL, NULL, NULL, '', 'done', '2025-08-07 12:00:00', 'dsaiugdaujhgdhsuagdahj', 'sajkdgbhasjbdsjadgbahjbdja', '2025-08-07', '2025-08-16 16:27:11', '2025-08-24 18:34:04'),
+(2, 6, 1, 2, NULL, NULL, NULL, 'swimming', 'scheduled', NULL, 'swim', 'pool', '2025-08-27', '2025-08-24 20:33:04', '2025-08-24 20:33:04'),
+(3, 2, 1, 3, NULL, NULL, NULL, 'test', 'scheduled', NULL, 'test', 'test', '2025-08-28', '2025-08-24 20:42:18', '2025-08-24 20:42:18');
 
 -- --------------------------------------------------------
 
@@ -284,22 +286,14 @@ INSERT INTO `participant_support_workers` (`id`, `participant_id`, `account_id`,
 
 CREATE TABLE `photos` (
   `id` bigint(20) UNSIGNED NOT NULL,
-  `activity_id` bigint(20) UNSIGNED NOT NULL,
+  `participant_id` bigint(20) UNSIGNED NOT NULL,
   `file_path` varchar(255) NOT NULL,
   `caption` varchar(255) DEFAULT NULL,
-  `account_id` bigint(20) UNSIGNED NOT NULL,
   `uploaded_at` datetime NOT NULL DEFAULT current_timestamp(),
   `is_visible` tinyint(1) NOT NULL DEFAULT 1,
   `created` datetime NOT NULL DEFAULT current_timestamp(),
   `modified` datetime DEFAULT NULL ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
---
--- 转存表中的数据 `photos`
---
-
-INSERT INTO `photos` (`id`, `activity_id`, `file_path`, `caption`, `account_id`, `uploaded_at`, `is_visible`, `created`, `modified`) VALUES
-(1, 1, 'jkshajkhdasddkajhsdjkashd', 'PPPPPP', 10, '2025-08-16 16:52:51', 1, '2025-08-16 16:54:42', '2025-08-16 16:54:42');
 
 -- --------------------------------------------------------
 
@@ -310,7 +304,6 @@ INSERT INTO `photos` (`id`, `activity_id`, `file_path`, `caption`, `account_id`,
 CREATE TABLE `progress_updates` (
   `id` bigint(20) UNSIGNED NOT NULL,
   `participant_id` bigint(20) UNSIGNED NOT NULL,
-  `goal_id` bigint(20) UNSIGNED DEFAULT NULL,
   `account_id` bigint(20) UNSIGNED NOT NULL,
   `start_time` datetime DEFAULT NULL,
   `finish_time` datetime DEFAULT NULL,
@@ -322,15 +315,16 @@ CREATE TABLE `progress_updates` (
   `action_taken` text DEFAULT NULL,
   `next_steps` text DEFAULT NULL,
   `created` datetime NOT NULL DEFAULT current_timestamp(),
-  `modified` datetime DEFAULT NULL ON UPDATE current_timestamp()
+  `modified` datetime DEFAULT NULL ON UPDATE current_timestamp(),
+  `activity_id` bigint(20) UNSIGNED DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- 转存表中的数据 `progress_updates`
 --
 
-INSERT INTO `progress_updates` (`id`, `participant_id`, `goal_id`, `account_id`, `start_time`, `finish_time`, `title`, `support_provided`, `overall_wellbeing`, `progress_toward_goals`, `concerns`, `action_taken`, `next_steps`, `created`, `modified`) VALUES
-(1, 2, 2, 10, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2025-08-16 16:52:30', '2025-08-16 16:52:30');
+INSERT INTO `progress_updates` (`id`, `participant_id`, `account_id`, `start_time`, `finish_time`, `title`, `support_provided`, `overall_wellbeing`, `progress_toward_goals`, `concerns`, `action_taken`, `next_steps`, `created`, `modified`, `activity_id`) VALUES
+(1, 2, 10, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2025-08-16 16:52:30', '2025-08-16 16:52:30', NULL);
 
 -- --------------------------------------------------------
 
@@ -365,6 +359,7 @@ ALTER TABLE `accounts`
 --
 ALTER TABLE `activities`
   ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `idx_activity_times` (`start_time`,`finish_time`),
   ADD KEY `idx_act_goal` (`goal_id`),
   ADD KEY `idx_act_participant` (`participant_id`),
   ADD KEY `fk_act_milestone` (`milestone_id`),
@@ -436,8 +431,7 @@ ALTER TABLE `participant_support_workers`
 --
 ALTER TABLE `photos`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_photos_activity` (`activity_id`),
-  ADD KEY `idx_photos_account` (`account_id`);
+  ADD KEY `idx_photos_participant` (`participant_id`);
 
 --
 -- 表的索引 `progress_updates`
@@ -445,8 +439,8 @@ ALTER TABLE `photos`
 ALTER TABLE `progress_updates`
   ADD PRIMARY KEY (`id`),
   ADD KEY `idx_pu_participant` (`participant_id`),
-  ADD KEY `fk_pu_goal` (`goal_id`),
-  ADD KEY `fk_pu_account` (`account_id`);
+  ADD KEY `fk_pu_account` (`account_id`),
+  ADD KEY `idx_activity_id` (`activity_id`);
 
 --
 -- 表的索引 `rewards`
@@ -601,15 +595,13 @@ ALTER TABLE `participant_support_workers`
 -- 限制表 `photos`
 --
 ALTER TABLE `photos`
-  ADD CONSTRAINT `fk_photos_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  ADD CONSTRAINT `fk_photos_activity` FOREIGN KEY (`activity_id`) REFERENCES `activities` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+  ADD CONSTRAINT `fk_photos_participant` FOREIGN KEY (`participant_id`) REFERENCES `participants` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- 限制表 `progress_updates`
 --
 ALTER TABLE `progress_updates`
   ADD CONSTRAINT `fk_pu_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
-  ADD CONSTRAINT `fk_pu_goal` FOREIGN KEY (`goal_id`) REFERENCES `ndis_goals` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_pu_participant` FOREIGN KEY (`participant_id`) REFERENCES `participants` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
