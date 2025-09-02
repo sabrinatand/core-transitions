@@ -46,9 +46,13 @@ class ActivitiesTable extends Table
         $this->belongsTo('Milestones', [
             'foreignKey' => 'milestone_id',
         ]);
-        $this->belongsTo('SupportWorkers', [
-            'foreignKey' => 'support_worker_id',
+
+        $this->belongsTo('Accounts', [
+            'foreignKey' => 'account_id',
+            'conditions' => ['Accounts.role' => 'supportworker'],
+            'joinType' => 'LEFT',
         ]);
+
         $this->belongsTo('Participants', [
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
@@ -107,6 +111,13 @@ class ActivitiesTable extends Table
         )->notEmptyString('status');
 
         $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
+        $validator
+            ->dateTime('start_time')
+            ->allowEmptyDateTime('start_time');
+
+        $validator
+            ->dateTime('finish_time')
+            ->allowEmptyDateTime('finish_time');
 
         return $validator;
     }
@@ -118,7 +129,7 @@ class ActivitiesTable extends Table
     {
         $rules->add($rules->existsIn(['goal_id'], 'Goals'), ['errorField' => 'goal_id']);
         $rules->add($rules->existsIn(['milestone_id'], 'Milestones'), ['errorField' => 'milestone_id']);
-        $rules->add($rules->existsIn(['support_worker_id'], 'SupportWorkers'), ['errorField' => 'support_worker_id']);
+        $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
 
         return $rules;
