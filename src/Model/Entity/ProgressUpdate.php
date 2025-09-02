@@ -9,18 +9,16 @@ use Cake\ORM\Entity;
  * ProgressUpdate Entity
  *
  * @property int $id
- * @property int|null $milestone_id
  * @property int $participant_id
- * @property int|null $goal_id
  * @property int $account_id
  * @property string $notes
  * @property \Cake\I18n\DateTime $created
  * @property \Cake\I18n\DateTime|null $modified
  *
- * @property \App\Model\Entity\Milestone $milestone
  * @property \App\Model\Entity\Participant $participant
- * @property \App\Model\Entity\NdisGoal $goal
  * @property \App\Model\Entity\Account $account
+ * @property int|null $activity_id
+ * @property \App\Model\Entity\Activity $activity
  */
 class ProgressUpdate extends Entity
 {
@@ -34,16 +32,23 @@ class ProgressUpdate extends Entity
      * @var array<string, bool>
      */
     protected array $_accessible = [
-        'milestone_id' => true,
         'participant_id' => true,
-        'goal_id' => true,
         'account_id' => true,
-        'notes' => true,
+        'activity_id' => true,
+        'activity' => true,
+//        'notes' => true,
         'created' => true,
         'modified' => true,
-        'milestone' => true,
         'participant' => true,
-        'goal' => true,
         'account' => true,
+        'start_time' => true,
+        'finish_time' => true,
+        'title' => true,
+        'support_provided' => true,
+        'overall_wellbeing' => true,
+        'progress_toward_goals' => true,
+        'concerns' => true,
+        'action_taken' => true,
+        'next_steps' => true,
     ];
 }

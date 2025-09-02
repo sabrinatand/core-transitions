@@ -50,20 +50,17 @@ class ProgressUpdatesTable extends Table
 
         $this->addBehavior('Timestamp');
 
-        $this->belongsTo('Milestones', [
-            'foreignKey' => 'milestone_id',
-        ]);
         $this->belongsTo('Participants', [
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
-        $this->belongsTo('Goals', [
-            'foreignKey' => 'goal_id',
-            'className' => 'NdisGoals',
-        ]);
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',
-            'joinType' => 'INNER',
+            'conditions' => ['Accounts.role' => 'supportworker'],
+        ]);
+        $this->belongsTo('Activities', [
+            'foreignKey' => 'activity_id',
+            'joinType' => 'LEFT',
         ]);
     }
 
@@ -76,21 +73,22 @@ class ProgressUpdatesTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->allowEmptyString('milestone_id');
-
-        $validator
             ->notEmptyString('participant_id');
-
-        $validator
-            ->allowEmptyString('goal_id');
 
         $validator
             ->notEmptyString('account_id');
 
         $validator
-            ->scalar('notes')
-            ->requirePresence('notes', 'create')
-            ->notEmptyString('notes');
+            ->allowEmptyString('activity_id');
+
+        $validator
+            ->allowEmptyString('title')
+            ->allowEmptyString('support_provided')
+            ->allowEmptyString('overall_wellbeing')
+            ->allowEmptyString('progress_toward_goals')
+            ->allowEmptyString('concerns')
+            ->allowEmptyString('action_taken')
+            ->allowEmptyString('next_steps');
 
         return $validator;
     }
@@ -104,10 +102,9 @@ class ProgressUpdatesTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->existsIn(['milestone_id'], 'Milestones'), ['errorField' => 'milestone_id']);
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
-        $rules->add($rules->existsIn(['goal_id'], 'Goals'), ['errorField' => 'goal_id']);
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
+        $rules->add($rules->existsIn(['activity_id'], 'Activities'), ['errorField' => 'activity_id']);
 
         return $rules;
     }
