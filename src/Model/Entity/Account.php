@@ -52,6 +52,8 @@ class Account extends Entity
         'photos' => true,
         'progress_updates' => true,
         'is_super_admin' => true,
+        'first_name' => true,
+        'last_name' => true,
     ];
 
     /**

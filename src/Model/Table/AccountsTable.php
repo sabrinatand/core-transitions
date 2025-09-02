@@ -17,10 +17,7 @@ use Authentication\PasswordHasher\DefaultPasswordHasher;
 /**
  * Accounts Model
  *
- * @property \App\Model\Table\AdminsTable&\Cake\ORM\Association\HasOne $Admins
- * @property \App\Model\Table\GuardiansTable&\Cake\ORM\Association\HasOne $Guardians
  * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\HasOne $Participants
- * @property \App\Model\Table\SupportWorkersTable&\Cake\ORM\Association\HasOne $SupportWorkers
  * @property \App\Model\Table\PhotosTable&\Cake\ORM\Association\HasMany $Photos
  * @property \App\Model\Table\ProgressUpdatesTable&\Cake\ORM\Association\HasMany $ProgressUpdates
  *
@@ -58,25 +55,25 @@ class AccountsTable extends Table
 
         $this->addBehavior('Timestamp');
 
-        $this->hasOne('Admins', [
-            'foreignKey' => 'account_id',
-            'dependent' => true
-        ]);
-        $this->hasOne('Guardians', [
-            'foreignKey' => 'account_id',
-            'dependent' => true
-        ]);
+//        $this->hasOne('Admins', [
+//            'foreignKey' => 'account_id',
+//            'dependent' => true
+//        ]);
+//        $this->hasOne('Guardians', [
+//            'foreignKey' => 'account_id',
+//            'dependent' => true
+//        ]);
         $this->hasOne('Participants', [
             'foreignKey' => 'account_id',
             'dependent' => true
         ]);
-        $this->hasOne('SupportWorkers', [
-            'foreignKey' => 'account_id',
-            'dependent' => true
-        ]);
-        $this->hasMany('Photos', [
-            'foreignKey' => 'account_id',
-        ]);
+//        $this->hasOne('SupportWorkers', [
+//            'foreignKey' => 'account_id',
+//            'dependent' => true
+//        ]);
+//        $this->hasMany('Photos', [
+//            'foreignKey' => 'account_id',
+//        ]);
         $this->hasMany('ProgressUpdates', [
             'foreignKey' => 'account_id',
         ]);
@@ -163,6 +160,15 @@ class AccountsTable extends Table
         $validator
             ->boolean('is_active')
             ->notEmptyString('is_active');
+        $validator
+            ->scalar('first_name')
+            ->maxLength('first_name', 50)
+            ->allowEmptyString('first_name');
+
+        $validator
+            ->scalar('last_name')
+            ->maxLength('last_name', 50)
+            ->allowEmptyString('last_name');
 
         return $validator;
     }
