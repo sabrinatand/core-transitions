@@ -15,9 +15,8 @@ class GuardiansParticipantsTable extends Table
         parent::initialize($config);
 
         $this->setTable('guardians_participants');
-        $this->setDisplayField('guardian_id');
-
-        $this->setPrimaryKey(['guardian_id', 'participant_id']);
+        $this->setDisplayField('id');
+        $this->setPrimaryKey(['id']);
 
         $this->addBehavior('Timestamp', [
             'events' => [
@@ -26,10 +25,14 @@ class GuardiansParticipantsTable extends Table
                 ],
             ],
         ]);
-
-        $this->belongsTo('Guardians', [
-            'foreignKey' => 'guardian_id',
-            'joinType'   => 'INNER',
+//
+//        $this->belongsTo('Guardians', [
+//            'foreignKey' => 'guardian_id',
+//            'joinType'   => 'INNER',
+//        ]);
+        $this->belongsTo('Accounts', [
+            'foreignKey' => 'account_id',
+            'joinType' => 'INNER',
         ]);
         $this->belongsTo('Participants', [
             'foreignKey' => 'participant_id',
@@ -40,8 +43,8 @@ class GuardiansParticipantsTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->integer('guardian_id')->greaterThanOrEqual('guardian_id', 1)
-            ->requirePresence('guardian_id', 'create')->notEmptyString('guardian_id');
+            ->integer('account_id')->greaterThanOrEqual('account_id', 1)
+            ->requirePresence('account_id', 'create')->notEmptyString('account_id');
 
         $validator
             ->integer('participant_id')->greaterThanOrEqual('participant_id', 1)
@@ -55,13 +58,13 @@ class GuardiansParticipantsTable extends Table
 
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->existsIn(['guardian_id'], 'Guardians'));
+        $rules->add($rules->existsIn(['account_id'], 'Accounts'));
         $rules->add($rules->existsIn(['participant_id'], 'Participants'));
 
 
         // important: stop duplicate links
         $rules->add($rules->isUnique(
-            ['guardian_id', 'participant_id'],
+            ['account_id', 'participant_id'],
             'This guardian is already linked to that participant.'
         ));
 
