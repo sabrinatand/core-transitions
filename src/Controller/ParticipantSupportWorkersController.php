@@ -12,13 +12,12 @@ class ParticipantSupportWorkersController extends AppController
 {
     /**
      * Index method
-     *
-     * @return \Cake\Http\Response|null|void Renders view
      */
     public function index()
     {
         $query = $this->ParticipantSupportWorkers->find()
-            ->contain(['Participants', 'SupportWorkers']);
+            ->contain(['Participants', 'Accounts'])
+            ->orderBy(['ParticipantSupportWorkers.id' => 'ASC']);
         $participantSupportWorkers = $this->paginate($query);
 
         $this->set(compact('participantSupportWorkers'));
@@ -26,185 +25,197 @@ class ParticipantSupportWorkersController extends AppController
 
     /**
      * View method
-     *
-     * @param string|null $id Participant Support Worker id.
-     * @return \Cake\Http\Response|null|void Renders view
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
     public function view($id = null)
     {
-        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id, contain: ['Participants', 'SupportWorkers']);
+        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id, contain: [
+            'Participants',
+            'Accounts'
+        ]);
+
         $this->set(compact('participantSupportWorker'));
     }
 
     /**
      * Add method
-     *
-     * @return \Cake\Http\Response|null|void Redirects on successful add, renders view otherwise.
      */
     public function add()
     {
         $participantSupportWorker = $this->ParticipantSupportWorkers->newEmptyEntity();
         if ($this->request->is('post')) {
-            $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity($participantSupportWorker, $this->request->getData());
+            $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity(
+                $participantSupportWorker,
+                $this->request->getData()
+            );
             if ($this->ParticipantSupportWorkers->save($participantSupportWorker)) {
-                $this->Flash->success(__('The participant support worker has been saved.'));
-
+                $this->Flash->success(__('The participant support worker link has been saved.'));
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The participant support worker could not be saved. Please, try again.'));
+            $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
         }
-        $participants = $this->ParticipantSupportWorkers->Participants->find(type:'list', limit: 200)->all();
-        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers->find(type:'list', limit: 200)->all();
+
+        $participants = $this->ParticipantSupportWorkers->Participants
+            ->find('list')
+            ->orderBy(['Participants.first_name' => 'ASC'])
+            ->all();
+
+        $supportWorkers = $this->ParticipantSupportWorkers->Accounts
+            ->find('list')
+            ->where(['Accounts.role' => 'supportworker'])
+            ->orderBy(['Accounts.first_name' => 'ASC'])
+            ->all();
+
         $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
     }
 
     /**
      * Edit method
-     *
-     * @param string|null $id Participant Support Worker id.
-     * @return \Cake\Http\Response|null|void Redirects on successful edit, renders view otherwise.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
     public function edit($id = null)
     {
         $participantSupportWorker = $this->ParticipantSupportWorkers->get($id, contain: []);
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity($participantSupportWorker, $this->request->getData());
+            $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity(
+                $participantSupportWorker,
+                $this->request->getData()
+            );
             if ($this->ParticipantSupportWorkers->save($participantSupportWorker)) {
-                $this->Flash->success(__('The participant support worker has been saved.'));
-
+                $this->Flash->success(__('The participant support worker link has been saved.'));
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The participant support worker could not be saved. Please, try again.'));
+            $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
         }
-        $participants = $this->ParticipantSupportWorkers->Participants->find(type: 'list', limit: 200)->all();
-        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers->find(type: 'list', limit: 200)->all();
+
+        $participants = $this->ParticipantSupportWorkers->Participants
+            ->find('list')
+            ->orderBy(['Participants.first_name' => 'ASC'])
+            ->all();
+
+        $supportWorkers = $this->ParticipantSupportWorkers->Accounts
+            ->find('list')
+            ->where(['Accounts.role' => 'supportworker'])
+            ->orderBy(['Accounts.first_name' => 'ASC'])
+            ->all();
+
         $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
     }
 
     /**
      * Delete method
-     *
-     * @param string|null $id Participant Support Worker id.
-     * @return \Cake\Http\Response|null Redirects to index.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
      */
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
         $participantSupportWorker = $this->ParticipantSupportWorkers->get($id);
         if ($this->ParticipantSupportWorkers->delete($participantSupportWorker)) {
-            $this->Flash->success(__('The participant support worker has been deleted.'));
+            $this->Flash->success(__('The participant support worker link has been deleted.'));
         } else {
-            $this->Flash->error(__('The participant support worker could not be deleted. Please, try again.'));
+            $this->Flash->error(__('The participant support worker link could not be deleted. Please, try again.'));
         }
 
         return $this->redirect(['action' => 'index']);
     }
 
+    /**
+     * Dashboard for support worker
+     */
     public function dashboard()
     {
-        $userAccountId = $this->request->getAttribute('identity')?->get('id');
+        $identity = $this->request->getAttribute('identity');
+        $userAccountId = $identity?->get('id');
 
         if (!$userAccountId) {
             $this->Flash->error(__('Cannot determine logged-in support worker.'));
             return $this->redirect('/');
         }
 
-        $supportWorker = $this->SupportWorkers->find()
-            ->contain([
-                'ParticipantSupportWorkers' => [
-                    'Participants' => [
-                        'NdisGoals' => function ($q) {
-                            return $q->where([
-                                'NdisGoals.status IN' => ['planned', 'in_progress', 'on_hold']
-                            ]);
-                        }
-                    ]
-                ]
-            ])
-            ->where(['SupportWorkers.account_id' => $userAccountId])
+        // Support worker account
+        $supportWorker = $this->ParticipantSupportWorkers->Accounts
+            ->find()
+            ->where(['Accounts.id' => $userAccountId, 'Accounts.role' => 'supportworker'])
             ->firstOrFail();
 
+        // Participants assigned to this support worker
+        $assignedLinks = $this->ParticipantSupportWorkers->find()
+            ->contain(['Participants'])
+            ->where(['account_id' => $userAccountId])
+            ->all();
+
         $assignedParticipants = [];
-        foreach ($supportWorker->participant_support_workers as $psw) {
-            $assignedParticipants[] = $psw->participant;
+        foreach ($assignedLinks as $link) {
+            if (!empty($link->participant)) {
+                $assignedParticipants[] = $link->participant;
+            }
         }
 
-        $todaysShifts = null;
-        $pendingApprovals = null;
-
-        $this->set(compact('supportWorker', 'assignedParticipants', 'todaysShifts', 'pendingApprovals'));
+        $this->set(compact('supportWorker', 'assignedParticipants'));
     }
 
-
+    /**
+     * AJAX: Support Worker options for a participant
+     */
     public function supportWorkerOptions($participantId = null)
     {
         $this->Authorization->skipAuthorization();
         $this->request->allowMethod(['get']);
         $participantId = (int)$participantId;
+
         if ($participantId <= 0) {
-            return $this->response->withType('application/json')
-                ->withStringBody(json_encode([]));
+            return $this->response->withType('application/json')->withStringBody(json_encode([]));
         }
 
-        // allow keeping the currently-selected SW on edit
         $includeId = (int)($this->request->getQuery('include_id') ?? 0);
 
-        // all support workers as an id=>label array
-        $all = $this->ParticipantSupportWorkers->SupportWorkers
+        $all = $this->ParticipantSupportWorkers->Accounts
             ->find('list')
+            ->where(['Accounts.role' => 'supportworker'])
+            ->orderBy(['Accounts.first_name' => 'ASC'])
             ->toArray();
 
-        // ids already linked to this participant
-        $rows = $this->ParticipantSupportWorkers->find()
-            ->select(['support_worker_id'])
+        $linkedIds = $this->ParticipantSupportWorkers->find()
+            ->select(['account_id'])
             ->where(['participant_id' => $participantId])
-            ->all();
+            ->all()
+            ->extract('account_id')
+            ->toList();
 
-        $linkedIds = array_map(fn($r) => (int)$r->support_worker_id, $rows->toArray());
-
-        // remove linked ones (but keep the current selection when editing)
         foreach ($linkedIds as $id) {
             if ($includeId > 0 && $id === $includeId) {
                 continue;
             }
-            // keys in $all may be strings, so unset both types defensively
             unset($all[$id], $all[(string)$id]);
         }
 
-        return $this->response->withType('application/json')
-            ->withStringBody(json_encode($all));
+        return $this->response->withType('application/json')->withStringBody(json_encode($all));
     }
 
+    /**
+     * AJAX: Participant options for a support worker
+     */
     public function participantOptions($supportWorkerId = null)
     {
         $this->Authorization->skipAuthorization();
         $this->request->allowMethod(['get']);
         $supportWorkerId = (int)$supportWorkerId;
+
         if ($supportWorkerId <= 0) {
-            return $this->response->withType('application/json')
-                ->withStringBody(json_encode([]));
+            return $this->response->withType('application/json')->withStringBody(json_encode([]));
         }
 
-        // allow keeping the currently-selected participant on edit
         $includeId = (int)($this->request->getQuery('include_id') ?? 0);
 
-        // all participants as an id=>label array
         $all = $this->ParticipantSupportWorkers->Participants
             ->find('list')
+            ->orderBy(['Participants.first_name' => 'ASC'])
             ->toArray();
 
-        // ids already linked to this support worker
-        $rows = $this->ParticipantSupportWorkers->find()
+        $linkedIds = $this->ParticipantSupportWorkers->find()
             ->select(['participant_id'])
-            ->where(['support_worker_id' => $supportWorkerId])
-            ->all();
+            ->where(['account_id' => $supportWorkerId])
+            ->all()
+            ->extract('participant_id')
+            ->toList();
 
-        $linkedIds = array_map(fn($r) => (int)$r->participant_id, $rows->toArray());
-
-        // remove linked ones (but keep the current selection when editing)
         foreach ($linkedIds as $id) {
             if ($includeId > 0 && $id === $includeId) {
                 continue;
@@ -212,9 +223,6 @@ class ParticipantSupportWorkersController extends AppController
             unset($all[$id], $all[(string)$id]);
         }
 
-        return $this->response->withType('application/json')
-            ->withStringBody(json_encode($all));
+        return $this->response->withType('application/json')->withStringBody(json_encode($all));
     }
-
-
 }
