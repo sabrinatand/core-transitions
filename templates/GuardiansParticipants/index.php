@@ -1,7 +1,7 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Guardian[] $guardians
+ * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Account[] $guardians
  * @var array<int,array{id:int,label:string}> $allParticipants
  */
 $this->assign('title', __('Guardian ⇆ Participant Links'));
@@ -15,17 +15,23 @@ $csrf = $this->request->getAttribute('csrfToken');
 
     <div class="gp-grid">
         <?php foreach ($guardians as $g): ?>
-            <article class="card gp-card" data-guardian-id="<?= (int)$g->id ?>">
+            <?php
+            $guardianLabel = trim(($g->first_name ?? '') . ' ' . ($g->last_name ?? ''));
+            if ($guardianLabel === '') {
+                $guardianLabel = $g->email;
+            }
+            ?>
+            <article class="card gp-card" data-account-id="<?= (int)$g->id ?>">
                 <div class="gp-card-head">
                     <div>
-                        <h3 class="gp-title"><?= h($g->name) ?></h3>
+                        <h3 class="gp-title"><?= h($guardianLabel) ?></h3>
                         <div class="muted">#<?= (int)$g->id ?></div>
                     </div>
 
                     <button
                         class="btn rf-btn small js-open-add"
-                        data-guardian-id="<?= (int)$g->id ?>"
-                        data-guardian-name="<?= h($g->name) ?>"
+                        data-account-id="<?= (int)$g->id ?>"
+                        data-account-name="<?= h($guardianLabel) ?>"
                         type="button">
                         + <?= __('Add Participant') ?>
                     </button>
@@ -52,7 +58,7 @@ $csrf = $this->request->getAttribute('csrfToken');
                                         <?= __('View') ?>
                                     </a>
                                     <button class="link danger js-remove"
-                                            data-guardian-id="<?= (int)$g->id ?>"
+                                            data-account-id="<?= (int)$g->id ?>"
                                             data-participant-id="<?= (int)$p->id ?>"
                                             type="button"><?= __('Remove') ?></button>
                                 </div>
@@ -75,8 +81,8 @@ $csrf = $this->request->getAttribute('csrfToken');
 
         <div class="modal-body">
             <form id="assignForm">
-                <input type="hidden" name="guardian_id" id="am_guardian_id">
-                <div class="muted" id="am_guardian_label" style="margin-bottom:10px;"></div>
+                <input type="hidden" name="account_id" id="am_account_id">
+                <div class="muted" id="am_account_label" style="margin-bottom:10px;"></div>
 
                 <!-- Searchable combobox with clear (×) -->
                 <label class="rf-label" for="pcombo_input"><?= __('Participant') ?></label>
@@ -117,7 +123,6 @@ $csrf = $this->request->getAttribute('csrfToken');
     .link{ background:none; border:0; padding:0; color:#2563eb; cursor:pointer; }
     .link.danger{ color:#b91c1c; }
 
-    /* modal bits */
     .modal-overlay{ position:fixed; inset:0; background:rgba(17,24,39,.45); display:flex; align-items:center; justify-content:center; z-index:50; }
     .modal-content{ background:#fff; border-radius:14px; width:92%; max-width:640px; box-shadow:0 10px 40px rgba(0,0,0,.15); }
     .modal-header, .modal-footer{ padding:12px 14px; border-bottom:1px solid #eee; }
@@ -125,83 +130,40 @@ $csrf = $this->request->getAttribute('csrfToken');
     .modal-body{ padding:14px; }
     .modal-close{ background:none; border:0; font-size:1.4rem; cursor:pointer; }
 
-    .rf-input{ width:100%; border:1px solid #e5e7eb; border-radius:10px; padding:8px 36px 8px 10px; } /* leave space for clear button */
+    .rf-input{ width:100%; border:1px solid #e5e7eb; border-radius:10px; padding:8px 36px 8px 10px; }
     .rf-input.has-value{ padding-right:36px; }
     .rf-label{ display:block; font-weight:600; margin:6px 0 6px; }
     .chip{ display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; background:#e5e7eb; font-size:.85rem; }
-
     .muted{ color:#6b7280; }
-
-    /* Combobox styles */
     .combo { position: relative; }
-    .combo-clear{
-        position:absolute; right:8px; top:25%; transform:translateY(-50%);
-        width:24px; height:24px; border:0; border-radius:999px; background:transparent;
-        color:#9ca3af; font-size:18px; line-height:1; cursor:pointer;
-    }
+    .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
     .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
-    .combo-list {
-        position: absolute; left: 0; right: 0; top: calc(100% + 6px);
-        list-style: none; margin: 0; padding: 6px 0; max-height: 260px;
-        overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
-        box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 60;
-    }
-    .combo-list li { padding: 8px 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
-    .combo-list li .id { margin-left: auto; opacity: .6; font-size: .85em; }
-    .combo-list li.is-active, .combo-list li:hover { background: #f3f4f6; }
-    .combo-empty, .combo-loading { padding: 8px 10px; color: #6b7280; }
-    .combo-hint { margin-top: 6px; font-size: .9em; }
-    .combo mark { background: #ffe08a; border-radius: 3px; padding: 0 2px; }
+    .combo-list{ position: absolute; left: 0; right: 0; top: calc(100% + 6px); list-style: none; margin: 0; padding: 6px 0; max-height: 260px; overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 60; }
+    .combo-list li{ padding: 8px 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+    .combo-list li .id{ margin-left: auto; opacity: .6; font-size: .85em; }
+    .combo-list li.is-active, .combo-list li:hover{ background: #f3f4f6; }
+    .combo-empty, .combo-loading{ padding: 8px 10px; color: #6b7280; }
+    .combo-hint{ margin-top: 6px; font-size: .9em; }
+    .combo mark{ background: #ffe08a; border-radius: 3px; padding: 0 2px; }
 </style>
 
 <script>
-    // Preloaded participants (from controller)
-    const ALL_PARTICIPANTS = <?= json_encode(
-        $allParticipants ?? [],
-        JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT
-    ) ?>;
-
+    const ALL_PARTICIPANTS = <?= json_encode($allParticipants ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
     (function(){
         const CSRF = '<?= h($csrf) ?>';
-        const T_PLEASE_CHOOSE    = <?= json_encode(__('Please choose a participant from the dropdown.')) ?>;
+        const T_PLEASE_CHOOSE = <?= json_encode(__('Please choose a participant from the dropdown.')) ?>;
         const T_COULD_NOT_CREATE = <?= json_encode(__('Could not create link.')) ?>;
-        const T_REMOVE_LINK_Q    = <?= json_encode(__('Remove this link?')) ?>;
-        const T_FAILED_REMOVE    = <?= json_encode(__('Failed to remove link.')) ?>;
-        const T_NONE_YET         = <?= json_encode(__('No participants yet.')) ?>;
+        const T_REMOVE_LINK_Q = <?= json_encode(__('Remove this link?')) ?>;
+        const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_NONE_YET = <?= json_encode(__('No participants yet.')) ?>;
 
-        // helpers
-        const $  = (sel, root=document) => root.querySelector(sel);
-        const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+        const $ = (sel, root=document)=>root.querySelector(sel);
+        const $$ = (sel, root=document)=>Array.from(root.querySelectorAll(sel));
+
         function openModal(id){ const m=$(id); if(m) m.style.display='flex'; }
         function closeModal(id){ const m=$(id); if(m) m.style.display='none'; }
-        function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-        function parseJsonSafe(txt){ try { return JSON.parse(txt); } catch { return {}; } }
-        function firstErrorText(errors){
-            if (!errors) return '';
-            for (const [field, reasons] of Object.entries(errors)) {
-                if (Array.isArray(reasons)) {
-                    const first = reasons[0];
-                    if (typeof first === 'string') return `${field}: ${first}`;
-                    if (first && typeof first === 'object') {
-                        const inner = Object.values(first)[0];
-                        if (typeof inner === 'string') return `${field}: ${inner}`;
-                    }
-                } else if (typeof reasons === 'object') {
-                    const inner = firstErrorText(reasons);
-                    if (inner) return `${field}: ${inner}`;
-                } else if (typeof reasons === 'string') {
-                    return `${field}: ${reasons}`;
-                }
-            }
-            return '';
-        }
-
-        // Close handlers (modal X, backdrop)
-        document.addEventListener('click', e=>{
-            const closeBtn = e.target.closest('[data-close-modal]');
-            if(closeBtn){ closeModal('#'+closeBtn.getAttribute('data-close-modal')); }
-            if(e.target.classList && e.target.classList.contains('modal-overlay')){ e.target.style.display='none'; }
-        });
+        function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+        function parseJsonSafe(txt){try{return JSON.parse(txt);}catch{return {};}}
 
         // ---------- Participant Combobox (with clear) ----------
         (function(){
@@ -321,130 +283,46 @@ $csrf = $this->request->getAttribute('csrfToken');
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-add');
             if(!btn) return;
-
-            const gid   = btn.dataset.guardianId;
-            const gname = btn.dataset.guardianName;
-
-            $('#am_guardian_id').value = gid;
-            $('#am_guardian_label').textContent = '<?= __('Guardian:') ?> ' + gname + ' (#' + gid + ')';
+            const gid = btn.dataset.accountId;
+            const gname = btn.dataset.accountName;
+            $('#am_account_id').value = gid;
+            $('#am_account_label').textContent = '<?= __('Guardian:') ?> '+gname+' (#'+gid+')';
             $('#am_relationship').value = '';
-
             window.ParticipantCombo.resetForGuardian(gid);
             openModal('#assignModal');
         });
 
-        // Create link
+        // Add Link
         $('#am_submit').addEventListener('click', async ()=>{
-            const gid = $('#am_guardian_id').value;
+            const gid = $('#am_account_id').value;
             const pid = $('#am_participant_id').value;
             const rel = $('#am_relationship').value.trim();
-
-            if(!gid || !pid){
-                alert(T_PLEASE_CHOOSE);
-                return;
-            }
-
-            try {
-                const body = new URLSearchParams({guardian_id:gid, participant_id:pid, relationship:rel});
-                const url  = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'addLink']) ?>';
-                const res  = await fetch(url, {
-                    method:'POST',
-                    credentials:'same-origin',
-                    headers:{
-                        'X-CSRF-Token': CSRF || '',
-                        'Content-Type':'application/x-www-form-urlencoded',
-                        'Accept':'application/json',
-                        'X-Requested-With':'XMLHttpRequest'
-                    },
-                    body: body.toString()
-                });
-
-                const raw = await res.text().catch(()=> '');
-                const payload = parseJsonSafe(raw);
-
-                if(!res.ok || !payload.ok){
-                    const detail =
-                        payload.message ||
-                        firstErrorText(payload.errors) ||
-                        (`${T_COULD_NOT_CREATE} [${res.status}]`);
-                    console.error('addLink failed', { status: res.status, body: raw || payload });
-                    alert(detail);
-                    return;
-                }
-
-                const data = payload;
-
-                // inject row into guardian card list
-                const ul = $('#list-'+gid);
-                if (!ul) { closeModal('#assignModal'); return; }
-                ul.querySelector('.muted')?.remove();
-
-                const li = document.createElement('li');
-                li.className = 'gp-item';
-                li.setAttribute('data-pid', data.participant.id);
-                li.innerHTML =
-                    '<div class="gp-left"><strong>'+escapeHtml(data.participant.name)+'</strong>' +
-                    (data.relationship ? ' <span class="chip">'+escapeHtml(data.relationship)+'</span>' : '') +
-                    '</div>' +
-                    '<div class="gp-right">' +
-                    '  <a class="menu-item" href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view']) ?>/'+data.participant.id+'"><?= __('View') ?></a>' +
-                    '  <button class="link danger js-remove" data-guardian-id="'+gid+'" data-participant-id="'+data.participant.id+'" type="button"><?= __('Remove') ?></button>' +
-                    '</div>';
-                ul.appendChild(li);
-
-                closeModal('#assignModal');
-            } catch (err) {
-                console.error('addLink exception', err);
-                alert(T_COULD_NOT_CREATE);
-            }
+            if(!gid || !pid){alert(T_PLEASE_CHOOSE);return;}
+            try{
+                const body = new URLSearchParams({account_id:gid,participant_id:pid,relationship:rel});
+                const url = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'addLink']) ?>';
+                const res = await fetch(url,{method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':CSRF||'','Content-Type':'application/x-www-form-urlencoded','Accept':'application/json','X-Requested-With':'XMLHttpRequest'},body:body.toString()});
+                const raw = await res.text().catch(()=> ''); const payload=parseJsonSafe(raw);
+                if(!res.ok||!payload.ok){alert(payload.message||T_COULD_NOT_CREATE);return;}
+                const data=payload; const ul=$('#list-'+gid); ul?.querySelector('.muted')?.remove();
+                const li=document.createElement('li');li.className='gp-item';li.setAttribute('data-pid',data.participant.id);
+                li.innerHTML='<div class="gp-left"><strong>'+escapeHtml(data.participant.name)+'</strong>'+(data.relationship?' <span class="chip">'+escapeHtml(data.relationship)+'</span>':'')+'</div><div class="gp-right"><a class="menu-item" href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view']) ?>/'+data.participant.id+'"><?= __('View') ?></a><button class="link danger js-remove" data-account-id="'+gid+'" data-participant-id="'+data.participant.id+'" type="button"><?= __('Remove') ?></button></div>';
+                ul.appendChild(li); closeModal('#assignModal');
+            }catch(err){console.error(err);alert(T_COULD_NOT_CREATE);}
         });
 
         // Unlink
-        document.addEventListener('click', async (e)=>{
+        document.addEventListener('click', async e=>{
             const btn = e.target.closest('.js-remove');
-            if(!btn) return;
-            if(!confirm(T_REMOVE_LINK_Q)) return;
-
-            const gid = btn.dataset.guardianId;
-            const pid = btn.dataset.participantId;
-
+            if(!btn) return; if(!confirm(T_REMOVE_LINK_Q))return;
+            const gid=btn.dataset.accountId;const pid=btn.dataset.participantId;
             try{
-                const body = new URLSearchParams({guardian_id:gid, participant_id:pid});
-                const url  = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>';
-                const res  = await fetch(url, {
-                    method:'POST',
-                    credentials:'same-origin',
-                    headers:{
-                        'X-CSRF-Token': CSRF || '',
-                        'Content-Type':'application/x-www-form-urlencoded',
-                        'Accept':'application/json',
-                        'X-Requested-With':'XMLHttpRequest'
-                    },
-                    body: body.toString()
-                });
-
-                if(!res.ok){
-                    console.error('unlink failed status', res.status);
-                    alert(T_FAILED_REMOVE);
-                    return;
-                }
-                const data = parseJsonSafe(await res.text());
-                if(!data.ok){ alert(T_FAILED_REMOVE); return; }
-
-                const li = btn.closest('.gp-item');
-                if(li) li.remove();
-
-                const ul = $('#list-'+gid);
-                if(ul && ul.children.length === 0){
-                    const placeholder = document.createElement('li');
-                    placeholder.className = 'muted';
-                    placeholder.textContent = T_NONE_YET;
-                    ul.appendChild(placeholder);
-                }
-            } catch (err){
-                console.error('unlink exception', err);
-                alert(T_FAILED_REMOVE);
-            }
+                const body=new URLSearchParams({account_id:gid,participant_id:pid});
+                const url='<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>';
+                const res=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':CSRF||'','Content-Type':'application/x-www-form-urlencoded','Accept':'application/json','X-Requested-With':'XMLHttpRequest'},body:body.toString()});
+                const data=parseJsonSafe(await res.text());if(!res.ok||!data.ok){alert(T_FAILED_REMOVE);return;}
+                btn.closest('.gp-item')?.remove();const ul=$('#list-'+gid);if(ul&&!ul.children.length){const pl=document.createElement('li');pl.className='muted';pl.textContent=T_NONE_YET;ul.appendChild(pl);}
+            }catch(err){console.error(err);alert(T_FAILED_REMOVE);}
         });
     })();
 </script>

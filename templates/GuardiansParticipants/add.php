@@ -1,19 +1,17 @@
 <?php
-# ======================================================================
-# File: templates/GuardiansParticipants/add.php
-# ======================================================================
+# templates/GuardiansParticipants/add.php
 /** @var \App\View\AppView $this */
 /** @var \App\Model\Entity\GuardiansParticipant $link */
 ?>
 <div class="container" style="max-width:820px;margin:2rem auto;">
-    <h2><?= __('Add Link') ?></h2>
+    <h2><?= __('Add Guardian ⇆ Participant Link') ?></h2>
     <?= $this->Flash->render() ?>
     <?= $this->Form->create($link) ?>
 
     <fieldset>
-        <label for="guardianSearch"><?= __('Guardian') ?></label>
-        <input id="guardianSearch" type="text" placeholder="<?= __('Type guardian name…') ?>" autocomplete="off">
-        <input id="guardianId" name="guardian_id" type="hidden">
+        <label for="guardianSearch"><?= __('Guardian (Account)') ?></label>
+        <input id="guardianSearch" type="text" placeholder="<?= __('Type guardian name or email…') ?>" autocomplete="off">
+        <input id="guardianId" name="account_id" type="hidden">
         <div id="guardianList" class="typeahead"></div>
 
         <label for="participantSearch" style="margin-top:1rem;display:block;"><?= __('Participant') ?></label>
@@ -22,7 +20,10 @@
         <div id="participantList" class="typeahead"></div>
 
         <div style="margin-top:1rem;">
-            <?= $this->Form->control('relationship', ['label' => __('Relationship (optional)'), 'maxlength' => 32]) ?>
+            <?= $this->Form->control('relationship', [
+                'label' => __('Relationship (optional)'),
+                'maxlength' => 32
+            ]) ?>
         </div>
     </fieldset>
 
@@ -60,13 +61,13 @@
             t=setTimeout(async ()=>{
                 try {
                     const r=await fetch(url+encodeURIComponent(q),{headers:{'Accept':'application/json'}});
-                    if(!r.ok){ const text=await r.text(); console.error('typeahead failed', r.status, text); show('<li class="ta-empty">Error</li>'); return; }
+                    if(!r.ok){ show('<li class="ta-empty">Error</li>'); return; }
                     const data=await r.json(); items=data.items||[];
                     if(!items.length){ show('<li class="ta-empty">No results</li>'); return; }
                     const html=items.map((it,i)=>`<li class="ta-item${i===0?' ta-active':''}" data-i="${i}">${hi(it.label,q)} <small>(#${it.id})</small></li>`).join('');
                     show(html); idx=0;
                     list.querySelectorAll('.ta-item').forEach(li=>li.addEventListener('click',()=>select(parseInt(li.dataset.i,10))));
-                } catch(e){ console.error(e); show('<li class="ta-empty">Error</li>'); }
+                } catch(e){ show('<li class="ta-empty">Error</li>'); }
             }, 180);
         });
 
