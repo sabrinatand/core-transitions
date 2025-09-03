@@ -100,6 +100,13 @@ class ParticipantsTable extends Table
             'targetForeignKey' => 'guardian_id',
             'joinTable' => 'guardians_participants',
         ]);
+        $this->belongsToMany('GuardianAccounts', [
+            'className' => 'Accounts',
+            'through' => 'GuardiansParticipants',
+            'foreignKey' => 'participant_id',
+            'targetForeignKey' => 'account_id',
+            'joinTable' => 'guardians_participants',
+        ]);
     }
 
     /**

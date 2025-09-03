@@ -63,6 +63,13 @@ class AccountsTable extends Table
 //            'foreignKey' => 'account_id',
 //            'dependent' => true
 //        ]);
+        $this->belongsToMany('GuardianParticipants', [
+            'className' => 'Participants',
+            'through' => 'GuardiansParticipants',
+            'foreignKey' => 'account_id',
+            'targetForeignKey' => 'participant_id',
+            'joinTable' => 'guardians_participants',
+        ]);
         $this->hasOne('Participants', [
             'foreignKey' => 'account_id',
             'dependent' => true
