@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- 主机： 127.0.0.1
--- 生成日期： 2025-09-02 17:32:49
+-- 生成日期： 2025-09-07 19:36:23
 -- 服务器版本： 10.4.32-MariaDB
 -- PHP 版本： 8.2.12
 
@@ -63,7 +63,9 @@ INSERT INTO `accounts` (`id`, `email`, `password`, `first_name`, `last_name`, `r
 (28, 'support@martin.com', '$2y$10$b19.t3du6L4iJ9HA1I0cDe8kmmRcb20MM6kaLMA1Z1yqU4RF4CFxC', NULL, NULL, NULL, NULL, 'supportworker', 0, 1, '2025-08-31 17:10:31', '2025-08-31 17:12:52'),
 (29, 'participant@martin.com', '$2y$10$.dt0OhoDUajh1zuaWIxsG.S.yaVQ/DOaBtMQ2OGPxcGtMRSK9tQCS', NULL, NULL, NULL, NULL, 'participant', 0, 1, '2025-08-31 17:11:06', '2025-08-31 17:12:35'),
 (30, 'guardian@martin.com', '$2y$10$ju9DOtNDmsyGun4YNjWv6OPEIJVN74FEwAPRa23y/s9PTVSnUy0kW', NULL, NULL, NULL, NULL, 'guardian', 0, 1, '2025-08-31 17:11:30', '2025-08-31 17:12:15'),
-(31, 'test@test2.com', '$2y$10$Mb5AcQGzfQ1hIYC3K8Ouee6ueDUWGtNNIjYQx7E1IjKsce1i8vaCu', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-31 17:13:37', '2025-08-31 17:13:37');
+(31, 'test@test2.com', '$2y$10$Mb5AcQGzfQ1hIYC3K8Ouee6ueDUWGtNNIjYQx7E1IjKsce1i8vaCu', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-31 17:13:37', '2025-08-31 17:13:37'),
+(32, 'jane.smith@example.com', '$2y$10$Jyl7CZ2u5cPmtoyYtOWcpODkWNuI3UJwPAhTATV4zJ8o/8jJOVoBK', 'Jane', 'smith', NULL, NULL, 'supportworker', 0, 1, '2025-09-08 02:35:02', '2025-09-08 02:35:23'),
+(33, 'example14@gmail.com', '$2y$10$IKbZVwp7uF51oBKrWStTjOA5izAxanS7d4aK/SA6vX/HZIysM1y6W', 'sadhkj', 'ccccc', NULL, NULL, 'participant', 0, 1, '2025-09-08 02:37:20', '2025-09-08 02:37:20');
 
 -- --------------------------------------------------------
 
@@ -77,8 +79,8 @@ CREATE TABLE `activities` (
   `milestone_id` bigint(20) UNSIGNED DEFAULT NULL,
   `participant_id` bigint(20) UNSIGNED NOT NULL,
   `account_id` bigint(20) UNSIGNED DEFAULT NULL,
-  `start_time` datetime DEFAULT NULL,
-  `finish_time` datetime DEFAULT NULL,
+  `start_time` time DEFAULT NULL,
+  `finish_time` time DEFAULT NULL,
   `title` varchar(120) NOT NULL,
   `status` enum('scheduled','in_progress','done','cancelled') NOT NULL DEFAULT 'done',
   `occurred_at` datetime DEFAULT NULL,
@@ -94,9 +96,7 @@ CREATE TABLE `activities` (
 --
 
 INSERT INTO `activities` (`id`, `goal_id`, `milestone_id`, `participant_id`, `account_id`, `start_time`, `finish_time`, `title`, `status`, `occurred_at`, `description`, `location`, `activity_date`, `created`, `modified`) VALUES
-(1, 2, 1, 2, NULL, NULL, NULL, '', 'done', '2025-08-07 12:00:00', 'dsaiugdaujhgdhsuagdahj', 'sajkdgbhasjbdsjadgbahjbdja', '2025-08-07', '2025-08-16 16:27:11', '2025-08-24 18:34:04'),
-(2, 6, 1, 2, NULL, NULL, NULL, 'swimming', 'scheduled', NULL, 'swim', 'pool', '2025-08-27', '2025-08-24 20:33:04', '2025-08-24 20:33:04'),
-(3, 2, 1, 3, NULL, NULL, NULL, 'test', 'scheduled', NULL, 'test', 'test', '2025-08-28', '2025-08-24 20:42:18', '2025-08-24 20:42:18');
+(7, 4, 1, 7, 32, '02:40:27', '05:39:19', 'VVVVVVVVVV', 'in_progress', NULL, 'hello', 'bbbbbbbbbbbbbb', '2025-09-09', '2025-09-08 02:39:21', '2025-09-08 02:40:38');
 
 -- --------------------------------------------------------
 
@@ -135,7 +135,9 @@ INSERT INTO `guardians_participants` (`id`, `account_id`, `participant_id`, `rel
 (1, NULL, 2, 'GP', '2025-08-19 03:53:52'),
 (2, NULL, 4, 'dad', '2025-08-17 17:26:55'),
 (3, NULL, 5, 'dad', '2025-08-19 03:04:58'),
-(4, NULL, 5, 'GP', '2025-08-19 03:22:47');
+(4, NULL, 5, 'GP', '2025-08-19 03:22:47'),
+(5, 22, 7, '', '2025-09-04 03:17:24'),
+(6, 26, 4, 'aaa', '2025-09-04 03:17:34');
 
 -- --------------------------------------------------------
 
@@ -208,8 +210,9 @@ INSERT INTO `ndis_goals` (`id`, `participant_id`, `title`, `description`, `edit_
 (2, 2, 'ccc', 'aaaaa1', 'Edited by Admin [zhangluhann@gmail.com] on 2025-08-25 00:11.', 'in_progress', 'medium', 0, '2025-09-17', '2025-08-16 16:25:30', '2025-08-25 00:11:29'),
 (4, 3, 'saghdgahjs', 'sahdajkhsdkja', NULL, 'planned', 'medium', 0, '2025-08-31', '2025-08-17 04:06:33', '2025-08-17 04:06:33'),
 (5, 3, 'hello', 'saddjuahduiahd', NULL, 'on_hold', 'hard', 0, '2025-08-24', '2025-08-17 05:56:16', '2025-08-17 05:56:16'),
-(6, 2, 'goal1', 'a3wrwafaw', NULL, 'completed', 'hard', 0, '2025-10-10', '2025-08-17 07:58:13', '2025-08-17 09:48:51'),
-(7, 2, 'goal1', 'adwawdawd', NULL, 'in_progress', 'medium', 0, '2025-10-10', '2025-08-17 09:49:43', '2025-08-17 09:49:43');
+(6, 2, 'goal1', 'a3wrwafaw', NULL, 'completed', 'hard', 1, '2025-10-10', '2025-08-17 07:58:13', '2025-09-04 03:24:24'),
+(7, 2, 'goal1', 'adwawdawd', NULL, 'in_progress', 'medium', 0, '2025-10-10', '2025-08-17 09:49:43', '2025-08-17 09:49:43'),
+(8, 7, 'Shdjahjdsh', 'sadklasjdoklajd', NULL, 'in_progress', 'medium', 0, '2025-09-04', '2025-09-04 03:18:15', '2025-09-04 03:18:15');
 
 -- --------------------------------------------------------
 
@@ -238,7 +241,9 @@ INSERT INTO `participants` (`id`, `account_id`, `first_name`, `last_name`, `date
 (3, 23, 'dasjhkdhajk', 'aaaaaa', '2001-11-16', 'sajhdjakshdakjhdsjka', 'sdbjahdjkashsdajkdhsakj', '2025-08-17 04:00:32', '2025-08-17 04:00:32'),
 (4, 24, 'cccc', 'cccc', '1999-06-17', 'asdjakdshbakj', 'bbbbbbbbbbbbbbbbbbbbbbbbb', '2025-08-17 04:09:17', '2025-08-17 04:09:17'),
 (5, 25, 'Par', 'Par', '2003-10-10', 'AAA', '', '2025-08-18 14:55:02', '2025-08-18 14:55:02'),
-(6, 29, 'Martin Participant', 'test', '1999-10-20', '', '', '2025-08-31 17:11:06', '2025-08-31 17:12:35');
+(6, 29, 'Martin Participant', 'test', '1999-10-20', '', '', '2025-08-31 17:11:06', '2025-08-31 17:12:35'),
+(7, 9, 'AAAAA', 'BBBBB', '2004-02-28', 'aslkhdnjkah', 'sadklnasoldln', '2025-09-04 02:24:01', '2025-09-04 02:24:01'),
+(8, 33, 'Sadhkj', 'Ccccc', '2003-06-08', 'jsakldjlakjsdlkajdashgdjhasgdjhaghsdui', 'jashdkjahdkjahskdhakjshdkjahsdkjashd', '2025-09-08 02:37:20', '2025-09-08 02:37:20');
 
 -- --------------------------------------------------------
 
@@ -276,7 +281,9 @@ CREATE TABLE `participant_support_workers` (
 --
 
 INSERT INTO `participant_support_workers` (`id`, `participant_id`, `account_id`, `start_date`, `end_date`, `created`, `modified`) VALUES
-(1, 2, NULL, '2025-08-17', '2025-08-31', '2025-08-17 04:25:25', '2025-08-17 04:25:25');
+(1, 2, NULL, '2025-08-17', '2025-08-31', '2025-08-17 04:25:25', '2025-08-17 04:25:25'),
+(2, 3, NULL, '2025-09-06', '2025-09-17', '2025-09-04 02:05:35', '2025-09-04 02:05:35'),
+(4, 7, 21, '2025-09-04', '2025-09-30', '2025-09-04 02:26:12', '2025-09-04 02:26:12');
 
 -- --------------------------------------------------------
 
@@ -305,8 +312,8 @@ CREATE TABLE `progress_updates` (
   `id` bigint(20) UNSIGNED NOT NULL,
   `participant_id` bigint(20) UNSIGNED NOT NULL,
   `account_id` bigint(20) UNSIGNED NOT NULL,
-  `start_time` datetime DEFAULT NULL,
-  `finish_time` datetime DEFAULT NULL,
+  `start_time` time DEFAULT NULL,
+  `finish_time` time DEFAULT NULL,
   `title` varchar(255) DEFAULT NULL,
   `support_provided` text DEFAULT NULL,
   `overall_wellbeing` text DEFAULT NULL,
@@ -457,13 +464,13 @@ ALTER TABLE `rewards`
 -- 使用表AUTO_INCREMENT `accounts`
 --
 ALTER TABLE `accounts`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=32;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=34;
 
 --
 -- 使用表AUTO_INCREMENT `activities`
 --
 ALTER TABLE `activities`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 
 --
 -- 使用表AUTO_INCREMENT `badges`
@@ -475,7 +482,7 @@ ALTER TABLE `badges`
 -- 使用表AUTO_INCREMENT `guardians_participants`
 --
 ALTER TABLE `guardians_participants`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
 -- 使用表AUTO_INCREMENT `messages`
@@ -493,13 +500,13 @@ ALTER TABLE `milestones`
 -- 使用表AUTO_INCREMENT `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- 使用表AUTO_INCREMENT `participants`
 --
 ALTER TABLE `participants`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- 使用表AUTO_INCREMENT `participant_rewards`
@@ -511,7 +518,7 @@ ALTER TABLE `participant_rewards`
 -- 使用表AUTO_INCREMENT `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- 使用表AUTO_INCREMENT `photos`
