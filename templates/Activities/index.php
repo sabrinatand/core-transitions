@@ -15,7 +15,7 @@ $this->assign('title', __('Activities'));
 $identity = $this->request->getAttribute('identity');
 $authz    = $this->request->getAttribute('authorization');
 
-// Inline, helper-free permission check
+// Inline permission check
 $can = function (string $ability, $resource) use ($authz, $identity): bool {
     if (!$authz || !$identity || !is_object($resource)) {
         return false;
@@ -147,101 +147,6 @@ $statusClass = function (?string $s): string {
         <?= $this->Form->end() ?>
     </div>
 
-    <!-- Enforce 4-digit year on filter inputs + link Participant/Goal selects -->
-    <script>
-        (function(){
-            function enforceFourDigitYear(input){
-                const v = input.value || "";
-                const m = v.match(/^(-?\d+)(.*)$/);
-                if (m) {
-                    let y = m[1];
-                    if (y.length > 4) {
-                        input.value = y.slice(0,4) + (m[2] || "");
-                    }
-                }
-                const year = (input.value || "").slice(0,4);
-                const yNum = parseInt(year, 10);
-                if (input.value && (!/^\d{4}/.test(input.value) || isNaN(yNum) || yNum < 1000 || yNum > 9999)) {
-                    input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
-                } else {
-                    input.setCustomValidity('');
-                }
-            }
-            ['from','to'].forEach(id=>{
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.addEventListener('input', () => enforceFourDigitYear(el));
-                el.addEventListener('blur',  () => enforceFourDigitYear(el));
-                enforceFourDigitYear(el);
-            });
-
-            // ----- Link participant <-> goal filters -----
-            const pSel = document.getElementById('participant_id'); // may not exist for participants
-            const gSel = document.getElementById('goal_id');
-
-            if (gSel) {
-                // Snapshot all goal options once
-                const allGoalOpts = Array.from(gSel.options).map(o => ({
-                    value: o.value,
-                    text:  o.textContent,
-                    pid:   o.getAttribute('data-pid') || '',
-                }));
-
-                function rebuildGoals(pid){
-                    const prev = gSel.value;
-                    const match = (opt) => opt.value === '' || pid === '' || String(opt.pid) === String(pid);
-
-                    // Determine if previously selected goal still valid under new pid
-                    const prevStillValid = allGoalOpts.some(o => o.value === prev && match(o));
-
-                    // Build new list (always keep "All goals")
-                    const newOpts = [];
-                    const placeholder = allGoalOpts.find(o => o.value === '');
-                    if (placeholder) newOpts.push(placeholder);
-                    allGoalOpts.forEach(o => {
-                        if (o.value === '') return;
-                        if (match(o)) newOpts.push(o);
-                    });
-
-                    // Rebuild <select>
-                    gSel.innerHTML = '';
-                    newOpts.forEach(o => {
-                        const opt = document.createElement('option');
-                        opt.value = o.value;
-                        opt.textContent = o.text;
-                        if (o.pid) opt.setAttribute('data-pid', o.pid);
-                        gSel.appendChild(opt);
-                    });
-
-                    // Restore selection if valid, else clear to placeholder
-                    gSel.value = prevStillValid ? prev : '';
-                }
-
-                function onParticipantChange(){
-                    const pid = pSel ? (pSel.value || '') : '';
-                    rebuildGoals(pid);
-                }
-
-                function onGoalChange(){
-                    const sel = gSel.options[gSel.selectedIndex];
-                    if (!sel) return;
-                    const pid = sel.getAttribute('data-pid') || '';
-                    // If participant select exists and a concrete goal is chosen, sync the participant
-                    if (pSel && pid) {
-                        pSel.value = pid;
-                        rebuildGoals(pid);
-                    }
-                }
-
-                // Init: filter goals based on current participant (or show all if none)
-                onParticipantChange();
-
-                pSel && pSel.addEventListener('change', onParticipantChange);
-                gSel.addEventListener('change', onGoalChange);
-            }
-        })();
-    </script>
-
     <?php if ($showTable): ?>
         <!-- TABLE VIEW -->
         <div class="table-responsive card">
@@ -251,11 +156,13 @@ $statusClass = function (?string $s): string {
                     <th><?= $this->Paginator->sort('id') ?></th>
                     <th><?= $this->Paginator->sort('goal_id', __('Goal')) ?></th>
                     <th><?= $this->Paginator->sort('milestone_id', __('Milestone')) ?></th>
-                    <th><?= $this->Paginator->sort('support_worker_id', __('Support Worker')) ?></th>
+                    <th><?= $this->Paginator->sort('account_id', __('Support Worker')) ?></th>
                     <th><?= $this->Paginator->sort('participant_id', __('Participant')) ?></th>
                     <th><?= $this->Paginator->sort('location', __('Location')) ?></th>
                     <th><?= $this->Paginator->sort('status', __('Status')) ?></th>
-                    <th><?= $this->Paginator->sort('activity_date', __('When')) ?></th>
+                    <th><?= $this->Paginator->sort('activity_date', __('Date')) ?></th>
+                    <th><?= $this->Paginator->sort('start_time', __('Start')) ?></th>
+                    <th><?= $this->Paginator->sort('finish_time', __('Finish')) ?></th>
                     <th><?= $this->Paginator->sort('created') ?></th>
                     <th><?= $this->Paginator->sort('modified') ?></th>
                     <?php if ($isAdmin || $isSupportWorker || $isParticipant): ?>
@@ -269,7 +176,7 @@ $statusClass = function (?string $s): string {
                         <td><?= $this->Number->format($activity->id) ?></td>
 
                         <td>
-                            <?php if ($activity->hasValue('goal') && $activity->goal): ?>
+                            <?php if ($activity->goal): ?>
                                 <?= $this->Html->link(
                                     $activity->goal->title,
                                     ['controller'=>'NdisGoals','action'=>'view',$activity->goal->id]
@@ -278,7 +185,7 @@ $statusClass = function (?string $s): string {
                         </td>
 
                         <td>
-                            <?php if ($activity->hasValue('milestone') && $activity->milestone): ?>
+                            <?php if ($activity->milestone): ?>
                                 <?= $this->Html->link(
                                     $activity->milestone->title,
                                     ['controller'=>'Milestones','action'=>'view',$activity->milestone->id]
@@ -287,16 +194,16 @@ $statusClass = function (?string $s): string {
                         </td>
 
                         <td>
-                            <?php if ($activity->hasValue('support_worker') && $activity->support_worker): ?>
+                            <?php if ($activity->account): ?>
                                 <?= $this->Html->link(
-                                    trim($activity->support_worker->first_name.' '.($activity->support_worker->last_name ?? '')),
-                                    ['controller'=>'SupportWorkers','action'=>'view',$activity->support_worker->id]
+                                    trim(($activity->account->first_name ?? '').' '.($activity->account->last_name ?? '')),
+                                    ['controller'=>'Accounts','action'=>'view',$activity->account->id]
                                 ) ?>
                             <?php endif; ?>
                         </td>
 
                         <td>
-                            <?php if ($activity->hasValue('participant') && $activity->participant): ?>
+                            <?php if ($activity->participant): ?>
                                 <?= $this->Html->link(
                                     trim($activity->participant->first_name.' '.($activity->participant->last_name ?? '')),
                                     ['controller'=>'Participants','action'=>'view',$activity->participant->id]
@@ -315,10 +222,12 @@ $statusClass = function (?string $s): string {
                         </td>
 
                         <td><?= h($activity->activity_date) ?></td>
+                        <td><?= h($activity->start_time) ?></td>
+                        <td><?= h($activity->finish_time) ?></td>
                         <td><?= h($activity->created) ?></td>
                         <td><?= h($activity->modified) ?></td>
 
-                        <?php if ($isAdmin || $isSupportWorker ): ?>
+                        <?php if ($isAdmin || $isSupportWorker): ?>
                             <td class="actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
 
@@ -348,19 +257,13 @@ $statusClass = function (?string $s): string {
                 <div class="card empty"><?= __('No recent activities found.') ?></div>
             <?php else: ?>
                 <?php foreach ($activities as $a): ?>
-                    <?php
-                    $title = $a->milestone->title
-                        ?? $a->goal->title
-                        ?? __('Activity #{0}', $a->id);
-                    ?>
                     <article class="card act-card"
-                             data-id="<?= (int)$a->id ?>"
-                             data-at="<?= h(($a->activity_date instanceof \Cake\I18n\FrozenTime)
-                                 ? $a->activity_date->i18nFormat("yyyy-MM-dd'T'HH:mm:ss")
-                                 : (string)$a->activity_date) ?>">
+                             data-id="<?= (int)$a->id ?>">
 
                         <div class="act-card__top">
-                            <h3 class="act-card__title"><?= h($title) ?></h3>
+                            <h3 class="act-card__title">
+                                <?= h($a->title ?? ($a->goal->title ?? __('Activity #{0}', $a->id))) ?>
+                            </h3>
                             <?php if (!empty($a->status)): ?>
                                 <span class="pill status <?= $statusClass($a->status) ?>">
                                     <?= $prettyStatus($a->status) ?>
@@ -369,11 +272,12 @@ $statusClass = function (?string $s): string {
                         </div>
 
                         <div class="act-card__meta muted">
-                            <?= h($a->activity_date instanceof \Cake\I18n\FrozenTime
-                                ? $a->activity_date->i18nFormat('d MMM y, h:mm a')
-                                : (string)$a->activity_date) ?>
+                            <?= h($a->activity_date) ?>
+                            <?php if ($a->start_time): ?> • <?= __('Start: {0}', h($a->start_time)) ?><?php endif; ?>
+                            <?php if ($a->finish_time): ?> • <?= __('Finish: {0}', h($a->finish_time)) ?><?php endif; ?>
                             <?php if ($a->goal): ?> • <?= __('Goal: {0}', h($a->goal->title)) ?><?php endif; ?>
                             <?php if ($a->milestone): ?> • <?= __('Milestone: {0}', h($a->milestone->title)) ?><?php endif; ?>
+                            <?php if ($a->account): ?> • <?= __('Support Worker: {0}', h($a->account->first_name.' '.$a->account->last_name)) ?><?php endif; ?>
                             <?php if (!empty($a->location)): ?> • <?= __('Location: {0}', h($a->location)) ?><?php endif; ?>
                         </div>
 
@@ -402,57 +306,6 @@ $statusClass = function (?string $s): string {
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
-
-        <script>
-            (() => {
-                const listEl = document.getElementById('activity-list');
-                function latestISO(){
-                    const first = listEl?.querySelector('article');
-                    return first ? first.dataset.at : '';
-                }
-                function paramsWithAfter(){
-                    const form = document.getElementById('filters');
-                    const p = new URLSearchParams(new FormData(form));
-                    const after = latestISO();
-                    if(after) p.set('after', after);
-                    return p.toString();
-                }
-                async function poll(){
-                    try{
-                        const url = '<?= $this->Url->build(['controller'=>'Activities','action'=>'feed','_ext'=>'json']) ?>?' + paramsWithAfter();
-                        const res = await fetch(url, {headers:{'Accept':'application/json'}});
-                        if(!res.ok) return;
-                        const data = await res.json();
-                        if(!data.items || !data.items.length) return;
-
-                        for(const item of data.items){
-                            const card = document.createElement('article');
-                            card.className = 'card act-card';
-                            card.dataset.id = item.id;
-                            card.dataset.at = item.occurred_at ?? '';
-                            const title = item.milestone?.title || item.goal?.title || `Activity #${item.id}`;
-                            card.innerHTML = `
-                                <div class="act-card__top">
-                                    <h3 class="act-card__title"></h3>
-                                </div>
-                                <div class="act-card__meta muted"></div>
-                                ${item.description ? `<p class="act-card__desc"></p>` : ``}
-                            `;
-                            card.querySelector('.act-card__title').textContent = title;
-                            const meta = [];
-                            if(item.occurred_at){ meta.push(new Date(item.occurred_at).toLocaleString()); }
-                            if(item.goal?.title){ meta.push('<?= __('Goal') ?>: ' + item.goal.title); }
-                            if(item.milestone?.title){ meta.push('<?= __('Milestone') ?>: ' + item.milestone.title); }
-                            if(item.location){ meta.push('<?= __('Location') ?>: ' + item.location); }
-                            card.querySelector('.act-card__meta').textContent = meta.join(' • ');
-                            if(item.description){ card.querySelector('.act-card__desc').textContent = item.description; }
-                            listEl.prepend(card);
-                        }
-                    }catch(e){ /* silent */ }
-                }
-                setInterval(poll, 30000);
-            })();
-        </script>
     <?php endif; ?>
 
     <?= $this->element('pagination') ?>

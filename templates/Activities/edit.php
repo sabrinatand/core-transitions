@@ -35,7 +35,7 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 
-// Status options should match your validator/enum
+// Status options
 $statusOptions = [
     'scheduled'   => __('Scheduled'),
     'in_progress' => __('In Progress'),
@@ -43,7 +43,7 @@ $statusOptions = [
     'cancelled'   => __('Cancelled'),
 ];
 
-// Resolve participant label for read-only display (when SW is locked)
+// Resolve participant label for read-only display
 $participantLabel = '';
 if (!empty($activity->participant_id) && is_array($participants) && isset($participants[$activity->participant_id])) {
     $participantLabel = (string)$participants[$activity->participant_id];
@@ -63,7 +63,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
     <div class="rf-card">
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form']) ?>
 
-        <!-- Author (read-only info). account_id is the author in the new schema -->
+        <!-- Author -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
                 <div class="rf-locked">
@@ -105,7 +105,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
             </div>
         </div>
 
-        <!-- Participant (locked for Support Workers) -->
+        <!-- Participant + Goal -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('participant_id', __('Participant*')) ?>
@@ -128,7 +128,6 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                 <?php endif; ?>
             </div>
 
-            <!-- Goal -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('goal_id', __('Goal*')) ?>
                 <div class="rf-select-wrapper">
@@ -143,9 +142,9 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
             </div>
         </div>
 
-        <!-- Milestone -->
+        <!-- Milestone / Activity date -->
         <div class="rf-row rf-gap">
-            <div class="rf-col rf-col-6">
+            <div class="rf-col rf-col-4">
                 <?= $this->Form->label('milestone_id', __('Milestone')) ?>
                 <div class="rf-select-wrapper">
                     <?= $this->Form->control('milestone_id', [
@@ -158,8 +157,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                 </div>
             </div>
 
-            <!-- Activity date -->
-            <div class="rf-col rf-col-6">
+            <div class="rf-col rf-col-4">
                 <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                 <?= $this->Form->control('activity_date', [
                     'type'     => 'date',
@@ -167,6 +165,24 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                     'label'    => false,
                     'required' => true,
                     'class'    => 'rf-input',
+                ]) ?>
+            </div>
+
+            <div class="rf-col rf-col-2">
+                <?= $this->Form->label('start_time', __('Start Time')) ?>
+                <?= $this->Form->control('start_time', [
+                    'type'  => 'time',
+                    'label' => false,
+                    'class' => 'rf-input',
+                ]) ?>
+            </div>
+
+            <div class="rf-col rf-col-2">
+                <?= $this->Form->label('finish_time', __('Finish Time')) ?>
+                <?= $this->Form->control('finish_time', [
+                    'type'  => 'time',
+                    'label' => false,
+                    'class' => 'rf-input',
                 ]) ?>
             </div>
         </div>
@@ -243,7 +259,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
     })();
 </script>
 
-<!-- 4-digit year guard (type=date formats as YYYY-MM-DD) -->
+<!-- 4-digit year guard -->
 <script>
     (function(){
         const input = document.getElementById('activity_date');
