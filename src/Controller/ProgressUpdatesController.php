@@ -21,7 +21,6 @@ class ProgressUpdatesController extends AppController
         $dir = ($order === 'oldest') ? 'ASC' : 'DESC';
 
 
-// Only admin/support worker may access index
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
         $allowed = ['admin', 'supportworker'];
@@ -36,18 +35,13 @@ class ProgressUpdatesController extends AppController
             ->contain([
                 'Participants',
                 'Accounts',
-                'Activities' => ['NdisGoals', 'Milestones'], // align with schema: goals via activities
+                'Activities' => ['NdisGoals', 'Milestones'],
             ])
             ->orderBy(['ProgressUpdates.created' => $dir]);
 
 
-// Apply table policy scope
         $query = $this->Authorization->applyScope($query, 'index');
-
-
         $progressUpdates = $this->paginate($query);
-
-
         $this->set(compact('progressUpdates', 'order'));
     }
 
@@ -66,12 +60,7 @@ class ProgressUpdatesController extends AppController
             'Accounts',
             'Activities' => ['NdisGoals', 'Milestones'],
         ]);
-
-
-// Entity authorization (view) — admin or assigned support worker only
         $this->Authorization->authorize($progressUpdate, 'view');
-
-
         $this->set(compact('progressUpdate'));
     }
 
@@ -85,32 +74,27 @@ class ProgressUpdatesController extends AppController
         $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
         if ($this->request->is('post')) {
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
-
-
-// Entity authorization (add) — admin or assigned support worker only
             $this->Authorization->authorize($progressUpdate, 'add');
-
-
             if ($this->ProgressUpdates->save($progressUpdate)) {
                 $this->Flash->success(__('The progress update has been saved.'));
-
-
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
         }
 
 
-// Keep these for templates; source from correct tables
-        $milestones = $this->fetchTable('Milestones')->find('list', limit: 200)->all();
         $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $goals = $this->fetchTable('NdisGoals')->find('list', limit: 200)->all();
         $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
-// New: activities list per schema (progress_updates.activity_id)
         $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
 
 
-        $this->set(compact('progressUpdate', 'milestones', 'participants', 'goals', 'accounts', 'activities'));
+// Null-safe fallbacks for template selects
+        $participants = $participants ?? [];
+        $accounts = $accounts ?? [];
+        $activities = $activities ?? [];
+
+
+        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
     }
 
     /**
@@ -123,9 +107,6 @@ class ProgressUpdatesController extends AppController
     public function edit($id = null)
     {
         $progressUpdate = $this->ProgressUpdates->get($id, contain: []);
-
-
-// Entity authorization (edit) — admin or assigned support worker only
         $this->Authorization->authorize($progressUpdate, 'edit');
 
 
@@ -133,24 +114,23 @@ class ProgressUpdatesController extends AppController
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
             if ($this->ProgressUpdates->save($progressUpdate)) {
                 $this->Flash->success(__('The progress update has been saved.'));
-
-
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
         }
 
 
-// Keep these for templates; source from correct tables
-        $milestones = $this->fetchTable('Milestones')->find('list', limit: 200)->all();
         $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $goals = $this->fetchTable('NdisGoals')->find('list', limit: 200)->all();
         $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
-// New: activities list per schema
         $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
 
 
-        $this->set(compact('progressUpdate', 'milestones', 'participants', 'goals', 'accounts', 'activities'));
+        $participants = $participants ?? [];
+        $accounts = $accounts ?? [];
+        $activities = $activities ?? [];
+
+
+        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
     }
 
     /**
@@ -164,9 +144,6 @@ class ProgressUpdatesController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
         $progressUpdate = $this->ProgressUpdates->get($id);
-
-
-// Entity authorization (delete) — admin or assigned support worker only
         $this->Authorization->authorize($progressUpdate, 'delete');
 
 
@@ -175,8 +152,6 @@ class ProgressUpdatesController extends AppController
         } else {
             $this->Flash->error(__('The progress update could not be deleted. Please, try again.'));
         }
-
-
         return $this->redirect(['action' => 'index']);
     }
 }
