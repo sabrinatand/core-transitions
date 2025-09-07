@@ -4,7 +4,6 @@
  * @var \App\Model\Entity\Activity $activity
  * @var \Cake\Collection\CollectionInterface|array $goals
  * @var \Cake\Collection\CollectionInterface|array $milestones
- * @var \Cake\Collection\CollectionInterface|array $supportWorkers
  * @var \Cake\Collection\CollectionInterface|array $participants
  * @var array|string|null $backUrl
  */
@@ -20,7 +19,12 @@ $can = function (string $ability, $resource) use ($authz, $identity): bool {
     return (bool)$authz->can($identity, $ability, $resource);
 };
 
-// Reuse the same form templates as Add
+$role    = strtolower((string)($identity?->get('role') ?? ''));
+$isSW    = $role === 'supportworker';
+$isAdmin = $role === 'admin';
+
+$back = $backUrl ?? ['action' => 'index'];
+
 $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
@@ -31,9 +35,20 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 
-$back = $backUrl ?? ['action' => 'index'];
-?>
+// Status options should match your validator/enum
+$statusOptions = [
+    'scheduled'   => __('Scheduled'),
+    'in_progress' => __('In Progress'),
+    'done'        => __('Done'),
+    'cancelled'   => __('Cancelled'),
+];
 
+// Resolve participant label for read-only display (when SW is locked)
+$participantLabel = '';
+if (!empty($activity->participant_id) && is_array($participants) && isset($participants[$activity->participant_id])) {
+    $participantLabel = (string)$participants[$activity->participant_id];
+}
+?>
 <section class="rf-shell container">
     <header class="rf-header">
         <?= $this->Html->link(
@@ -48,37 +63,72 @@ $back = $backUrl ?? ['action' => 'index'];
     <div class="rf-card">
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form']) ?>
 
-        <!-- Participant / Support Worker -->
+        <!-- Author (read-only info). account_id is the author in the new schema -->
+        <div class="rf-row">
+            <div class="rf-col rf-col-12">
+                <div class="rf-locked">
+                    <strong><?= __('Recorded by:') ?></strong>
+                    <span class="muted">
+                        <?= h($identity?->get('first_name') ?: $identity?->get('email') ?: 'You') ?>
+                        (<?= __('Account #{0}', (int)$identity?->get('id')) ?>)
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Title / Status -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('participant_id', __('Participant*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('participant_id', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $participants,
-                        'required'=> true,
-                    ]) ?>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
-                </div>
+                <?= $this->Form->label('title', __('Title*')) ?>
+                <?= $this->Form->control('title', [
+                    'type'        => 'text',
+                    'label'       => false,
+                    'placeholder' => __('e.g. Swimming session'),
+                    'maxlength'   => 120,
+                    'required'    => true,
+                    'class'       => 'rf-input',
+                ]) ?>
+                <small class="char-hint" data-for="title"></small>
             </div>
 
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('support_worker_id', __('Support worker')) ?>
+                <?= $this->Form->label('status', __('Status*')) ?>
                 <div class="rf-select-wrapper">
-                    <?= $this->Form->control('support_worker_id', [
+                    <?= $this->Form->control('status', [
                         'type'    => 'select',
                         'label'   => false,
-                        'options' => $supportWorkers,
-                        'empty'   => __('— None —'),
+                        'options' => $statusOptions,
+                        'required'=> true,
                     ]) ?>
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
         </div>
 
-        <!-- Goal / Milestone -->
+        <!-- Participant (locked for Support Workers) -->
         <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->label('participant_id', __('Participant*')) ?>
+                <?php if ($isSW): ?>
+                    <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
+                    <div class="rf-locked">
+                        <strong><?= h($participantLabel ?: ('#' . (int)$activity->participant_id)) ?></strong>
+                        <span class="muted"><?= __('Locked (assigned participant)') ?></span>
+                    </div>
+                <?php else: ?>
+                    <div class="rf-select-wrapper">
+                        <?= $this->Form->control('participant_id', [
+                            'type'    => 'select',
+                            'label'   => false,
+                            'options' => $participants,
+                            'required'=> true,
+                        ]) ?>
+                        <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Goal -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('goal_id', __('Goal*')) ?>
                 <div class="rf-select-wrapper">
@@ -91,7 +141,10 @@ $back = $backUrl ?? ['action' => 'index'];
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
+        </div>
 
+        <!-- Milestone -->
+        <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('milestone_id', __('Milestone')) ?>
                 <div class="rf-select-wrapper">
@@ -104,28 +157,29 @@ $back = $backUrl ?? ['action' => 'index'];
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
-        </div>
 
-        <!-- When / Location -->
-        <div class="rf-row rf-gap">
+            <!-- Activity date -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                 <?= $this->Form->control('activity_date', [
-                    'type'     => 'date',       // match Add page & model validator
+                    'type'     => 'date',
                     'id'       => 'activity_date',
                     'label'    => false,
                     'required' => true,
                     'class'    => 'rf-input',
                 ]) ?>
             </div>
+        </div>
 
-            <div class="rf-col rf-col-6">
+        <!-- Location -->
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-12">
                 <?= $this->Form->label('location', __('Location')) ?>
                 <?= $this->Form->control('location', [
                     'type'        => 'text',
                     'label'       => false,
                     'placeholder' => __('e.g. Community pool, Library, Home visit'),
-                    'maxlength'   => 120,   // match Add + model
+                    'maxlength'   => 120,
                     'class'       => 'rf-input',
                 ]) ?>
                 <small class="char-hint" data-for="location"></small>
@@ -140,7 +194,7 @@ $back = $backUrl ?? ['action' => 'index'];
                     'type'        => 'textarea',
                     'label'       => false,
                     'rows'        => 4,
-                    'maxlength'   => 400,  // match Add + model
+                    'maxlength'   => 400,
                     'placeholder' => __('Add notes about the activity…'),
                     'class'       => 'rf-textarea',
                 ]) ?>
@@ -167,7 +221,7 @@ $back = $backUrl ?? ['action' => 'index'];
     </div>
 </section>
 
-<!-- Character counter (same as Add) -->
+<!-- Character counter -->
 <script>
     (function(){
         function updateCharHint(el){
@@ -177,7 +231,7 @@ $back = $backUrl ?? ['action' => 'index'];
             if (!hint || !max) return;
             if (el.value.length > max) el.value = el.value.slice(0, max);
             const remaining = max - el.value.length;
-            hint.textContent = `${remaining} characters remaining`;
+            hint.textContent = `${remaining} <?= __('characters remaining') ?>`;
             hint.classList.toggle('too-long', remaining < 0);
         }
         document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
@@ -189,16 +243,16 @@ $back = $backUrl ?? ['action' => 'index'];
     })();
 </script>
 
-<!-- Enforce 4-digit year on date input -->
+<!-- 4-digit year guard (type=date formats as YYYY-MM-DD) -->
 <script>
     (function(){
         const input = document.getElementById('activity_date');
         if (!input) return;
         function checkYear(){
-            const v = input.value || "";      // format YYYY-MM-DD (for type="date")
+            const v = input.value || "";
             const y = v.split('-')[0] || "";
-            const yNum = parseInt(y, 10);
-            if (v && (!/^\d{4}$/.test(y) || isNaN(yNum) || yNum < 1000 || yNum > 9999)) {
+            const n = parseInt(y, 10);
+            if (v && (!/^\d{4}$/.test(y) || isNaN(n) || n < 1000 || n > 9999)) {
                 input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
             } else {
                 input.setCustomValidity('');
