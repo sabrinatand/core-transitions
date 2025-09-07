@@ -245,8 +245,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         <div class="rf-actions">
             <?= $this->Html->link(
                 __('Cancel'),
-                $backSafe,
-                ['class' => 'btn rf-btn', 'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
+                $backUrl,
+                ['class' => 'btn rf-btn']
             ) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
         </div>

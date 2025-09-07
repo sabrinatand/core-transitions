@@ -154,6 +154,7 @@ $statusClass = function (?string $s): string {
                 <thead>
                 <tr>
                     <th><?= $this->Paginator->sort('id') ?></th>
+                    <th><?= $this->Paginator->sort('title',__('Title')) ?></th>
                     <th><?= $this->Paginator->sort('goal_id', __('Goal')) ?></th>
                     <th><?= $this->Paginator->sort('milestone_id', __('Milestone')) ?></th>
                     <th><?= $this->Paginator->sort('account_id', __('Support Worker')) ?></th>
@@ -174,7 +175,7 @@ $statusClass = function (?string $s): string {
                 <?php foreach ($activities as $activity): ?>
                     <tr>
                         <td><?= $this->Number->format($activity->id) ?></td>
-
+                        <td><?= h($activity->title) ?></td>
                         <td>
                             <?php if ($activity->goal): ?>
                                 <?= $this->Html->link(
@@ -220,7 +221,6 @@ $statusClass = function (?string $s): string {
                                 </span>
                             <?php endif; ?>
                         </td>
-
                         <td><?= h($activity->activity_date) ?></td>
                         <td><?= h($activity->start_time) ?></td>
                         <td><?= h($activity->finish_time) ?></td>
@@ -231,17 +231,16 @@ $statusClass = function (?string $s): string {
                             <td class="actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
 
-                                <?php if ($can('edit', $activity)) : ?>
-                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
-                                <?php endif; ?>
+                                <?= $this->Html->link(
+                                    __('Edit'),
+                                    ['action' => 'edit', $activity->id, '?' => $this->request->getQueryParams()]
+                                ) ?>
 
-                                <?php if ($can('delete', $activity)) : ?>
-                                    <?= $this->Form->postLink(
-                                        __('Delete'),
-                                        ['action' => 'delete', $activity->id],
-                                        ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
-                                    ) ?>
-                                <?php endif; ?>
+                                <?= $this->Form->postLink(
+                                    __('Delete'),
+                                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams()],
+                                    ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
+                                ) ?>
                             </td>
                         <?php endif; ?>
                     </tr>

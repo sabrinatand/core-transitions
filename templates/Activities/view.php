@@ -76,7 +76,7 @@
             <div class="actions" style="margin-top:1rem">
                 <?= $this->Html->link(
                     __('Back to Activities'),
-                    ['action' => 'index'],
+                    $backUrl,
                     ['class' => 'btn rf-btn']
                 ) ?>
             </div>

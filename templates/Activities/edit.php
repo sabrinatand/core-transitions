@@ -219,7 +219,11 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
         </div>
 
         <div class="rf-actions">
-            <?= $this->Html->link(__('Cancel'), $back, ['class' => 'btn rf-btn']) ?>
+            <?= $this->Html->link(
+                __('Cancel'),
+                $backUrl,
+                ['class' => 'btn rf-btn']
+            ) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Save changes') ?></button>
         </div>
 
@@ -229,8 +233,8 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
             <div class="rf-actions" style="margin-top:1rem">
                 <?= $this->Form->postLink(
                     __('Delete'),
-                    ['action' => 'delete', $activity->id],
-                    ['confirm' => __('Delete this activity?'), 'class' => 'btn rf-btn danger-soft']
+                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams()],
+                    ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
                 ) ?>
             </div>
         <?php endif; ?>

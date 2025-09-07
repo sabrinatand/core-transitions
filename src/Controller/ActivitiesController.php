@@ -192,7 +192,7 @@ class ActivitiesController extends AppController
                     ->all();
             }
         }
-
+        $viewMode = (string)($this->request->getQuery('view') ?? 'cards');
         $this->set(compact(
             'activities',
             'participant',
@@ -200,7 +200,8 @@ class ActivitiesController extends AppController
             'from',
             'to',
             'goalId',
-            'participantOptions'
+            'participantOptions',
+            'viewMode'
         ));
     }
 
@@ -209,10 +210,22 @@ class ActivitiesController extends AppController
      */
     public function view($id = null)
     {
-        $activity = $this->Activities->get($id, contain: ['Goals', 'Milestones', 'Accounts', 'Participants']);
+        $activity = $this->Activities->get($id, contain: [
+            'Goals',
+            'Milestones',
+            'Accounts',
+            'Participants'
+        ]);
         $this->Authorization->authorize($activity, 'view');
-        $this->set(compact('activity'));
+        $queryParams = $this->request->getQueryParams();
+        if (!empty($queryParams)) {
+            $backUrl = ['action' => 'index', '?' => $queryParams];
+        } else {
+            $backUrl = $this->referer(['action' => 'index'], true);
+        }
+        $this->set(compact('activity', 'backUrl'));
     }
+
 
     /**
      * Add method
@@ -306,8 +319,8 @@ class ActivitiesController extends AppController
         $supportWorkers = $this->Activities->Accounts->find(type: 'list', options: ['limit' => 200])
             ->where(['role' => 'supportworker'])
             ->orderByAsc('first_name')->all();
-
-        $this->set(compact('activity', 'contextGoal', 'contextParticipant', 'goals', 'milestones', 'supportWorkers', 'participants'));
+        $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index'], true);
+        $this->set(compact('activity', 'backUrl','contextGoal', 'contextParticipant', 'goals', 'milestones', 'supportWorkers', 'participants'));
     }
 
     /**
@@ -338,7 +351,7 @@ class ActivitiesController extends AppController
 
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['action' => 'index', '?' => $this->request->getQueryParams()]);
             }
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
@@ -352,8 +365,8 @@ class ActivitiesController extends AppController
             ->orderByAsc('first_name')->all();
         $participants = $this->Activities->Participants->find(type: 'list', options: ['limit' => 200])
             ->orderByAsc('first_name')->all();
-
-        $this->set(compact('activity', 'goals', 'milestones', 'supportWorkers', 'participants'));
+        $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index'], true);
+        $this->set(compact('activity', 'backUrl','goals', 'milestones', 'supportWorkers', 'participants'));
     }
 
     /**
@@ -381,7 +394,7 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be deleted. Please, try again.'));
         }
 
-        return $this->redirect(['action' => 'index']);
+        return $this->redirect(['action' => 'index', '?' => $this->request->getQueryParams()]);
     }
 
     public function feed()
