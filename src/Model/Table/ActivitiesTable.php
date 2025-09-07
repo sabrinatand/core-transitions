@@ -20,9 +20,8 @@ class ActivitiesTable extends Table
 
         $this->addBehavior('Timestamp');
 
-        $this->belongsTo('Goals', [
+        $this->belongsTo('NdisGoals', [
             'foreignKey' => 'goal_id',
-            'className' => 'NdisGoals',
             'joinType' => 'INNER',
         ]);
         $this->belongsTo('Milestones', [
