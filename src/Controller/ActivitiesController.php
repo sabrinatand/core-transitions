@@ -101,7 +101,7 @@ class ActivitiesController extends AppController
 
             } else {
                 $query = $this->Activities->find()
-                    ->contain(['Goals', 'Milestones', 'Accounts', 'Participants'])
+                    ->contain(['NdisGoals', 'Milestones', 'Accounts', 'Participants'])
                     ->orderByDesc('Activities.occurred_at')
                     ->orderByDesc('Activities.created');
 
@@ -139,7 +139,7 @@ class ActivitiesController extends AppController
                 }
             } else {
                 $query = $this->Activities->find()
-                    ->contain(['Goals', 'Milestones', 'Accounts', 'Participants'])
+                    ->contain(['NdisGoals', 'Milestones', 'Accounts', 'Participants'])
                     ->orderByDesc('Activities.occurred_at')
                     ->orderByDesc('Activities.created');
 
@@ -160,13 +160,13 @@ class ActivitiesController extends AppController
 
         // Goals
         if ($participant) {
-            $goalOptions = $this->Activities->Goals->find()
+            $goalOptions = $this->Activities->NdisGoals->find()
                 ->select(['id','title','participant_id'])
                 ->where(['participant_id' => (int)$participant->id])
                 ->orderByAsc('title')
                 ->all();
         } else {
-            $goalOptions = $this->Activities->Goals->find()
+            $goalOptions = $this->Activities->NdisGoals->find()
                 ->select(['id','title','participant_id'])
                 ->orderByAsc('title')
                 ->all();
@@ -178,9 +178,7 @@ class ActivitiesController extends AppController
                 $participantOptions = $Participants->find()
                     ->select(['Participants.id','Participants.first_name','Participants.last_name'])
                     ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
-                        return $q->matching('Accounts', function ($q2) use ($identity) {
-                            return $q2->where(['Accounts.id' => $identity->get('id')]);
-                        });
+                        return $q->where(['ParticipantSupportWorkers.account_id' => $identity->get('id')]);
                     })
                     ->orderByAsc('Participants.first_name')
                     ->distinct(['Participants.id'])
@@ -211,7 +209,7 @@ class ActivitiesController extends AppController
     public function view($id = null)
     {
         $activity = $this->Activities->get($id, contain: [
-            'Goals',
+            'NdisGoals',
             'Milestones',
             'Accounts',
             'Participants'
@@ -225,7 +223,6 @@ class ActivitiesController extends AppController
         }
         $this->set(compact('activity', 'backUrl'));
     }
-
 
     /**
      * Add method
@@ -244,9 +241,9 @@ class ActivitiesController extends AppController
         $contextParticipant = null;
 
         if ($goalIdQuery) {
-            $contextGoal = $this->Activities->Goals->find()
+            $contextGoal = $this->Activities->NdisGoals->find()
                 ->contain(['Participants'])
-                ->where(['Goals.id' => $goalIdQuery])
+                ->where(['NdisGoals.id' => $goalIdQuery])
                 ->first();
             if ($contextGoal) {
                 $activity->goal_id        = (int)$contextGoal->id;
@@ -302,13 +299,13 @@ class ActivitiesController extends AppController
             $goals       = [];
             $participants= [];
         } elseif ($contextParticipant) {
-            $goals = $this->Activities->Goals->find(type: 'list')
+            $goals = $this->Activities->NdisGoals->find(type: 'list')
                 ->where(['participant_id' => (int)$contextParticipant->id])
                 ->orderByAsc('title')
                 ->all();
             $participants = [];
         } else {
-            $goals = $this->Activities->Goals->find(type: 'list', options: ['limit' => 200])
+            $goals = $this->Activities->NdisGoals->find(type: 'list', options: ['limit' => 200])
                 ->orderByAsc('title')->all();
             $participants = $this->Activities->Participants->find(type: 'list', options: ['limit' => 200])
                 ->orderByAsc('first_name')->all();
@@ -356,7 +353,7 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        $goals = $this->Activities->Goals->find(type: 'list', options: ['limit' => 200])
+        $goals = $this->Activities->NdisGoals->find(type: 'list', options: ['limit' => 200])
             ->orderByAsc('title')->all();
         $milestones = $this->Activities->Milestones->find(type: 'list', options: ['limit' => 200])
             ->orderByAsc('title')->all();
@@ -437,7 +434,7 @@ class ActivitiesController extends AppController
                     'description' => (string)($a->description ?? ''),
                     'status'      => (string)$a->status,
                     'statusLabel' => (string)($a->status_label ?? $a->status),
-                    'goal'        => $a->goal ? ['id' => (int)$a->goal->id, 'title' => (string)$a->goal->title] : null,
+                    'goal'        => $a->ndis_goal ? ['id' => (int)$a->ndis_goal->id, 'title' => (string)$a->ndis_goal->title] : null,
                     'occurred_at' => $a->occurred_at ? $a->occurred_at->i18nFormat("yyyy-MM-dd'T'HH:mm:ss") : null,
                 ];
             })
