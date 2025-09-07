@@ -8,32 +8,14 @@ use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
-/**
- * Activities Model
- *
- * @property \App\Model\Table\NdisGoalsTable&\Cake\ORM\Association\BelongsTo $Goals
- * @property \App\Model\Table\MilestonesTable&\Cake\ORM\Association\BelongsTo $Milestones
- * @property \App\Model\Table\SupportWorkersTable&\Cake\ORM\Association\BelongsTo $SupportWorkers
- * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\BelongsTo $Participants
- * @property \App\Model\Table\PhotosTable&\Cake\ORM\Association\HasMany $Photos
- *
- * @mixin \Cake\ORM\Behavior\TimestampBehavior
- */
 class ActivitiesTable extends Table
 {
-    /**
-     * Initialize method
-     *
-     * @param array<string, mixed> $config The configuration for the Table.
-     * @return void
-     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
 
         $this->setTable('activities');
         $this->setDisplayField('title');
-        $this->setDisplayField('id');
         $this->setPrimaryKey('id');
 
         $this->addBehavior('Timestamp');
@@ -57,49 +39,38 @@ class ActivitiesTable extends Table
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
-        $this->hasMany('Photos', [
-            'foreignKey' => 'activity_id',
-        ]);
+
+//        $this->hasMany('Photos', [
+//            'foreignKey' => 'activity_id',
+//        ]);
 
         $this->getEventManager()->on('Model.beforeFind', function ($event, SelectQuery $q) {
             if (!$q->clause('order')) {
-                $q->orderByDesc('occurred_at');
+                $q->orderByDesc('Activities.occurred_at');
             }
         });
     }
 
-    /**
-     * Default validation rules.
-     *
-     * @param \Cake\Validation\Validator $validator Validator instance.
-     * @return \Cake\Validation\Validator
-     */
     public function validationDefault(Validator $validator): Validator
     {
-        $validator
-            ->notEmptyString('goal_id');
-
+        $validator->notEmptyString('goal_id');
         $validator->allowEmptyString('milestone_id');
-        $validator->allowEmptyString('support_worker_id');
+        $validator->allowEmptyString('account_id');
 
-        // Title (already enforced at 120)
         $validator->scalar('title')
             ->maxLength('title', 120)
             ->notEmptyString('title');
 
         $validator->notEmptyString('participant_id');
 
-        // Description: match Add/Edit UI at 400 chars
         $validator->scalar('description')
             ->maxLength('description', 400)
             ->allowEmptyString('description');
 
-        // Location: match Add/Edit UI at 120 chars
         $validator->scalar('location')
             ->maxLength('location', 120)
             ->allowEmptyString('location');
 
-        // activity_date is a DATE (Add & Edit use date input)
         $validator->date('activity_date')
             ->requirePresence('activity_date', 'create')
             ->notEmptyDate('activity_date');
@@ -111,20 +82,19 @@ class ActivitiesTable extends Table
         )->notEmptyString('status');
 
         $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
-        $validator
-            ->dateTime('start_time')
-            ->allowEmptyDateTime('start_time');
 
         $validator
-            ->dateTime('finish_time')
-            ->allowEmptyDateTime('finish_time');
+            ->time('start_time')
+            ->allowEmptyTime('start_time');
+
+        $validator
+            ->time('finish_time')
+            ->allowEmptyTime('finish_time');
+
 
         return $validator;
     }
 
-    /**
-     * Integrity rules.
-     */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
         $rules->add($rules->existsIn(['goal_id'], 'Goals'), ['errorField' => 'goal_id']);
@@ -144,12 +114,11 @@ class ActivitiesTable extends Table
 
         $q->where(['Activities.participant_id' => $pid])
             ->contain(['Goals'])
-            ->orderByDesc('Activities.activity_date');   // or created/occurred_at as you prefer
+            ->orderByDesc('Activities.occurred_at');
 
         if ($goal) {
             $q->where(['Activities.goal_id' => $goal]);
         }
-
         if ($from) {
             $dateFrom = (new \Cake\I18n\FrozenTime($from))->format('Y-m-d');
             $q->where(['Activities.activity_date >=' => $dateFrom]);
