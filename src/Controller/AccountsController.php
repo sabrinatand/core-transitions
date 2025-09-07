@@ -65,7 +65,7 @@ class AccountsController extends AppController
     /** View account */
     public function view($id = null)
     {
-        $account = $this->Accounts->get($id, contain: ['Participants', 'Photos', 'ProgressUpdates']);
+        $account = $this->Accounts->get($id, contain: ['Participants', 'ProgressUpdates']);
         $this->set(compact('account'));
     }
 
