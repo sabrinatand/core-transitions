@@ -55,7 +55,6 @@ class AccountsController extends AppController
             $query->where(['Accounts.email LIKE' => "%{$q}%"]);
         }
 
-        // ✅ 改为 orderByDesc，符合 CakePHP 5.x
         $query->orderByDesc('Accounts.created');
 
         $accounts = $this->paginate($query);
@@ -155,16 +154,56 @@ class AccountsController extends AppController
 
         if ($this->request->is('post')) {
             $data = $this->request->getData();
-            $account = $this->Accounts->patchEntity($account, $data);
 
-            if (!$account->getErrors() && $this->Accounts->save($account)) {
+            $data['role'] = strtolower(trim((string)($data['role'] ?? '')));
+            $data['is_active'] = array_key_exists('is_active', $data) ? (bool)$data['is_active'] : true;
+
+            $isParticipant = ($data['role'] === 'participant');
+
+            if ($isParticipant) {
+                $data['participant'] = array_merge($data['participant'] ?? [], [
+                    'first_name' => $data['first_name'] ?? null,
+                    'last_name'  => $data['last_name']  ?? null,
+                ]);
+            } else {
+                unset($data['participant']);
+            }
+
+            $account = $this->Accounts->patchEntity(
+                $account,
+                $data,
+                ['associated' => $isParticipant ? ['Participants'] : []]
+            );
+
+            if ($this->Accounts->save($account)) {
                 $this->Flash->success(__('The account has been saved.'));
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The account could not be saved. Please, try again.'));
+
+            $errors = $account->getErrors();
+            if (!empty($errors)) {
+                $pretty = function ($errs) use (&$pretty) {
+                    $messages = [];
+                    foreach ($errs as $field => $val) {
+                        if (is_array($val)) {
+                            $child = $pretty($val);
+                            if ($child) $messages[] = is_string($field) ? "{$field}: {$child}" : $child;
+                        } else {
+                            $messages[] = (string)$val;
+                        }
+                    }
+                    return implode('; ', $messages);
+                };
+                $this->Flash->error(__('The account could not be saved: {0}', $pretty($errors)));
+            } else {
+                $this->Flash->error(__('The account could not be saved. Please, try again.'));
+            }
         }
+
         $this->set(compact('account'));
     }
+
+
 
     /** Edit account */
     public function edit($id = null)

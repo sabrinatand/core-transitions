@@ -25,7 +25,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'id' => 'accountForm',
             'novalidate' => true,
             'class' => 'rf-form',
-            'data-mode' => 'add', // used by JS confirmation
+            'data-mode' => 'add',
         ]) ?>
 
         <!-- Core account fields -->
@@ -56,6 +56,22 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'class' => 'rf-input'
         ]) ?>
 
+        <?= $this->Form->control('first_name', [
+            'label' => __('First name *'),
+            'maxlength' => 30,
+            'autocomplete' => 'given-name',
+            'class' => 'rf-input',
+            'placeholder' => __('Enter first name')
+        ]) ?>
+
+        <?= $this->Form->control('last_name', [
+            'label' => __('Last name *'),
+            'maxlength' => 30,
+            'autocomplete' => 'family-name',
+            'class' => 'rf-input',
+            'placeholder' => __('Enter last name')
+        ]) ?>
+
         <?= $this->Form->control('role', [
             'type' => 'select',
             'label' => __('Role *'),
@@ -77,55 +93,9 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             ]) ?>
         </div>
 
-        <!-- Role-specific blocks -->
-
-        <!-- Admin -->
-        <div id="block-admin" class="role-block rf-card soft" style="display:none;">
-            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Admin Profile') ?></h4>
-            <?= $this->Form->control('admin.first_name', [
-                'label' => __('First name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'given-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter first name')
-            ]) ?>
-            <?= $this->Form->control('admin.last_name', [
-                'label' => __('Last name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'family-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter last name')
-            ]) ?>
-        </div>
-
-        <!-- Guardian (relationship removed) -->
-        <div id="block-guardian" class="role-block rf-card soft" style="display:none;">
-            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Guardian Profile') ?></h4>
-            <?= $this->Form->control('guardian.name', [
-                'label' => __('Name *'),
-                'maxlength' => 120,
-                'class' => 'rf-input',
-                'placeholder' => __('Enter guardian full name')
-            ]) ?>
-        </div>
-
-        <!-- Participant -->
+        <!-- Only Participant has extra fields -->
         <div id="block-participant" class="role-block rf-card soft" style="display:none;">
-            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Participant Profile') ?></h4>
-            <?= $this->Form->control('participant.first_name', [
-                'label' => __('First name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'given-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter first name')
-            ]) ?>
-            <?= $this->Form->control('participant.last_name', [
-                'label' => __('Last name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'family-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter last name')
-            ]) ?>
+            <h4 class="pul-subtitle"><?= __('Participant Profile') ?></h4>
             <?= $this->Form->control('participant.date_of_birth', [
                 'type' => 'date',
                 'label' => __('Date of birth'),
@@ -158,25 +128,6 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             <small class="char-hint" data-for="participant[notes]"></small>
         </div>
 
-        <!-- Support Worker -->
-        <div id="block-supportworker" class="role-block rf-card soft" style="display:none;">
-            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Support Worker Profile') ?></h4>
-            <?= $this->Form->control('support_worker.first_name', [
-                'label' => __('First name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'given-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter first name')
-            ]) ?>
-            <?= $this->Form->control('support_worker.last_name', [
-                'label' => __('Last name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'family-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter last name')
-            ]) ?>
-        </div>
-
         <div class="rf-actions">
             <?= $this->Html->link(
                 __('Cancel'),
@@ -192,24 +143,21 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 
 <script>
     (() => {
-        // Role section toggle
         const sel = document.getElementById('roleSelect');
-        const blocks = {
-            admin: document.getElementById('block-admin'),
-            guardian: document.getElementById('block-guardian'),
-            participant: document.getElementById('block-participant'),
-            supportworker: document.getElementById('block-supportworker'),
-        };
+        const participantBlock = document.getElementById('block-participant');
+
         function showRole(role){
-            Object.values(blocks).forEach(b => b && (b.style.display = 'none'));
-            if (role && blocks[role]) blocks[role].style.display = 'block';
+            if (participantBlock) {
+                participantBlock.style.display = (role === 'participant') ? 'block' : 'none';
+            }
         }
+
         if (sel){
             showRole((sel.value||'').toLowerCase());
             sel.addEventListener('change', e => showRole(e.target.value.toLowerCase()));
         }
 
-        // Character counters for textareas with maxlength
+        // Char counter
         function bindCounter(el){
             const max = parseInt(el.getAttribute('maxlength')||'0', 10);
             const hint = document.querySelector(`.char-hint[data-for="${el.name}"]`);
@@ -223,7 +171,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         }
         document.querySelectorAll('.rf-form textarea[maxlength]').forEach(bindCounter);
 
-        // Clamp DOB year to 4 digits
+        // Clamp DOB year
         const dob = document.getElementById('participantDob');
         if (dob){
             dob.addEventListener('input', e => {
@@ -235,7 +183,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             });
         }
 
-        // 🔔 Friendlier confirmation (Add)
+        // Confirm dialog
         const form = document.getElementById('accountForm');
         if (form){
             form.addEventListener('submit', function(e){
@@ -259,7 +207,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 <style>
     .rf-form input,
     .rf-form textarea,
-    .rf-form select { background-color:#fff; background-image:none; background-repeat:no-repeat; }
+    .rf-form select { background:#fff; }
     .rf-form .rf-input,
     .rf-form .rf-textarea,
     .rf-form select {
@@ -269,9 +217,4 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
     .rf-form .rf-textarea { min-height:120px; resize:vertical; }
     .rf-field { margin-bottom:14px; }
     .rf-actions { display:flex; gap:10px; margin-top:16px; }
-    .rf-form select { appearance:none; padding-right:2rem; }
-    .rf-form select::-ms-expand { display:none; }
-    .rf-form input:focus,
-    .rf-form textarea:focus,
-    .rf-form select:focus { outline:0; border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.15); }
 </style>
