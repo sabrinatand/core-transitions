@@ -22,7 +22,7 @@ class GuardiansParticipantsController extends AppController
         $this->loadComponent('Flash');
 
         if ($this->components()->has('FormProtection')) {
-            $this->FormProtection->setConfig('unlockedActions', ['addLink', 'unlink']);
+            $this->FormProtection->setConfig('unlockedActions', ['addLink', 'unlink', 'typeaheadGuardians', 'typeaheadParticipants']);
         }
     }
 
@@ -380,5 +380,102 @@ class GuardiansParticipantsController extends AppController
 
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['ok' => (bool)$deleted]));
+    }
+    /**
+     * GET /guardians-participants/typeahead-guardians?q=...
+     * Returns: { items: [{ id, label }] }
+     */
+    public function typeaheadGuardians()
+    {
+        $this->request->allowMethod(['get']);
+
+
+// Admin-only, re-use your beforeFilter gate
+        $q = trim((string)$this->request->getQuery('q', ''));
+        if ($q === '') {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode(['items' => []]));
+        }
+
+
+        $A = $this->fetchTable('Accounts');
+        $like = '%' . addcslashes($q, '%_') . '%';
+
+
+        $rows = $A->find()
+            ->select(['id', 'first_name', 'last_name', 'email'])
+            ->where(['role' => 'guardian'])
+            ->andWhere([
+                'OR' => [
+                    'first_name LIKE' => $like,
+                    'last_name LIKE' => $like,
+                    'email LIKE' => $like,
+                    "CONCAT(first_name,' ',last_name) LIKE" => $like,
+                ],
+            ])
+            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->limit(20)
+            ->enableHydration(false)
+            ->all()
+            ->toList();
+
+
+        $items = array_map(function ($r) {
+            $name = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
+            $label = $name !== '' ? $name : (string)$r['email'];
+            return ['id' => (int)$r['id'], 'label' => $label . ' — ' . (string)$r['email']];
+        }, $rows);
+
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode(['items' => $items]));
+    }
+    /**
+     * GET /guardians-participants/typeahead-participants?q=...
+     * Returns: { items: [{ id, label }] }
+     */
+    public function typeaheadParticipants()
+    {
+        $this->request->allowMethod(['get']);
+
+
+        $q = trim((string)$this->request->getQuery('q', ''));
+        if ($q === '') {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode(['items' => []]));
+        }
+
+
+        $A = $this->fetchTable('Accounts');
+        $like = '%' . addcslashes($q, '%_') . '%';
+
+
+        $rows = $A->find()
+            ->select(['id', 'first_name', 'last_name', 'email'])
+            ->where(['role' => 'participant'])
+            ->andWhere([
+                'OR' => [
+                    'first_name LIKE' => $like,
+                    'last_name LIKE' => $like,
+                    'email LIKE' => $like,
+                    "CONCAT(first_name,' ',last_name) LIKE" => $like,
+                ],
+            ])
+            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->limit(20)
+            ->enableHydration(false)
+            ->all()
+            ->toList();
+
+
+        $items = array_map(function ($r) {
+            $name = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
+            $label = $name !== '' ? $name : (string)$r['email'];
+            return ['id' => (int)$r['id'], 'label' => $label . ' — ' . (string)$r['email']];
+        }, $rows);
+
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode(['items' => $items]));
     }
 }
