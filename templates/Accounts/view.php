@@ -18,12 +18,9 @@
         </div>
     </header>
 
-    <!-- single-column version of your grid -->
     <style>.pul-grid.pul-one{grid-template-columns:1fr;}</style>
 
     <div class="pul-grid pul-one">
-
-        <!-- keep data exactly as previously shown (plain values) -->
         <div class="pul-card">
             <div class="pul-info">
                 <h4 class="pul-subtitle"><?= __('Details') ?></h4>
@@ -32,18 +29,25 @@
                 <p><strong><?= __('Role: ') ?></strong><?= h($account->role) ?></p>
                 <p><strong><?= __('Active: ') ?></strong><?= $account->is_active ? __('Yes') : __('No') ?></p>
 
-
                 <?php if (!empty($account->first_name) || !empty($account->last_name)): ?>
                     <p><strong><?= __('Name: ') ?></strong><?= h(trim(($account->first_name ?? '').' '.($account->last_name ?? ''))) ?></p>
+                <?php endif; ?>
+
+                <?php if (!empty($account->date_of_birth)): ?>
+                    <p><strong><?= __('Date of Birth: ') ?></strong><?= h($account->date_of_birth instanceof \Cake\I18n\DateInterface ? $account->date_of_birth->format('Y-m-d') : $account->date_of_birth) ?></p>
+                <?php endif; ?>
+
+                <?php if (!empty($account->diagnosis)): ?>
+                    <p><strong><?= __('Diagnosis: ') ?></strong></p>
+                    <blockquote class="pul-notes" style="margin-top:4px;">
+                        <?= $this->Text->autoParagraph(h($account->diagnosis)); ?>
+                    </blockquote>
                 <?php endif; ?>
 
                 <p><strong><?= __('Created: ') ?></strong><?= h($account->created) ?></p>
                 <p><strong><?= __('Modified: ') ?></strong><?= h($account->modified) ?></p>
             </div>
         </div>
-
-
-
 
         <?php if (!empty($account->notes)): ?>
             <div class="pul-card">
@@ -53,6 +57,5 @@
                 </blockquote>
             </div>
         <?php endif; ?>
-
     </div>
 </section>
