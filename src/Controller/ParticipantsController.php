@@ -18,43 +18,47 @@ class ParticipantsController extends AppController
     public function index()
     {
         $identity = $this->request->getAttribute('identity');
-        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $role = strtolower((string)($identity?->get('role') ?? ''));
 
-        $P     = $this->Participants;
-        $Goals = $P->NdisGoals;
 
-        $q          = trim((string)$this->request->getQuery('q', ''));
+// Use Accounts as the backing table for participants
+        $A = $this->fetchTable('Accounts');
+        $Goals = $A->NdisGoals; // hasMany via participant_id
+
+
+        $q = trim((string)$this->request->getQuery('q', ''));
         $goalFilter = (string)$this->request->getQuery('goal_filter', 'all'); // all|has-goals|no-goals
-        $sortOpt    = (string)$this->request->getQuery('sort', '');           // ''|newest|oldest|name_asc|name_desc
+        $sortOpt = (string)$this->request->getQuery('sort', ''); // ''|newest|oldest|name_asc|name_desc
 
-        $query = $P->find()
+
+        $query = $A->find()
             ->enableAutoFields(true)
-            ->contain([
-                'Accounts' => function ($q) {
-                    return $q->select(['Accounts.id', 'Accounts.email']);
-                }
-            ])
+// Only participant accounts (adjust if you want all)
+            ->where([$A->aliasField('role') => 'participant'])
             ->select([
                 'goals_count' => $Goals->find()->func()->count('DISTINCT NdisGoals.id'),
             ])
             ->leftJoinWith('NdisGoals')
-            ->groupBy([$P->aliasField('id')]); // group by participant
+            ->groupBy([$A->aliasField('id')]);
 
+
+// Authorization scope
         $query = $this->Authorization->applyScope($query, 'index');
+
 
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
             $query
-                ->leftJoinWith('Accounts') // only to allow Accounts.email in WHERE
                 ->where([
                     'OR' => [
-                        $P->aliasField('first_name') . ' LIKE' => $like,
-                        $P->aliasField('last_name')  . ' LIKE' => $like,
-                        "CONCAT({$P->aliasField('first_name')},' ',{$P->aliasField('last_name')}) LIKE" => $like,
-                        'Accounts.email LIKE' => $like,
+                        $A->aliasField('first_name') . ' LIKE' => $like,
+                        $A->aliasField('last_name') . ' LIKE' => $like,
+                        "CONCAT({$A->aliasField('first_name')},' ',{$A->aliasField('last_name')}) LIKE" => $like,
+                        $A->aliasField('email') . ' LIKE' => $like,
                     ]
                 ]);
         }
+
 
         if ($goalFilter === 'has-goals') {
             $query->having(['goals_count >' => 0]);
@@ -62,13 +66,15 @@ class ParticipantsController extends AppController
             $query->having(['goals_count' => 0]);
         }
 
+
         switch ($sortOpt) {
-            case 'newest':    $query->orderDesc($P->aliasField('created')); break;
-            case 'oldest':    $query->orderAsc($P->aliasField('created'));  break;
-            case 'name_desc': $query->orderDesc($P->aliasField('last_name'))->orderDesc($P->aliasField('first_name')); break;
-            case 'name_asc':  $query->orderAsc($P->aliasField('last_name'))->orderAsc($P->aliasField('first_name'));   break;
-            default:          $query->orderAsc($P->aliasField('first_name'));
+            case 'newest': $query->orderDesc($A->aliasField('created')); break;
+            case 'oldest': $query->orderAsc($A->aliasField('created')); break;
+            case 'name_desc': $query->orderDesc($A->aliasField('last_name'))->orderDesc($A->aliasField('first_name')); break;
+            case 'name_asc': $query->orderAsc($A->aliasField('last_name'))->orderAsc($A->aliasField('first_name')); break;
+            default: $query->orderAsc($A->aliasField('first_name'));
         }
+
 
         $participants = $this->paginate($query);
         $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt'));
@@ -84,10 +90,13 @@ class ParticipantsController extends AppController
      */
     public function view($id = null)
     {
-        $participant = $this->Participants->find()
-            ->where(['Participants.id' => $id])
+        $A = $this->fetchTable('Accounts');
+
+
+        $participant = $A->find()
+            ->where([$A->aliasField('id') => $id, $A->aliasField('role') => 'participant'])
             ->contain([
-                'Accounts',
+// Linked data keyed by participant_id
                 'Activities',
                 'Messages',
                 'NdisGoals' => function ($q) {
@@ -95,14 +104,17 @@ class ParticipantsController extends AppController
                 },
                 'ParticipantRewards',
                 'ParticipantSupportWorkers',
-                'ProgressUpdates'
+                'ProgressUpdates',
             ])
             ->firstOrFail();
 
-        // Entity authorization: view
+
+// Entity authorization: view
         $this->Authorization->authorize($participant, 'view');
 
+
         $this->set(compact('participant'));
+
 
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
@@ -118,22 +130,35 @@ class ParticipantsController extends AppController
      */
     public function add()
     {
-        $participant = $this->Participants->newEmptyEntity();
+        $account = $this->Accounts->newEmptyEntity();
 
-        // Entity authorization: add
-        $this->Authorization->authorize($participant, 'add');
 
         if ($this->request->is('post')) {
-            $participant = $this->Participants->patchEntity($participant, $this->request->getData());
-            if ($this->Participants->save($participant)) {
-                $this->Flash->success(__('The participant has been saved.'));
+            $data = $this->request->getData();
 
+
+// In case an old template or JS posted nested participant[...]
+            unset($data['participant']);
+
+
+// If you routed from /participants/add, force role
+            if (($this->request->getQuery('role') ?? '') === 'participant') {
+                $data['role'] = 'participant';
+            }
+
+
+            $account = $this->Accounts->patchEntity($account, $data); // no 'associated'
+
+
+            if ($this->Accounts->save($account)) {
+                $this->Flash->success(__('The account has been saved.'));
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The participant could not be saved. Please, try again.'));
+            $this->Flash->error(__('The account could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find(type:'list', limit: 200)->all();
-        $this->set(compact('participant', 'accounts'));
+
+        debug($this->request->getData()); die;
+        $this->set(compact('account'));
     }
 
     /**
@@ -145,24 +170,28 @@ class ParticipantsController extends AppController
      */
     public function edit($id = null)
     {
-        $participant = $this->Participants->get($id, contain: []);
+        $A = $this->fetchTable('Accounts');
+        $participant = $A->get($id, contain: []);
 
-        // Entity authorization: edit
+
+// Entity authorization: edit
         $this->Authorization->authorize($participant, 'edit');
 
+
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $participant = $this->Participants->patchEntity($participant, $this->request->getData());
-            if ($this->Participants->save($participant)) {
+            $data = $this->request->getData();
+            $data['role'] = $data['role'] ?? 'participant';
+            $participant = $A->patchEntity($participant, $data);
+            if ($A->save($participant)) {
                 $this->Flash->success(__('The participant has been saved.'));
+
 
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find(
-            type: 'list',
-            options: ['limit' => 200]
-        )->all();
+        $accounts = $A->find(type: 'list', limit: 200)->all();
+
 
         $this->set(compact('participant', 'accounts'));
     }
@@ -177,16 +206,20 @@ class ParticipantsController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $participant = $this->Participants->get($id);
+        $A = $this->fetchTable('Accounts');
+        $participant = $A->get($id);
 
-        // Entity authorization: delete
+
+// Entity authorization: delete
         $this->Authorization->authorize($participant, 'delete');
 
-        if ($this->Participants->delete($participant)) {
+
+        if ($A->delete($participant)) {
             $this->Flash->success(__('The participant has been deleted.'));
         } else {
             $this->Flash->error(__('The participant could not be deleted. Please, try again.'));
         }
+
 
         return $this->redirect(['action' => 'index']);
     }
