@@ -90,23 +90,27 @@ class ParticipantsController extends AppController
      */
     public function view($id = null)
     {
-        $A = $this->fetchTable('Accounts');
+        $Accounts = $this->fetchTable('Accounts');
 
-
-        $participant = $A->find()
-            ->where([$A->aliasField('id') => $id, $A->aliasField('role') => 'participant'])
-            ->contain([
-// Linked data keyed by participant_id
-                'Activities',
-                'Messages',
-                'NdisGoals' => function ($q) {
-                    return $q->where(['NdisGoals.is_archived' => false]);
+        $participant = $Accounts->get($id, [
+            'contain' => [
+                'NdisGoals',
+                'Guardians' => function ($q) {
+                    return $q->select(['Guardians.id','Guardians.first_name','Guardians.last_name','Guardians.email'])
+                        ->orderByAsc('Guardians.first_name')
+                        ->orderByAsc('Guardians.last_name');
                 },
-                'ParticipantRewards',
-                'ParticipantSupportWorkers',
-                'ProgressUpdates',
-            ])
-            ->firstOrFail();
+                'SupportWorkers' => function ($q) {
+                    return $q->select(['SupportWorkers.id','SupportWorkers.first_name','SupportWorkers.last_name','SupportWorkers.email'])
+                        ->orderByAsc('SupportWorkers.first_name')
+                        ->orderByAsc('SupportWorkers.last_name');
+                },
+                // If you want the relationship chip from the join table:
+                'GuardiansParticipants' => function ($q) {
+                    return $q->select(['account_id','participant_id','relationship']);
+                },
+            ],
+        ]);
 
 
 // Entity authorization: view
