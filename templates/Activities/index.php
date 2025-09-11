@@ -178,7 +178,11 @@ $makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
                             <td class="actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
                                 <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
-                                <?= $this->Form->postLink(__('Delete'), ['action' => 'delete', $activity->id], ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]) ?>
+                                <?= $this->Form->postLink(
+                                    __('Delete'),
+                                    ['action' => 'delete', $activity->id],
+                                    ['confirm' => __('Are you sure you want to delete {0}?', $makeActivityCode($activity))]
+                                ) ?>
                             </td>
                         <?php endif; ?>
                     </tr>
@@ -229,7 +233,7 @@ $makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
                                     <?= $this->Form->postLink(
                                         __('Delete'),
                                         ['action' => 'delete', $a->id],
-                                        ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']
+                                        ['confirm' => __('Delete activity {0}?', $makeActivityCode($a)), 'class'=>'btn rf-btn danger-soft']
                                     ) ?>
                                 <?php endif; ?>
                             </div>
