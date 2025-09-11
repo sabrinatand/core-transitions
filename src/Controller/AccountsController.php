@@ -208,7 +208,7 @@ class AccountsController extends AppController
     /** Edit account */
     public function edit($id = null)
     {
-        $account = $this->Accounts->get($id, contain: ['Participants']);
+        $account = $this->Accounts->get($id);
         if ($this->request->is(['patch', 'post', 'put'])) {
             $data = $this->request->getData();
             $data['role'] = $account->role;
