@@ -55,27 +55,32 @@ class AccountsTable extends Table
 
         $this->addBehavior('Timestamp');
 
-//        $this->hasOne('Admins', [
-//            'foreignKey' => 'account_id',
-//            'dependent' => true
-//        ]);
-//        $this->hasOne('Guardians', [
-//            'foreignKey' => 'account_id',
-//            'dependent' => true
-//        ]);
-        $this->belongsToMany('GuardianParticipants', [
-            'className' => 'Participants',
-            'through' => 'GuardiansParticipants',
+        $this->hasMany('GuardiansParticipants', [
             'foreignKey' => 'account_id',
-            'targetForeignKey' => 'participant_id',
-            'joinTable' => 'guardians_participants',
+            'dependent'  => true,
         ]);
+
+// Guardians -> Participants (accounts with role=participant)
         $this->belongsToMany('Participants', [
-            'className' => 'Accounts',
-            'through'   => 'GuardiansParticipants',
-            'foreignKey' => 'account_id',
-            'targetForeignKey' => 'participant_id',
+            'className'        => 'Accounts',
+            'through'          => 'GuardiansParticipants',
+            'joinTable'        => 'guardians_participants',  // harmless redundancy but fine
+            'foreignKey'       => 'account_id',              // guardian id on link table
+            'targetForeignKey' => 'participant_id',          // participant id on link table
+            'conditions'       => ['Participants.role' => 'participant'],
+            'propertyName'     => 'participants',
+            'sort'             => ['Participants.first_name' => 'ASC', 'Participants.last_name' => 'ASC'],
         ]);
+
+        $this->belongsToMany('Guardians', [
+            'className'        => 'Accounts',
+            'through'          => 'GuardiansParticipants',
+            'joinTable'        => 'guardians_participants',
+            'foreignKey'       => 'participant_id',
+            'targetForeignKey' => 'account_id',
+            'conditions'       => ['Guardians.role' => 'guardian'],
+        ]);
+
         $this->hasMany('NdisGoals', [
             'className'  => 'NdisGoals',
             'foreignKey' => 'participant_id',   // <-- on ndis_goals

@@ -20,6 +20,10 @@ $csrf = $this->request->getAttribute('csrfToken');
             if ($guardianLabel === '') {
                 $guardianLabel = $g->email;
             }
+
+            // NEW: use the controller-populated array; fallback to old association if it exists
+            /** @var array<int,array{participant_id:int,first_name:string,last_name:string,email:string,relationship:?string}>|null $gp */
+            $gp = $g->guardian_participants ?? null;
             ?>
             <article class="card gp-card" data-account-id="<?= (int)$g->id ?>">
                 <div class="gp-card-head">
@@ -38,32 +42,61 @@ $csrf = $this->request->getAttribute('csrfToken');
                 </div>
 
                 <ul class="gp-list" id="list-<?= (int)$g->id ?>">
-                    <?php if (empty($g->participants)): ?>
+                    <?php if (empty($gp) && empty($g->participants)): ?>
                         <li class="muted"><?= __('No participants yet.') ?></li>
                     <?php else: ?>
-                        <?php foreach ($g->participants as $p):
-                            $rel = $p->_joinData->relationship ?? null;
-                            ?>
-                            <li class="gp-item" data-pid="<?= (int)$p->id ?>">
-                                <div class="gp-left">
-                                    <strong><?= h(trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?></strong>
-                                    <?php if ($rel): ?>
-                                        <span class="chip"><?= h($rel) ?></span>
-                                    <?php endif; ?>
-                                </div>
 
-                                <div class="gp-right">
-                                    <a class="menu-item"
-                                       href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view',$p->id]) ?>">
-                                        <?= __('View') ?>
-                                    </a>
-                                    <button class="link danger js-remove"
-                                            data-account-id="<?= (int)$g->id ?>"
-                                            data-participant-id="<?= (int)$p->id ?>"
-                                            type="button"><?= __('Remove') ?></button>
-                                </div>
-                            </li>
-                        <?php endforeach; ?>
+                        <?php if (!empty($gp)): // render from guardian_participants (arrays) ?>
+                            <?php foreach ($gp as $row):
+                                $pid = (int)($row['participant_id'] ?? 0);
+                                $name = trim((string)($row['first_name'] ?? '') . ' ' . (string)($row['last_name'] ?? ''));
+                                $rel  = $row['relationship'] ?? null;
+                                ?>
+                                <li class="gp-item" data-pid="<?= $pid ?>">
+                                    <div class="gp-left">
+                                        <strong><?= h($name !== '' ? $name : ($row['email'] ?? '')) ?></strong>
+                                        <?php if ($rel): ?><span class="chip"><?= h($rel) ?></span><?php endif; ?>
+                                    </div>
+
+                                    <div class="gp-right">
+                                        <a class="menu-item"
+                                           href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',$pid]) ?>">
+                                            <?= __('View') ?>
+                                        </a>
+                                        <button class="link danger js-remove"
+                                                data-account-id="<?= (int)$g->id ?>"
+                                                data-participant-id="<?= $pid ?>"
+                                                type="button"><?= __('Remove') ?></button>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+
+                        <?php else: // fallback to legacy $g->participants (entities with _joinData) ?>
+                            <?php foreach ($g->participants as $p):
+                                $pid = (int)$p->id;
+                                $rel = $p->_joinData->relationship ?? null;
+                                $name = trim((string)($p->first_name ?? '') . ' ' . (string)($p->last_name ?? ''));
+                                ?>
+                                <li class="gp-item" data-pid="<?= $pid ?>">
+                                    <div class="gp-left">
+                                        <strong><?= h($name) ?></strong>
+                                        <?php if ($rel): ?><span class="chip"><?= h($rel) ?></span><?php endif; ?>
+                                    </div>
+
+                                    <div class="gp-right">
+                                        <a class="menu-item"
+                                           href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',$pid]) ?>">
+                                            <?= __('View') ?>
+                                        </a>
+                                        <button class="link danger js-remove"
+                                                data-account-id="<?= (int)$g->id ?>"
+                                                data-participant-id="<?= $pid ?>"
+                                                type="button"><?= __('Remove') ?></button>
+                                    </div>
+                                </li>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+
                     <?php endif; ?>
                 </ul>
             </article>
@@ -306,7 +339,7 @@ $csrf = $this->request->getAttribute('csrfToken');
                 if(!res.ok||!payload.ok){alert(payload.message||T_COULD_NOT_CREATE);return;}
                 const data=payload; const ul=$('#list-'+gid); ul?.querySelector('.muted')?.remove();
                 const li=document.createElement('li');li.className='gp-item';li.setAttribute('data-pid',data.participant.id);
-                li.innerHTML='<div class="gp-left"><strong>'+escapeHtml(data.participant.name)+'</strong>'+(data.relationship?' <span class="chip">'+escapeHtml(data.relationship)+'</span>':'')+'</div><div class="gp-right"><a class="menu-item" href="<?= $this->Url->build(['controller'=>'Participants','action'=>'view']) ?>/'+data.participant.id+'"><?= __('View') ?></a><button class="link danger js-remove" data-account-id="'+gid+'" data-participant-id="'+data.participant.id+'" type="button"><?= __('Remove') ?></button></div>';
+                li.innerHTML='<div class="gp-left"><strong>'+escapeHtml(data.participant.name)+'</strong>'+(data.relationship?' <span class="chip">'+escapeHtml(data.relationship)+'</span>':'')+'</div><div class="gp-right"><a class="menu-item" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view']) ?>/'+data.participant.id+'"><?= __('View') ?></a><button class="link danger js-remove" data-account-id="'+gid+'" data-participant-id="'+data.participant.id+'" type="button"><?= __('Remove') ?></button></div>';
                 ul.appendChild(li); closeModal('#assignModal');
             }catch(err){console.error(err);alert(T_COULD_NOT_CREATE);}
         });

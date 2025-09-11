@@ -30,15 +30,9 @@ class GuardiansParticipantsTable extends Table
 //            'foreignKey' => 'guardian_id',
 //            'joinType'   => 'INNER',
 //        ]);
-        $this->belongsTo('Accounts', [
-            'foreignKey' => 'account_id',
-            'joinType' => 'INNER',
-        ]);
-        $this->belongsTo('Participants', [
-            'className' => 'Accounts',
-            'foreignKey' => 'participant_id',
-            'joinType' => 'INNER',
-        ]);
+        $this->belongsTo('Accounts', ['foreignKey' => 'account_id']);               // guardian
+        $this->belongsTo('Participants', ['className' => 'Accounts', 'foreignKey' => 'participant_id']); // participant
+
 
     }
 

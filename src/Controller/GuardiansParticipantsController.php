@@ -59,73 +59,78 @@ class GuardiansParticipantsController extends AppController
     public function index()
     {
         $Accounts = $this->fetchTable('Accounts');
+        $GP = $this->fetchTable('GuardiansParticipants');
 
 
-// Guardians list (accounts.role = guardian)
+// 1) Load guardians first (kept as entities)
         $guardians = $Accounts->find()
-            ->select(['Accounts.id', 'Accounts.first_name', 'Accounts.last_name', 'Accounts.email'])
-            ->where(['Accounts.role' => 'guardian'])
-            ->orderByAsc('Accounts.first_name')
-            ->orderByAsc('Accounts.last_name')
-            ->all();
+            ->select(['id', 'first_name', 'last_name', 'email'])
+            ->where(['role' => 'guardian'])
+            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->enableHydration(true)
+            ->all()
+            ->indexBy('id') // id => Account entity
+            ->toArray();
 
 
-// Preload links (guardian -> participant accounts) to avoid N+1
-        $guardianIds = array_map(fn($g) => (int)$g->id, $guardians->toList());
-        $linksByGuardian = [];
-        if ($guardianIds) {
-            $links = $this->GuardiansParticipants->find()
+// 2) If we have guardians, fetch their links + participant Accounts in one go
+        if ($guardians) {
+            $guardianIds = array_keys($guardians);
+
+
+            $links = $GP->find()
                 ->select([
-                    'GuardiansParticipants.account_id',
-                    'GuardiansParticipants.participant_id',
-                    'GuardiansParticipants.relationship',
-                    'p_id' => 'P.id',
-                    'p_first' => 'P.first_name',
-                    'p_last' => 'P.last_name',
+                    'account_id' => 'GuardiansParticipants.account_id',
+                    'participant_id' => 'GuardiansParticipants.participant_id',
+                    'relationship' => 'GuardiansParticipants.relationship',
+                    'p_first_name' => 'P.first_name',
+                    'p_last_name' => 'P.last_name',
                     'p_email' => 'P.email',
                 ])
                 ->join([
                     'P' => [
                         'table' => 'accounts',
                         'type' => 'INNER',
-                        'conditions' => 'P.id = GuardiansParticipants.participant_id',
+                        'conditions' => [
+                            'P.id = GuardiansParticipants.participant_id',
+                            'P.role' => 'participant',
+                        ],
                     ],
                 ])
                 ->where(['GuardiansParticipants.account_id IN' => $guardianIds])
                 ->orderBy(['P.first_name' => 'ASC', 'P.last_name' => 'ASC'])
-                ->all();
+                ->enableHydration(false)
+                ->all()
+                ->toList();
 
 
+// Attach to a synthetic property for rendering, e.g. `$g->guardian_participants`
             foreach ($links as $row) {
-                $aid = (int)$row->account_id;
-                $linksByGuardian[$aid][] = [
-                    'participant_id' => (int)$row->participant_id,
-                    'first_name' => (string)$row->p_first,
-                    'last_name' => (string)$row->p_last,
-                    'email' => (string)($row->p_email ?? ''),
-                    'relationship' => (string)$row->relationship,
+                $gId = (int)$row['account_id'];
+                if (!isset($guardians[$gId]->guardian_participants)) {
+                    $guardians[$gId]->guardian_participants = [];
+                }
+                $guardians[$gId]->guardian_participants[] = [
+                    'participant_id' => (int)$row['participant_id'],
+                    'first_name' => (string)$row['p_first_name'],
+                    'last_name' => (string)$row['p_last_name'],
+                    'email' => (string)$row['p_email'],
+                    'relationship' => (string)$row['relationship'],
                 ];
             }
         }
 
 
-// Attach to each guardian under the conventional property name
-        foreach ($guardians as $g) {
-            $g->set('guardian_participants', $linksByGuardian[(int)$g->id] ?? []);
-            $g->setDirty('guardian_participants', false);
-        }
-
-
-// For the add-link UI: all participants to choose from
+// 3) Build the master dropdown of all participants for the UI picker
         $allParticipants = $Accounts->find()
             ->select(['id', 'first_name', 'last_name'])
             ->where(['role' => 'participant'])
-            ->orderByAsc('first_name')
-            ->orderByAsc('last_name')
+            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->enableHydration(true)
             ->all()
             ->map(fn($p) => [
                 'id' => (int)$p->id,
-                'label' => trim((string)$p->first_name . ' ' . (string)$p->last_name),
+                'label' => trim((string)($p->first_name ?? '') . ' ' . (string)($p->last_name ?? '')),
             ])
             ->toList();
 
