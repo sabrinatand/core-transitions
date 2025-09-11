@@ -93,15 +93,17 @@ $roleChip = function (?string $role): string {
     </div>
 
 
-        <div class="table-responsive card">
+    <div class="table-responsive card">
         <table>
             <thead>
             <tr>
-                <th><?= $this->Paginator->sort('email', __('Name / Email')) ?></th>
+                <th><?= $this->Paginator->sort('first_name', __('Name')) ?></th>
+                <th><?= __('Email') ?></th>
                 <th><?= __('Role') ?></th>
+                <th><?= $this->Paginator->sort('date_of_birth', __('DOB')) ?></th>
                 <th><?= __('Status') ?></th>
                 <th><?= $this->Paginator->sort('created', __('Created At')) ?></th>
-                <th class="actions" style="text-align:right;"><?= __('Actions') ?></th>
+                <th class="actions" style="text-align:right;">&<?= __('Actions') ?></th>
             </tr>
             </thead>
             <tbody>
@@ -110,21 +112,32 @@ $roleChip = function (?string $role): string {
                     <td>
                         <div style="display:flex;align-items:center;gap:10px;">
                             <div style="width:28px;height:28px;border-radius:50%;background:#e9ecef;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;">
-                                <?= strtoupper(substr((string)$a->email, 0, 1)) ?>
+                                <?php
+                                $fi = strtoupper(substr((string)($a->first_name ?? ''), 0, 1));
+                                echo $fi ?: strtoupper(substr((string)$a->email, 0, 1));
+                                ?>
                             </div>
                             <div>
-                                <div style="font-weight:600;"><?= h($a->email) ?></div>
-                                <div class="muted" style="font-size:.9rem;">
-                                    <?= '@' . h(strtok((string)$a->email, '@')) ?>
+                                <div style="font-weight:600;">
+                                    <?= h(trim(($a->first_name ?? '') . ' ' . ($a->last_name ?? '')) ?: $a->email) ?>
                                 </div>
+                                <?php if (!empty($a->first_name) || !empty($a->last_name)): ?>
+                                    <div class="muted" style="font-size:.9rem;"><?= h($a->email) ?></div>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </td>
+
+                    <td><?= h($a->email) ?></td>
 
                     <td>
                         <span class="<?= $roleChip($a->role) ?>">
                             <?= h($roleLabels[$a->role] ?? $a->role) ?>
                         </span>
+                    </td>
+
+                    <td>
+                        <?= $a->date_of_birth ? h($a->date_of_birth->format('Y-m-d')) : '—' ?>
                     </td>
 
                     <td>
@@ -153,6 +166,7 @@ $roleChip = function (?string $role): string {
                         <div class="menu-pop" role="menu" tabindex="-1" style="right:0;">
                             <div class="menu-list">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                 <?php if (empty($a->is_super_admin)): ?>
                                     <?= $this->Form->postLink(
                                         __('Delete'),
@@ -167,7 +181,7 @@ $roleChip = function (?string $role): string {
             <?php endforeach; ?>
 
             <?php if (count($accounts) === 0): ?>
-                <tr><td colspan="5" class="muted" style="text-align:center;"><?= __('No accounts found.') ?></td></tr>
+                <tr><td colspan="7" class="muted" style="text-align:center;"><?= __('No accounts found.') ?></td></tr>
             <?php endif; ?>
             </tbody>
         </table>
@@ -184,27 +198,20 @@ $roleChip = function (?string $role): string {
 
 <script>
     (function(){
-        // Status dropdown: if changed vs current, submit its form (calls toggleActive which flips)
         document.addEventListener('change', function(e){
             const sel = e.target.closest('.account-status-select');
             if(!sel) return;
             const current = sel.getAttribute('data-current');
             const chosen  = sel.value;
             if(current !== chosen){
-                // submit the parent form (POST to toggleActive/:id)
                 const form = sel.closest('form');
                 if(form) form.submit();
-            } else {
-                // do nothing when re-selecting the same state
             }
         });
 
-        // Three dots menu
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
-            // close any open menus
             document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
-
             if(btn){
                 const pop = btn.parentElement.querySelector('.menu-pop');
                 if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); e.stopPropagation(); }
