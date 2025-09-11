@@ -38,22 +38,30 @@ class Account extends Entity
     protected array $_accessible = [
         'email' => true,
         'password' => true,
-        'confirm_password' => true,
+        'confirm_password' => true, // virtual from forms
         'role' => true,
         'is_active' => true,
-        'created' => true,
-        'modified' => true,
-        'reset_token' => true,
-        'reset_token_expiry' => true,
-//        'admin' => true,
-//        'guardian' => true,
-        'participant' => true,
-//        'support_worker' => true,
-        'photos' => true,
-        'progress_updates' => true,
         'is_super_admin' => true,
         'first_name' => true,
         'last_name' => true,
+
+
+// new participant-profile fields now stored on accounts
+        'date_of_birth' => true,
+        'diagnosis' => true,
+        'notes' => true,
+
+
+// tokens/timestamps
+        'reset_token' => true,
+        'reset_token_expiry' => true,
+        'created' => true,
+        'modified' => true,
+
+
+// associations you patch explicitly
+        'photos' => true,
+        'progress_updates' => true,
     ];
 
     /**
