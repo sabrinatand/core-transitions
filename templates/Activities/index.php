@@ -40,6 +40,9 @@ $prettyStatus = function (?string $s): string {
 };
 $statusClass = fn(?string $s): string =>
     'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
+
+// Activity Code: ACT-id
+$makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
 ?>
 
 <section class="rf-shell container act-shell">
@@ -130,7 +133,7 @@ $statusClass = fn(?string $s): string =>
             <table>
                 <thead>
                 <tr>
-                    <th><?= $this->Paginator->sort('id') ?></th>
+                    <th><?= $this->Paginator->sort('id', __('Activity Code')) ?></th>
                     <th><?= $this->Paginator->sort('title',__('Title')) ?></th>
                     <th><?= $this->Paginator->sort('goal_id', __('Goal')) ?></th>
                     <th><?= $this->Paginator->sort('is_milestone', __('Milestone?')) ?></th>
@@ -150,8 +153,9 @@ $statusClass = fn(?string $s): string =>
                 </thead>
                 <tbody>
                 <?php foreach ($activities as $activity): ?>
+                    <?php $activityCode = $makeActivityCode($activity); ?>
                     <tr>
-                        <td><?= $this->Number->format($activity->id) ?></td>
+                        <td><?= h($activityCode) ?></td>
                         <td><?= h($activity->title) ?></td>
                         <td><?= $activity->ndis_goal ? h($activity->ndis_goal->title) : '' ?></td>
                         <td><?= $activity->is_milestone ? __('Yes') : __('No') ?></td>
@@ -189,9 +193,12 @@ $statusClass = fn(?string $s): string =>
                 <div class="card empty"><?= __('No recent activities found.') ?></div>
             <?php else: ?>
                 <?php foreach ($activities as $a): ?>
+                    <?php $activityCode = $makeActivityCode($a); ?>
                     <article class="card act-card" data-id="<?= (int)$a->id ?>">
                         <div class="act-card__top">
-                            <h3 class="act-card__title"><?= h($a->title ?? __('Activity #{0}', $a->id)) ?></h3>
+                            <h3 class="act-card__title">
+                                <?= h($a->title ?? __('Activity #{0}', $a->id)) ?>
+                            </h3>
                             <?php if (!empty($a->status)): ?>
                                 <span class="pill status <?= $statusClass($a->status) ?>">
                                     <?= $prettyStatus($a->status) ?>
@@ -199,7 +206,8 @@ $statusClass = fn(?string $s): string =>
                             <?php endif; ?>
                         </div>
                         <div class="act-card__meta muted">
-                            <?= h($a->activity_date) ?>
+                            • <?= __('Activity Code: {0}', h($activityCode)) ?>
+                            <?php if ($a->activity_date): ?> • <?= __('Date: {0}', h($a->activity_date)) ?><?php endif; ?>
                             <?php if ($a->start_time): ?> • <?= __('Start: {0}', h($a->start_time)) ?><?php endif; ?>
                             <?php if ($a->finish_time): ?> • <?= __('Finish: {0}', h($a->finish_time)) ?><?php endif; ?>
                             <?php if ($a->ndis_goal): ?> • <?= __('Goal: {0}', h($a->ndis_goal->title)) ?><?php endif; ?>
@@ -218,7 +226,11 @@ $statusClass = fn(?string $s): string =>
                                     <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['class'=>'btn rf-btn']) ?>
                                 <?php endif; ?>
                                 <?php if ($can('delete', $a)) : ?>
-                                    <?= $this->Form->postLink(__('Delete'), ['action' => 'delete', $a->id], ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']) ?>
+                                    <?= $this->Form->postLink(
+                                        __('Delete'),
+                                        ['action' => 'delete', $a->id],
+                                        ['confirm' => __('Delete activity #{0}?', $a->id), 'class'=>'btn rf-btn danger-soft']
+                                    ) ?>
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>
