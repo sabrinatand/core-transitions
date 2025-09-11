@@ -52,12 +52,9 @@ class NdisGoalsTable extends Table
         $this->addBehavior('Timestamp');
 
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
-        ]);
-        $this->hasMany('Milestones', [
-            'foreignKey' => 'goal_id',
-            'dependent'  => false,
         ]);
     }
 

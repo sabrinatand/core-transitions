@@ -24,9 +24,6 @@ class ActivitiesTable extends Table
             'foreignKey' => 'goal_id',
             'joinType' => 'INNER',
         ]);
-        $this->belongsTo('Milestones', [
-            'foreignKey' => 'milestone_id',
-        ]);
 
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',
@@ -35,6 +32,7 @@ class ActivitiesTable extends Table
         ]);
 
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
@@ -96,10 +94,11 @@ class ActivitiesTable extends Table
 
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->existsIn(['goal_id'], 'Goals'), ['errorField' => 'goal_id']);
+        //$rules->add($rules->existsIn(['goal_id'], 'Goals'), ['errorField' => 'goal_id']);
+        $rules->add($rules->existsIn(['goal_id'], 'NdisGoals'));
         $rules->add($rules->existsIn(['milestone_id'], 'Milestones'), ['errorField' => 'milestone_id']);
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
-        $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
+        $rules->add($rules->existsIn(['participant_id'], 'Participants'));
 
         return $rules;
     }

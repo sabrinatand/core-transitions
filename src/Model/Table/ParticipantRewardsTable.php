@@ -53,9 +53,11 @@ class ParticipantRewardsTable extends Table
             'joinType' => 'INNER',
         ]);
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
+
     }
 
     /**

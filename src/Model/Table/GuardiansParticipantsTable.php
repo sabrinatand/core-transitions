@@ -35,9 +35,11 @@ class GuardiansParticipantsTable extends Table
             'joinType' => 'INNER',
         ]);
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
-            'joinType'   => 'INNER',
+            'joinType' => 'INNER',
         ]);
+
     }
 
     public function validationDefault(Validator $validator): Validator

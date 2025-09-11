@@ -70,10 +70,41 @@ class AccountsTable extends Table
             'targetForeignKey' => 'participant_id',
             'joinTable' => 'guardians_participants',
         ]);
-        $this->hasOne('Participants', [
+        $this->belongsToMany('Participants', [
+            'className' => 'Accounts',
+            'through'   => 'GuardiansParticipants',
             'foreignKey' => 'account_id',
-            'dependent' => true
+            'targetForeignKey' => 'participant_id',
         ]);
+        $this->hasMany('NdisGoals', [
+            'className'  => 'NdisGoals',
+            'foreignKey' => 'participant_id',   // <-- on ndis_goals
+        ]);
+        if (!$this->associations()->has('Activities')) {
+            $this->hasMany('Activities', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('Messages')) {
+            $this->hasMany('Messages', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('ParticipantRewards')) {
+            $this->hasMany('ParticipantRewards', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('ParticipantSupportWorkers')) {
+            $this->hasMany('ParticipantSupportWorkers', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+
 //        $this->hasOne('SupportWorkers', [
 //            'foreignKey' => 'account_id',
 //            'dependent' => true
@@ -81,6 +112,12 @@ class AccountsTable extends Table
 //        $this->hasMany('Photos', [
 //            'foreignKey' => 'account_id',
 //        ]);
+        if (!$this->associations()->has('Photos')) {
+            $this->hasMany('Photos', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
         $this->hasMany('ProgressUpdates', [
             'foreignKey' => 'account_id',
         ]);
