@@ -3,12 +3,20 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
  */
+
+$activityCode = 'ACT-' . (string)$activity->id;
 ?>
 <div class="row">
     <div class="column column-80">
         <div class="activities view content">
-            <h3><?= h($activity->title ?? ('Activity #'.$activity->id)) ?></h3>
+            <h3>
+                <?= h($activityCode . ' ' . ($activity->title ?? '')) ?>
+            </h3>
             <table>
+                <tr>
+                    <th><?= __('Activity Code') ?></th>
+                    <td><?= h($activityCode) ?></td>
+                </tr>
                 <tr>
                     <th><?= __('Goal') ?></th>
                     <td><?= $activity->ndis_goal ? $this->Html->link(
