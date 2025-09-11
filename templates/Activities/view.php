@@ -11,30 +11,27 @@
             <table>
                 <tr>
                     <th><?= __('Goal') ?></th>
-                    <td><?= $activity->goal ? $this->Html->link(
-                            $activity->goal->title,
-                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->goal->id]
+                    <td><?= $activity->ndis_goal ? $this->Html->link(
+                            $activity->ndis_goal->title,
+                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id]
                         ) : '' ?></td>
                 </tr>
                 <tr>
-                    <th><?= __('Milestone') ?></th>
-                    <td><?= $activity->milestone ? $this->Html->link(
-                            $activity->milestone->title,
-                            ['controller' => 'Milestones', 'action' => 'view', $activity->milestone->id]
-                        ) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Support Worker') ?></th>
-                    <td><?= $activity->account ? $this->Html->link(
-                            trim(($activity->account->first_name ?? '').' '.($activity->account->last_name ?? '')),
-                            ['controller' => 'Accounts', 'action' => 'view', $activity->account->id]
-                        ) : '' ?></td>
+                    <th><?= __('Is Milestone') ?></th>
+                    <td><?= $activity->is_milestone ? __('Yes') : __('No') ?></td>
                 </tr>
                 <tr>
                     <th><?= __('Participant') ?></th>
                     <td><?= $activity->participant ? $this->Html->link(
-                            trim($activity->participant->first_name.' '.($activity->participant->last_name ?? '')),
-                            ['controller' => 'Participants', 'action' => 'view', $activity->participant->id]
+                            trim(($activity->participant->first_name ?? '') . ' ' . ($activity->participant->last_name ?? '')),
+                            ['controller' => 'Accounts', 'action' => 'view', $activity->participant->id]
+                        ) : '' ?></td>
+                </tr>
+                <tr>
+                    <th><?= __('Support Worker') ?></th>
+                    <td><?= $activity->support_worker ? $this->Html->link(
+                            trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? '')),
+                            ['controller' => 'Accounts', 'action' => 'view', $activity->support_worker->id]
                         ) : '' ?></td>
                 </tr>
                 <tr>
