@@ -13,7 +13,5 @@ class GuardiansParticipant extends Entity
         'participant_id'  => true,
         'relationship'    => true,
         'created'         => true,
-        'account'        => true,
-        'participant'     => true,
     ];
 }
