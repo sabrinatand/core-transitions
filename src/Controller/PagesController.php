@@ -152,17 +152,14 @@ class PagesController extends AppController
             }
 
             $accountId = (int)$identity->get('id');
-            $GP = $this->fetchTable('GuardiansParticipants');
-
-            $linkedIds = $GP->find()
-                ->select(['participant_id'])
-                ->where(['account_id' => $accountId]);
+            $access = new \App\Service\Access\AssignmentAccess();
+            $guardianPids = $access->guardianParticipantIdsByAccount($accountId);
 
             $Accounts = $this->fetchTable('Accounts');
             $participants = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
                 ->where([
-                    'Accounts.id IN' => $linkedIds,
+                    'Accounts.id IN' => $guardianPids ?: [0],
                     'Accounts.role'  => 'participant'
                 ])
                 ->contain([
@@ -237,16 +234,19 @@ class PagesController extends AppController
             if ($selectedParticipant) {
                 $Photos = $this->fetchTable('Photos');
                 $photoQ = $Photos->find()
-                    ->select(['id', 'participant_id', 'caption', 'created_datetime'])
-                    ->where(['participant_id' => $selectedParticipant->id, 'guardian_view' => 1])
-                    ->orderByDesc('created_datetime');
+                    ->select(['id', 'participant_id', 'caption', 'created'])
+                    ->where([
+                        'participant_id' => $selectedParticipant->id,
+                        'is_visible' => 1
+                    ])
+                    ->orderByDesc('created');
 
                 if ($q !== '') {
                     $photoQ->where(['caption LIKE' => '%' . $q . '%']);
                 }
                 $photoAlbum = $photoQ->all();
                 foreach ($photoAlbum as $ph) {
-                    $ph->set('uploaded_at', $ph->created_datetime ?? null);
+                    $ph->set('uploaded_at', $ph->created ?? null);
                 }
             }
 

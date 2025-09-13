@@ -57,7 +57,7 @@ class AssignmentAccess
 
     // ------------------ GUARDIAN ------------------
 
-    public function participantIdsForGuardianByAccount(int $accountId): array
+    public function guardianParticipantIdsByAccount(int $accountId): array
     {
         $rows = $this->tables->get('GuardiansParticipants')->find()
             ->select(['participant_id'])

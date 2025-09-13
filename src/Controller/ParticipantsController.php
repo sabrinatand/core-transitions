@@ -20,20 +20,15 @@ class ParticipantsController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
 
-
-// Use Accounts as the backing table for participants
         $A = $this->fetchTable('Accounts');
         $Goals = $A->NdisGoals; // hasMany via participant_id
 
-
         $q = trim((string)$this->request->getQuery('q', ''));
-        $goalFilter = (string)$this->request->getQuery('goal_filter', 'all'); // all|has-goals|no-goals
-        $sortOpt = (string)$this->request->getQuery('sort', ''); // ''|newest|oldest|name_asc|name_desc
-
+        $goalFilter = (string)$this->request->getQuery('goal_filter', 'all');
+        $sortOpt = (string)$this->request->getQuery('sort', '');
 
         $query = $A->find()
             ->enableAutoFields(true)
-// Only participant accounts (adjust if you want all)
             ->where([$A->aliasField('role') => 'participant'])
             ->select([
                 'goals_count' => $Goals->find()->func()->count('DISTINCT NdisGoals.id'),
@@ -41,44 +36,68 @@ class ParticipantsController extends AppController
             ->leftJoinWith('NdisGoals')
             ->groupBy([$A->aliasField('id')]);
 
+        // 🔑 Guardian 只能看到自己关联的 participants
+        if ($role === 'guardian') {
+            $accountId = (int)$identity->get('id');
+            $ids = $this->fetchTable('GuardiansParticipants')
+                ->find()
+                ->select(['participant_id'])
+                ->where(['account_id' => $accountId])
+                ->enableHydration(false)
+                ->all()
+                ->extract('participant_id')
+                ->toList();
 
-// Authorization scope
-        $query = $this->Authorization->applyScope($query, 'index');
-
-
-        if ($q !== '') {
-            $like = '%' . addcslashes($q, '%_') . '%';
-            $query
-                ->where([
-                    'OR' => [
-                        $A->aliasField('first_name') . ' LIKE' => $like,
-                        $A->aliasField('last_name') . ' LIKE' => $like,
-                        "CONCAT({$A->aliasField('first_name')},' ',{$A->aliasField('last_name')}) LIKE" => $like,
-                        $A->aliasField('email') . ' LIKE' => $like,
-                    ]
-                ]);
+            $query->where([$A->aliasField('id') . ' IN' => $ids ?: [0]]);
         }
 
+        // 授权范围（保留其他角色的限制）
+        $query = $this->Authorization->applyScope($query, 'index');
 
+        // 搜索
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $query->where([
+                'OR' => [
+                    $A->aliasField('first_name') . ' LIKE' => $like,
+                    $A->aliasField('last_name') . ' LIKE' => $like,
+                    "CONCAT({$A->aliasField('first_name')},' ',{$A->aliasField('last_name')}) LIKE" => $like,
+                    $A->aliasField('email') . ' LIKE' => $like,
+                ]
+            ]);
+        }
+
+        // 目标过滤
         if ($goalFilter === 'has-goals') {
             $query->having(['goals_count >' => 0]);
         } elseif ($goalFilter === 'no-goals') {
             $query->having(['goals_count' => 0]);
         }
 
-
+        // 排序
         switch ($sortOpt) {
-            case 'newest': $query->orderDesc($A->aliasField('created')); break;
-            case 'oldest': $query->orderAsc($A->aliasField('created')); break;
-            case 'name_desc': $query->orderDesc($A->aliasField('last_name'))->orderDesc($A->aliasField('first_name')); break;
-            case 'name_asc': $query->orderAsc($A->aliasField('last_name'))->orderAsc($A->aliasField('first_name')); break;
-            default: $query->orderAsc($A->aliasField('first_name'));
+            case 'newest':
+                $query->orderDesc($A->aliasField('created'));
+                break;
+            case 'oldest':
+                $query->orderAsc($A->aliasField('created'));
+                break;
+            case 'name_desc':
+                $query->orderDesc($A->aliasField('last_name'))
+                    ->orderDesc($A->aliasField('first_name'));
+                break;
+            case 'name_asc':
+                $query->orderAsc($A->aliasField('last_name'))
+                    ->orderAsc($A->aliasField('first_name'));
+                break;
+            default:
+                $query->orderAsc($A->aliasField('first_name'));
         }
-
 
         $participants = $this->paginate($query);
         $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt'));
     }
+
 
 
     /**
