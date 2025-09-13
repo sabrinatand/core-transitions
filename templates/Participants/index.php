@@ -94,9 +94,13 @@ $role = $role ?? strtolower((string)($this->Identity?->get('role') ?? ''));
             <?php if ($role === 'admin'): ?>
                 <li class="pl-item card">
                     <a class="pl-link pl-link--add"
-                       href="<?= $this->Url->build(['controller'=>'Participants','action'=>'add']) ?>">
+                       href="<?= $this->Url->build([
+                           'controller' => 'Accounts',
+                           'action' => 'add',
+                           '?' => ['from' => 'participants']
+                       ]) ?>">
                         <span class="goal-add__icon" aria-hidden="true">
-                          <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
+                            <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
                         </span>
                         <span class="goal-add__text"><?= __('Add participant') ?></span>
                     </a>

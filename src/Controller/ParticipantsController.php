@@ -132,23 +132,16 @@ class ParticipantsController extends AppController
     {
         $account = $this->Accounts->newEmptyEntity();
 
+        $fromParticipants = $this->request->getQuery('from') === 'participants';
 
         if ($this->request->is('post')) {
             $data = $this->request->getData();
 
-
-// In case an old template or JS posted nested participant[...]
-            unset($data['participant']);
-
-
-// If you routed from /participants/add, force role
-            if (($this->request->getQuery('role') ?? '') === 'participant') {
+            if ($fromParticipants) {
                 $data['role'] = 'participant';
             }
 
-
-            $account = $this->Accounts->patchEntity($account, $data); // no 'associated'
-
+            $account = $this->Accounts->patchEntity($account, $data);
 
             if ($this->Accounts->save($account)) {
                 $this->Flash->success(__('The account has been saved.'));
@@ -157,9 +150,11 @@ class ParticipantsController extends AppController
             $this->Flash->error(__('The account could not be saved. Please, try again.'));
         }
 
-        debug($this->request->getData()); die;
-        $this->set(compact('account'));
+        $this->set(compact('account', 'fromParticipants'));
     }
+
+
+
 
     /**
      * Edit method
