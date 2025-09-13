@@ -3,8 +3,8 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\NdisGoal> $ndisGoals
  * @var string|null $role
- * @var array|null $canEditFor   // e.g. ['*' => true] or [<participant_id> => true]
- * @var array|null $canDeleteFor // e.g. ['*' => true] or [<participant_id> => true]
+ * @var array|null $canEditFor
+ * @var array|null $canDeleteFor
  * @var \App\Model\Entity\Participant[]|array|null $participants
  * @var \App\Model\Entity\Participant|null $lockedParticipant
  */
@@ -46,17 +46,28 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             <?= $this->Html->link(
                 __('Active Goals'),
                 ['action' => 'index'],
-                ['class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''), 'role' => 'tab', 'aria-current' => $isActiveTab ? 'page' : null]
+                [
+                    'class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''),
+                    'role'  => 'tab',
+                    'aria-current' => $isActiveTab ? 'page' : null
+                ]
             ) ?>
-            <?= $this->Html->link(
-                __('Archived Goals'),
-                ['action' => 'archived'],
-                ['class' => 'tab-link' . ($inArchived ? ' is-active' : ''), 'role' => 'tab', 'aria-current' => $inArchived ? 'page' : null]
-            ) ?>
+
+            <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
+                <?= $this->Html->link(
+                    __('Archived Goals'),
+                    ['action' => 'archived'],
+                    [
+                        'class' => 'tab-link' . ($inArchived ? ' is-active' : ''),
+                        'role'  => 'tab',
+                        'aria-current' => $inArchived ? 'page' : null
+                    ]
+                ) ?>
+            <?php endif; ?>
         </nav>
     </div>
 
-    <?php if (empty($ndisGoals) && $role !== 'participant'): ?>
+    <?php if (empty($ndisGoals) && in_array($role, ['admin', 'supportworker'], true)): ?>
         <div class="goals-grid">
             <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
                 <div class="goal-add__icon" aria-hidden="true">
@@ -67,12 +78,11 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         </div>
     <?php elseif (!empty($ndisGoals)): ?>
         <div class="goals-grid">
-            <?php if ($role !== 'participant'): ?>
+            <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
                 <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
                     <div class="goal-add__icon" aria-hidden="true">
                         <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
                     </div>
-
                     <div class="goal-add__text"><?= __('New goal') ?></div>
                 </a>
             <?php endif; ?>
@@ -101,13 +111,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
 
                             <div class="menu">
-                                <button
-                                    class="menu-btn"
-                                    aria-haspopup="true"
-                                    aria-expanded="false"
-                                    aria-controls="menu-<?= (int)$g->id ?>"
-                                    title="<?= __('Actions') ?>"
-                                >
+                                <button class="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-<?= (int)$g->id ?>" title="<?= __('Actions') ?>">
                                     <?= $this->Html->image('settings.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
                                 </button>
 
@@ -125,18 +129,20 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                                 <?= __('Edit') ?>
                                             </a>
 
-                                            <?php if ($inArchived): ?>
-                                                <?= $this->Form->postLink(
-                                                    __('Unarchive'),
-                                                    ['action' => 'unarchive', $g->id],
-                                                    ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Restore this goal to Active list?')]
-                                                ) ?>
-                                            <?php else: ?>
-                                                <?= $this->Form->postLink(
-                                                    __('Archive'),
-                                                    ['action' => 'archive', $g->id],
-                                                    ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Archive this goal? You can restore it from Archived tab.')]
-                                                ) ?>
+                                            <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
+                                                <?php if ($inArchived): ?>
+                                                    <?= $this->Form->postLink(
+                                                        __('Unarchive'),
+                                                        ['action' => 'unarchive', $g->id],
+                                                        ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Restore this goal to Active list?')]
+                                                    ) ?>
+                                                <?php else: ?>
+                                                    <?= $this->Form->postLink(
+                                                        __('Archive'),
+                                                        ['action' => 'archive', $g->id],
+                                                        ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Archive this goal? You can restore it from Archived tab.')]
+                                                    ) ?>
+                                                <?php endif; ?>
                                             <?php endif; ?>
                                         <?php endif; ?>
 
@@ -198,11 +204,10 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             <?= $this->Paginator->next(__('next') . ' >') ?>
             <?= $this->Paginator->last(__('last') . ' >>') ?>
         </ul>
-        <p><?= $this->Paginator->counter(
-                __('Page {{page}} of {{pages}}, showing {{current}} record(s) out of {{count}} total')
-            ) ?></p>
+        <p><?= $this->Paginator->counter(__('Page {{page}} of {{pages}}, showing {{current}} record(s) out of {{count}} total')) ?></p>
     </div>
 </section>
+
 
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-lg">
