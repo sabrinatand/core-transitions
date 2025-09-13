@@ -158,23 +158,31 @@ class PagesController extends AppController
                 ->select(['participant_id'])
                 ->where(['account_id' => $accountId]);
 
-            $Participants = $this->fetchTable('Participants');
-            $participants = $Participants->find()
-                ->select(['id', 'first_name', 'last_name', 'date_of_birth', 'account_id'])
-                ->where(['Participants.id IN' => $linkedIds])
+            $Accounts = $this->fetchTable('Accounts');
+            $participants = $Accounts->find()
+                ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
+                ->where([
+                    'Accounts.id IN' => $linkedIds,
+                    'Accounts.role'  => 'participant'
+                ])
                 ->contain([
                     'NdisGoals' => fn($q) => $q->find('active')
                         ->select(['id', 'participant_id', 'title', 'description', 'status', 'target_date'])
                         ->orderByAsc('NdisGoals.created'),
-                    'NdisGoals.Milestones' => fn($q) => $q->select(['id', 'goal_id', 'is_completed']),
                 ])
                 ->orderByAsc('first_name')
                 ->all();
 
+            $Activities = $this->fetchTable('Activities');
             foreach ($participants as $p) {
                 foreach ((array)$p->ndis_goals as $g) {
-                    $total = count($g->milestones ?? []);
-                    $done  = count(array_filter($g->milestones ?? [], fn($m) => !empty($m->is_completed)));
+                    $total = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'is_milestone' => 1])
+                        ->count();
+                    $done = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'is_milestone' => 1, 'status' => 'completed'])
+                        ->count();
+
                     $g->set('total_milestones', $total);
                     $g->set('completed_milestones', $done);
                 }
@@ -226,19 +234,19 @@ class PagesController extends AppController
             $photoAlbum = [];
             $q = trim((string)($this->request->getQuery('q') ?? ''));
 
-            if ($selectedParticipant && $selectedParticipant->account_id) {
+            if ($selectedParticipant) {
                 $Photos = $this->fetchTable('Photos');
                 $photoQ = $Photos->find()
-                    ->select(['id', 'account_id', 'caption', 'created'])
-                    ->where(['account_id' => $selectedParticipant->account_id])
-                    ->orderByDesc('created');
+                    ->select(['id', 'participant_id', 'caption', 'created_datetime'])
+                    ->where(['participant_id' => $selectedParticipant->id, 'guardian_view' => 1])
+                    ->orderByDesc('created_datetime');
 
                 if ($q !== '') {
                     $photoQ->where(['caption LIKE' => '%' . $q . '%']);
                 }
                 $photoAlbum = $photoQ->all();
                 foreach ($photoAlbum as $ph) {
-                    $ph->set('uploaded_at', $ph->created ?? null);
+                    $ph->set('uploaded_at', $ph->created_datetime ?? null);
                 }
             }
 
@@ -254,7 +262,6 @@ class PagesController extends AppController
             ));
             return $this->render('home_guardians');
         }
-
         try {
             return $this->render(implode('/', $path));
         } catch (MissingTemplateException $exception) {
