@@ -126,6 +126,28 @@ class AccountsTable extends Table
         $this->hasMany('ProgressUpdates', [
             'foreignKey' => 'account_id',
         ]);
+
+// Support Worker -> Participants
+        // SupportWorkers → Participants
+        $this->belongsToMany('AssignedParticipants', [
+            'className'        => 'Accounts',
+            'joinTable'        => 'participant_support_workers',
+            'foreignKey'       => 'account_id',
+            'targetForeignKey' => 'participant_id',
+            'conditions'       => ['AssignedParticipants.role' => 'participant'],
+            'propertyName'     => 'assigned_participants',
+        ]);
+
+
+// Participant -> SupportWorkers
+        $this->belongsToMany('SupportWorkers', [
+            'className'        => 'Accounts',
+            'joinTable'        => 'participant_support_workers',
+            'foreignKey'       => 'participant_id',
+            'targetForeignKey' => 'account_id',
+            'conditions'       => ['SupportWorkers.role' => 'supportworker'],
+            'propertyName'     => 'support_workers',
+        ]);
     }
 
     /**

@@ -47,35 +47,29 @@ $label = function(string $status): string {
         <section class="card">
             <h3><?= __('Assigned Participants') ?></h3>
 
-            <?php if (empty($supportWorker->participants)): ?>
+            <?php if (empty($assignedParticipants)): ?>
                 <p class="muted"><?= __('No participants assigned.') ?></p>
             <?php else: ?>
                 <ul class="swd-list">
-                    <?php foreach ($supportWorker->participants as $p): ?>
-                        <?php $jd = $p->_joinData ?? null; ?>
+                    <?php foreach ($assignedParticipants as $p): ?>
                         <li class="swd-item">
                             <div class="swd-item-main">
                                 <div class="avatar"></div>
                                 <div>
                                     <div class="name"><?= h(trim(($p->first_name ?? '').' '.($p->last_name ?? ''))) ?></div>
-                                    <div class="sub muted">
-                                        <?= __('from {0} to {1}',
-                                            $jd?->start_date ? h($jd->start_date) : '—',
-                                            $jd?->end_date   ? h($jd->end_date)   : __('Present')
-                                        ) ?>
-                                    </div>
+                                    <div class="sub muted"><?= h($p->email) ?></div>
                                 </div>
                             </div>
-
                             <?= $this->Html->link(
                                 __('Open profile'),
-                                ['controller' => 'Participants','action' => 'view', $p->id],
+                                ['controller' => 'Accounts','action' => 'view', $p->id],
                                 ['class' => 'btn-sm outline']
                             ) ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
+
         </section>
 
 

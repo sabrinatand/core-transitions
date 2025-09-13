@@ -123,6 +123,25 @@ class PagesController extends AppController
             $this->set(compact('participant', 'goals', 'activities'));
             return $this->render('home_participants');
         }
+        //support worker dashboard
+        if ($page === 'home_support_workers') {
+            $identity = $this->request->getAttribute('identity');
+
+            $SupportWorkers = $this->fetchTable('Accounts');
+
+            $supportWorker = $SupportWorkers->find()
+                ->where([
+                    'Accounts.id' => $identity->get('id'),
+                    'Accounts.role' => 'supportworker'
+                ])
+                ->contain(['AssignedParticipants'])
+                ->first();
+
+            $assignedParticipants = $supportWorker?->assigned_participants ?? [];
+
+            $this->set(compact('supportWorker','assignedParticipants'));
+            return $this->render('home_support_workers');
+        }
 
         // ============ Guardian Dashboard ============
         if ($page === 'home_guardians') {
