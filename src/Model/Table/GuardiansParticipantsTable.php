@@ -17,7 +17,7 @@ class GuardiansParticipantsTable extends Table
         $this->setTable('guardians_participants');
         $this->setDisplayField('id');
         $this->setPrimaryKey(['id']);
-        $this->setPrimaryKey(['account_id','participant_id']);
+//        $this->setPrimaryKey(['account_id','participant_id']);
         $this->addBehavior('Timestamp', [
             'events' => [
                 'Model.beforeSave' => [
@@ -25,24 +25,24 @@ class GuardiansParticipantsTable extends Table
                 ],
             ],
         ]);
-        $this->belongsTo('Participants', [
-            'className' => 'Accounts',
-            'foreignKey' => 'participant_id',
-            'conditions' => ['Participants.role' => 'participant'],
-        ]);
-
-        $this->belongsTo('Guardians', [
-            'className' => 'Accounts',
-            'foreignKey' => 'guardian_id',
-            'conditions' => ['Guardians.role' => 'guardian'],
-        ]);
+//        $this->belongsTo('Participants', [
+//            'className' => 'Accounts',
+//            'foreignKey' => 'participant_id',
+//            'conditions' => ['Participants.role' => 'participant'],
+//        ]);
+//
+//        $this->belongsTo('Guardians', [
+//            'className' => 'Accounts',
+//            'foreignKey' => 'account_id',
+//            'conditions' => ['Guardians.role' => 'guardian'],
+//        ]);
 //
 //        $this->belongsTo('Guardians', [
 //            'foreignKey' => 'guardian_id',
 //            'joinType'   => 'INNER',
 //        ]);
-//        $this->belongsTo('Accounts', ['foreignKey' => 'account_id']);               // guardian
-//        $this->belongsTo('Participants', ['className' => 'Accounts', 'foreignKey' => 'participant_id']); // participant
+        $this->belongsTo('Accounts', ['foreignKey' => 'account_id']);               // guardian
+        $this->belongsTo('Participants', ['className' => 'Accounts', 'foreignKey' => 'participant_id']); // participant
 
 
     }
