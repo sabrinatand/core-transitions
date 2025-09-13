@@ -35,7 +35,7 @@ class ProgressUpdatesController extends AppController
             ->contain([
                 'Participants',
                 'Accounts',
-                'Activities' => ['NdisGoals', 'Milestones'],
+                'Activities' => ['NdisGoals'],
             ])
             ->orderBy(['ProgressUpdates.created' => $dir]);
 
@@ -58,7 +58,7 @@ class ProgressUpdatesController extends AppController
         $progressUpdate = $this->ProgressUpdates->get($id, contain: [
             'Participants',
             'Accounts',
-            'Activities' => ['NdisGoals', 'Milestones'],
+            'Activities' => ['NdisGoals'],
         ]);
         $this->Authorization->authorize($progressUpdate, 'view');
         $this->set(compact('progressUpdate'));
