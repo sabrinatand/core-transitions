@@ -24,7 +24,7 @@ class AssignmentAccess
         $today = $this->today();
         return $this->tables->get('ParticipantSupportWorkers')->exists([
             'participant_id'   => $participantId,
-            'account_id'       => $accountId,   // ✅ 直接用 account_id
+            'account_id'       => $accountId,
             'start_date <='    => $today,
             'OR' => [
                 ['end_date IS' => null],
@@ -39,7 +39,7 @@ class AssignmentAccess
         $rows = $this->tables->get('ParticipantSupportWorkers')->find()
             ->select(['participant_id'])
             ->where([
-                'account_id'    => $accountId,   // ✅ 直接用 account_id
+                'account_id'    => $accountId,
                 'start_date <=' => $today,
                 'OR' => [
                     ['end_date IS' => null],
