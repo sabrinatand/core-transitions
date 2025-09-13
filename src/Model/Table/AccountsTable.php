@@ -280,5 +280,8 @@ class AccountsTable extends Table
 
         return $validator;
     }
-
+    public function findParticipants(SelectQuery $query, array $options)
+    {
+        return $query->where([$this->getAlias() . '.role' => 'participant']);
+    }
 }
