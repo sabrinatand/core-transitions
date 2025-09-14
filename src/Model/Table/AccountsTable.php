@@ -149,15 +149,7 @@ class AccountsTable extends Table
         ]);
 
 
-// Participant -> SupportWorkers
-        $this->belongsToMany('SupportWorkers', [
-            'className'        => 'Accounts',
-            'joinTable'        => 'participant_support_workers',
-            'foreignKey'       => 'participant_id',
-            'targetForeignKey' => 'account_id',
-            'conditions'       => ['SupportWorkers.role' => 'supportworker'],
-            'propertyName'     => 'support_workers',
-        ]);
+
     }
 
     /**
