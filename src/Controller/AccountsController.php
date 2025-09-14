@@ -152,8 +152,14 @@ class AccountsController extends AppController
     {
         $account = $this->Accounts->newEmptyEntity();
 
+        $fromParticipants = ($this->request->getQuery('from') === 'participants');
+
         if ($this->request->is('post')) {
             $data = $this->request->getData();
+
+            if ($fromParticipants) {
+                $data['role'] = 'participant';
+            }
 
             $data['role'] = strtolower(trim((string)($data['role'] ?? '')));
             $data['is_active'] = array_key_exists('is_active', $data) ? (bool)$data['is_active'] : true;
@@ -177,6 +183,11 @@ class AccountsController extends AppController
 
             if ($this->Accounts->save($account)) {
                 $this->Flash->success(__('The account has been saved.'));
+
+                if ($fromParticipants) {
+                    return $this->redirect(['controller' => 'Participants', 'action' => 'index']);
+                }
+
                 return $this->redirect(['action' => 'index']);
             }
 
@@ -200,7 +211,7 @@ class AccountsController extends AppController
             }
         }
 
-        $this->set(compact('account'));
+        $this->set(compact('account', 'fromParticipants'));
     }
 
 

@@ -130,50 +130,54 @@ class SupportWorkersController extends AppController
     }
 
     // src/Controller/SupportWorkersController.php
+    // src/Controller/SupportWorkersController.php
+
     public function dashboard()
     {
         $identity = $this->request->getAttribute('identity');
 
-        // find the support worker record linked to this account
-        $sw = $this->SupportWorkers->find()
-            ->select(['id', 'first_name', 'last_name'])
-            ->where(['account_id' => $identity->get('id')])
+        $supportWorker = $this->fetchTable('Accounts')->find()
+            ->select(['id','first_name','last_name','email'])
+            ->where([
+                'Accounts.id'   => $identity->get('id'),
+                'Accounts.role' => 'supportworker'
+            ])
             ->first();
 
-        if (!$sw) {
-            // no SW profile -> show empty page (or redirect)
+        if (!$supportWorker) {
             $this->set([
-                'supportWorker'       => null,
-                'assignedParticipants'=> [],
-                'todaysShifts'        => 0,
-                'pendingApprovals'    => 0,
+                'supportWorker'        => null,
+                'assignedParticipants' => [],
+                'todaysShifts'         => 0,
+                'pendingApprovals'     => 0,
             ]);
             return;
         }
 
-        $assignedParticipants = $this->SupportWorkers->Participants->find()
-            ->matching('ParticipantSupportWorkers', function ($q) use ($sw) {
-                return $q->where(['ParticipantSupportWorkers.support_worker_id' => $sw->id]);
+        debug($supportWorker->id);
+        if (isset($supportWorker->account_id)) {
+            debug($supportWorker->account_id);
+        }
+
+        $test = $this->fetchTable('ParticipantSupportWorkers')->find()
+            ->where(['account_id' => $supportWorker->id])
+            ->all();
+        debug($test->toArray());
+
+        $assignedParticipants = $this->fetchTable('Accounts')->find()
+            ->select(['Accounts.id','Accounts.first_name','Accounts.last_name','Accounts.email'])
+            ->matching('ParticipantSupportWorkers', function ($q) use ($supportWorker) {
+                return $q->where(['ParticipantSupportWorkers.account_id' => $supportWorker->id]);
             })
-            ->contain([
-                'Accounts' => fn($q) => $q->select(['Accounts.id','Accounts.email']),
-                'NdisGoals' => function ($q) {
-                    return $q->select(['NdisGoals.id','NdisGoals.participant_id','NdisGoals.title','NdisGoals.status'])
-                        ->where(['NdisGoals.status IN' => ['planned','in_progress','on_hold']])
-                        ->contain([
-                            'Milestones' => fn($m) => $m->select(['Milestones.id','Milestones.goal_id','Milestones.status'])
-                        ]);
-                },
-            ])
-            ->distinct(['Participants.id'])
-            ->orderByAsc('Participants.first_name')
+            ->where(['Accounts.role' => 'participant'])
+            ->orderByAsc('Accounts.first_name')
+            ->orderByAsc('Accounts.last_name')
             ->all();
 
         $todaysShifts     = 0;
         $pendingApprovals = 0;
 
-        $this->set(compact('sw', 'assignedParticipants', 'todaysShifts', 'pendingApprovals'));
-        $this->set('supportWorker', $sw);
+        $this->set(compact('supportWorker','assignedParticipants','todaysShifts','pendingApprovals'));
     }
 
 }

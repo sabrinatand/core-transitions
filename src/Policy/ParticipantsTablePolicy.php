@@ -33,8 +33,12 @@ class ParticipantsTablePolicy
                 : $query->where(['1 = 0']);
         }
 
+
         if ($role === 'guardian') {
-            return $query->where(['1 = 0']);
+            $ids = $this->access->guardianParticipantIdsByAccount((int)$user->get('id'));
+            return $ids
+                ? $query->where(['Participants.id IN' => $ids])
+                : $query->where(['1 = 0']);
         }
         return $query->where(['1 = 0']);
     }

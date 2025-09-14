@@ -244,46 +244,58 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        if ($contextGoal) {
-            $goals        = [];
-            $participants = [];
-        } elseif ($contextParticipant) {
-            $goals = $this->Activities->NdisGoals->find('list', [
+        // ========== 下拉数据 ==========
+        if ($role === 'supportworker') {
+            // 只取该 supportworker 被分配的 participants
+            $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
-                'valueField' => 'title'
+                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
             ])
-                ->where(['participant_id' => (int)$contextParticipant->id])
-                ->orderByAsc('title')
+                ->matching('ParticipantSupportWorkers', function ($q) use ($accountId) {
+                    return $q->where(['ParticipantSupportWorkers.account_id' => $accountId]);
+                })
+                ->where(['Accounts.role' => 'participant'])
+                ->orderByAsc('first_name')
                 ->toArray();
-            $participants = [];
-        } else {
+
+            // 只取这些 participants 的 goals
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title'
             ])
+                ->where(['participant_id IN' => array_keys($participants)])
                 ->orderByAsc('title')
                 ->toArray();
 
+            // support worker 下拉框锁定自己
+            $supportWorkers = [
+                $accountId => trim(($identity->get('first_name') ?? '') . ' ' . ($identity->get('last_name') ?? ''))
+            ];
+        } else {
+            // admin 等角色：所有人都能看到
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
+                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
             ])
                 ->where(['role' => 'participant'])
                 ->orderByAsc('first_name')
                 ->toArray();
-        }
 
-        $supportWorkers = $this->fetchTable('Accounts')->find('list', [
-            'keyField'   => 'id',
-            'valueField' => function ($row) {
-                return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-            }
-        ])
-            ->where(['role' => 'supportworker'])
-            ->orderByAsc('first_name')
-            ->toArray();
+            $goals = $this->Activities->NdisGoals->find('list', [
+                'keyField'   => 'id',
+                'valueField' => 'title'
+            ])
+                ->orderByAsc('title')
+                ->toArray();
+
+            $supportWorkers = $this->fetchTable('Accounts')->find('list', [
+                'keyField'   => 'id',
+                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
+            ])
+                ->where(['role' => 'supportworker'])
+                ->orderByAsc('first_name')
+                ->toArray();
+        }
 
         $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index'], true);
 

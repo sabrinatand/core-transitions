@@ -59,36 +59,27 @@ class NdisGoalsController extends AppController
             $query->where(['NdisGoals.participant_id' => $requestedPid]);
         }
 
-        // apply table policy (role-based scope)
+        // apply table policy
         $query = $this->Authorization->applyScope($query, 'index');
 
         $ndisGoals = $this->paginate($query);
 
-        // build participants dropdown (for add button)
+        // build participants dropdown
         $participants = [];
         if ($role !== 'participant') {
             $Participants = $this->NdisGoals->Participants;
 
-            $listQuery = $Participants->find('list', [
-                'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    $name = trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                    return $name !== '' ? $name : ('#' . $row->id);
-                },
-            ])->orderByAsc('first_name')->orderByAsc('last_name');
+            $listQuery = $Participants->find('participants')
+                ->select(['id','first_name','last_name'])
+                ->orderByAsc('first_name')
+                ->orderByAsc('last_name')
+                ->groupBy('id');
 
-            if ($role === 'supportworker') {
-                // Table Policy already restricts visible participants
-                // 这里只展示 scope 里的 participants
-                $visibleIds = $query->all()->extract('participant_id')->toList();
-                if (!empty($visibleIds)) {
-                    $listQuery->where(['Participants.id IN' => $visibleIds]);
-                } else {
-                    $listQuery->where(['1 = 0']);
-                }
-            }
+            $listQuery = $this->Authorization->applyScope($listQuery, 'index');
 
-            $participants = $listQuery->all();
+            $participants = $listQuery->all()
+                ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
+                ->toArray();
         }
 
         foreach ($ndisGoals as $g) {
@@ -125,22 +116,17 @@ class NdisGoalsController extends AppController
         $Participants = $this->NdisGoals->Participants;
 
         // build participant dropdown
-        $listQuery = $Participants->find('list')
-            ->orderByAsc('first_name')->orderByAsc('last_name');
+        $listQuery = $Participants->find('participants')
+            ->select(['id','first_name','last_name'])
+            ->orderByAsc('first_name')
+            ->orderByAsc('last_name')
+            ->groupBy('id');
 
-        if ($role === 'supportworker') {
-            $allowedIds = $this->Authorization->applyScope(
-                $Participants->find()->select(['id']), 'index'
-            )->all()->extract('id')->toList();
+        $listQuery = $this->Authorization->applyScope($listQuery, 'index');
 
-            if (!empty($allowedIds)) {
-                $listQuery->where(['Participants.id IN' => $allowedIds]);
-            } else {
-                $listQuery->where(['1 = 0']);
-            }
-        }
-
-        $participants = $listQuery->all();
+        $participants = $listQuery->all()
+            ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
+            ->toArray();
 
         $ndisGoal = $this->NdisGoals->newEmptyEntity();
         if ($participant_id !== null) {
@@ -176,24 +162,69 @@ class NdisGoalsController extends AppController
         $ndisGoal = $this->NdisGoals->get($id, contain: ['Participants']);
         $this->Authorization->authorize($ndisGoal, 'edit');
 
+        $Participants = $this->NdisGoals->Participants;
+        $listQuery = $Participants->find('participants')
+            ->select(['id','first_name','last_name'])
+            ->orderByAsc('first_name')
+            ->orderByAsc('last_name')
+            ->groupBy('id');
+
+        $listQuery = $this->Authorization->applyScope($listQuery, 'index');
+
+        $participants = $listQuery->all()
+            ->combine(
+                'id',
+                fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
+            )
+            ->toArray();
+
         if ($this->request->is(['patch','post','put'])) {
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
                 $this->request->getData(),
-                ['fields' => ['title','description','status','target_date','difficulty']]
+                ['fields' => ['participant_id','title','description','status','target_date','difficulty']]
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
+                if ($this->request->is('ajax')) {
+                    return $this->response
+                        ->withType('application/json')
+                        ->withStringBody(json_encode([
+                            'success' => true,
+                            'id'      => $ndisGoal->id,
+                            'message' => __('The goal has been updated.')
+                        ]));
+                }
+
                 $this->Flash->success(__('The goal has been updated.'));
                 return $this->redirect(['action' => 'index']);
             }
+
+            if ($this->request->is('ajax')) {
+                return $this->response
+                    ->withType('application/json')
+                    ->withStatus(422)
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'errors'  => $ndisGoal->getErrors(),
+                        'message' => __('The goal could not be updated. Please, try again.')
+                    ]));
+            }
+
             $this->Flash->error(__('The goal could not be updated. Please, try again.'));
         }
 
         $backUrl = $this->referer(['action' => 'index'], true);
 
-        $this->set(compact('ndisGoal', 'backUrl'));
+        $this->set(compact('ndisGoal', 'participants', 'backUrl'));
+
+        if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+            $this->viewBuilder()->disableAutoLayout();
+            return $this->render('edit');
+        }
     }
+
+
 
     /**
      * Delete method

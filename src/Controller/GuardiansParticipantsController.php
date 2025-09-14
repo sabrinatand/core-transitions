@@ -6,11 +6,6 @@ namespace App\Controller;
 use Cake\Event\EventInterface;
 use App\Model\Table\GuardiansParticipantsTable;
 
-/**
- * GuardiansParticipants Controller
- *
- * 管理 Guardian ⇆ Participant 关系
- */
 class GuardiansParticipantsController extends AppController
 {
     protected GuardiansParticipantsTable $GuardiansParticipants;
@@ -22,7 +17,9 @@ class GuardiansParticipantsController extends AppController
         $this->loadComponent('Flash');
 
         if ($this->components()->has('FormProtection')) {
-            $this->FormProtection->setConfig('unlockedActions', ['addLink', 'unlink', 'typeaheadGuardians', 'typeaheadParticipants']);
+            $this->FormProtection->setConfig('unlockedActions', [
+                'addLink', 'unlink', 'typeaheadGuardians', 'typeaheadParticipants'
+            ]);
         }
     }
 
@@ -30,11 +27,9 @@ class GuardiansParticipantsController extends AppController
     {
         parent::beforeFilter($event);
 
-
-        $isAjax = $this->request->is('ajax') || $this->request->accepts('application/json');
+        $isAjax   = $this->request->is('ajax') || $this->request->accepts('application/json');
         $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
-
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
 
         if ($role !== 'admin') {
             if ($isAjax) {
@@ -46,7 +41,6 @@ class GuardiansParticipantsController extends AppController
                 return;
             }
 
-
             $this->Flash->error(__('Admins only.'));
             $event->stopPropagation();
             $this->redirect(['controller' => 'Pages', 'action' => 'display', 'home']);
@@ -54,38 +48,31 @@ class GuardiansParticipantsController extends AppController
         }
     }
 
-
-
     public function index()
     {
         $Accounts = $this->fetchTable('Accounts');
-        $GP = $this->fetchTable('GuardiansParticipants');
+        $GP       = $this->fetchTable('GuardiansParticipants');
 
-
-// 1) Load guardians first (kept as entities)
         $guardians = $Accounts->find()
             ->select(['id', 'first_name', 'last_name', 'email'])
             ->where(['role' => 'guardian'])
             ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
             ->enableHydration(true)
             ->all()
-            ->indexBy('id') // id => Account entity
+            ->indexBy('id')
             ->toArray();
 
-
-// 2) If we have guardians, fetch their links + participant Accounts in one go
         if ($guardians) {
             $guardianIds = array_keys($guardians);
 
-
             $links = $GP->find()
                 ->select([
-                    'account_id' => 'GuardiansParticipants.account_id',
+                    'account_id'     => 'GuardiansParticipants.account_id',
                     'participant_id' => 'GuardiansParticipants.participant_id',
-                    'relationship' => 'GuardiansParticipants.relationship',
-                    'p_first_name' => 'P.first_name',
-                    'p_last_name' => 'P.last_name',
-                    'p_email' => 'P.email',
+                    'relationship'   => 'GuardiansParticipants.relationship',
+                    'p_first_name'   => 'P.first_name',
+                    'p_last_name'    => 'P.last_name',
+                    'p_email'        => 'P.email',
                 ])
                 ->join([
                     'P' => [
@@ -103,8 +90,6 @@ class GuardiansParticipantsController extends AppController
                 ->all()
                 ->toList();
 
-
-// Attach to a synthetic property for rendering, e.g. `$g->guardian_participants`
             foreach ($links as $row) {
                 $gId = (int)$row['account_id'];
                 if (!isset($guardians[$gId]->guardian_participants)) {
@@ -112,16 +97,14 @@ class GuardiansParticipantsController extends AppController
                 }
                 $guardians[$gId]->guardian_participants[] = [
                     'participant_id' => (int)$row['participant_id'],
-                    'first_name' => (string)$row['p_first_name'],
-                    'last_name' => (string)$row['p_last_name'],
-                    'email' => (string)$row['p_email'],
-                    'relationship' => (string)$row['relationship'],
+                    'first_name'     => (string)$row['p_first_name'],
+                    'last_name'      => (string)$row['p_last_name'],
+                    'email'          => (string)$row['p_email'],
+                    'relationship'   => (string)$row['relationship'],
                 ];
             }
         }
 
-
-// 3) Build the master dropdown of all participants for the UI picker
         $allParticipants = $Accounts->find()
             ->select(['id', 'first_name', 'last_name'])
             ->where(['role' => 'participant'])
@@ -129,46 +112,34 @@ class GuardiansParticipantsController extends AppController
             ->enableHydration(true)
             ->all()
             ->map(fn($p) => [
-                'id' => (int)$p->id,
-                'label' => trim((string)($p->first_name ?? '') . ' ' . (string)($p->last_name ?? '')),
+                'id'    => (int)$p->id,
+                'label' => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')),
             ])
             ->toList();
-
 
         $this->set(compact('guardians', 'allParticipants'));
     }
 
-    /**
-     * View
-     */
     public function view($account_id = null, $participant_id = null)
     {
         $link = $this->GuardiansParticipants->get([
-            'account_id' => (int)$account_id,
+            'account_id'     => (int)$account_id,
             'participant_id' => (int)$participant_id,
         ]);
 
-
-// Fetch Accounts for display (no Participants table anymore)
-        $Accounts = $this->fetchTable('Accounts');
-        $guardian = $Accounts->get((int)$account_id, ['fields' => ['id', 'first_name', 'last_name', 'email']]);
+        $Accounts    = $this->fetchTable('Accounts');
+        $guardian    = $Accounts->get((int)$account_id, ['fields' => ['id', 'first_name', 'last_name', 'email']]);
         $participant = $Accounts->get((int)$participant_id, ['fields' => ['id', 'first_name', 'last_name', 'email']]);
-
 
         $this->set(compact('link', 'guardian', 'participant'));
     }
 
-    /**
-     * Add
-     */
     public function add()
     {
         $link = $this->GuardiansParticipants->newEmptyEntity();
 
-
-        $prefillAccountId = (int)($this->request->getQuery('account_id') ?? 0);
+        $prefillAccountId     = (int)($this->request->getQuery('account_id') ?? 0);
         $prefillParticipantId = (int)($this->request->getQuery('participant_id') ?? 0);
-
 
         if ($prefillAccountId) {
             $link->account_id = $prefillAccountId;
@@ -177,51 +148,41 @@ class GuardiansParticipantsController extends AppController
             $link->participant_id = $prefillParticipantId;
         }
 
-
         if ($this->request->is('post')) {
             $data = $this->request->getData();
             $link = $this->GuardiansParticipants->patchEntity($link, [
-                'account_id' => (int)($data['account_id'] ?? 0),
+                'account_id'     => (int)($data['account_id'] ?? 0),
                 'participant_id' => (int)($data['participant_id'] ?? 0),
-                'relationship' => (string)($data['relationship'] ?? ''),
+                'relationship'   => (string)($data['relationship'] ?? ''),
             ]);
-
 
             if ($this->GuardiansParticipants->save($link)) {
                 $this->Flash->success(__('Link created.'));
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('Unable to create link. Make sure you selected both records and that the link is not duplicated.'));
+            $this->Flash->error(__('Unable to create link. Make sure both records are valid and not duplicated.'));
         }
-
 
         $this->set(compact('link', 'prefillAccountId', 'prefillParticipantId'));
     }
 
-    /**
-     * Edit
-     */
     public function edit(int $account_id, int $participant_id)
     {
         $link = $this->GuardiansParticipants->get([
-            'account_id' => $account_id,
+            'account_id'     => $account_id,
             'participant_id' => $participant_id,
         ]);
-
 
         if ($this->request->is(['patch', 'post', 'put'])) {
             $link->setAccess('account_id', false);
             $link->setAccess('participant_id', false);
 
-
             $data = $this->request->getData() + [
-                    'account_id' => $account_id,
+                    'account_id'     => $account_id,
                     'participant_id' => $participant_id,
                 ];
 
-
             $link = $this->GuardiansParticipants->patchEntity($link, $data);
-
 
             if ($this->GuardiansParticipants->save($link)) {
                 $this->Flash->success(__('Link updated.'));
@@ -232,22 +193,17 @@ class GuardiansParticipantsController extends AppController
             $this->Flash->error(__('Unable to update link.'));
         }
 
-
         [$accountOptions, $participantOptions] = $this->buildOptions();
         $this->set(compact('link', 'accountOptions', 'participantOptions'));
     }
 
-    /**
-     * Delete
-     */
     public function delete($account_id = null, $participant_id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
         $link = $this->GuardiansParticipants->get([
-            'account_id' => (int)$account_id,
+            'account_id'     => (int)$account_id,
             'participant_id' => (int)$participant_id,
         ]);
-
 
         if ($this->GuardiansParticipants->delete($link)) {
             $this->Flash->success(__('Link removed.'));
@@ -257,22 +213,17 @@ class GuardiansParticipantsController extends AppController
         return $this->redirect($this->request->getQuery('redirect') ?: ['action' => 'index']);
     }
 
-    /**
-     * 下拉选项
-     */
     private function buildOptions(): array
     {
         $Accounts = $this->fetchTable('Accounts');
 
-
-        $a = $Accounts->find()
+        $g = $Accounts->find()
             ->select(['id', 'email'])
             ->where(['role' => 'guardian'])
             ->orderByAsc('email')
             ->all()
             ->combine('id', fn($x) => sprintf('%s (#%d)', (string)$x->email, (int)$x->id))
             ->toArray();
-
 
         $p = $Accounts->find()
             ->select(['id', 'first_name', 'last_name'])
@@ -283,133 +234,100 @@ class GuardiansParticipantsController extends AppController
             ->combine('id', fn($x) => sprintf('%s %s (#%d)', (string)$x->first_name, (string)$x->last_name, (int)$x->id))
             ->toArray();
 
-
-        return [$a, $p];
+        return [$g, $p];
     }
 
-    /**
-     * AJAX: addLink
-     */
     public function addLink()
     {
         $this->request->allowMethod(['post']);
-
 
         $aid = (int)($this->request->getData('account_id') ?? 0);
         $pid = (int)($this->request->getData('participant_id') ?? 0);
         $rel = trim((string)($this->request->getData('relationship') ?? ''));
 
-
         if ($aid <= 0 || $pid <= 0) {
             return $this->response->withType('application/json')
                 ->withStatus(400)
                 ->withStringBody(json_encode([
-                    'ok' => false,
+                    'ok'      => false,
                     'message' => __('Missing account or participant id.'),
                 ]));
         }
-
 
         if ($this->GuardiansParticipants->exists(['account_id' => $aid, 'participant_id' => $pid])) {
             return $this->response->withType('application/json')
                 ->withStatus(409)
                 ->withStringBody(json_encode([
-                    'ok' => false,
+                    'ok'      => false,
                     'message' => __('This guardian is already linked to that participant.'),
                 ]));
         }
 
-
         $link = $this->GuardiansParticipants->newEmptyEntity();
         $link = $this->GuardiansParticipants->patchEntity($link, [
-            'account_id' => $aid,
+            'account_id'     => $aid,
             'participant_id' => $pid,
-            'relationship' => $rel,
+            'relationship'   => $rel,
         ]);
 
-
-        if ($link->getErrors()) {
-            return $this->response->withType('application/json')
-                ->withStatus(422)
-                ->withStringBody(json_encode([
-                    'ok' => false,
-                    'message' => __('Validation failed.'),
-                    'errors' => $link->getErrors(),
-                ]));
-        }
-
-
         if ($this->GuardiansParticipants->save($link)) {
-            $P = $this->fetchTable('Accounts');
-            $p = $P->get($pid, ['fields' => ['id', 'first_name', 'last_name']]);
+            $Accounts = $this->fetchTable('Accounts');
+            $p = $Accounts->get($pid, ['fields' => ['id', 'first_name', 'last_name']]);
             return $this->response->withType('application/json')
                 ->withStringBody(json_encode([
                     'ok' => true,
                     'participant' => [
-                        'id' => (int)$p->id,
+                        'id'   => (int)$p->id,
                         'name' => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')),
                     ],
                     'relationship' => $link->relationship,
                 ]));
         }
 
-
         return $this->response->withType('application/json')
             ->withStatus(500)
             ->withStringBody(json_encode([
-                'ok' => false,
+                'ok'      => false,
                 'message' => __('Failed to save link (database error).'),
             ]));
     }
 
-    /**
-     * AJAX: unlink
-     */
     public function unlink()
     {
         $this->request->allowMethod(['post', 'delete']);
         $aid = (int)($this->request->getData('account_id') ?? 0);
         $pid = (int)($this->request->getData('participant_id') ?? 0);
 
-
         $deleted = $this->GuardiansParticipants->deleteAll([
-            'account_id' => $aid,
+            'account_id'     => $aid,
             'participant_id' => $pid,
         ]);
-
 
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['ok' => (bool)$deleted]));
     }
-    /**
-     * GET /guardians-participants/typeahead-guardians?q=...
-     * Returns: { items: [{ id, label }] }
-     */
+
     public function typeaheadGuardians()
     {
         $this->request->allowMethod(['get']);
 
-
-// Admin-only, re-use your beforeFilter gate
         $q = trim((string)$this->request->getQuery('q', ''));
         if ($q === '') {
             return $this->response->withType('application/json')
                 ->withStringBody(json_encode(['items' => []]));
         }
 
+        $Accounts = $this->fetchTable('Accounts');
+        $like     = '%' . addcslashes($q, '%_') . '%';
 
-        $A = $this->fetchTable('Accounts');
-        $like = '%' . addcslashes($q, '%_') . '%';
-
-
-        $rows = $A->find()
+        $rows = $Accounts->find()
             ->select(['id', 'first_name', 'last_name', 'email'])
             ->where(['role' => 'guardian'])
             ->andWhere([
                 'OR' => [
                     'first_name LIKE' => $like,
-                    'last_name LIKE' => $like,
-                    'email LIKE' => $like,
+                    'last_name LIKE'  => $like,
+                    'email LIKE'      => $like,
                     "CONCAT(first_name,' ',last_name) LIKE" => $like,
                 ],
             ])
@@ -419,25 +337,19 @@ class GuardiansParticipantsController extends AppController
             ->all()
             ->toList();
 
-
         $items = array_map(function ($r) {
-            $name = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
+            $name  = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
             $label = $name !== '' ? $name : (string)$r['email'];
             return ['id' => (int)$r['id'], 'label' => $label . ' — ' . (string)$r['email']];
         }, $rows);
 
-
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['items' => $items]));
     }
-    /**
-     * GET /guardians-participants/typeahead-participants?q=...
-     * Returns: { items: [{ id, label }] }
-     */
+
     public function typeaheadParticipants()
     {
         $this->request->allowMethod(['get']);
-
 
         $q = trim((string)$this->request->getQuery('q', ''));
         if ($q === '') {
@@ -445,19 +357,17 @@ class GuardiansParticipantsController extends AppController
                 ->withStringBody(json_encode(['items' => []]));
         }
 
+        $Accounts = $this->fetchTable('Accounts');
+        $like     = '%' . addcslashes($q, '%_') . '%';
 
-        $A = $this->fetchTable('Accounts');
-        $like = '%' . addcslashes($q, '%_') . '%';
-
-
-        $rows = $A->find()
+        $rows = $Accounts->find()
             ->select(['id', 'first_name', 'last_name', 'email'])
             ->where(['role' => 'participant'])
             ->andWhere([
                 'OR' => [
                     'first_name LIKE' => $like,
-                    'last_name LIKE' => $like,
-                    'email LIKE' => $like,
+                    'last_name LIKE'  => $like,
+                    'email LIKE'      => $like,
                     "CONCAT(first_name,' ',last_name) LIKE" => $like,
                 ],
             ])
@@ -467,15 +377,14 @@ class GuardiansParticipantsController extends AppController
             ->all()
             ->toList();
 
-
         $items = array_map(function ($r) {
-            $name = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
+            $name  = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
             $label = $name !== '' ? $name : (string)$r['email'];
             return ['id' => (int)$r['id'], 'label' => $label . ' — ' . (string)$r['email']];
         }, $rows);
-
 
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['items' => $items]));
     }
 }
+

@@ -2,9 +2,10 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Account $account
+ * @var bool $fromParticipants
  */
 $this->assign('title', __('Add Account'));
-
+$fromParticipants = $fromParticipants ?? false;
 $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 ?>
 
@@ -16,7 +17,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             ['escape' => false, 'class' => 'rf-back-link', 'aria-label' => __('Back'),
                 'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
         ) ?>
-        <h1 class="rf-title"><?= __('Add Account') ?></h1>
+        <h1 class="rf-title"><?= $fromParticipants ? __('Add Participant') : __('Add Account') ?></h1>
         <button type="submit" form="accountForm" class="btn rf-btn primary"><?= __('Create') ?></button>
     </header>
 
@@ -71,22 +72,26 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'class' => 'rf-input',
             'placeholder' => __('Enter last name')
         ]) ?>
-
-        <?= $this->Form->control('role', [
-            'type' => 'select',
-            'label' => __('Role *'),
-            'empty' => __('-- Select role --'),
-            'options' => [
-                'admin' => __('Admin'),
-                'guardian' => __('Guardian'),
-                'participant' => __('Participant'),
-                'supportworker' => __('Support Worker'),
-            ],
-            'class' => 'rf-input',
-            'id' => 'roleSelect',
-            // Default role if provided via query (e.g. /accounts/add?role=participant)
-            'value' => $this->request->getQuery('role')
-        ]) ?>
+        <?php if ($fromParticipants): ?>
+            <?= $this->Form->hidden('role', ['value' => 'participant']) ?>
+            <div class="rf-field">
+                <label><?= __('Role') ?></label>
+                <input type="text" value="<?= __('Participant') ?>" class="rf-input" readonly />
+            </div>
+        <?php else: ?>
+            <?= $this->Form->control('role', [
+                'type' => 'select',
+                'label' => __('Role *'),
+                'empty' => __('-- Select role --'),
+                'options' => [
+                    'admin' => __('Admin'),
+                    'guardian' => __('Guardian'),
+                    'participant' => __('Participant'),
+                    'supportworker' => __('Support Worker'),
+                ],
+                'class' => 'rf-input'
+            ]) ?>
+        <?php endif; ?>
 
         <div class="rf-field">
             <?= $this->Form->control('is_active', [
@@ -95,8 +100,9 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             ]) ?>
         </div>
 
-        <!-- Participant-specific fields (now stored directly on accounts) -->
-        <div id="block-participant" class="role-block rf-card soft" style="display:none;">
+        <!-- Participant-specific fields -->
+        <div id="block-participant" class="role-block rf-card soft"
+             style="<?= $fromParticipants ? 'block' : 'none' ?>">
             <h4 class="pul-subtitle"><?= __('Participant Profile') ?></h4>
             <?= $this->Form->control('date_of_birth', [
                 'type' => 'date',
