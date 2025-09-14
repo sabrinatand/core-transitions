@@ -3,7 +3,6 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
  * @var \Cake\Collection\CollectionInterface|array $goals
- * @var \Cake\Collection\CollectionInterface|array $milestones
  * @var \Cake\Collection\CollectionInterface|array $participants
  * @var array|string|null $backUrl
  */
@@ -107,51 +106,44 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
 
         <!-- Participant + Goal -->
         <div class="rf-row rf-gap">
+            <!-- Participant -->
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('participant_id', __('Participant*')) ?>
-                <?php if ($isSW): ?>
-                    <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
-                    <div class="rf-locked">
-                        <strong><?= h($participantLabel ?: ('#' . (int)$activity->participant_id)) ?></strong>
-                        <span class="muted"><?= __('Locked (assigned participant)') ?></span>
-                    </div>
-                <?php else: ?>
-                    <div class="rf-select-wrapper">
-                        <?= $this->Form->control('participant_id', [
-                            'type'    => 'select',
-                            'label'   => false,
-                            'options' => $participants,
-                            'required'=> true,
-                        ]) ?>
-                        <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
-                    </div>
-                <?php endif; ?>
+                <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
+                <label class="rf-label"><?= __('Participant*') ?></label>
+                <div class="rf-locked">
+                    <strong>
+                        <?= h($participants[$activity->participant_id] ?? ('#' . (int)$activity->participant_id)) ?>
+                    </strong>
+                </div>
             </div>
-
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('goal_id', __('Goal*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('goal_id', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $goals,
-                        'required'=> true,
-                    ]) ?>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                <label class="rf-label"><?= __('Support Worker') ?></label>
+                <div class="rf-locked">
+                    <strong><?= h($identity?->get('first_name') . ' ' . $identity?->get('last_name')) ?></strong>
+                    <span class="muted"><?= __('Locked to your account') ?></span>
+                </div>
+            </div>
+            <!-- Goal -->
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->hidden('goal_id', ['value' => (int)$activity->goal_id]) ?>
+                <label class="rf-label"><?= __('Goal*') ?></label>
+                <div class="rf-locked">
+                    <strong>
+                        <?= h($goals[$activity->goal_id] ?? ('#' . (int)$activity->goal_id)) ?>
+                    </strong>
                 </div>
             </div>
         </div>
 
-        <!-- Milestone / Activity date -->
+        <!-- Is Milestone / Activity date -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-4">
-                <?= $this->Form->label('milestone_id', __('Milestone')) ?>
+                <?= $this->Form->label('is_milestone', __('Is Milestone?')) ?>
                 <div class="rf-select-wrapper">
-                    <?= $this->Form->control('milestone_id', [
+                    <?= $this->Form->control('is_milestone', [
                         'type'    => 'select',
                         'label'   => false,
-                        'options' => $milestones,
-                        'empty'   => __('— None —'),
+                        'options' => [0 => __('No'), 1 => __('Yes')],
                     ]) ?>
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
@@ -233,7 +225,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
             <div class="rf-actions" style="margin-top:1rem">
                 <?= $this->Form->postLink(
                     __('Delete'),
-                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams()],
+                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams() ],
                     ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
                 ) ?>
             </div>

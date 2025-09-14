@@ -4,14 +4,11 @@
 /** @var \Cake\Collection\CollectionInterface|string[]|array $participants */
 /** @var \Cake\Collection\CollectionInterface|string[]|array $accounts */
 /** @var \Cake\Collection\CollectionInterface|string[]|array $activities */
+
+$identity = $this->Identity->get();
+$role = strtolower((string)($identity?->get('role') ?? ''));
 ?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Html->link(__('List Progress Updates'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
     <div class="column column-80">
         <div class="progressUpdates form content">
             <?= $this->Form->create($progressUpdate) ?>
@@ -23,11 +20,22 @@
                     'empty' => __('Select participant…'),
                     'label' => __('Participant'),
                 ]);
-                echo $this->Form->control('account_id', [
-                    'options' => $accounts ?? [],
-                    'empty' => __('Select support worker…'),
-                    'label' => __('Support Worker'),
-                ]);
+
+                if ($role === 'supportworker') {
+                    echo $this->Form->hidden('account_id', [
+                        'value' => $identity->get('id')
+                    ]);
+                    echo '<p><strong>' . __('Support Worker: ') . '</strong>' .
+                        h($identity->get('first_name') . ' ' . $identity->get('last_name')) .
+                        ' (' . h($identity->get('email')) . ')</p>';
+                } else {
+                    echo $this->Form->control('account_id', [
+                        'options' => $accounts ?? [],
+                        'empty' => __('Select support worker…'),
+                        'label' => __('Support Worker'),
+                    ]);
+                }
+
                 echo $this->Form->control('activity_id', [
                     'options' => $activities ?? [],
                     'empty' => __('(optional) Link an activity…'),
@@ -53,6 +61,7 @@
                 ?>
             </fieldset>
             <?= $this->Form->button(__('Submit')) ?>
+            <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
             <?= $this->Form->end() ?>
         </div>
     </div>

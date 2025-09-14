@@ -35,7 +35,7 @@ class ProgressUpdatesController extends AppController
             ->contain([
                 'Participants',
                 'Accounts',
-                'Activities' => ['NdisGoals', 'Milestones'],
+                'Activities' => ['NdisGoals'],
             ])
             ->orderBy(['ProgressUpdates.created' => $dir]);
 
@@ -58,7 +58,7 @@ class ProgressUpdatesController extends AppController
         $progressUpdate = $this->ProgressUpdates->get($id, contain: [
             'Participants',
             'Accounts',
-            'Activities' => ['NdisGoals', 'Milestones'],
+            'Activities' => ['NdisGoals'],
         ]);
         $this->Authorization->authorize($progressUpdate, 'view');
         $this->set(compact('progressUpdate'));
@@ -72,9 +72,20 @@ class ProgressUpdatesController extends AppController
     public function add()
     {
         $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
+
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
         if ($this->request->is('post')) {
-            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
+            $data = $this->request->getData();
+
+            if ($role === 'supportworker') {
+                $data['account_id'] = $identity->get('id');
+            }
+
+            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $data);
             $this->Authorization->authorize($progressUpdate, 'add');
+
             if ($this->ProgressUpdates->save($progressUpdate)) {
                 $this->Flash->success(__('The progress update has been saved.'));
                 return $this->redirect(['action' => 'index']);
@@ -82,17 +93,24 @@ class ProgressUpdatesController extends AppController
             $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
         }
 
+        if ($role === 'supportworker') {
+            $participants = $this->ProgressUpdates->Participants
+                ->find('list')
+                ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
+                    return $q->where(['ParticipantSupportWorkers.account_id' => $identity->get('id')]);
+                })
+                ->all();
 
-        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+            $accounts = $this->ProgressUpdates->Accounts
+                ->find('list')
+                ->where(['Accounts.id' => $identity->get('id')])
+                ->all();
+        } else {
+            $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
+            $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+        }
+
         $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
-
-
-// Null-safe fallbacks for template selects
-        $participants = $participants ?? [];
-        $accounts = $accounts ?? [];
-        $activities = $activities ?? [];
-
 
         $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
     }

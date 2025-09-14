@@ -55,25 +55,61 @@ class AccountsTable extends Table
 
         $this->addBehavior('Timestamp');
 
-//        $this->hasOne('Admins', [
-//            'foreignKey' => 'account_id',
-//            'dependent' => true
-//        ]);
-//        $this->hasOne('Guardians', [
-//            'foreignKey' => 'account_id',
-//            'dependent' => true
-//        ]);
-        $this->belongsToMany('GuardianParticipants', [
-            'className' => 'Participants',
-            'through' => 'GuardiansParticipants',
+        $this->hasMany('GuardiansParticipants', [
             'foreignKey' => 'account_id',
-            'targetForeignKey' => 'participant_id',
-            'joinTable' => 'guardians_participants',
+            'dependent'  => true,
         ]);
-        $this->hasOne('Participants', [
-            'foreignKey' => 'account_id',
-            'dependent' => true
+
+// Guardians -> Participants (accounts with role=participant)
+        $this->belongsToMany('Participants', [
+            'className'        => 'Accounts',
+            'through'          => 'GuardiansParticipants',
+            'joinTable'        => 'guardians_participants',  // harmless redundancy but fine
+            'foreignKey'       => 'account_id',              // guardian id on link table
+            'targetForeignKey' => 'participant_id',          // participant id on link table
+            'conditions'       => ['Participants.role' => 'participant'],
+            'propertyName'     => 'participants',
+            'sort'             => ['Participants.first_name' => 'ASC', 'Participants.last_name' => 'ASC'],
         ]);
+
+        $this->belongsToMany('Guardians', [
+            'className'        => 'Accounts',
+            'through'          => 'GuardiansParticipants',
+            'joinTable'        => 'guardians_participants',
+            'foreignKey'       => 'participant_id',
+            'targetForeignKey' => 'account_id',
+            'conditions'       => ['Guardians.role' => 'guardian'],
+        ]);
+
+        $this->hasMany('NdisGoals', [
+            'className'  => 'NdisGoals',
+            'foreignKey' => 'participant_id',   // <-- on ndis_goals
+        ]);
+        if (!$this->associations()->has('Activities')) {
+            $this->hasMany('Activities', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('Messages')) {
+            $this->hasMany('Messages', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('ParticipantRewards')) {
+            $this->hasMany('ParticipantRewards', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('ParticipantSupportWorkers')) {
+            $this->hasMany('ParticipantSupportWorkers', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+
 //        $this->hasOne('SupportWorkers', [
 //            'foreignKey' => 'account_id',
 //            'dependent' => true
@@ -81,8 +117,36 @@ class AccountsTable extends Table
 //        $this->hasMany('Photos', [
 //            'foreignKey' => 'account_id',
 //        ]);
+        if (!$this->associations()->has('Photos')) {
+            $this->hasMany('Photos', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
         $this->hasMany('ProgressUpdates', [
             'foreignKey' => 'account_id',
+        ]);
+
+// Support Worker -> Participants
+        // SupportWorkers → Participants
+        $this->belongsToMany('AssignedParticipants', [
+            'className'        => 'Accounts',
+            'joinTable'        => 'participant_support_workers',
+            'foreignKey'       => 'account_id',
+            'targetForeignKey' => 'participant_id',
+            'conditions'       => ['AssignedParticipants.role' => 'participant'],
+            'propertyName'     => 'assigned_participants',
+        ]);
+
+
+// Participant -> SupportWorkers
+        $this->belongsToMany('SupportWorkers', [
+            'className'        => 'Accounts',
+            'joinTable'        => 'participant_support_workers',
+            'foreignKey'       => 'participant_id',
+            'targetForeignKey' => 'account_id',
+            'conditions'       => ['SupportWorkers.role' => 'supportworker'],
+            'propertyName'     => 'support_workers',
         ]);
     }
 
@@ -238,5 +302,8 @@ class AccountsTable extends Table
 
         return $validator;
     }
-
+    public function findParticipants(SelectQuery $query, array $options)
+    {
+        return $query->where([$this->getAlias() . '.role' => 'participant']);
+    }
 }

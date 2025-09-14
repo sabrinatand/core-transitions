@@ -30,8 +30,9 @@ class ParticipantPolicy
         }
 
         if ($role === 'guardian') {
-            return $this->access->isGuardianOfByAccount((int)$u->get('id'), (int)$p->id);
+            return $this->access->isGuardianOfByAccount((int)$u->get('id'), (int)$p->account_id);
         }
+
 
         return false;
     }

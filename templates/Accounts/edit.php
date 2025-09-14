@@ -6,7 +6,7 @@
 $this->assign('title', __('Edit Account'));
 
 $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
-$role = strtolower((string)$account->role);
+$role = strtolower((string)($account->role ?? ''));
 ?>
 
 <section class="rf-shell container">
@@ -27,7 +27,7 @@ $role = strtolower((string)$account->role);
             'novalidate' => true,
             'class' => 'rf-form',
             'url' => ['action' => 'edit', $account->id],
-            'data-mode' => 'edit', // used by JS confirmation
+            'data-mode' => 'edit',
         ]) ?>
 
         <!-- Email -->
@@ -60,6 +60,23 @@ $role = strtolower((string)$account->role);
             <?= $this->Form->hidden('role', ['value' => $role]) ?>
         </div>
 
+        <!-- Name (now stored directly on accounts) -->
+        <?= $this->Form->control('first_name', [
+            'label' => __('First name'),
+            'maxlength' => 30,
+            'autocomplete' => 'given-name',
+            'class' => 'rf-input',
+            'placeholder' => __('Enter first name')
+        ]) ?>
+
+        <?= $this->Form->control('last_name', [
+            'label' => __('Last name'),
+            'maxlength' => 30,
+            'autocomplete' => 'family-name',
+            'class' => 'rf-input',
+            'placeholder' => __('Enter last name')
+        ]) ?>
+
         <!-- Active -->
         <div class="rf-field">
             <?= $this->Form->control('is_active', [
@@ -68,58 +85,11 @@ $role = strtolower((string)$account->role);
             ]) ?>
         </div>
 
-        <!-- No password fields on EDIT -->
-
-        <!-- Role-specific blocks -->
-
-        <!-- Admin -->
-        <div id="block-admin" class="role-block rf-card soft" style="display:none;">
-            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Admin Profile') ?></h4>
-            <?= $this->Form->control('admin.first_name', [
-                'label' => __('First name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'given-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter first name')
-            ]) ?>
-            <?= $this->Form->control('admin.last_name', [
-                'label' => __('Last name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'family-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter last name')
-            ]) ?>
-        </div>
-
-        <!-- Guardian (relationship removed) -->
-        <div id="block-guardian" class="role-block rf-card soft" style="display:none;">
-            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Guardian Profile') ?></h4>
-            <?= $this->Form->control('guardian.name', [
-                'label' => __('Name *'),
-                'maxlength' => 120,
-                'class' => 'rf-input',
-                'placeholder' => __('Enter guardian full name')
-            ]) ?>
-        </div>
-
-        <!-- Participant -->
+        <!-- Participant-only extras now live on accounts as top-level fields -->
         <div id="block-participant" class="role-block rf-card soft" style="display:none;">
             <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Participant Profile') ?></h4>
-            <?= $this->Form->control('participant.first_name', [
-                'label' => __('First name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'given-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter first name')
-            ]) ?>
-            <?= $this->Form->control('participant.last_name', [
-                'label' => __('Last name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'family-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter last name')
-            ]) ?>
-            <?= $this->Form->control('participant.date_of_birth', [
+
+            <?= $this->Form->control('date_of_birth', [
                 'type' => 'date',
                 'label' => __('Date of birth'),
                 'min' => '1900-01-01',
@@ -128,46 +98,26 @@ $role = strtolower((string)$account->role);
                 'class' => 'rf-input',
                 'id' => 'participantDob'
             ]) ?>
-            <?= $this->Form->control('participant.diagnosis', [
+
+            <?= $this->Form->control('diagnosis', [
                 'type' => 'textarea',
                 'label' => __('Diagnosis'),
                 'rows' => 3,
                 'maxlength' => 300,
                 'class' => 'rf-textarea',
-                'name' => 'participant[diagnosis]',
                 'placeholder' => __('Brief summary (optional)')
             ]) ?>
-            <small class="char-hint" data-for="participant[diagnosis]"></small>
+            <small class="char-hint" data-for="diagnosis"></small>
 
-            <?= $this->Form->control('participant.notes', [
+            <?= $this->Form->control('notes', [
                 'type' => 'textarea',
                 'label' => __('Notes'),
                 'rows' => 5,
                 'maxlength' => 800,
                 'class' => 'rf-textarea',
-                'name' => 'participant[notes]',
                 'placeholder' => __('Any extra notes (optional)')
             ]) ?>
-            <small class="char-hint" data-for="participant[notes]"></small>
-        </div>
-
-        <!-- Support Worker -->
-        <div id="block-supportworker" class="role-block rf-card soft" style="display:none;">
-            <h4 class="pul-subtitle" style="margin-bottom:8px;"><?= __('Support Worker Profile') ?></h4>
-            <?= $this->Form->control('support_worker.first_name', [
-                'label' => __('First name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'given-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter first name')
-            ]) ?>
-            <?= $this->Form->control('support_worker.last_name', [
-                'label' => __('Last name *'),
-                'maxlength' => 30,
-                'autocomplete' => 'family-name',
-                'class' => 'rf-input',
-                'placeholder' => __('Enter last name')
-            ]) ?>
+            <small class="char-hint" data-for="notes"></small>
         </div>
 
         <div class="rf-actions">
@@ -186,29 +136,23 @@ $role = strtolower((string)$account->role);
 <script>
     (() => {
         const sel = document.getElementById('roleSelect');
-        const blocks = {
-            admin: document.getElementById('block-admin'),
-            guardian: document.getElementById('block-guardian'),
-            participant: document.getElementById('block-participant'),
-            supportworker: document.getElementById('block-supportworker'),
-        };
+        const blockParticipant = document.getElementById('block-participant');
+
         function showRole(role){
-            Object.values(blocks).forEach(b => b && (b.style.display = 'none'));
-            if (role && blocks[role]) blocks[role].style.display = 'block';
+            if (blockParticipant) blockParticipant.style.display = (role === 'participant') ? 'block' : 'none';
         }
         if (sel){
             showRole((sel.value||'').toLowerCase());
-            // role is locked on edit
         }
 
         // Character counters for textareas with maxlength
         function bindCounter(el){
             const max = parseInt(el.getAttribute('maxlength')||'0', 10);
-            const hint = document.querySelector(`.char-hint[data-for="${el.name}"]`);
+            const hint = document.querySelector(`.char-hint[data-for="${el.getAttribute('name')}"]`);
             if (!max || !hint) return;
             const update = () => {
                 if (el.value.length > max) el.value = el.value.slice(0, max);
-                hint.textContent = `${max - el.value.length} characters remaining`;
+                hint.textContent = `${max - el.value.length} <?= __('characters remaining') ?>`;
             };
             ['input','change','paste'].forEach(ev => el.addEventListener(ev, () => setTimeout(update,0)));
             update();
@@ -227,9 +171,8 @@ $role = strtolower((string)$account->role);
             });
         }
 
-        // --- Auto-capitalize name fields (Title Case) ---
+        // Auto-capitalize top-level name fields
         function titleCasePiece(piece){
-            // Handle apostrophes and hyphens within a word: O'neill -> O'Neill, mary-jane -> Mary-Jane
             return piece.split(/([-'’])/).map(seg => {
                 if (seg === '-' || seg === "'" || seg === "’") return seg;
                 if (!seg) return seg;
@@ -237,11 +180,7 @@ $role = strtolower((string)$account->role);
             }).join('');
         }
         function toTitleCaseName(v){
-            return (v || '')
-                .trim()
-                .split(/\s+/)                // collapse extra spaces
-                .map(titleCasePiece)
-                .join(' ');
+            return (v || '').trim().split(/\s+/).map(titleCasePiece).join(' ');
         }
         function bindAutoCap(selector){
             const el = document.querySelector(selector);
@@ -251,35 +190,19 @@ $role = strtolower((string)$account->role);
                 const nv = toTitleCaseName(v);
                 if (nv !== v) el.value = nv;
             };
-            el.addEventListener('blur', apply);      // format when leaving the field
-            // Ensure it’s applied when the form is submitted too
+            el.addEventListener('blur', apply);
             const form = document.getElementById('accountForm');
             form && form.addEventListener('submit', apply);
         }
+        bindAutoCap('input[name="first_name"]');
+        bindAutoCap('input[name="last_name"]');
 
-        // Admin
-        bindAutoCap('input[name="admin[first_name]"]');
-        bindAutoCap('input[name="admin[last_name]"]');
-
-        // Guardian (single "name" field)
-        bindAutoCap('input[name="guardian[name]"]');
-
-        // Participant
-        bindAutoCap('input[name="participant[first_name]"]');
-        bindAutoCap('input[name="participant[last_name]"]');
-
-        // Support Worker
-        bindAutoCap('input[name="support_worker[first_name]"]');
-        bindAutoCap('input[name="support_worker[last_name]"]');
-
-        // Friendlier confirmation (Edit)
+        // Confirmation
         const form = document.getElementById('accountForm');
         if (form){
             form.addEventListener('submit', function(e){
-                const email = (form.querySelector('input[name="email"]')?.value || '').trim();
-                let msg = email
-                    ? `Save changes to "${email}"?`
-                    : `Save your changes?`;
+                const email = (form.querySelector('input[name="email"]').value || '').trim();
+                const msg = email ? `<?= __('Save changes to') ?> "${email}"?` : `<?= __('Save your changes?') ?>`;
                 if (!window.confirm(msg)) {
                     e.preventDefault();
                     e.stopPropagation();

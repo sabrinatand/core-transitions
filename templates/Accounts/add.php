@@ -2,9 +2,10 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Account $account
+ * @var bool $fromParticipants
  */
 $this->assign('title', __('Add Account'));
-
+$fromParticipants = $fromParticipants ?? false;
 $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 ?>
 
@@ -16,7 +17,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             ['escape' => false, 'class' => 'rf-back-link', 'aria-label' => __('Back'),
                 'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
         ) ?>
-        <h1 class="rf-title"><?= __('Add Account') ?></h1>
+        <h1 class="rf-title"><?= $fromParticipants ? __('Add Participant') : __('Add Account') ?></h1>
         <button type="submit" form="accountForm" class="btn rf-btn primary"><?= __('Create') ?></button>
     </header>
 
@@ -71,20 +72,26 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'class' => 'rf-input',
             'placeholder' => __('Enter last name')
         ]) ?>
-
-        <?= $this->Form->control('role', [
-            'type' => 'select',
-            'label' => __('Role *'),
-            'empty' => __('-- Select role --'),
-            'options' => [
-                'admin' => __('Admin'),
-                'guardian' => __('Guardian'),
-                'participant' => __('Participant'),
-                'supportworker' => __('Support Worker'),
-            ],
-            'class' => 'rf-input',
-            'id' => 'roleSelect'
-        ]) ?>
+        <?php if ($fromParticipants): ?>
+            <?= $this->Form->hidden('role', ['value' => 'participant']) ?>
+            <div class="rf-field">
+                <label><?= __('Role') ?></label>
+                <input type="text" value="<?= __('Participant') ?>" class="rf-input" readonly />
+            </div>
+        <?php else: ?>
+            <?= $this->Form->control('role', [
+                'type' => 'select',
+                'label' => __('Role *'),
+                'empty' => __('-- Select role --'),
+                'options' => [
+                    'admin' => __('Admin'),
+                    'guardian' => __('Guardian'),
+                    'participant' => __('Participant'),
+                    'supportworker' => __('Support Worker'),
+                ],
+                'class' => 'rf-input'
+            ]) ?>
+        <?php endif; ?>
 
         <div class="rf-field">
             <?= $this->Form->control('is_active', [
@@ -93,10 +100,11 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             ]) ?>
         </div>
 
-        <!-- Only Participant has extra fields -->
-        <div id="block-participant" class="role-block rf-card soft" style="display:none;">
+        <!-- Participant-specific fields -->
+        <div id="block-participant" class="role-block rf-card soft"
+             style="<?= $fromParticipants ? 'block' : 'none' ?>">
             <h4 class="pul-subtitle"><?= __('Participant Profile') ?></h4>
-            <?= $this->Form->control('participant.date_of_birth', [
+            <?= $this->Form->control('date_of_birth', [
                 'type' => 'date',
                 'label' => __('Date of birth'),
                 'min' => '1900-01-01',
@@ -105,27 +113,25 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 'class' => 'rf-input',
                 'id' => 'participantDob'
             ]) ?>
-            <?= $this->Form->control('participant.diagnosis', [
+            <?= $this->Form->control('diagnosis', [
                 'type' => 'textarea',
                 'label' => __('Diagnosis'),
                 'rows' => 3,
                 'maxlength' => 300,
                 'class' => 'rf-textarea',
-                'name' => 'participant[diagnosis]',
                 'placeholder' => __('Brief summary (optional)')
             ]) ?>
-            <small class="char-hint" data-for="participant[diagnosis]"></small>
+            <small class="char-hint" data-for="diagnosis"></small>
 
-            <?= $this->Form->control('participant.notes', [
+            <?= $this->Form->control('notes', [
                 'type' => 'textarea',
                 'label' => __('Notes'),
                 'rows' => 5,
                 'maxlength' => 800,
                 'class' => 'rf-textarea',
-                'name' => 'participant[notes]',
                 'placeholder' => __('Any extra notes (optional)')
             ]) ?>
-            <small class="char-hint" data-for="participant[notes]"></small>
+            <small class="char-hint" data-for="notes"></small>
         </div>
 
         <div class="rf-actions">
@@ -160,7 +166,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         // Char counter
         function bindCounter(el){
             const max = parseInt(el.getAttribute('maxlength')||'0', 10);
-            const hint = document.querySelector(`.char-hint[data-for="${el.name}"]`);
+            const hint = document.querySelector(`.char-hint[data-for="${el.getAttribute('name')}"]`);
             if (!max || !hint) return;
             const update = () => {
                 if (el.value.length > max) el.value = el.value.slice(0, max);

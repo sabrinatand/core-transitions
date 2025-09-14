@@ -51,6 +51,7 @@ class ProgressUpdatesTable extends Table
         $this->addBehavior('Timestamp');
 
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);

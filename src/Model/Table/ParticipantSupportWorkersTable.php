@@ -43,9 +43,11 @@ class ParticipantSupportWorkersTable extends Table
         $this->addBehavior('Timestamp');
 
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
+
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',
             'joinType' => 'INNER',

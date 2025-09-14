@@ -18,61 +18,86 @@ class ParticipantsController extends AppController
     public function index()
     {
         $identity = $this->request->getAttribute('identity');
-        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $role = strtolower((string)($identity?->get('role') ?? ''));
 
-        $P     = $this->Participants;
-        $Goals = $P->NdisGoals;
+        $A = $this->fetchTable('Accounts');
+        $Goals = $A->NdisGoals; // hasMany via participant_id
 
-        $q          = trim((string)$this->request->getQuery('q', ''));
-        $goalFilter = (string)$this->request->getQuery('goal_filter', 'all'); // all|has-goals|no-goals
-        $sortOpt    = (string)$this->request->getQuery('sort', '');           // ''|newest|oldest|name_asc|name_desc
+        $q = trim((string)$this->request->getQuery('q', ''));
+        $goalFilter = (string)$this->request->getQuery('goal_filter', 'all');
+        $sortOpt = (string)$this->request->getQuery('sort', '');
 
-        $query = $P->find()
+        $query = $A->find()
             ->enableAutoFields(true)
-            ->contain([
-                'Accounts' => function ($q) {
-                    return $q->select(['Accounts.id', 'Accounts.email']);
-                }
-            ])
+            ->where([$A->aliasField('role') => 'participant'])
             ->select([
                 'goals_count' => $Goals->find()->func()->count('DISTINCT NdisGoals.id'),
             ])
             ->leftJoinWith('NdisGoals')
-            ->groupBy([$P->aliasField('id')]); // group by participant
+            ->groupBy([$A->aliasField('id')]);
 
-        $query = $this->Authorization->applyScope($query, 'index');
+        // 🔑 Guardian 只能看到自己关联的 participants
+        if ($role === 'guardian') {
+            $accountId = (int)$identity->get('id');
+            $ids = $this->fetchTable('GuardiansParticipants')
+                ->find()
+                ->select(['participant_id'])
+                ->where(['account_id' => $accountId])
+                ->enableHydration(false)
+                ->all()
+                ->extract('participant_id')
+                ->toList();
 
-        if ($q !== '') {
-            $like = '%' . addcslashes($q, '%_') . '%';
-            $query
-                ->leftJoinWith('Accounts') // only to allow Accounts.email in WHERE
-                ->where([
-                    'OR' => [
-                        $P->aliasField('first_name') . ' LIKE' => $like,
-                        $P->aliasField('last_name')  . ' LIKE' => $like,
-                        "CONCAT({$P->aliasField('first_name')},' ',{$P->aliasField('last_name')}) LIKE" => $like,
-                        'Accounts.email LIKE' => $like,
-                    ]
-                ]);
+            $query->where([$A->aliasField('id') . ' IN' => $ids ?: [0]]);
         }
 
+        // 授权范围（保留其他角色的限制）
+        $query = $this->Authorization->applyScope($query, 'index');
+
+        // 搜索
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $query->where([
+                'OR' => [
+                    $A->aliasField('first_name') . ' LIKE' => $like,
+                    $A->aliasField('last_name') . ' LIKE' => $like,
+                    "CONCAT({$A->aliasField('first_name')},' ',{$A->aliasField('last_name')}) LIKE" => $like,
+                    $A->aliasField('email') . ' LIKE' => $like,
+                ]
+            ]);
+        }
+
+        // 目标过滤
         if ($goalFilter === 'has-goals') {
             $query->having(['goals_count >' => 0]);
         } elseif ($goalFilter === 'no-goals') {
             $query->having(['goals_count' => 0]);
         }
 
+        // 排序
         switch ($sortOpt) {
-            case 'newest':    $query->orderDesc($P->aliasField('created')); break;
-            case 'oldest':    $query->orderAsc($P->aliasField('created'));  break;
-            case 'name_desc': $query->orderDesc($P->aliasField('last_name'))->orderDesc($P->aliasField('first_name')); break;
-            case 'name_asc':  $query->orderAsc($P->aliasField('last_name'))->orderAsc($P->aliasField('first_name'));   break;
-            default:          $query->orderAsc($P->aliasField('first_name'));
+            case 'newest':
+                $query->orderDesc($A->aliasField('created'));
+                break;
+            case 'oldest':
+                $query->orderAsc($A->aliasField('created'));
+                break;
+            case 'name_desc':
+                $query->orderDesc($A->aliasField('last_name'))
+                    ->orderDesc($A->aliasField('first_name'));
+                break;
+            case 'name_asc':
+                $query->orderAsc($A->aliasField('last_name'))
+                    ->orderAsc($A->aliasField('first_name'));
+                break;
+            default:
+                $query->orderAsc($A->aliasField('first_name'));
         }
 
         $participants = $this->paginate($query);
         $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt'));
     }
+
 
 
     /**
@@ -84,10 +109,13 @@ class ParticipantsController extends AppController
      */
     public function view($id = null)
     {
-        $participant = $this->Participants->find()
-            ->where(['Participants.id' => $id])
+        $A = $this->fetchTable('Accounts');
+
+
+        $participant = $A->find()
+            ->where([$A->aliasField('id') => $id, $A->aliasField('role') => 'participant'])
             ->contain([
-                'Accounts',
+// Linked data keyed by participant_id
                 'Activities',
                 'Messages',
                 'NdisGoals' => function ($q) {
@@ -95,14 +123,17 @@ class ParticipantsController extends AppController
                 },
                 'ParticipantRewards',
                 'ParticipantSupportWorkers',
-                'ProgressUpdates'
+                'ProgressUpdates',
             ])
             ->firstOrFail();
 
-        // Entity authorization: view
+
+// Entity authorization: view
         $this->Authorization->authorize($participant, 'view');
 
+
         $this->set(compact('participant'));
+
 
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
@@ -118,23 +149,31 @@ class ParticipantsController extends AppController
      */
     public function add()
     {
-        $participant = $this->Participants->newEmptyEntity();
+        $account = $this->Accounts->newEmptyEntity();
 
-        // Entity authorization: add
-        $this->Authorization->authorize($participant, 'add');
+        $fromParticipants = $this->request->getQuery('from') === 'participants';
 
         if ($this->request->is('post')) {
-            $participant = $this->Participants->patchEntity($participant, $this->request->getData());
-            if ($this->Participants->save($participant)) {
-                $this->Flash->success(__('The participant has been saved.'));
+            $data = $this->request->getData();
 
+            if ($fromParticipants) {
+                $data['role'] = 'participant';
+            }
+
+            $account = $this->Accounts->patchEntity($account, $data);
+
+            if ($this->Accounts->save($account)) {
+                $this->Flash->success(__('The account has been saved.'));
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The participant could not be saved. Please, try again.'));
+            $this->Flash->error(__('The account could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find(type:'list', limit: 200)->all();
-        $this->set(compact('participant', 'accounts'));
+
+        $this->set(compact('account', 'fromParticipants'));
     }
+
+
+
 
     /**
      * Edit method
@@ -145,24 +184,28 @@ class ParticipantsController extends AppController
      */
     public function edit($id = null)
     {
-        $participant = $this->Participants->get($id, contain: []);
+        $A = $this->fetchTable('Accounts');
+        $participant = $A->get($id, contain: []);
 
-        // Entity authorization: edit
+
+// Entity authorization: edit
         $this->Authorization->authorize($participant, 'edit');
 
+
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $participant = $this->Participants->patchEntity($participant, $this->request->getData());
-            if ($this->Participants->save($participant)) {
+            $data = $this->request->getData();
+            $data['role'] = $data['role'] ?? 'participant';
+            $participant = $A->patchEntity($participant, $data);
+            if ($A->save($participant)) {
                 $this->Flash->success(__('The participant has been saved.'));
+
 
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
-        $accounts = $this->Participants->Accounts->find(
-            type: 'list',
-            options: ['limit' => 200]
-        )->all();
+        $accounts = $A->find(type: 'list', limit: 200)->all();
+
 
         $this->set(compact('participant', 'accounts'));
     }
@@ -177,16 +220,20 @@ class ParticipantsController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $participant = $this->Participants->get($id);
+        $A = $this->fetchTable('Accounts');
+        $participant = $A->get($id);
 
-        // Entity authorization: delete
+
+// Entity authorization: delete
         $this->Authorization->authorize($participant, 'delete');
 
-        if ($this->Participants->delete($participant)) {
+
+        if ($A->delete($participant)) {
             $this->Flash->success(__('The participant has been deleted.'));
         } else {
             $this->Flash->error(__('The participant could not be deleted. Please, try again.'));
         }
+
 
         return $this->redirect(['action' => 'index']);
     }

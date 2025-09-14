@@ -35,7 +35,6 @@ class Activity extends Entity
     protected array $_accessible = [
         'goal_id'        => true,
         'account_id'     => true,
-        'milestone_id'   => true,
         'participant_id' => true,
         'title'          => true,
         'description'    => true,
@@ -48,10 +47,8 @@ class Activity extends Entity
         'start_time'     => true,
         'finish_time'    => true,
         'goal'           => true,
-        'milestone'      => true,
+        'is_milestone'   => true,
         'account'        => true,
-        'participant'    => true,
-        'photos'         => true,
     ];
 
     protected function _getStatusLabel(): ?string

@@ -43,7 +43,8 @@ class SupportWorkersTable extends Table
     {
         parent::initialize($config);
 
-        $this->setTable('support_workers');
+        $this->setTable('accounts');
+        $this->setAlias('SupportWorkers');
         $this->setDisplayField('first_name');
         $this->setPrimaryKey('id');
 

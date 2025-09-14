@@ -37,7 +37,7 @@ $initial = strtoupper(mb_substr($participant->first_name ?: $participant->last_n
             </div>
             <?= $this->Html->link(
                 __('Connect guardian'),
-                ['controller'=>'Guardians','action'=>'connect','?' => ['participant_id'=>$participant->id]],
+                ['controller'=>'GuardiansParticipants','action'=>'add','?' => ['participant_id'=>$participant->id]],
                 ['class'=>'btn rf-btn']
             ) ?>
         </div>

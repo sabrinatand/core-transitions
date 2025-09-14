@@ -3,11 +3,10 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
  * @var \Cake\Collection\CollectionInterface|string[] $goals
- * @var \Cake\Collection\CollectionInterface|string[] $milestones
  * @var \Cake\Collection\CollectionInterface|string[] $supportWorkers
  * @var \Cake\Collection\CollectionInterface|string[] $participants
  * @var \App\Model\Entity\NdisGoal|null $contextGoal
- * @var \App\Model\Entity\Participant|null $contextParticipant
+ * @var \App\Model\Entity\Account|null $contextParticipant
  * @var array $backUrl
  */
 
@@ -24,7 +23,7 @@ $backSafe = $backUrl
     ?? ($contextGoal
         ? ['controller' => 'NdisGoals', 'action' => 'view', $contextGoal->id]
         : ($contextParticipant
-            ? ['controller' => 'Participants', 'action' => 'view', $contextParticipant->id]
+            ? ['controller' => 'Accounts', 'action' => 'view', $contextParticipant->id]
             : ['controller' => 'Activities', 'action' => 'index']));
 
 $this->assign('title', __('Add Activity'));
@@ -40,7 +39,7 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 
-// convenience
+// locked participant
 $lockedPid = $contextGoal
     ? (int)$contextGoal->participant_id
     : ($contextParticipant ? (int)$contextParticipant->id : null);
@@ -51,7 +50,7 @@ $lockedPname = $contextGoal
         ? trim(($contextParticipant->first_name ?? '') . ' ' . ($contextParticipant->last_name ?? ''))
         : '');
 
-$supportWorkerLocked = ($isSW && !empty($activity->account_id));
+$supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
 ?>
 <section class="rf-shell container">
     <header class="rf-header">
@@ -153,22 +152,21 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
 
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('milestone_id', __('Milestone'), ['class' => 'rf-label']) ?>
-                <?= $this->Form->control('milestone_id', [
+                <?= $this->Form->label('is_milestone', __('Is Milestone?'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('is_milestone', [
                     'type'    => 'select',
                     'label'   => false,
-                    'options' => $milestones,
-                    'empty'   => __('Choose milestone'),
+                    'options' => [0 => __('No'), 1 => __('Yes')],
                     'class'   => 'rf-input',
                 ]) ?>
             </div>
 
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('account_id', __('Support Worker'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->label('support_worker_id', __('Support Worker'), ['class' => 'rf-label']) ?>
                 <?php if ($supportWorkerLocked): ?>
-                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
+                    <?= $this->Form->hidden('support_worker_id', ['value' => (int)$activity->support_worker_id]) ?>
                 <?php endif; ?>
-                <?= $this->Form->control('account_id', [
+                <?= $this->Form->control('support_worker_id', [
                     'type'     => 'select',
                     'label'    => false,
                     'options'  => $supportWorkers,

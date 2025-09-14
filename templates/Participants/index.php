@@ -2,47 +2,33 @@
 /**
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Participant> $participants
+ * @var string|null $role
  */
 $this->assign('title', __('Participants'));
 
-
 $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+$role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 ?>
 <head>
+    <!-- Keep Material Symbols for the search icon look -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
+
 <section class="pl-shell container">
     <header class="pl-head">
         <h1 class="pl-title"><?= __('Participants') ?></h1>
 
+        <!-- Keep tools wrapper (style), no visible search here -->
         <div class="pl-tools">
             <?= $this->Form->create(null, ['type' => 'get', 'class' => 'search-bar-wrapper']) ?>
             <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter')]) ?>
             <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort')]) ?>
-
-<!--            <div class="search-group w-100">-->
-<!--                <label for="plSearchInput" class="visually-hidden">--><?php //= __('Search') ?><!--</label>-->
-<!--                <div class="input-group">-->
-<!--                    --><?php //= $this->Form->text('q', [
-//                        'label' => false,
-//                        'value' => $this->request->getQuery('q'),
-//                        'placeholder' => __('Search participants'),
-//                        'class' => 'form-control border-end-0',
-//                        'id' => 'plSearchInput',
-//                        'autocomplete' => 'off'
-//                    ]) ?>
-<!--                    <button type="submit" class="btn btn-outline-secondary search-btn" aria-label="Search">-->
-<!--                        <img src="--><?php //= $this->Url->image('search.png') ?><!--" class="search-icon" alt="">-->
-<!--                    </button>-->
-<!--                </div>-->
-<!--            </div>-->
             <?= $this->Form->end() ?>
         </div>
 
-
         <div class="filter-bar">
             <?= $this->Form->create(null, ['type' => 'get', 'class' => 'filter-form', 'id' => 'pl-filter-form']) ?>
-            <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
+            <!-- No hidden q here to avoid duplicate 'q' fields; visible input below handles it -->
 
             <div class="filter-grid">
                 <div class="form-group">
@@ -73,7 +59,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                     ]) ?>
                 </div>
 
-                <!-- NEW: Search next to Status/Sort, reusing your search styles -->
+                <!-- Search next to Status/Sort, using your Material search styling -->
                 <div class="form-group" style="min-width:260px;">
                     <div class="search">
                         <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -105,19 +91,26 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         </div>
     </header>
 
-        <?php if (empty($participants)): ?>
+    <?php if (empty($participants)): ?>
         <div class="card empty"><?= __('No participants yet.') ?></div>
     <?php else: ?>
         <ul class="pl-list" id="plList">
-            <li class="pl-item card">
-                <a class="pl-link pl-link--add"
-                   href="<?= $this->Url->build(['controller'=>'Participants','action'=>'add']) ?>">
-    <span class="goal-add__icon" aria-hidden="true">
-      <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
-    </span>
-                    <span class="goal-add__text"><?= __('Add participant') ?></span>
-                </a>
-            </li>
+            <?php if ($role === 'admin'): ?>
+                <li class="pl-item card">
+                    <a class="pl-link pl-link--add"
+                       href="<?= $this->Url->build([
+                           'controller' => 'Accounts',
+                           'action' => 'add',
+                           '?' => ['from' => 'participants']
+                       ]) ?>">
+                        <span class="goal-add__icon" aria-hidden="true">
+                            <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
+                        </span>
+                        <span class="goal-add__text"><?= __('Add participant') ?></span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
             <?php foreach ($participants as $p): ?>
                 <?php
                 $name   = $fullName($p);
@@ -140,8 +133,8 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
                                 <?php if (!empty($p->date_of_birth)): ?>
                                     <span class="chip chip-grey">
-                                    <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
-                                </span>
+                                        <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
+                                    </span>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -149,9 +142,10 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                 </li>
             <?php endforeach; ?>
         </ul>
-        <?php endif; ?>
+    <?php endif; ?>
 
     <?php
+    // Keep paginator URLs carrying current query params
     $this->Paginator->options([
         'url' => [
             'action' => 'index',
@@ -170,12 +164,11 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
     </div>
 </section>
 
-<!-- Participant View Modal-->
+<!-- Participant View Modal -->
 <div id="pvModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-xl">
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
-
             <button
                 type="button"
                 class="modal-close ico-btn"
@@ -189,6 +182,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         <div id="pvModalBody" class="modal-body is-pv"></div>
     </div>
 </div>
+
 <script>
     (function () {
         // ---------- Live search / soft navigation ----------
@@ -200,7 +194,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         let inFlight = null; // AbortController for cancelling fetches
 
         if (filterForm && searchInput) {
-            // IME safety for JP/CN etc.
+            // IME safety
             searchInput.addEventListener('compositionstart', () => { composing = true; });
             searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
 
@@ -225,10 +219,8 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         function runSearch() {
             if (!filterForm || !searchInput) return;
 
-            // Start from current URL params so Status/Sort persist
+            // Preserve current Status/Sort from URL, override with current form fields (including q)
             const params = new URLSearchParams(window.location.search);
-
-            // Override with current form values (q, goal_filter, sort, …)
             const fd = new FormData(filterForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
 
@@ -238,7 +230,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
             const base = filterForm.getAttribute('action') || window.location.pathname;
             const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
 
-            // Cancel any in-flight request
+            // Cancel in-flight request
             if (inFlight) inFlight.abort();
             inFlight = new AbortController();
 
@@ -250,7 +242,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
 
-                    // Replace the list (or empty-state card if no results)
+                    // Replace the list (or empty-state card)
                     const newList  = doc.querySelector('.pl-list');
                     const newEmpty = doc.querySelector('.card.empty');
                     const curList  = document.querySelector('.pl-list');
@@ -281,7 +273,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         function show(id){ const el = document.getElementById(id); if (el) el.style.display = 'flex'; }
         function hide(id){ const el = document.getElementById(id); if (el) el.style.display = 'none'; }
 
-        // Open participant modal (event delegation so it still works after list swaps)
+        // Open participant modal (delegated so it still works after list swaps)
         document.addEventListener('click', function(e){
             const a = e.target.closest('.js-open-pv');
             if (!a) return;
@@ -299,9 +291,9 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                 .then(r => r.text())
                 .then(html => { body.innerHTML = html; })
                 .catch(() => {
-                    body.innerHTML = '<div class="pv-error" style="padding:16px;">' +
-                        <?= json_encode(__('Couldn’t load.')) ?> + ' ' +
-                        '<a href="'+ a.href +'"><?= h(__('Open full page')) ?></a></div>';
+                    body.innerHTML = '<div class="pv-error" style="padding:16px;">'
+                        + <?= json_encode(__('Couldn’t load.')) ?> + ' '
+                        + '<a href="'+ a.href +'"><?= h(__('Open full page')) ?></a></div>';
                 });
         });
 

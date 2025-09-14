@@ -123,6 +123,25 @@ class PagesController extends AppController
             $this->set(compact('participant', 'goals', 'activities'));
             return $this->render('home_participants');
         }
+        //support worker dashboard
+        if ($page === 'home_support_workers') {
+            $identity = $this->request->getAttribute('identity');
+
+            $SupportWorkers = $this->fetchTable('Accounts');
+
+            $supportWorker = $SupportWorkers->find()
+                ->where([
+                    'Accounts.id' => $identity->get('id'),
+                    'Accounts.role' => 'supportworker'
+                ])
+                ->contain(['AssignedParticipants'])
+                ->first();
+
+            $assignedParticipants = $supportWorker?->assigned_participants ?? [];
+
+            $this->set(compact('supportWorker','assignedParticipants'));
+            return $this->render('home_support_workers');
+        }
 
         // ============ Guardian Dashboard ============
         if ($page === 'home_guardians') {
@@ -133,29 +152,34 @@ class PagesController extends AppController
             }
 
             $accountId = (int)$identity->get('id');
-            $GP = $this->fetchTable('GuardiansParticipants');
+            $access = new \App\Service\Access\AssignmentAccess();
+            $guardianPids = $access->guardianParticipantIdsByAccount($accountId);
 
-            $linkedIds = $GP->find()
-                ->select(['participant_id'])
-                ->where(['account_id' => $accountId]);
-
-            $Participants = $this->fetchTable('Participants');
-            $participants = $Participants->find()
-                ->select(['id', 'first_name', 'last_name', 'date_of_birth', 'account_id'])
-                ->where(['Participants.id IN' => $linkedIds])
+            $Accounts = $this->fetchTable('Accounts');
+            $participants = $Accounts->find()
+                ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
+                ->where([
+                    'Accounts.id IN' => $guardianPids ?: [0],
+                    'Accounts.role'  => 'participant'
+                ])
                 ->contain([
                     'NdisGoals' => fn($q) => $q->find('active')
                         ->select(['id', 'participant_id', 'title', 'description', 'status', 'target_date'])
                         ->orderByAsc('NdisGoals.created'),
-                    'NdisGoals.Milestones' => fn($q) => $q->select(['id', 'goal_id', 'is_completed']),
                 ])
                 ->orderByAsc('first_name')
                 ->all();
 
+            $Activities = $this->fetchTable('Activities');
             foreach ($participants as $p) {
                 foreach ((array)$p->ndis_goals as $g) {
-                    $total = count($g->milestones ?? []);
-                    $done  = count(array_filter($g->milestones ?? [], fn($m) => !empty($m->is_completed)));
+                    $total = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'is_milestone' => 1])
+                        ->count();
+                    $done = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'is_milestone' => 1, 'status' => 'completed'])
+                        ->count();
+
                     $g->set('total_milestones', $total);
                     $g->set('completed_milestones', $done);
                 }
@@ -207,11 +231,14 @@ class PagesController extends AppController
             $photoAlbum = [];
             $q = trim((string)($this->request->getQuery('q') ?? ''));
 
-            if ($selectedParticipant && $selectedParticipant->account_id) {
+            if ($selectedParticipant) {
                 $Photos = $this->fetchTable('Photos');
                 $photoQ = $Photos->find()
-                    ->select(['id', 'account_id', 'caption', 'created'])
-                    ->where(['account_id' => $selectedParticipant->account_id])
+                    ->select(['id', 'participant_id', 'caption', 'created'])
+                    ->where([
+                        'participant_id' => $selectedParticipant->id,
+                        'is_visible' => 1
+                    ])
                     ->orderByDesc('created');
 
                 if ($q !== '') {
@@ -235,7 +262,6 @@ class PagesController extends AppController
             ));
             return $this->render('home_guardians');
         }
-
         try {
             return $this->render(implode('/', $path));
         } catch (MissingTemplateException $exception) {

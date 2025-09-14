@@ -1,22 +1,37 @@
 <?php
-# templates/GuardiansParticipants/add.php
 /** @var \App\View\AppView $this */
 /** @var \App\Model\Entity\GuardiansParticipant $link */
 ?>
 <div class="container" style="max-width:820px;margin:2rem auto;">
     <h2><?= __('Add Guardian ⇆ Participant Link') ?></h2>
     <?= $this->Flash->render() ?>
-    <?= $this->Form->create($link) ?>
+
+    <?= $this->Form->create(
+        $link,
+        [
+            'url' => ['action' => 'add'],
+            // (this option is not used by FormProtection)
+            // 'unlockedFields' => ['account_id', 'participant_id'],
+        ]
+    ) ?>
+
+    <?php
+    // IMPORTANT: unlock fields that are populated by JS after render
+    $this->Form->unlockField('account_id');
+    $this->Form->unlockField('participant_id');
+    ?>
 
     <fieldset>
         <label for="guardianSearch"><?= __('Guardian (Account)') ?></label>
         <input id="guardianSearch" type="text" placeholder="<?= __('Type guardian name or email…') ?>" autocomplete="off">
-        <input id="guardianId" name="account_id" type="hidden">
+        <?= $this->Form->hidden('account_id', ['id' => 'guardianId']) ?>
         <div id="guardianList" class="typeahead"></div>
 
-        <label for="participantSearch" style="margin-top:1rem;display:block;"><?= __('Participant') ?></label>
+        <label for="participantSearch" style="margin-top:1rem;display:block;">
+            <?= __('Participant (Account)') ?>
+        </label>
         <input id="participantSearch" type="text" placeholder="<?= __('Type participant name…') ?>" autocomplete="off">
-        <input id="participantId" name="participant_id" type="hidden">
+        <?= $this->Form->hidden('participant_id', ['id' => 'participantId']) ?>
         <div id="participantList" class="typeahead"></div>
 
         <div style="margin-top:1rem;">
@@ -45,8 +60,13 @@
 </style>
 
 <script>
-    function escapeHtml(s){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
-    function hi(label,q){ if(!q) return escapeHtml(label); const re=new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'); return escapeHtml(label).replace(re,'<mark>$1</mark>'); }
+    function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+    function escapeRegExp(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+    function hi(label, q){
+        if(!q) return escapeHtml(label);
+        const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+        return escapeHtml(label).replace(re, '<mark>$1</mark>');
+    }
 
     function attachTypeahead({input,list,hidden,url}) {
         let t=null, idx=-1, items=[];
@@ -62,7 +82,7 @@
                 try {
                     const r=await fetch(url+encodeURIComponent(q),{headers:{'Accept':'application/json'}});
                     if(!r.ok){ show('<li class="ta-empty">Error</li>'); return; }
-                    const data=await r.json(); items=data.items||[];
+                    const data=await r.json(); items=data.items||[]; // [{id,label}]
                     if(!items.length){ show('<li class="ta-empty">No results</li>'); return; }
                     const html=items.map((it,i)=>`<li class="ta-item${i===0?' ta-active':''}" data-i="${i}">${hi(it.label,q)} <small>(#${it.id})</small></li>`).join('');
                     show(html); idx=0;
@@ -87,16 +107,16 @@
 
     document.addEventListener('DOMContentLoaded', ()=>{
         attachTypeahead({
-            input:document.getElementById('guardianSearch'),
-            list:document.getElementById('guardianList'),
-            hidden:document.getElementById('guardianId'),
-            url:'<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'typeaheadGuardians']) ?>?q='
+            input:  document.getElementById('guardianSearch'),
+            list:   document.getElementById('guardianList'),
+            hidden: document.getElementById('guardianId'),
+            url:    '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'typeaheadGuardians']) ?>?q='
         });
         attachTypeahead({
-            input:document.getElementById('participantSearch'),
-            list:document.getElementById('participantList'),
-            hidden:document.getElementById('participantId'),
-            url:'<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'typeaheadParticipants']) ?>?q='
+            input:  document.getElementById('participantSearch'),
+            list:   document.getElementById('participantList'),
+            hidden: document.getElementById('participantId'),
+            url:    '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'typeaheadParticipants']) ?>?q='
         });
         document.querySelector('form').addEventListener('submit', e=>{
             if(!document.getElementById('guardianId').value || !document.getElementById('participantId').value){
