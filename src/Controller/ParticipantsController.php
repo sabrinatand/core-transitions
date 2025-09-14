@@ -36,7 +36,6 @@ class ParticipantsController extends AppController
             ->leftJoinWith('NdisGoals')
             ->groupBy([$A->aliasField('id')]);
 
-        // 🔑 Guardian 只能看到自己关联的 participants
         if ($role === 'guardian') {
             $accountId = (int)$identity->get('id');
             $ids = $this->fetchTable('GuardiansParticipants')
@@ -54,27 +53,28 @@ class ParticipantsController extends AppController
         // 授权范围（保留其他角色的限制）
         $query = $this->Authorization->applyScope($query, 'index');
 
-        // 搜索
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
+
+            $first = $A->aliasField('first_name');
+            $last  = $A->aliasField('last_name');
+            $full  = "TRIM(CONCAT(COALESCE($first, ''), ' ', COALESCE($last, '')))";
+
             $query->where([
                 'OR' => [
-                    $A->aliasField('first_name') . ' LIKE' => $like,
-                    $A->aliasField('last_name') . ' LIKE' => $like,
-                    "CONCAT({$A->aliasField('first_name')},' ',{$A->aliasField('last_name')}) LIKE" => $like,
-                    $A->aliasField('email') . ' LIKE' => $like,
+                    "$first LIKE" => $like,
+                    "$last LIKE"  => $like,
+                    "$full LIKE"  => $like,
                 ]
             ]);
         }
 
-        // 目标过滤
         if ($goalFilter === 'has-goals') {
             $query->having(['goals_count >' => 0]);
         } elseif ($goalFilter === 'no-goals') {
             $query->having(['goals_count' => 0]);
         }
 
-        // 排序
         switch ($sortOpt) {
             case 'newest':
                 $query->orderDesc($A->aliasField('created'));
@@ -115,7 +115,6 @@ class ParticipantsController extends AppController
         $participant = $A->find()
             ->where([$A->aliasField('id') => $id, $A->aliasField('role') => 'participant'])
             ->contain([
-// Linked data keyed by participant_id
                 'Activities',
                 'Messages',
                 'NdisGoals' => function ($q) {
@@ -128,7 +127,6 @@ class ParticipantsController extends AppController
             ->firstOrFail();
 
 
-// Entity authorization: view
         $this->Authorization->authorize($participant, 'view');
 
 
@@ -187,8 +185,6 @@ class ParticipantsController extends AppController
         $A = $this->fetchTable('Accounts');
         $participant = $A->get($id, contain: []);
 
-
-// Entity authorization: edit
         $this->Authorization->authorize($participant, 'edit');
 
 
@@ -223,8 +219,6 @@ class ParticipantsController extends AppController
         $A = $this->fetchTable('Accounts');
         $participant = $A->get($id);
 
-
-// Entity authorization: delete
         $this->Authorization->authorize($participant, 'delete');
 
 

@@ -337,6 +337,45 @@
 .card.empty { text-align: center; padding-block: 28px; }
 
 /* Assigned Participants list */
+.pl-empty-page{
+    list-style: none;
+    width: 100%;
+    grid-column: 1 / -1;
+    display: grid;
+    place-items: center;
+}
+.pl-empty{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:12px; padding:32px; min-height:260px; text-align:center;
+}
+
+.pl-empty { --empty-color: var(--brand, #8B6E4A); }
+
+.pl-empty .empty-illustration{
+    width:150px; height:150px; opacity:.92;
+    background: var(--empty-color);
+    -webkit-mask-image: var(--empty-img);
+    mask-image: var(--empty-img);
+
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+
+    -webkit-mask-position: center;
+    mask-position: center;
+
+    -webkit-mask-size: contain;
+    mask-size: contain;
+
+}
+
+.pl-empty .empty-title{ font-weight:600; font-size:1.1rem; color:var(--brand);}
+
+.pl-empty .empty-img-fallback{ display:none; width:180px; height:auto; opacity:.85; }
+@supports not ((mask-image: none) or (-webkit-mask-image: none)) {
+    .pl-empty .empty-illustration{ display:none; }
+    .pl-empty .empty-img-fallback{ display:block; }
+}
+
 .swd-section > h3 {
     font: 700 clamp(16px, 1.2rem + .3vw, 20px);
     margin: 0 0 10px;

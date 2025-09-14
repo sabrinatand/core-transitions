@@ -10,15 +10,27 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
 $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 ?>
 <head>
-    <!-- Keep Material Symbols for the search icon look -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
 <section class="pl-shell container">
     <header class="pl-head">
-        <h1 class="pl-title"><?= __('Participants') ?></h1>
+        <div class="list-head"
+             style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px;">
+            <h1 class="pl-title" style="margin:0;"><?= __('Participants') ?></h1>
 
-        <!-- Keep tools wrapper (style), no visible search here -->
+            <?php if ($role === 'admin'): ?>
+                <div class="list-actions" style="display:flex;gap:8px;align-items:center;">
+                    <?= $this->Html->link(
+                        __('Add participant'),
+                        ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
+                        ['class' => 'btn rf-btn primary']
+                    ) ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <!-- keep existing tools + filters -->
         <div class="pl-tools">
             <?= $this->Form->create(null, ['type' => 'get', 'class' => 'search-bar-wrapper']) ?>
             <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter')]) ?>
@@ -28,7 +40,6 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 
         <div class="filter-bar">
             <?= $this->Form->create(null, ['type' => 'get', 'class' => 'filter-form', 'id' => 'pl-filter-form']) ?>
-            <!-- No hidden q here to avoid duplicate 'q' fields; visible input below handles it -->
 
             <div class="filter-grid">
                 <div class="form-group">
@@ -59,7 +70,6 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                     ]) ?>
                 </div>
 
-                <!-- Search next to Status/Sort, using your Material search styling -->
                 <div class="form-group" style="min-width:260px;">
                     <div class="search">
                         <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -68,8 +78,8 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                             type="search"
                             name="q"
                             value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                            placeholder="<?= __('Search participants') ?>"
-                            aria-label="<?= __('Search participants') ?>"
+                            placeholder="<?= __('Search by name') ?>"
+                            aria-label="<?= __('Search participants by name') ?>"
                             id="plSearchInput"
                             autocomplete="off"
                         />
@@ -91,26 +101,20 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         </div>
     </header>
 
-    <?php if (empty($participants)): ?>
-        <div class="card empty"><?= __('No participants yet.') ?></div>
-    <?php else: ?>
-        <ul class="pl-list" id="plList">
-            <?php if ($role === 'admin'): ?>
-                <li class="pl-item card">
-                    <a class="pl-link pl-link--add"
-                       href="<?= $this->Url->build([
-                           'controller' => 'Accounts',
-                           'action' => 'add',
-                           '?' => ['from' => 'participants']
-                       ]) ?>">
-                        <span class="goal-add__icon" aria-hidden="true">
-                            <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
-                        </span>
-                        <span class="goal-add__text"><?= __('Add participant') ?></span>
-                    </a>
-                </li>
-            <?php endif; ?>
+    <?php $qVal = trim((string)$this->request->getQuery('q')); ?>
 
+    <ul class="pl-list" id="plList">
+        <?php if (count($participants) === 0): ?>
+            <li class="pl-empty-page">
+                <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>')">
+                    <div class="empty-illustration" aria-hidden="true"></div>
+                    <h3 class="empty-title">
+                        <?= $qVal !== '' ? __('No matching search results :(') : __('No participants yet.') ?>
+                    </h3>
+                    <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
+                </div>
+            </li>
+        <?php else: ?>
             <?php foreach ($participants as $p): ?>
                 <?php
                 $name   = $fullName($p);
@@ -141,11 +145,10 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                     </a>
                 </li>
             <?php endforeach; ?>
-        </ul>
-    <?php endif; ?>
+        <?php endif; ?>
+    </ul>
 
     <?php
-    // Keep paginator URLs carrying current query params
     $this->Paginator->options([
         'url' => [
             'action' => 'index',
@@ -185,22 +188,20 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 
 <script>
     (function () {
-        // ---------- Live search / soft navigation ----------
         const filterForm  = document.getElementById('pl-filter-form');
         const searchInput = document.getElementById('plSearchInput');
 
         let debounceTimer = null;
         let composing = false;
-        let inFlight = null; // AbortController for cancelling fetches
+        let inFlight = null;
 
         if (filterForm && searchInput) {
-            // IME safety
             searchInput.addEventListener('compositionstart', () => { composing = true; });
             searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
 
             searchInput.addEventListener('input', () => {
                 if (composing) return;
-                queueSearch(200); // tweak 200–300ms if desired
+                queueSearch(200);
             });
 
             searchInput.addEventListener('keydown', (e) => {
@@ -219,18 +220,15 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         function runSearch() {
             if (!filterForm || !searchInput) return;
 
-            // Preserve current Status/Sort from URL, override with current form fields (including q)
             const params = new URLSearchParams(window.location.search);
             const fd = new FormData(filterForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
 
-            // New search -> reset pagination
             params.set('page', '1');
 
             const base = filterForm.getAttribute('action') || window.location.pathname;
             const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
 
-            // Cancel in-flight request
             if (inFlight) inFlight.abort();
             inFlight = new AbortController();
 
@@ -241,39 +239,25 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                 .then(r => r.text())
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-
-                    // Replace the list (or empty-state card)
                     const newList  = doc.querySelector('.pl-list');
-                    const newEmpty = doc.querySelector('.card.empty');
                     const curList  = document.querySelector('.pl-list');
-                    const curEmpty = document.querySelector('.card.empty');
+                    if (newList && curList) curList.replaceWith(newList);
 
-                    if (newList && curList) {
-                        curList.replaceWith(newList);
-                    } else if (newEmpty && (curList || curEmpty)) {
-                        (curList || curEmpty).replaceWith(newEmpty);
-                    }
-
-                    // Replace the paginator
                     const newPager = doc.querySelector('.paginator');
                     const curPager = document.querySelector('.paginator');
                     if (newPager && curPager) curPager.replaceWith(newPager);
 
-                    // Update address bar
                     window.history.replaceState(null, '', url);
                 })
                 .catch(err => {
-                    if (err.name === 'AbortError') return; // expected when typing quickly
-                    // Fallback: full GET submit
+                    if (err.name === 'AbortError') return;
                     filterForm.submit();
                 });
         }
 
-        // ---------- Modal behaviours ----------
         function show(id){ const el = document.getElementById(id); if (el) el.style.display = 'flex'; }
         function hide(id){ const el = document.getElementById(id); if (el) el.style.display = 'none'; }
 
-        // Open participant modal (delegated so it still works after list swaps)
         document.addEventListener('click', function(e){
             const a = e.target.closest('.js-open-pv');
             if (!a) return;
@@ -297,7 +281,6 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                 });
         });
 
-        // Close modal (button, overlay click, or Escape)
         document.addEventListener('click', function(e){
             const closeBtn = e.target.closest('[data-close-modal]');
             if (closeBtn) { hide(closeBtn.getAttribute('data-close-modal')); }

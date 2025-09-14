@@ -34,7 +34,6 @@ $roleChip = function (?string $role): string {
 };
 ?>
 <head>
-    <!-- Keep Material Symbols for the search icon look -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
@@ -191,7 +190,6 @@ $roleChip = function (?string $role): string {
 
 <script>
     (function () {
-        // ----- Live search: debounce + AJAX, keeps role & q, updates tbody + counter -----
         const form  = document.getElementById('account-search-form');
         const input = document.getElementById('account-search-input');
         if (form && input) {
@@ -257,8 +255,7 @@ $roleChip = function (?string $role): string {
             }
         }
 
-        // ----- Status dropdown: auto-submit if changed -----
-        document.addEventListener('change', function(e){
+       document.addEventListener('change', function(e){
             const sel = e.target.closest('.account-status-select');
             if(!sel) return;
             const current = sel.getAttribute('data-current');
@@ -269,10 +266,8 @@ $roleChip = function (?string $role): string {
             }
         });
 
-        // ----- Three-dots menu (delegated) -----
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
-            // close any open menus
             document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
             if(btn){
                 const pop = btn.parentElement.querySelector('.menu-pop');
