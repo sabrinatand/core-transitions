@@ -583,7 +583,40 @@
 }
 
 /** Account Index **/
+.search {
+    width:max-content;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    border-radius: 28px;
+    background: #f6f6f6;
+    height: 50px;
+    transition: box-shadow .25s ease;
+}
 
+.search:focus-within {
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.75);
+}
+
+.search-input {
+    -webkit-appearance:none;
+    appearance:none;
+    font-size:16px;
+    font-family: 'Lexend', sans-serif;
+    color: #2c2c2c;
+    margin-left: 14px;
+    outline: none;
+    border: none;
+    background: transparent;
+    width: 300px;
+    height: 100%;
+    margin-top: 15px;
+}
+
+.search-input::placeholder,
+.search-icon{
+    color:rgba(0, 0, 0, 0.35);
+}
 .tabs-bar{
     display:flex;
     gap:12px;
@@ -626,64 +659,6 @@
 .tabs-right{margin-left:auto; display:flex; align-items:center; gap:8px}
 @media (max-width: 640px){
     .tabs-right{margin-left:0; width:100%}
-}
-
-.search-form { display:flex; align-items:center; }
-
-.search-wrap{
-    display:flex;
-    align-items:center;
-    height:42px;
-    min-width:260px;
-    border:1px solid #e5e7eb;
-    border-radius:10px;
-    background:#fff;
-    overflow:hidden;
-}
-
-.search-wrap:focus-within{
-    border-color:#7c3aed;
-    box-shadow:0 0 0 3px rgba(124,58,237,.15);
-}
-
-.search-icon-box{
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    height:100%;
-    padding:0 10px;
-    border-right:1px solid #ddd;
-}
-.search-icon{ width:18px; height:18px; opacity:.7; }
-
-.search-input{
-    flex:1;
-    height:100%;
-    border:0;
-    outline:0;
-    background:transparent;
-    padding:0 19px;
-    font-size:1.2rem;
-    color:#111827;
-    line-height:1;
-    -webkit-appearance:none;
-    appearance:none;
-}
-
-.search-input::-webkit-search-cancel-button,
-.search-input::-webkit-search-decoration{
-    -webkit-appearance:none;
-    appearance:none;
-    display:none;
-}
-
-.search-input::placeholder{
-    color:#9ca3af;
-    font-size:1.2rem;
-}
-
-@media (max-width:640px){
-    .search-wrap{ min-width:180px; }
 }
 
 .dots-btn{
@@ -742,4 +717,3 @@
     .table-responsive table th:first-child,
     .table-responsive table td:first-child{ padding-left:18px; }
 }
-

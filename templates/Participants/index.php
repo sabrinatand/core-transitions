@@ -8,6 +8,9 @@ $this->assign('title', __('Participants'));
 
 $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
 ?>
+<head>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
+</head>
 <section class="pl-shell container">
     <header class="pl-head">
         <h1 class="pl-title"><?= __('Participants') ?></h1>
@@ -17,28 +20,28 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
             <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter')]) ?>
             <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort')]) ?>
 
-            <div class="search-group w-100">
-                <label for="plSearchInput" class="visually-hidden"><?= __('Search') ?></label>
-                <div class="input-group">
-                    <?= $this->Form->text('q', [
-                        'label' => false,
-                        'value' => $this->request->getQuery('q'),
-                        'placeholder' => __('Search participants'),
-                        'class' => 'form-control border-end-0',
-                        'id' => 'plSearchInput',
-                        'autocomplete' => 'off'
-                    ]) ?>
-                    <button type="submit" class="btn btn-outline-secondary search-btn" aria-label="Search">
-                        <img src="<?= $this->Url->image('search.png') ?>" class="search-icon" alt="">
-                    </button>
-                </div>
-            </div>
+<!--            <div class="search-group w-100">-->
+<!--                <label for="plSearchInput" class="visually-hidden">--><?php //= __('Search') ?><!--</label>-->
+<!--                <div class="input-group">-->
+<!--                    --><?php //= $this->Form->text('q', [
+//                        'label' => false,
+//                        'value' => $this->request->getQuery('q'),
+//                        'placeholder' => __('Search participants'),
+//                        'class' => 'form-control border-end-0',
+//                        'id' => 'plSearchInput',
+//                        'autocomplete' => 'off'
+//                    ]) ?>
+<!--                    <button type="submit" class="btn btn-outline-secondary search-btn" aria-label="Search">-->
+<!--                        <img src="--><?php //= $this->Url->image('search.png') ?><!--" class="search-icon" alt="">-->
+<!--                    </button>-->
+<!--                </div>-->
+<!--            </div>-->
             <?= $this->Form->end() ?>
         </div>
 
 
         <div class="filter-bar">
-            <?= $this->Form->create(null, ['type' => 'get', 'class' => 'filter-form']) ?>
+            <?= $this->Form->create(null, ['type' => 'get', 'class' => 'filter-form', 'id' => 'pl-filter-form']) ?>
             <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
 
             <div class="filter-grid">
@@ -69,6 +72,23 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                         'class'   => 'form-select'
                     ]) ?>
                 </div>
+
+                <!-- NEW: Search next to Status/Sort, reusing your search styles -->
+                <div class="form-group" style="min-width:260px;">
+                    <div class="search">
+                        <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+                        <input
+                            class="search-input"
+                            type="search"
+                            name="q"
+                            value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                            placeholder="<?= __('Search participants') ?>"
+                            aria-label="<?= __('Search participants') ?>"
+                            id="plSearchInput"
+                            autocomplete="off"
+                        />
+                    </div>
+                </div>
             </div>
 
             <div class="filter-actions">
@@ -76,9 +96,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                     'class' => 'btn rf-btn primary',
                     'type'  => 'submit'
                 ]) ?>
-
-                <a href="<?= $this->Url->build(['action' => 'index']) ?>"
-                   class="btn rf-btn" role="button">
+                <a href="<?= $this->Url->build(['action' => 'index']) ?>" class="btn rf-btn" role="button">
                     <?= __('Clear Filter') ?>
                 </a>
             </div>
@@ -152,7 +170,7 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
     </div>
 </section>
 
-<!-- Participant View Modal (content loaded via AJAX) -->
+<!-- Participant View Modal-->
 <div id="pvModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-xl">
         <header class="modal-header center-title">
@@ -171,34 +189,108 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
         <div id="pvModalBody" class="modal-body is-pv"></div>
     </div>
 </div>
-
 <script>
-    (function(){
-        // inline search fade
-        const input = document.getElementById('plSearchInput');
-        const list  = document.getElementById('plList');
-        if (input && list){
-            input.addEventListener('input', () => {
-                const term = input.value.trim().toLowerCase();
-                list.querySelectorAll('.pl-item').forEach(li => {
-                    const name = (li.dataset.name || '').toLowerCase();
-                    li.style.opacity = (!term || name.includes(term)) ? '1' : '0.35';
-                });
+    (function () {
+        // ---------- Live search / soft navigation ----------
+        const filterForm  = document.getElementById('pl-filter-form');
+        const searchInput = document.getElementById('plSearchInput');
+
+        let debounceTimer = null;
+        let composing = false;
+        let inFlight = null; // AbortController for cancelling fetches
+
+        if (filterForm && searchInput) {
+            // IME safety for JP/CN etc.
+            searchInput.addEventListener('compositionstart', () => { composing = true; });
+            searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
+
+            searchInput.addEventListener('input', () => {
+                if (composing) return;
+                queueSearch(200); // tweak 200–300ms if desired
+            });
+
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    searchInput.value = '';
+                    queueSearch(100);
+                }
             });
         }
 
-        // modal helpers
-        function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
-        function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
+        function queueSearch(delay) {
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runSearch, delay);
+        }
 
-        // open participant modal
+        function runSearch() {
+            if (!filterForm || !searchInput) return;
+
+            // Start from current URL params so Status/Sort persist
+            const params = new URLSearchParams(window.location.search);
+
+            // Override with current form values (q, goal_filter, sort, …)
+            const fd = new FormData(filterForm);
+            for (const [k, v] of fd.entries()) params.set(k, v);
+
+            // New search -> reset pagination
+            params.set('page', '1');
+
+            const base = filterForm.getAttribute('action') || window.location.pathname;
+            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
+
+            // Cancel any in-flight request
+            if (inFlight) inFlight.abort();
+            inFlight = new AbortController();
+
+            fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: inFlight.signal
+            })
+                .then(r => r.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                    // Replace the list (or empty-state card if no results)
+                    const newList  = doc.querySelector('.pl-list');
+                    const newEmpty = doc.querySelector('.card.empty');
+                    const curList  = document.querySelector('.pl-list');
+                    const curEmpty = document.querySelector('.card.empty');
+
+                    if (newList && curList) {
+                        curList.replaceWith(newList);
+                    } else if (newEmpty && (curList || curEmpty)) {
+                        (curList || curEmpty).replaceWith(newEmpty);
+                    }
+
+                    // Replace the paginator
+                    const newPager = doc.querySelector('.paginator');
+                    const curPager = document.querySelector('.paginator');
+                    if (newPager && curPager) curPager.replaceWith(newPager);
+
+                    // Update address bar
+                    window.history.replaceState(null, '', url);
+                })
+                .catch(err => {
+                    if (err.name === 'AbortError') return; // expected when typing quickly
+                    // Fallback: full GET submit
+                    filterForm.submit();
+                });
+        }
+
+        // ---------- Modal behaviours ----------
+        function show(id){ const el = document.getElementById(id); if (el) el.style.display = 'flex'; }
+        function hide(id){ const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+
+        // Open participant modal (event delegation so it still works after list swaps)
         document.addEventListener('click', function(e){
             const a = e.target.closest('.js-open-pv');
-            if(!a) return;
+            if (!a) return;
 
             e.preventDefault();
-            const url  = a.getAttribute('data-pv-url') || (a.href + (a.href.includes('?')?'&':'?') + 'modal=1');
+            const url  = a.getAttribute('data-pv-url') || (a.href + (a.href.includes('?') ? '&' : '?') + 'modal=1');
             const body = document.getElementById('pvModalBody');
+
+            if (!body) return;
 
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
             show('pvModal');
@@ -208,17 +300,20 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
                 .then(html => { body.innerHTML = html; })
                 .catch(() => {
                     body.innerHTML = '<div class="pv-error" style="padding:16px;">' +
-                        '<?= h(__('Couldn’t load.')) ?> ' +
+                        <?= json_encode(__('Couldn’t load.')) ?> + ' ' +
                         '<a href="'+ a.href +'"><?= h(__('Open full page')) ?></a></div>';
                 });
         });
 
-        // close modal
+        // Close modal (button, overlay click, or Escape)
         document.addEventListener('click', function(e){
             const closeBtn = e.target.closest('[data-close-modal]');
-            if(closeBtn){ hide(closeBtn.getAttribute('data-close-modal')); }
-            if(e.target.classList && e.target.classList.contains('modal-overlay')){ hide(e.target.id); }
+            if (closeBtn) { hide(closeBtn.getAttribute('data-close-modal')); }
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+                hide(e.target.id);
+            }
         });
+
         document.addEventListener('keydown', function(e){
             if (e.key === 'Escape'){ hide('pvModal'); }
         });

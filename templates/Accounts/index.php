@@ -33,8 +33,13 @@ $roleChip = function (?string $role): string {
     };
 };
 ?>
+<head>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
+</head>
+
 
 <section class="container">
+
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <?= $this->Html->tag('h1', __('All accounts'), ['style' => 'margin:0;']) ?>
@@ -65,30 +70,24 @@ $roleChip = function (?string $role): string {
         </nav>
 
         <div class="tabs-right">
-            <?= $this->Form->create(null, ['type' => 'get', 'class' => 'search-form']) ?>
+            <?= $this->Form->create(null, ['type' => 'get', 'class' => 'search-form', 'role' => 'search', 'id' => 'account-search-form', 'autocomplete' => 'off']) ?>
             <?= $this->Form->hidden('role', ['value' => $roleFilter]) ?>
 
-            <div class="search-wrap">
-    <span class="search-icon-box">
-        <img
-            src="<?= $this->Url->image('search.png') ?>"
-            alt=""
-            aria-hidden="true"
-            class="search-icon"
-        />
-    </span>
+            <div class="search">
+                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
                 <input
+                    class="search-input"
                     type="search"
                     name="q"
                     value="<?= h($q ?? '') ?>"
-                    placeholder="<?= __('Search...') ?>"
-                    class="search-input"
+                    placeholder="<?= __('Search') ?>"
                     aria-label="<?= __('Search accounts') ?>"
+                    id="account-search-input"
                 />
             </div>
-
             <?= $this->Form->end() ?>
         </div>
+
 
     </div>
 
@@ -181,35 +180,98 @@ $roleChip = function (?string $role): string {
     .menu-pop.open{display:block}
     .menu-list{display:flex;flex-direction:column;padding:6px}
 </style>
-
 <script>
-    (function(){
-        // Status dropdown: if changed vs current, submit its form (calls toggleActive which flips)
+    (function () {
+        const form  = document.getElementById('account-search-form');
+        const input = document.getElementById('account-search-input');
+        if (!form || !input) return;
+
+        let timer = null;
+        let composing = false;
+        let inFlight = null; // AbortController
+
+        // IME safe
+        input.addEventListener('compositionstart', () => composing = true);
+        input.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
+
+        input.addEventListener('input', () => {
+            if (composing) return;
+            queueSearch(200);
+        });
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                input.value = '';
+                queueSearch(100);
+            }
+        });
+
+        function queueSearch(delay) {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(runSearch, delay);
+        }
+
+        function runSearch() {
+            // Build URL from form (keep role), force page=1 while typing
+            const params = new URLSearchParams(new FormData(form));
+            params.set('page', '1');
+
+            const base = form.getAttribute('action') || window.location.pathname;
+            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
+
+            // Cancel any in-flight fetch
+            if (inFlight) inFlight.abort();
+            inFlight = new AbortController();
+
+            fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: inFlight.signal
+            })
+                .then(r => r.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                    // Replace just the tbody for speed
+                    const newBody = doc.querySelector('table tbody');
+                    const curBody = document.querySelector('table tbody');
+                    if (newBody && curBody) curBody.replaceWith(newBody);
+
+                    // (Optional) Replace the counter if your partial includes it
+                    const newCounter = doc.querySelector('[data-accounts-counter]');
+                    const curCounter = document.querySelector('[data-accounts-counter]');
+                    if (newCounter && curCounter) curCounter.replaceWith(newCounter);
+
+                    // Keep URL in sync (good for back/forward/share)
+                    window.history.replaceState(null, '', url);
+                })
+                .catch(err => {
+                    if (err.name === 'AbortError') return; // expected
+                    // Fallback full reload if something else goes wrong
+                    form.submit();
+                });
+        }
+
+        // --- Existing behaviours below (status toggle, dots menu) ---
         document.addEventListener('change', function(e){
             const sel = e.target.closest('.account-status-select');
             if(!sel) return;
             const current = sel.getAttribute('data-current');
             const chosen  = sel.value;
             if(current !== chosen){
-                // submit the parent form (POST to toggleActive/:id)
-                const form = sel.closest('form');
-                if(form) form.submit();
-            } else {
-                // do nothing when re-selecting the same state
+                const f = sel.closest('form');
+                if(f) f.submit();
             }
         });
 
-        // Three dots menu
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
-            // close any open menus
             document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
-
             if(btn){
                 const pop = btn.parentElement.querySelector('.menu-pop');
                 if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); e.stopPropagation(); }
             }
         });
+
         document.addEventListener('keydown', e => {
             if(e.key === 'Escape'){
                 document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
