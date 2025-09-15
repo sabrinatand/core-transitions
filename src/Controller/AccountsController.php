@@ -40,49 +40,83 @@ class AccountsController extends AppController
     }
 
     /** List accounts */
-    /** List accounts */
     public function index()
     {
         $roleFilter = strtolower((string)$this->request->getQuery('role', 'all'));
         $q          = trim((string)$this->request->getQuery('q', ''));
+        $status     = $this->request->getQuery('status', 'all'); // all|active|inactive
+        $sortBy     = $this->request->getQuery('sort_by', '');   // custom dropdown
+        $sort       = $this->request->getQuery('sort');          // paginator links (?sort=...)
+        $direction  = $this->request->getQuery('direction');     // (unused here; paginator uses it)
 
         $A = $this->Accounts;
         $query = $A->find();
 
-        // Tabs (role)
+        // Tab role filter
         $allowedRoles = ['admin','supportworker','participant','guardian'];
         if ($roleFilter !== 'all' && in_array($roleFilter, $allowedRoles, true)) {
             $query->where([$A->aliasField('role') => $roleFilter]);
         }
 
-        // Search by first_name / last_name / full name / email
-        if ($q !== '') {
-            $like = '%' . addcslashes($q, '%_') . '%';
-            $first = $A->aliasField('first_name');
-            $last  = $A->aliasField('last_name');
-            $email = $A->aliasField('email');
-            $full  = "TRIM(CONCAT(COALESCE($first, ''), ' ', COALESCE($last, '')))";
-            $query->where([
-                'OR' => [
-                    "$first LIKE" => $like,
-                    "$last  LIKE" => $like,
-                    "$full  LIKE" => $like,
-                    "$email LIKE" => $like,
-                ]
-            ]);
+        // Active / Inactive filter
+        if ($status === 'active') {
+            $query->where([$A->aliasField('is_active') => true]);
+        } elseif ($status === 'inactive') {
+            $query->where([$A->aliasField('is_active') => false]);
         }
 
-        // Paginator: default order, 10 per page. Header clicks (?sort=&direction=) override this automatically.
+        // Free-text search: first, last, full name, email
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+
+            // CONCAT(first_name, ' ', last_name) safely via Cake expression
+            $concat = $A->find()->func()->concat([
+                $A->aliasField('first_name') => 'identifier',
+                ' ',
+                $A->aliasField('last_name')  => 'identifier',
+            ]);
+
+            $query->where(function ($exp) use ($like, $concat, $A) {
+                return $exp->or([
+                    $A->aliasField('first_name') . ' LIKE' => $like,
+                    $A->aliasField('last_name')  . ' LIKE' => $like,
+                    $A->aliasField('email')      . ' LIKE' => $like,
+                    $exp->like($concat, $like), // full name
+                ]);
+            });
+        }
+
+        // Sorting:
+        // - If user clicked a header, paginator (?sort=&direction=) will handle it.
+        // - Otherwise, apply our dropdown 'sort_by'.
+        if (!$sort && $sortBy) {
+            switch ($sortBy) {
+                case 'name_asc':
+                    $query->orderAsc($A->aliasField('first_name'))
+                        ->orderAsc($A->aliasField('last_name'));
+                    break;
+                case 'name_desc':
+                    $query->orderDesc($A->aliasField('first_name'))
+                        ->orderDesc($A->aliasField('last_name'));
+                    break;
+                case 'newest':
+                    $query->orderDesc($A->aliasField('created'));
+                    break;
+                case 'oldest':
+                    $query->orderAsc($A->aliasField('created'));
+                    break;
+            }
+        }
+
+        // Default pagination (10 per page, newest first)
         $this->paginate = $this->paginate + [
                 'limit' => 10,
                 'order' => [$A->aliasField('created') => 'DESC'],
             ];
 
         $accounts = $this->paginate($query);
-
         $this->set(compact('accounts', 'roleFilter', 'q'));
     }
-
 
     /** View account */
     public function view($id = null)
@@ -236,8 +270,6 @@ class AccountsController extends AppController
         $this->set(compact('account', 'fromParticipants'));
     }
 
-
-
     /** Edit account */
     public function edit($id = null)
     {
@@ -364,12 +396,8 @@ class AccountsController extends AppController
         return $this->render('reset_password');
     }
 
-
-
-
-/**
+    /**
      * Progressive backoff schedule (fail counts → cooldown seconds).
-     * Tune to your audience; these values are gentle but protective.
      */
     private function lockoutCooldown(int $fails): int
     {

@@ -615,6 +615,56 @@
 }
 
 /** Account Index **/
+/* Toolbar (tabs left, tools right) */
+.acct-toolbar{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-bottom:12px;
+}
+.acct-toolbar .tabs-nav{ flex:1; }
+
+/* Tools (search, filters, new account) */
+.tools-right{
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+/* Filters popover */
+.filters-wrap{ position:relative; }
+.filter-popover{
+    position:absolute;
+    right:0;
+    top:calc(100% + 8px);
+    width:320px;
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    box-shadow:0 12px 32px rgba(0,0,0,.12);
+    padding:12px;
+    display:none;
+    z-index:20;
+}
+.filter-popover.open{ display:block; }
+.filter-pop-grid{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:10px;
+}
+.filter-pop-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:8px;
+    margin-top:10px;
+}
+
+/* Optional: highlight entire row on hover (already clickable with .row-link) */
+.acct-table tbody tr.row-link{ cursor:pointer; }
+.acct-table tbody tr.row-link:hover{
+    background:#fbf7f1; /* subtle brand tint */
+}
+
 .search{
     width:max-content; display:flex; align-items:center;
     padding:0 14px; border-radius:28px; background:#f6f6f6;
@@ -707,6 +757,26 @@
     white-space: nowrap;
     text-align: right;
 }
+/* Clickable row behavior */
+.acct-table tbody tr.row-link{
+    cursor: pointer;
+    transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+/* subtle brown-ish hover / active states */
+.acct-table tbody tr.row-link:hover{
+    background: #F7F1E8; /* light warm grey-brown */
+}
+.acct-table tbody tr.row-link:active{
+    background: #F2E8DA;
+}
+
+/* keyboard focus ring (for accessibility) */
+.acct-table tbody tr.row-link:focus{
+    outline: 2px solid #D1B892;    /* soft brown */
+    outline-offset: -2px;
+}
+
 
 .cell-flex{ display:flex; align-items:center; gap:10px; }
 .cell-stack{ min-width:0; }
