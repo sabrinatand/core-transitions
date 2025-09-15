@@ -29,10 +29,11 @@
                     'id' => 'participant-id',
                     'empty' => 'Select participant…',
                 ]);
-                echo $this->Form->control('support_worker_id', [
+                echo $this->Form->control('account_id', [
                     'options' => $supportWorkers,
                     'id' => 'support-worker-id',
                     'empty' => 'Select support worker…',
+                    'label' => 'Support Worker',
                 ]);
                 echo $this->Form->control('start_date');
                 echo $this->Form->control('end_date', ['empty' => true]);
@@ -45,31 +46,14 @@
 </div>
 
 <?php
-$curSW  = (int)($participantSupportWorker->support_worker_id ?? 0);
+$curSW  = (int)($participantSupportWorker->account_id ?? 0);
 $curPID = (int)($participantSupportWorker->participant_id ?? 0);
-$swUrl  = $this->Url->build(['controller' => 'ParticipantSupportWorkers', 'action' => 'supportWorkerOptions']);
-$ptUrl  = $this->Url->build(['controller' => 'ParticipantSupportWorkers', 'action' => 'participantOptions']);
-?>
-<?php
-$curSW  = (int)($participantSupportWorker->support_worker_id ?? 0);
-$curPID = (int)($participantSupportWorker->participant_id ?? 0);
-$swUrl  = $this->Url->build(
+
+$swUrl = $this->Url->build(
     ['controller' => 'ParticipantSupportWorkers', 'action' => 'supportWorkerOptions'],
     ['fullBase' => true]
 );
-$ptUrl  = $this->Url->build(
-    ['controller' => 'ParticipantSupportWorkers', 'action' => 'participantOptions'],
-    ['fullBase' => true]
-);
-?>
-<?php
-$curSW  = (int)($participantSupportWorker->support_worker_id ?? 0);
-$curPID = (int)($participantSupportWorker->participant_id ?? 0);
-$swUrl  = $this->Url->build(
-    ['controller' => 'ParticipantSupportWorkers', 'action' => 'supportWorkerOptions'],
-    ['fullBase' => true]
-);
-$ptUrl  = $this->Url->build(
+$ptUrl = $this->Url->build(
     ['controller' => 'ParticipantSupportWorkers', 'action' => 'participantOptions'],
     ['fullBase' => true]
 );
@@ -92,12 +76,12 @@ $ptUrl  = $this->Url->build(
             opt0.value = '';
             opt0.textContent = keys.length ? placeholder : '(none available)';
             opt0.disabled = !keys.length;
-            // don't mark selected here
             select.appendChild(opt0);
 
             for (const k of keys) {
                 const o = document.createElement('option');
-                o.value = k; o.textContent = data[k];
+                o.value = k;
+                o.textContent = data[k];
                 select.appendChild(o);
             }
         }
@@ -138,25 +122,19 @@ $ptUrl  = $this->Url->build(
             enable(pidSel);
         }
 
-        // On change, preserve the *currently chosen* opposite value
         pidSel.addEventListener('change', () => {
             const pid = Number(pidSel.value || 0);
-            const keepSW = Number(swSel.value || 0);             // if user already changed SW, keep that
+            const keepSW = Number(swSel.value || 0);
             if (pid) loadSWForParticipant(pid, keepSW);
         });
 
         swSel.addEventListener('change', () => {
             const sw = Number(swSel.value || 0);
-            const keepPID = Number(pidSel.value || 0);           // if user already changed PID, keep that
+            const keepPID = Number(pidSel.value || 0);
             if (sw) loadParticipantsForSW(sw, keepPID);
         });
 
-        // Initial pre-filter using the record's current values (so both stay selected on load)
         if (pidSel.value) loadSWForParticipant(Number(pidSel.value), <?= $curSW ?>);
         if (swSel.value)  loadParticipantsForSW(Number(swSel.value), <?= $curPID ?>);
     });
 </script>
-
-
-
-

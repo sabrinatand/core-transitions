@@ -138,52 +138,97 @@ $this->Form->setTemplates([
 </section>
 
 <script>
-(function(){
-    // Use id (fallback to name) so bracketed names don't break the selector.
-    function cssEscapeSafe(s){ try { return CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]]/g, "\\$&"); } catch(e){ return s; } }
-
-    function updateCharHint(el){
-        const key = el.getAttribute('id') || el.getAttribute('name') || '';
-        const max = parseInt(el.getAttribute('maxlength') || el.maxLength || '0', 10);
-        if (!key || !max) return;
-
-        const hint = document.querySelector(`.char-hint[data-for="${cssEscapeSafe(key)}"]`);
-        if (!hint) return;
-
-        if (el.value.length > max) el.value = el.value.slice(0, max);
-        const remaining = max - el.value.length;
-        hint.textContent = `${remaining} characters remaining`;
-        hint.classList.toggle('too-long', remaining < 0);
-    }
-
-    document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el => {
-        ['input','paste','change'].forEach(evt => el.addEventListener(evt, () => updateCharHint(el)));
-        updateCharHint(el); // initial paint
-    });
-
-    // 4-digit year clamp (unchanged)
-    const td = document.querySelector('input[name="target_date"]');
-    if (td) {
-        td.setAttribute('max', '9999-12-31');
-        function clampYearTo4(el){
-            let v = el.value; if (!v) return;
-            if (/[\/.]/.test(v)) {
-                const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
-                if (m) { const d=m[1].padStart(2,'0'); const mo=m[2].padStart(2,'0'); const y=m[3].slice(0,4); el.value = `${y}-${mo}-${d}`; return; }
-                el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2'); return;
-            }
-            if (v.includes('-')) {
-                el.value = v.replace(/^(\d{4,})-(\d{1,2})-(\d{1,2})$/, (m,y,mo,d) => `${y.slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
-                return;
-            }
-            el.value = v.replace(/(\d{4})\d+/, '$1');
-        }
-        td.addEventListener('input',  () => clampYearTo4(td));
-        td.addEventListener('blur',   () => clampYearTo4(td));
-        td.addEventListener('change', () => clampYearTo4(td));
+    (function(){
         const form = document.getElementById('goalForm');
-        if (form) form.addEventListener('submit', () => clampYearTo4(td));
-    }
-})();
-</script>
+        if (!form) return;
 
+        function cssEscapeSafe(s){
+            try { return CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]]/g,"\\$&"); }
+            catch(e){ return s; }
+        }
+
+        function updateCharHint(el){
+            const key = el.getAttribute('id') || el.getAttribute('name') || '';
+            const max = parseInt(el.getAttribute('maxlength') || el.maxLength || '0', 10);
+            if (!key || !max) return;
+
+            const hint = form.querySelector(`.char-hint[data-for="${cssEscapeSafe(key)}"]`);
+            if (!hint) return;
+
+            if (el.value.length > max) el.value = el.value.slice(0, max);
+            const remaining = max - el.value.length;
+            hint.textContent = `${remaining} characters remaining`;
+            hint.classList.toggle('too-long', remaining < 0);
+        }
+
+        form.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
+            ['input','paste','change'].forEach(evt=>el.addEventListener(evt, ()=>updateCharHint(el)));
+            updateCharHint(el);
+        });
+
+        const td = form.querySelector('input[name="target_date"]');
+        if (td) {
+            td.setAttribute('max', '9999-12-31');
+            function clampYearTo4(el){
+                let v = el.value; if (!v) return;
+                if (/[\/.]/.test(v)) {
+                    const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
+                    if (m) {
+                        const d=m[1].padStart(2,'0');
+                        const mo=m[2].padStart(2,'0');
+                        const y=m[3].slice(0,4);
+                        el.value = `${y}-${mo}-${d}`;
+                        return;
+                    }
+                    el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
+                    return;
+                }
+                if (v.includes('-')) {
+                    el.value = v.replace(
+                        /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
+                        (m,y,mo,d)=>`${y.slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+                    );
+                    return;
+                }
+                el.value = v.replace(/(\d{4})\d+/, '$1');
+            }
+            ['input','blur','change'].forEach(evt=>td.addEventListener(evt, ()=>clampYearTo4(td)));
+            form.addEventListener('submit', ()=>clampYearTo4(td));
+        }
+
+        form.addEventListener('submit', async (e)=>{
+            e.preventDefault();
+
+            const token = form.querySelector('input[name="_csrfToken"]')?.value;
+            try {
+                const res = await fetch(form.action, {
+                    method: form.method || 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        ...(token ? {'X-CSRF-Token': token} : {})
+                    },
+                    body: new FormData(form)
+                });
+
+                const ct = res.headers.get('content-type') || '';
+                if (ct.includes('application/json')) {
+                    const data = await res.json();
+                    if (data.success) {
+                        window.dispatchEvent(new CustomEvent('ndisgoal:updated', { detail: data }));
+                        if (typeof closeGoalEditModal === 'function') closeGoalEditModal();
+                        return;
+                    } else {
+                        alert(data.message || 'Validation failed');
+                        return;
+                    }
+                }
+
+                location.reload();
+
+            } catch(err) {
+                console.error(err);
+                alert('Unexpected error while saving goal');
+            }
+        });
+    })();
+</script>

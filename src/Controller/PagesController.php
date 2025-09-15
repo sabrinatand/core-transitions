@@ -24,7 +24,6 @@ class PagesController extends AppController
 
     public function display(string ...$path): ?Response
     {
-
         if (!$path) {
             return $this->redirect('/');
         }
@@ -36,32 +35,28 @@ class PagesController extends AppController
         $subpage = $path[1] ?? null;
         $this->set(compact('page', 'subpage'));
 
+        // ============ Admin Dashboard ============
         if ($page === 'home_admins') {
             $result = $this->Authentication->getResult();
             if (!$result || !$result->isValid()) {
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
 
-            $identity       = $this->Authentication->getIdentity();
-            $Participants   = $this->fetchTable('Participants');
-            $SupportWorkers = $this->fetchTable('SupportWorkers');
+            $Accounts = $this->fetchTable('Accounts');
 
-            $participantsActive = $Participants->find()
-                ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+            $participantsActive = $Accounts->find()
+                ->where(['role' => 'participant', 'is_active' => 1])
                 ->count();
 
-            $supportWorkersActive = $SupportWorkers->find()
-                ->matching('Accounts', fn($q) => $q->where(['Accounts.is_active' => 1]))
+            $supportWorkersActive = $Accounts->find()
+                ->where(['role' => 'supportworker', 'is_active' => 1])
                 ->count();
 
-            $Admins = $this->fetchTable('Admins');
-            $admin  = $Admins->find()
-                ->contain(['Accounts'])
-                ->where(['account_id' => $identity->get('id')])
+            $admin = $Accounts->find()
+                ->where(['id' => $this->Authentication->getIdentity()->get('id')])
                 ->first();
 
             $this->set(compact('admin', 'participantsActive', 'supportWorkersActive'));
-
             $this->viewBuilder()->setTemplatePath('Pages')->setTemplate('home_admins');
             return $this->render();
         }
@@ -72,41 +67,37 @@ class PagesController extends AppController
             if (!$result || !$result->isValid()) {
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
-            $identity = $this->Authentication->getIdentity();
 
-            $participant = $this->fetchTable('Participants')
-                ->find()
-                ->select(['id','first_name'])
-                ->where(['account_id' => $identity->get('id')])
+            $identity  = $this->Authentication->getIdentity();
+            $accountId = (int)$identity->get('id');
+
+            // participants are Accounts (role = participant)
+            $Accounts = $this->fetchTable('Accounts');
+            $participant = $Accounts->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where([
+                    'Accounts.id'        => $accountId,
+                    'Accounts.role'      => 'participant',
+                    'Accounts.is_active' => 1,
+                ])
                 ->first();
 
             if (!$participant) {
-                $this->Flash->error(__('No participant profile is linked to this account.'));
+                $this->Flash->error(__('No participant account found or account is inactive.'));
                 return $this->redirect('/');
             }
 
+            // ---- Goals (basic fields only) ----
             $NdisGoals = $this->fetchTable('NdisGoals');
-
-
-            $q = $NdisGoals->find('active');
-            $func = $q->func();
-            $completedExpr = $q->newExpr()->add(
-                'SUM(CASE WHEN Milestones.is_completed = 1 THEN 1 ELSE 0 END)'
-            );
-
-            $goals = $q->select([
-                'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
-                'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
-                'total_milestones'     => $func->count('Milestones.id'),
-                'completed_milestones' => $completedExpr,
-            ])
-                ->leftJoinWith('Milestones')
+            $goals = $NdisGoals->find('active')
+                ->select([
+                    'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
+                    'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
+                ])
                 ->where([
                     'NdisGoals.participant_id' => $participant->id,
-
-                    'NdisGoals.status IN'      => ['planned','in_progress','on_hold'],
+                    'NdisGoals.status IN'      => ['planned', 'in_progress', 'on_hold'],
                 ])
-                ->groupBy('NdisGoals.id')
                 ->orderBy([
                     'NdisGoals.created' => 'ASC',
                     'NdisGoals.id'      => 'ASC',
@@ -114,96 +105,121 @@ class PagesController extends AppController
                 ->limit(3)
                 ->all();
 
+            // ---- Derive milestone progress from Activities (is_milestone = 1) ----
             $Activities = $this->fetchTable('Activities');
-            $A = $Activities->getAlias();
 
+            foreach ($goals as $g) {
+                // total milestone-activities for this goal
+                $total = $Activities->find()
+                    ->where(['goal_id' => $g->id, 'is_milestone' => 1])
+                    ->count();
+
+                // completed milestone-activities (status value depends on your enum; using 'done')
+                $done = $Activities->find()
+                    ->where([
+                        'goal_id'       => $g->id,
+                        'is_milestone'  => 1,
+                        'status'        => 'done',   // use 'completed' if that’s your status string
+                    ])
+                    ->count();
+
+                $g->set('total_milestones',     $total);
+                $g->set('completed_milestones', $done);
+            }
+
+            // ---- Recent activities (participant_id points to accounts.id) ----
+            $A = $Activities->getAlias();
             $activities = $Activities->find()
                 ->where([$A . '.participant_id' => $participant->id])
                 ->contain([
-                    'Goals' => fn($q) => $q->select(['id', 'title']),
-                    'Milestones' => fn($q) => $q->select(['id', 'title']),
+                    'NdisGoals'      => fn($q) => $q->select(['id', 'title']),
                 ])
                 ->orderByDesc($A . '.activity_date')
                 ->orderByDesc($A . '.created')
                 ->limit(5)
                 ->all();
 
-
-            $this->set(compact('participant', 'goals', 'activities'));
+            $this->set(compact('participant', 'NdisGoals', 'activities'));
+            return $this->render('home_participants');
         }
-
-
-        if ($page === 'home_guardians') {
+        //support worker dashboard
+        if ($page === 'home_support_workers') {
             $identity = $this->request->getAttribute('identity');
 
+            $SupportWorkers = $this->fetchTable('Accounts');
+
+            $supportWorker = $SupportWorkers->find()
+                ->where([
+                    'Accounts.id' => $identity->get('id'),
+                    'Accounts.role' => 'supportworker'
+                ])
+                ->contain(['AssignedParticipants'])
+                ->first();
+
+            $assignedParticipants = $supportWorker?->assigned_participants ?? [];
+
+            $this->set(compact('supportWorker','assignedParticipants'));
+            return $this->render('home_support_workers');
+        }
+
+        // ============ Guardian Dashboard ============
+        if ($page === 'home_guardians') {
+            $identity = $this->request->getAttribute('identity');
             if (!$identity || strtolower((string)$identity->get('role')) !== 'guardian') {
                 $this->Flash->error(__('You are not allowed to view that page.'));
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
 
-            $Guardians = $this->fetchTable('Guardians');
-            $guardian = $Guardians->find()
-                ->select(['id', 'name'])
-                ->where(['account_id' => (int)$identity->get('id')])
-                ->first();
+            $accountId = (int)$identity->get('id');
+            $access = new \App\Service\Access\AssignmentAccess();
+            $guardianPids = $access->guardianParticipantIdsByAccount($accountId);
 
-            if (!$guardian) {
-                $this->Flash->error(__('Guardian profile not found for this account.'));
-                return $this->redirect(['controller' => 'Accounts', 'action' => 'logout']);
-            }
-
-            $GP = $this->fetchTable('GuardiansParticipants');
-            $linkedIds = $GP->find()
-                ->select(['participant_id'])
-                ->where(['guardian_id' => $guardian->id]);
-
-            $Participants = $this->fetchTable('Participants');
-            $participants = $Participants->find()
+            $Accounts = $this->fetchTable('Accounts');
+            $participants = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
-                ->where(['Participants.id IN' => $linkedIds])
+                ->where([
+                    'Accounts.id IN' => $guardianPids ?: [0],
+                    'Accounts.role'  => 'participant'
+                ])
                 ->contain([
-                    'NdisGoals' => function ($q) {
-                        /** @var \Cake\ORM\Query $q */
-                        return $q->find('active')
-                            ->select(['id','participant_id','title','description','status','target_date'])
-                            ->orderByAsc('NdisGoals.created');
-                    },
-                    'NdisGoals.Milestones' => function ($q) {
-                        /** @var \Cake\ORM\Query $q */
-                        return $q->select(['id','goal_id','is_completed']);
-                    }
+                    'NdisGoals' => fn($q) => $q->find('active')
+                        ->select(['id', 'participant_id', 'title', 'description', 'status', 'target_date'])
+                        ->orderByAsc('NdisGoals.created'),
                 ])
                 ->orderByAsc('first_name')
                 ->all();
 
-
+            $Activities = $this->fetchTable('Activities');
             foreach ($participants as $p) {
                 foreach ((array)$p->ndis_goals as $g) {
-                    $total = count($g->milestones ?? []);
-                    $done  = 0;
-                    foreach ((array)$g->milestones as $m) {
-                        if (!empty($m->is_completed)) { $done++; }
-                    }
+                    $total = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'is_milestone' => 1])
+                        ->count();
+                    $done = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'is_milestone' => 1, 'status' => 'completed'])
+                        ->count();
+
                     $g->set('total_milestones', $total);
                     $g->set('completed_milestones', $done);
                 }
             }
 
-            $participantOptions = [];
-            foreach ($participants as $p) { $participantOptions[] = $p; }
-
+            $participantOptions = iterator_to_array($participants);
             $requestedId = (int)($this->request->getQuery('participant_id') ?? 0);
-            $ids = array_map(fn($p) => (int)$p->id, iterator_to_array($participants));
+            $ids = array_map(fn($p) => (int)$p->id, $participantOptions);
             $selectedParticipantId = in_array($requestedId, $ids, true)
                 ? $requestedId
                 : ($participants->count() ? (int)$participants->first()->id : null);
 
             $selectedParticipant = null;
             foreach ($participants as $p) {
-                if ((int)$p->id === (int)$selectedParticipantId) { $selectedParticipant = $p; break; }
+                if ((int)$p->id === $selectedParticipantId) {
+                    $selectedParticipant = $p;
+                    break;
+                }
             }
 
-            $activeStatuses = ['planned','in_progress','on_hold'];
+            $activeStatuses = ['planned', 'in_progress', 'on_hold'];
             $primaryGoal = null;
             if ($selectedParticipant) {
                 $active = array_values(array_filter((array)$selectedParticipant->ndis_goals,
@@ -220,42 +236,40 @@ class PagesController extends AppController
                 }
             }
 
-            $goalProgress = ['pct'=>0,'done'=>0,'total'=>0];
+            $goalProgress = ['pct' => 0, 'done' => 0, 'total' => 0];
             if ($primaryGoal) {
-                $done  = (int)($primaryGoal->completed_milestones ?? 0);
+                $done = (int)($primaryGoal->completed_milestones ?? 0);
                 $total = (int)($primaryGoal->total_milestones ?? 0);
-                $pct   = $total > 0 ? (int)round($done * 100 / $total) : 0;
-                if ($primaryGoal->status === 'completed') { $pct = 100; }
-                $goalProgress = ['pct'=>$pct,'done'=>$done,'total'=>$total];
+                $pct = $total > 0 ? (int)round($done * 100 / $total) : 0;
+                if ($primaryGoal->status === 'completed') {
+                    $pct = 100;
+                }
+                $goalProgress = ['pct' => $pct, 'done' => $done, 'total' => $total];
             }
 
             $photoAlbum = [];
             $q = trim((string)($this->request->getQuery('q') ?? ''));
 
-            if ($selectedParticipantId && $selectedParticipant) {
-                $accId = (int)($selectedParticipant->account_id ?? 0);
-                if ($accId) {
-                    $Photos = $this->fetchTable('Photos');
+            if ($selectedParticipant) {
+                $Photos = $this->fetchTable('Photos');
+                $photoQ = $Photos->find()
+                    ->select(['id', 'participant_id', 'caption', 'created'])
+                    ->where([
+                        'participant_id' => $selectedParticipant->id,
+                        'is_visible' => 1
+                    ])
+                    ->orderByDesc('created');
 
-                    $photoQ = $Photos->find()
-                        ->select(['id', 'account_id', 'caption', 'created'])
-                        ->where(['account_id' => $accId])
-                        ->orderDesc('created');
-
-                    if ($q !== '') {
-                        $photoQ->where(['caption LIKE' => '%' . $q . '%']);
-                    }
-
-                    $photoAlbum = $photoQ->all();
-
-                    foreach ($photoAlbum as $ph) {
-                        $ph->set('uploaded_at', $ph->created ?? null);
-                    }
+                if ($q !== '') {
+                    $photoQ->where(['caption LIKE' => '%' . $q . '%']);
+                }
+                $photoAlbum = $photoQ->all();
+                foreach ($photoAlbum as $ph) {
+                    $ph->set('uploaded_at', $ph->created ?? null);
                 }
             }
 
             $this->set(compact(
-                'guardian',
                 'participants',
                 'participantOptions',
                 'selectedParticipant',
@@ -267,7 +281,6 @@ class PagesController extends AppController
             ));
             return $this->render('home_guardians');
         }
-
         try {
             return $this->render(implode('/', $path));
         } catch (MissingTemplateException $exception) {
@@ -280,7 +293,6 @@ class PagesController extends AppController
 
     public function home()
     {
-
         if (method_exists($this->Authorization, 'skipAuthorization')) {
             $this->Authorization->skipAuthorization();
         }

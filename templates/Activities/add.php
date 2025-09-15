@@ -3,11 +3,10 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
  * @var \Cake\Collection\CollectionInterface|string[] $goals
- * @var \Cake\Collection\CollectionInterface|string[] $milestones
  * @var \Cake\Collection\CollectionInterface|string[] $supportWorkers
  * @var \Cake\Collection\CollectionInterface|string[] $participants
  * @var \App\Model\Entity\NdisGoal|null $contextGoal
- * @var \App\Model\Entity\Participant|null $contextParticipant
+ * @var \App\Model\Entity\Account|null $contextParticipant
  * @var array $backUrl
  */
 
@@ -24,7 +23,7 @@ $backSafe = $backUrl
     ?? ($contextGoal
         ? ['controller' => 'NdisGoals', 'action' => 'view', $contextGoal->id]
         : ($contextParticipant
-            ? ['controller' => 'Participants', 'action' => 'view', $contextParticipant->id]
+            ? ['controller' => 'Accounts', 'action' => 'view', $contextParticipant->id]
             : ['controller' => 'Activities', 'action' => 'index']));
 
 $this->assign('title', __('Add Activity'));
@@ -40,7 +39,7 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 
-// convenience
+// locked participant
 $lockedPid = $contextGoal
     ? (int)$contextGoal->participant_id
     : ($contextParticipant ? (int)$contextParticipant->id : null);
@@ -72,7 +71,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
     <div class="rf-card">
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'novalidate' => true]) ?>
 
-        <!-- Goal / Participant (locked if $contextGoal or $contextParticipant present) -->
+        <!-- Goal / Participant -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?php if ($contextGoal): ?>
@@ -153,12 +152,11 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
 
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('milestone_id', __('Milestone'), ['class' => 'rf-label']) ?>
-                <?= $this->Form->control('milestone_id', [
+                <?= $this->Form->label('is_milestone', __('Is Milestone?'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('is_milestone', [
                     'type'    => 'select',
                     'label'   => false,
-                    'options' => $milestones,
-                    'empty'   => __('Choose milestone'),
+                    'options' => [0 => __('No'), 1 => __('Yes')],
                     'class'   => 'rf-input',
                 ]) ?>
             </div>
@@ -174,7 +172,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
                     'options'  => $supportWorkers,
                     'empty'    => __('Assign support worker'),
                     'class'    => 'rf-input',
-                    'disabled' => $supportWorkerLocked, // SW cannot change; admin can
+                    'disabled' => $supportWorkerLocked,
                 ]) ?>
                 <?php if ($supportWorkerLocked): ?>
                     <small class="muted"><?= __('Locked to your account.') ?></small>
@@ -199,7 +197,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
         </div>
 
         <div class="rf-row rf-gap">
-            <div class="rf-col rf-col-6">
+            <div class="rf-col rf-col-4">
                 <?= $this->Form->label('location', __('Location'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('location', [
                     'type'        => 'text',
@@ -211,7 +209,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
                 <small class="char-hint" data-for="location"></small>
             </div>
 
-            <div class="rf-col rf-col-6">
+            <div class="rf-col rf-col-4">
                 <?= $this->Form->label('activity_date', __('Activity date*'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('activity_date', [
                     'type'     => 'date',
@@ -219,7 +217,24 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
                     'empty'    => false,
                     'class'    => 'rf-input',
                     'required' => true,
-                    // 'min'    => $today->format('Y-m-d'), // allow backdating by keeping this commented
+                ]) ?>
+            </div>
+
+            <div class="rf-col rf-col-2">
+                <?= $this->Form->label('start_time', __('Start Time'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('start_time', [
+                    'type'  => 'time',
+                    'label' => false,
+                    'class' => 'rf-input',
+                ]) ?>
+            </div>
+
+            <div class="rf-col rf-col-2">
+                <?= $this->Form->label('finish_time', __('Finish Time'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('finish_time', [
+                    'type'  => 'time',
+                    'label' => false,
+                    'class' => 'rf-input',
                 ]) ?>
             </div>
         </div>
@@ -228,8 +243,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
         <div class="rf-actions">
             <?= $this->Html->link(
                 __('Cancel'),
-                $backSafe,
-                ['class' => 'btn rf-btn', 'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
+                $backUrl,
+                ['class' => 'btn rf-btn']
             ) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
         </div>

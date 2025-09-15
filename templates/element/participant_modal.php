@@ -1,12 +1,16 @@
 <?php
 /**
  * @var \App\Model\Entity\Participant $participant
- * This element expects a fully-loaded $participant with associations:
- * NdisGoals (optionally totals), Activities, ProgressUpdates, Account (email)
+ * Expects $participant with associations like:
+ * - NdisGoals
+ * - (any of) Guardians / guardian_participants
+ * - (any of) SupportWorkers / participant_support_workers
  */
+
 $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
 $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd/MM/yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
+
 $statusClass = function($s){
     return match($s){
         'completed'   => 'chip chip-green',
@@ -16,7 +20,82 @@ $statusClass = function($s){
         default       => 'chip chip-grey',
     };
 };
+
 $initial = strtoupper(mb_substr($participant->first_name ?: $participant->last_name ?: $fullName, 0, 1));
+
+/**
+ * Normalize guardians/support workers into a simple list:
+ * [['id'=>int,'label'=>string,'email'=>string|null,'relationship'=>string|null], ...]
+ */
+$normalizePeople = function(array $items, string $role = ''): array {
+    $out = [];
+    foreach ($items as $it) {
+        // Case A: direct Account entity (belongsToMany('Guardians'/'SupportWorkers'))
+        if (isset($it->id) && (isset($it->email) || isset($it->first_name) || isset($it->last_name))) {
+            $name = trim((string)($it->first_name ?? '') . ' ' . (string)($it->last_name ?? ''));
+            $label = $name !== '' ? $name : (string)($it->email ?? '');
+            $out[] = [
+                'id' => (int)$it->id,
+                'label' => $label,
+                'email' => $it->email ?? null,
+                'relationship' => $it->_joinData->relationship ?? null,
+            ];
+            continue;
+        }
+
+        // Case B: join entity (e.g., GuardiansParticipant / ParticipantSupportWorker)
+        // Try common property names that may hold the Account
+        $acc = $it->account ?? $it->guardian ?? $it->support_worker ?? null;
+        if ($acc && isset($acc->id)) {
+            $name  = trim((string)($acc->first_name ?? '') . ' ' . (string)($acc->last_name ?? ''));
+            $label = $name !== '' ? $name : (string)($acc->email ?? '');
+            $out[] = [
+                'id' => (int)$acc->id,
+                'label' => $label,
+                'email' => $acc->email ?? null,
+                'relationship' => $it->relationship ?? $it->_joinData->relationship ?? null,
+            ];
+            continue;
+        }
+
+        // Case C: very flat rows (fallback)
+        if (isset($it->id) || isset($it->participant_id) || isset($it->account_id)) {
+            $id = (int)($it->id ?? $it->account_id ?? $it->participant_id ?? 0);
+            $name = trim((string)($it->first_name ?? '') . ' ' . (string)($it->last_name ?? ''));
+            $label = $name !== '' ? $name : (string)($it->email ?? '');
+            if ($id > 0 && $label !== '') {
+                $out[] = [
+                    'id' => $id,
+                    'label' => $label,
+                    'email' => $it->email ?? null,
+                    'relationship' => $it->relationship ?? $it->_joinData->relationship ?? null,
+                ];
+            }
+        }
+    }
+
+    // Optional: filter by role text if you pass Accounts with role; harmless if absent.
+    if ($role !== '') {
+        $out = array_values(array_filter($out, fn($r) => true)); // keep as-is; role filter skipped safely
+    }
+    return $out;
+};
+
+// Guardians: support either $participant->guardians OR $participant->guardian_participants
+$guardianRows = [];
+if (!empty($participant->guardians)) {
+    $guardianRows = $normalizePeople((array)$participant->guardians, 'guardian');
+} elseif (!empty($participant->guardian_participants)) {
+    $guardianRows = $normalizePeople((array)$participant->guardian_participants, 'guardian');
+}
+
+// Support Workers: support either $participant->support_workers OR $participant->participant_support_workers
+$supportRows = [];
+if (!empty($participant->support_workers)) {
+    $supportRows = $normalizePeople((array)$participant->support_workers, 'supportworker');
+} elseif (!empty($participant->participant_support_workers)) {
+    $supportRows = $normalizePeople((array)$participant->participant_support_workers, 'supportworker');
+}
 ?>
 <div class="pvm-grid">
     <aside class="pvm-left">
@@ -30,84 +109,81 @@ $initial = strtoupper(mb_substr($participant->first_name ?: $participant->last_n
         <h3 class="pvm-sec"><?= __('Notes') ?></h3>
         <div class="pvm-box"><?= $participant->notes ? nl2br(h($participant->notes)) : '—' ?></div>
 
-
-        <div class="pvm-guardian">
+        <!-- Guardians -->
+        <h3 class="pvm-sec" style="margin-top:14px;"><?= __('Guardians') ?></h3>
+        <?php if (empty($guardianRows)): ?>
             <div class="pvm-callout pvm-callout--warn">
                 <span class="pvm-ico" aria-hidden="true"></span>
                 <?= __('No guardian connected') ?>
             </div>
+        <?php else: ?>
+            <ul class="pvm-box" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;">
+                <?php foreach ($guardianRows as $g): ?>
+                    <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <div>
+                            <div><strong><?= h($g['label']) ?></strong></div>
+                            <?php if (!empty($g['email'])): ?>
+                                <div class="muted" style="font-size:.9rem;"><?= h($g['email']) ?></div>
+                            <?php endif; ?>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <?php if (!empty($g['relationship'])): ?>
+                                <span class="chip"><?= h($g['relationship']) ?></span>
+                            <?php endif; ?>
+                            <?= $this->Html->link(
+                                __('View'),
+                                ['controller'=>'Accounts','action'=>'view',$g['id']],
+                                ['class'=>'link']
+                            ) ?>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
 
+        <div class="pvm-guardian" style="margin-top:8px;">
             <?= $this->Html->link(
                 __('Connect guardian'),
-                // graceful fallback if JS disabled:
-                ['controller' => 'GuardiansParticipants', 'action' => 'add', '?' => ['participant_id' => $participant->id]],
-                [
-                    'class' => 'btn rf-btn js-open-gp',
-                    'data-open-modal'   => 'gpQuickModal',
-                    'data-participant'  => (int)$participant->id,   // used by JS
-                    'data-participant-name' => h(trim(($participant->first_name ?? '').' '.($participant->last_name ?? '')))
-                ]
+                ['controller'=>'GuardiansParticipants','action'=>'add','?' => ['participant_id'=>$participant->id]],
+                ['class'=>'btn rf-btn']
             ) ?>
         </div>
 
-        <!-- Quick-connect modal (small) -->
-        <div id="gpQuickModal" class="modal-overlay" style="display:none;">
-            <div class="modal-content modal-sm">
-                <header class="modal-header">
-                    <h3 class="modal-title" style="margin:0;"><?= __('Connect guardian') ?></h3>
-                    <button type="button" class="modal-close ico-btn" data-close-modal="gpQuickModal" aria-label="<?= h(__('Close')) ?>">
-                        <?= $this->Html->image('close.png', ['alt' => '']) ?>
-                    </button>
-                </header>
-
-                <div class="modal-body">
-                    <form id="gpQuickForm">
-                        <input type="hidden" name="participant_id" id="gpParticipantId" value="<?= (int)$participant->id ?>">
-
-                        <!-- Guardian combobox -->
-                        <div class="rf-field">
-                            <label class="rf-label" for="gpGInput"><?= __('Guardian') ?></label>
-
-                            <div class="combo" id="gpGCombo">
-                                <div class="combo-field">
-                                <input
-                                    class="rf-input" id="gpGInput" type="text"
-                                    placeholder="<?= h(__('Type guardian name…')) ?>"
-                                    autocomplete="off"
-                                    role="combobox" aria-autocomplete="list"
-                                    aria-expanded="false" aria-owns="gpGList"
-                                />
-
-                                <!-- Clear (×) -->
-                                <button type="button" class="combo-clear" id="gpGClear"
-                                        aria-label="<?= h(__('Clear selection')) ?>"
-                                        hidden>×</button>
-                                </div>
-
-                                <input id="gpGuardianId" name="guardian_id" type="hidden">
-                                <ul class="combo-list" id="gpGList" role="listbox" hidden></ul>
-
-                                <div class="combo-hint muted" id="gpGHint">
-                                    <div class="combo-hint muted"><?= __('Type to search. ↑/↓ to navigate, Enter to select.') ?></div>
-                                </div>
-                            </div>
-                        </div>
-
-
-                        <div class="rf-field" style="margin-top:10px;">
-                            <label class="rf-label" for="gpRelationship"><?= __('Relationship (optional)') ?></label>
-                            <input id="gpRelationship" name="relationship" type="text" class="rf-input" maxlength="32">
-                        </div>
-
-                        <div class="rf-actions" style="display:flex;gap:10px;margin-top:14px;">
-                            <button type="submit" class="btn rf-btn primary"><?= __('Connect') ?></button>
-                            <button type="button" class="btn rf-btn" data-close-modal="gpQuickModal"><?= __('Cancel') ?></button>
-                        </div>
-
-                        <div id="gpQuickMsg" class="muted" style="display:none;margin-top:8px;"></div>
-                    </form>
-                </div>
+        <!-- Support Workers -->
+        <h3 class="pvm-sec" style="margin-top:16px;"><?= __('Support Workers') ?></h3>
+        <?php if (empty($supportRows)): ?>
+            <div class="pvm-callout pvm-callout--info">
+                <span class="pvm-ico" aria-hidden="true"></span>
+                <?= __('No support worker connected') ?>
             </div>
+        <?php else: ?>
+            <ul class="pvm-box" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;">
+                <?php foreach ($supportRows as $s): ?>
+                    <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <div>
+                            <div><strong><?= h($s['label']) ?></strong></div>
+                            <?php if (!empty($s['email'])): ?>
+                                <div class="muted" style="font-size:.9rem;"><?= h($s['email']) ?></div>
+                            <?php endif; ?>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <?= $this->Html->link(
+                                __('View'),
+                                ['controller'=>'Accounts','action'=>'view',$s['id']],
+                                ['class'=>'link']
+                            ) ?>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+
+        <div class="pvm-guardian" style="margin-top:8px;">
+            <?= $this->Html->link(
+                __('Connect support worker'),
+                ['controller'=>'ParticipantSupportWorkers','action'=>'add','?' => ['participant_id'=>$participant->id]],
+                ['class'=>'btn rf-btn']
+            ) ?>
         </div>
     </aside>
 

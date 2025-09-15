@@ -25,7 +25,7 @@ return [
             'edit'         => ['admin'],
             'delete'       => ['admin'],
             'toggleactive' => ['admin'],
-            'view'         => ['admin'],
+            'view'         => ['admin','supportworker'],
         ],
 
         // Menus → allowed roles (unchanged)

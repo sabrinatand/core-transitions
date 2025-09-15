@@ -52,13 +52,14 @@ class NdisGoalsTable extends Table
         $this->addBehavior('Timestamp');
 
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
-        $this->hasMany('Milestones', [
+        $this->hasMany('Activities', [
             'foreignKey' => 'goal_id',
-            'dependent'  => false,
         ]);
+
     }
 
     /**
@@ -81,7 +82,7 @@ class NdisGoalsTable extends Table
 
         $validator
             ->scalar('title')
-            ->maxLength('title', 100, __('Title must be 200 characters or fewer.'))
+            ->maxLength('title', 100, __('Title cannot exceed 100 characters.'))
             ->requirePresence('title', 'create')
             ->notEmptyString('title', __('Title is required.'))
             ->add('title', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Title is required.'), 'last' => true])
@@ -204,22 +205,27 @@ class NdisGoalsTable extends Table
         $active = ['planned','in_progress','on_hold'];
 
         $completedExpr = $q->newExpr()->add(
-            'SUM(CASE WHEN Milestones.is_completed = 1 THEN 1 ELSE 0 END)'
+            'SUM(CASE WHEN Activities.is_milestone = 1 AND Activities.status = "completed" THEN 1 ELSE 0 END)'
         );
 
         return $q->select([
-            'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
-            'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
-            'total_milestones'     => $q->func()->count('Milestones.id'),
+            'NdisGoals.id',
+            'NdisGoals.title',
+            'NdisGoals.description',
+            'NdisGoals.status',
+            'NdisGoals.target_date',
+            'NdisGoals.difficulty',
+            'total_milestones'     => $q->func()->count('Activities.id'),
             'completed_milestones' => $completedExpr,
         ])
-            ->leftJoinWith('Milestones')
+            ->leftJoinWith('Activities')
             ->where([
                 'NdisGoals.participant_id' => $participantId,
                 'NdisGoals.status IN'      => $active,
             ])
             ->groupBy('NdisGoals.id');
     }
+
 
     public function findActive(SelectQuery $q, array $opts = [])
     {

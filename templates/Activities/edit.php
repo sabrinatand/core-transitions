@@ -3,8 +3,6 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
  * @var \Cake\Collection\CollectionInterface|array $goals
- * @var \Cake\Collection\CollectionInterface|array $milestones
- * @var \Cake\Collection\CollectionInterface|array $supportWorkers
  * @var \Cake\Collection\CollectionInterface|array $participants
  * @var array|string|null $backUrl
  */
@@ -20,7 +18,12 @@ $can = function (string $ability, $resource) use ($authz, $identity): bool {
     return (bool)$authz->can($identity, $ability, $resource);
 };
 
-// Reuse the same form templates as Add
+$role    = strtolower((string)($identity?->get('role') ?? ''));
+$isSW    = $role === 'supportworker';
+$isAdmin = $role === 'admin';
+
+$back = $backUrl ?? ['action' => 'index'];
+
 $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
@@ -31,9 +34,20 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 
-$back = $backUrl ?? ['action' => 'index'];
-?>
+// Status options
+$statusOptions = [
+    'scheduled'   => __('Scheduled'),
+    'in_progress' => __('In Progress'),
+    'done'        => __('Done'),
+    'cancelled'   => __('Cancelled'),
+];
 
+// Resolve participant label for read-only display
+$participantLabel = '';
+if (!empty($activity->participant_id) && is_array($participants) && isset($participants[$activity->participant_id])) {
+    $participantLabel = (string)$participants[$activity->participant_id];
+}
+?>
 <section class="rf-shell container">
     <header class="rf-header">
         <?= $this->Html->link(
@@ -48,70 +62,97 @@ $back = $backUrl ?? ['action' => 'index'];
     <div class="rf-card">
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form']) ?>
 
-        <!-- Participant / Support Worker -->
+        <!-- Author -->
+        <div class="rf-row">
+            <div class="rf-col rf-col-12">
+                <div class="rf-locked">
+                    <strong><?= __('Recorded by:') ?></strong>
+                    <span class="muted">
+                        <?= h($identity?->get('first_name') ?: $identity?->get('email') ?: 'You') ?>
+                        (<?= __('Account #{0}', (int)$identity?->get('id')) ?>)
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Title / Status -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('participant_id', __('Participant*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('participant_id', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $participants,
-                        'required'=> true,
-                    ]) ?>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
-                </div>
+                <?= $this->Form->label('title', __('Title*')) ?>
+                <?= $this->Form->control('title', [
+                    'type'        => 'text',
+                    'label'       => false,
+                    'placeholder' => __('e.g. Swimming session'),
+                    'maxlength'   => 120,
+                    'required'    => true,
+                    'class'       => 'rf-input',
+                ]) ?>
+                <small class="char-hint" data-for="title"></small>
             </div>
 
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('support_worker_id', __('Support worker')) ?>
+                <?= $this->Form->label('status', __('Status*')) ?>
                 <div class="rf-select-wrapper">
-                    <?= $this->Form->control('support_worker_id', [
+                    <?= $this->Form->control('status', [
                         'type'    => 'select',
                         'label'   => false,
-                        'options' => $supportWorkers,
-                        'empty'   => __('— None —'),
+                        'options' => $statusOptions,
+                        'required'=> true,
                     ]) ?>
                     <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
         </div>
 
-        <!-- Goal / Milestone -->
+        <!-- Participant + Goal -->
         <div class="rf-row rf-gap">
+            <!-- Participant -->
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('goal_id', __('Goal*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('goal_id', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $goals,
-                        'required'=> true,
-                    ]) ?>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
+                <label class="rf-label"><?= __('Participant*') ?></label>
+                <div class="rf-locked">
+                    <strong>
+                        <?= h($participants[$activity->participant_id] ?? ('#' . (int)$activity->participant_id)) ?>
+                    </strong>
                 </div>
             </div>
-
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('milestone_id', __('Milestone')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('milestone_id', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $milestones,
-                        'empty'   => __('— None —'),
-                    ]) ?>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                <label class="rf-label"><?= __('Support Worker') ?></label>
+                <div class="rf-locked">
+                    <strong><?= h($identity?->get('first_name') . ' ' . $identity?->get('last_name')) ?></strong>
+                    <span class="muted"><?= __('Locked to your account') ?></span>
+                </div>
+            </div>
+            <!-- Goal -->
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->hidden('goal_id', ['value' => (int)$activity->goal_id]) ?>
+                <label class="rf-label"><?= __('Goal*') ?></label>
+                <div class="rf-locked">
+                    <strong>
+                        <?= h($goals[$activity->goal_id] ?? ('#' . (int)$activity->goal_id)) ?>
+                    </strong>
                 </div>
             </div>
         </div>
 
-        <!-- When / Location -->
+        <!-- Is Milestone / Activity date -->
         <div class="rf-row rf-gap">
-            <div class="rf-col rf-col-6">
+            <div class="rf-col rf-col-4">
+                <?= $this->Form->label('is_milestone', __('Is Milestone?')) ?>
+                <div class="rf-select-wrapper">
+                    <?= $this->Form->control('is_milestone', [
+                        'type'    => 'select',
+                        'label'   => false,
+                        'options' => [0 => __('No'), 1 => __('Yes')],
+                    ]) ?>
+                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                </div>
+            </div>
+
+            <div class="rf-col rf-col-4">
                 <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                 <?= $this->Form->control('activity_date', [
-                    'type'     => 'date',       // match Add page & model validator
+                    'type'     => 'date',
                     'id'       => 'activity_date',
                     'label'    => false,
                     'required' => true,
@@ -119,13 +160,34 @@ $back = $backUrl ?? ['action' => 'index'];
                 ]) ?>
             </div>
 
-            <div class="rf-col rf-col-6">
+            <div class="rf-col rf-col-2">
+                <?= $this->Form->label('start_time', __('Start Time')) ?>
+                <?= $this->Form->control('start_time', [
+                    'type'  => 'time',
+                    'label' => false,
+                    'class' => 'rf-input',
+                ]) ?>
+            </div>
+
+            <div class="rf-col rf-col-2">
+                <?= $this->Form->label('finish_time', __('Finish Time')) ?>
+                <?= $this->Form->control('finish_time', [
+                    'type'  => 'time',
+                    'label' => false,
+                    'class' => 'rf-input',
+                ]) ?>
+            </div>
+        </div>
+
+        <!-- Location -->
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-12">
                 <?= $this->Form->label('location', __('Location')) ?>
                 <?= $this->Form->control('location', [
                     'type'        => 'text',
                     'label'       => false,
                     'placeholder' => __('e.g. Community pool, Library, Home visit'),
-                    'maxlength'   => 120,   // match Add + model
+                    'maxlength'   => 120,
                     'class'       => 'rf-input',
                 ]) ?>
                 <small class="char-hint" data-for="location"></small>
@@ -140,7 +202,7 @@ $back = $backUrl ?? ['action' => 'index'];
                     'type'        => 'textarea',
                     'label'       => false,
                     'rows'        => 4,
-                    'maxlength'   => 400,  // match Add + model
+                    'maxlength'   => 400,
                     'placeholder' => __('Add notes about the activity…'),
                     'class'       => 'rf-textarea',
                 ]) ?>
@@ -149,7 +211,11 @@ $back = $backUrl ?? ['action' => 'index'];
         </div>
 
         <div class="rf-actions">
-            <?= $this->Html->link(__('Cancel'), $back, ['class' => 'btn rf-btn']) ?>
+            <?= $this->Html->link(
+                __('Cancel'),
+                $backUrl,
+                ['class' => 'btn rf-btn']
+            ) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Save changes') ?></button>
         </div>
 
@@ -159,15 +225,15 @@ $back = $backUrl ?? ['action' => 'index'];
             <div class="rf-actions" style="margin-top:1rem">
                 <?= $this->Form->postLink(
                     __('Delete'),
-                    ['action' => 'delete', $activity->id],
-                    ['confirm' => __('Delete this activity?'), 'class' => 'btn rf-btn danger-soft']
+                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams() ],
+                    ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
                 ) ?>
             </div>
         <?php endif; ?>
     </div>
 </section>
 
-<!-- Character counter (same as Add) -->
+<!-- Character counter -->
 <script>
     (function(){
         function updateCharHint(el){
@@ -177,7 +243,7 @@ $back = $backUrl ?? ['action' => 'index'];
             if (!hint || !max) return;
             if (el.value.length > max) el.value = el.value.slice(0, max);
             const remaining = max - el.value.length;
-            hint.textContent = `${remaining} characters remaining`;
+            hint.textContent = `${remaining} <?= __('characters remaining') ?>`;
             hint.classList.toggle('too-long', remaining < 0);
         }
         document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
@@ -189,16 +255,16 @@ $back = $backUrl ?? ['action' => 'index'];
     })();
 </script>
 
-<!-- Enforce 4-digit year on date input -->
+<!-- 4-digit year guard -->
 <script>
     (function(){
         const input = document.getElementById('activity_date');
         if (!input) return;
         function checkYear(){
-            const v = input.value || "";      // format YYYY-MM-DD (for type="date")
+            const v = input.value || "";
             const y = v.split('-')[0] || "";
-            const yNum = parseInt(y, 10);
-            if (v && (!/^\d{4}$/.test(y) || isNaN(yNum) || yNum < 1000 || yNum > 9999)) {
+            const n = parseInt(y, 10);
+            if (v && (!/^\d{4}$/.test(y) || isNaN(n) || n < 1000 || n > 9999)) {
                 input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
             } else {
                 input.setCustomValidity('');

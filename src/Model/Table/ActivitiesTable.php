@@ -7,95 +7,80 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use Cake\I18n\FrozenTime;
 
-/**
- * Activities Model
- *
- * @property \App\Model\Table\NdisGoalsTable&\Cake\ORM\Association\BelongsTo $Goals
- * @property \App\Model\Table\MilestonesTable&\Cake\ORM\Association\BelongsTo $Milestones
- * @property \App\Model\Table\SupportWorkersTable&\Cake\ORM\Association\BelongsTo $SupportWorkers
- * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\BelongsTo $Participants
- * @property \App\Model\Table\PhotosTable&\Cake\ORM\Association\HasMany $Photos
- *
- * @mixin \Cake\ORM\Behavior\TimestampBehavior
- */
 class ActivitiesTable extends Table
 {
-    /**
-     * Initialize method
-     *
-     * @param array<string, mixed> $config The configuration for the Table.
-     * @return void
-     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
 
         $this->setTable('activities');
         $this->setDisplayField('title');
-        $this->setDisplayField('id');
         $this->setPrimaryKey('id');
 
         $this->addBehavior('Timestamp');
 
-        $this->belongsTo('Goals', [
-            'foreignKey' => 'goal_id',
-            'className' => 'NdisGoals',
-            'joinType' => 'INNER',
-        ]);
-        $this->belongsTo('Milestones', [
-            'foreignKey' => 'milestone_id',
-        ]);
-        $this->belongsTo('SupportWorkers', [
-            'foreignKey' => 'support_worker_id',
-        ]);
-        $this->belongsTo('Participants', [
-            'foreignKey' => 'participant_id',
-            'joinType' => 'INNER',
-        ]);
-        $this->hasMany('Photos', [
-            'foreignKey' => 'activity_id',
+        // Support worker (account_id)
+        $this->belongsTo('Accounts', [
+            'foreignKey' => 'account_id',
+            'conditions' => ['Accounts.role' => 'supportworker'],
+            'joinType' => 'LEFT',
         ]);
 
+        // Participant (participant_id) → Accounts with role=participant
+//        $this->belongsTo('Participants', [
+//            'className' => 'Accounts',
+//            'foreignKey' => 'participant_id',
+//            'conditions' => ['Participants.role' => 'participant'],
+//            'joinType' => 'LEFT',
+//        ]);
+
+        // $this->hasMany('Photos', [
+        //     'foreignKey' => 'activity_id',
+        // ]);
+        $this->belongsTo('SupportWorkers', [
+            'className'    => 'Accounts',
+            'foreignKey'   => 'account_id',
+            'propertyName' => 'support_worker',
+        ]);
+
+        $this->belongsTo('NdisGoals', [
+            'foreignKey' => 'goal_id',
+            'joinType'   => 'LEFT',
+        ]);
+
+// Participant (Accounts with role=participant)
+        $this->belongsTo('Participants', [
+            'className'    => 'Accounts',
+            'foreignKey'   => 'participant_id',
+            'propertyName' => 'participant',
+        ]);
         $this->getEventManager()->on('Model.beforeFind', function ($event, SelectQuery $q) {
             if (!$q->clause('order')) {
-                $q->orderByDesc('occurred_at');
+                $q->orderByDesc('Activities.occurred_at');
             }
         });
     }
 
-    /**
-     * Default validation rules.
-     *
-     * @param \Cake\Validation\Validator $validator Validator instance.
-     * @return \Cake\Validation\Validator
-     */
     public function validationDefault(Validator $validator): Validator
     {
-        $validator
-            ->notEmptyString('goal_id');
+        $validator->notEmptyString('goal_id');
+        $validator->allowEmptyString('account_id');
+        $validator->notEmptyString('participant_id');
 
-        $validator->allowEmptyString('milestone_id');
-        $validator->allowEmptyString('support_worker_id');
-
-        // Title (already enforced at 120)
         $validator->scalar('title')
             ->maxLength('title', 120)
             ->notEmptyString('title');
 
-        $validator->notEmptyString('participant_id');
-
-        // Description: match Add/Edit UI at 400 chars
         $validator->scalar('description')
             ->maxLength('description', 400)
             ->allowEmptyString('description');
 
-        // Location: match Add/Edit UI at 120 chars
         $validator->scalar('location')
             ->maxLength('location', 120)
             ->allowEmptyString('location');
 
-        // activity_date is a DATE (Add & Edit use date input)
         $validator->date('activity_date')
             ->requirePresence('activity_date', 'create')
             ->notEmptyDate('activity_date');
@@ -108,17 +93,18 @@ class ActivitiesTable extends Table
 
         $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
 
+        $validator->time('start_time')->allowEmptyTime('start_time');
+        $validator->time('finish_time')->allowEmptyTime('finish_time');
+
+        $validator->boolean('is_milestone')->allowEmptyString('is_milestone');
+
         return $validator;
     }
 
-    /**
-     * Integrity rules.
-     */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->existsIn(['goal_id'], 'Goals'), ['errorField' => 'goal_id']);
-        $rules->add($rules->existsIn(['milestone_id'], 'Milestones'), ['errorField' => 'milestone_id']);
-        $rules->add($rules->existsIn(['support_worker_id'], 'SupportWorkers'), ['errorField' => 'support_worker_id']);
+        $rules->add($rules->existsIn(['goal_id'], 'NdisGoals'));
+        $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
 
         return $rules;
@@ -132,19 +118,18 @@ class ActivitiesTable extends Table
         $goal = $opts['goal_id'] ?? null;
 
         $q->where(['Activities.participant_id' => $pid])
-            ->contain(['Goals'])
-            ->orderByDesc('Activities.activity_date');   // or created/occurred_at as you prefer
+            ->contain(['NdisGoals'])
+            ->orderByDesc('Activities.occurred_at');
 
         if ($goal) {
             $q->where(['Activities.goal_id' => $goal]);
         }
-
         if ($from) {
-            $dateFrom = (new \Cake\I18n\FrozenTime($from))->format('Y-m-d');
+            $dateFrom = (new FrozenTime($from))->format('Y-m-d');
             $q->where(['Activities.activity_date >=' => $dateFrom]);
         }
         if ($to) {
-            $dateTo = (new \Cake\I18n\FrozenTime($to))->format('Y-m-d');
+            $dateTo = (new FrozenTime($to))->format('Y-m-d');
             $q->where(['Activities.activity_date <=' => $dateTo]);
         }
 

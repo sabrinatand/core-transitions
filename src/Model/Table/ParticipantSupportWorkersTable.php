@@ -43,13 +43,17 @@ class ParticipantSupportWorkersTable extends Table
         $this->addBehavior('Timestamp');
 
         $this->belongsTo('Participants', [
+            'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
-        $this->belongsTo('SupportWorkers', [
-            'foreignKey' => 'support_worker_id',
+
+        $this->belongsTo('Accounts', [
+            'foreignKey' => 'account_id',
             'joinType' => 'INNER',
+            'conditions' => ['Accounts.role' => 'supportworker'],
         ]);
+
     }
 
     public function validationDefault(Validator $validator): Validator
@@ -58,7 +62,7 @@ class ParticipantSupportWorkersTable extends Table
             ->notEmptyString('participant_id', 'Select a participant.');
 
         $validator
-            ->notEmptyString('support_worker_id', 'Select a support worker.');
+            ->notEmptyString('account_id', 'Select a support worker.');
 
         $validator
             ->date('start_date')
@@ -75,15 +79,15 @@ class ParticipantSupportWorkersTable extends Table
     public function buildRules(RulesChecker $rules): RulesChecker
     {
         $rules->add($rules->existsIn(['participant_id'], 'Participants'));
-        $rules->add($rules->existsIn(['support_worker_id'], 'SupportWorkers'));
+        $rules->add($rules->existsIn(['account_id'], 'Accounts'));
 
         // Enforce one record per pair (dates ignored)
         $rules->add(
             $rules->isUnique(
-                ['participant_id', 'support_worker_id'],
+                ['participant_id', 'account_id'],
                 'This participant is already linked to this support worker.'
             ),
-            ['errorField' => 'support_worker_id']
+            ['errorField' => 'account_id']
         );
 
         return $rules;

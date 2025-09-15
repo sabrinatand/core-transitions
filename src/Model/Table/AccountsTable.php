@@ -17,10 +17,7 @@ use Authentication\PasswordHasher\DefaultPasswordHasher;
 /**
  * Accounts Model
  *
- * @property \App\Model\Table\AdminsTable&\Cake\ORM\Association\HasOne $Admins
- * @property \App\Model\Table\GuardiansTable&\Cake\ORM\Association\HasOne $Guardians
  * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\HasOne $Participants
- * @property \App\Model\Table\SupportWorkersTable&\Cake\ORM\Association\HasOne $SupportWorkers
  * @property \App\Model\Table\PhotosTable&\Cake\ORM\Association\HasMany $Photos
  * @property \App\Model\Table\ProgressUpdatesTable&\Cake\ORM\Association\HasMany $ProgressUpdates
  *
@@ -58,28 +55,101 @@ class AccountsTable extends Table
 
         $this->addBehavior('Timestamp');
 
-        $this->hasOne('Admins', [
+        $this->hasMany('GuardiansParticipants', [
             'foreignKey' => 'account_id',
-            'dependent' => true
+            'dependent'  => true,
         ]);
-        $this->hasOne('Guardians', [
-            'foreignKey' => 'account_id',
-            'dependent' => true
+
+// Guardians -> Participants (accounts with role=participant)
+        $this->belongsToMany('Participants', [
+            'className'        => 'Accounts',
+            'through'          => 'GuardiansParticipants',
+            'joinTable'        => 'guardians_participants',  // harmless redundancy but fine
+            'foreignKey'       => 'account_id',              // guardian id on link table
+            'targetForeignKey' => 'participant_id',          // participant id on link table
+            'conditions'       => ['Participants.role' => 'participant'],
+            'propertyName'     => 'participants',
+            'sort'             => ['Participants.first_name' => 'ASC', 'Participants.last_name' => 'ASC'],
         ]);
-        $this->hasOne('Participants', [
-            'foreignKey' => 'account_id',
-            'dependent' => true
+
+        $this->belongsToMany('Guardians', [
+            'className'        => 'Accounts',
+            'through'          => 'GuardiansParticipants',
+            'joinTable'        => 'guardians_participants',
+            'foreignKey'       => 'participant_id',
+            'targetForeignKey' => 'account_id',
+            'conditions'       => ['Guardians.role' => 'guardian'],
         ]);
-        $this->hasOne('SupportWorkers', [
-            'foreignKey' => 'account_id',
-            'dependent' => true
+        if (!$this->associations()->has('SupportWorkers')) {
+            $this->belongsToMany('SupportWorkers', [
+                'className'        => 'Accounts',
+                'through'          => 'ParticipantSupportWorkers',
+                'foreignKey'       => 'participant_id',      // column on join table that points to the participant
+                'targetForeignKey' => 'support_worker_id',   // column on join table that points to the worker
+                'joinTable'        => 'participant_support_workers',
+                'saveStrategy'     => 'append',
+            ]);
+        }
+
+        $this->hasMany('NdisGoals', [
+            'className'  => 'NdisGoals',
+            'foreignKey' => 'participant_id',   // <-- on ndis_goals
         ]);
-        $this->hasMany('Photos', [
-            'foreignKey' => 'account_id',
-        ]);
+        if (!$this->associations()->has('Activities')) {
+            $this->hasMany('Activities', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('Messages')) {
+            $this->hasMany('Messages', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('ParticipantRewards')) {
+            $this->hasMany('ParticipantRewards', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+        if (!$this->associations()->has('ParticipantSupportWorkers')) {
+            $this->hasMany('ParticipantSupportWorkers', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
+
+//        $this->hasOne('SupportWorkers', [
+//            'foreignKey' => 'account_id',
+//            'dependent' => true
+//        ]);
+//        $this->hasMany('Photos', [
+//            'foreignKey' => 'account_id',
+//        ]);
+        if (!$this->associations()->has('Photos')) {
+            $this->hasMany('Photos', [
+                'foreignKey' => 'participant_id',
+                'dependent' => false,
+            ]);
+        }
         $this->hasMany('ProgressUpdates', [
             'foreignKey' => 'account_id',
         ]);
+
+// Support Worker -> Participants
+        // SupportWorkers → Participants
+        $this->belongsToMany('AssignedParticipants', [
+            'className'        => 'Accounts',
+            'joinTable'        => 'participant_support_workers',
+            'foreignKey'       => 'account_id',
+            'targetForeignKey' => 'participant_id',
+            'conditions'       => ['AssignedParticipants.role' => 'participant'],
+            'propertyName'     => 'assigned_participants',
+        ]);
+
+
+
     }
 
     /**
@@ -163,6 +233,15 @@ class AccountsTable extends Table
         $validator
             ->boolean('is_active')
             ->notEmptyString('is_active');
+        $validator
+            ->scalar('first_name')
+            ->maxLength('first_name', 50)
+            ->allowEmptyString('first_name');
+
+        $validator
+            ->scalar('last_name')
+            ->maxLength('last_name', 50)
+            ->allowEmptyString('last_name');
 
         return $validator;
     }
@@ -225,5 +304,8 @@ class AccountsTable extends Table
 
         return $validator;
     }
-
+    public function findParticipants(SelectQuery $query, array $options)
+    {
+        return $query->where([$this->getAlias() . '.role' => 'participant']);
+    }
 }

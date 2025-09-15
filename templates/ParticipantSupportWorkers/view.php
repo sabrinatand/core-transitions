@@ -8,8 +8,8 @@ $participantName = $participantSupportWorker->hasValue('participant')
     ? trim(($participantSupportWorker->participant->first_name ?? '') . ' ' . ($participantSupportWorker->participant->last_name ?? ''))
     : __('Participant');
 
-$supportName = $participantSupportWorker->hasValue('support_worker')
-    ? trim(($participantSupportWorker->support_worker->first_name ?? '') . ' ' . ($participantSupportWorker->support_worker->last_name ?? ''))
+$supportName = $participantSupportWorker->hasValue('account')
+    ? trim(($participantSupportWorker->account->first_name ?? '') . ' ' . ($participantSupportWorker->account->last_name ?? ''))
     : __('Support Worker');
 
 $title = $participantName && $supportName
@@ -81,10 +81,10 @@ $backSafe = $this->request->referer(true) ?: ['controller' => 'ParticipantSuppor
 
                 <p>
                     <strong><?= __('Support Worker: ') ?></strong>
-                    <?php if ($participantSupportWorker->hasValue('support_worker')): ?>
+                    <?php if ($participantSupportWorker->hasValue('account')): ?>
                         <?= $this->Html->link(
                             h($supportName),
-                            ['controller' => 'SupportWorkers', 'action' => 'view', $participantSupportWorker->support_worker->id]
+                            ['controller' => 'Accounts', 'action' => 'view', $participantSupportWorker->account->id]
                         ) ?>
                     <?php else: ?>
                         <?= __('Not Available') ?>

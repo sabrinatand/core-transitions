@@ -32,12 +32,12 @@ class ParticipantSupportWorker extends Entity
      */
     protected array $_accessible = [
         'participant_id' => true,
-        'support_worker_id' => true,
+        'account_id' => true,
         'start_date' => true,
         'end_date' => true,
         'created' => true,
         'modified' => true,
         'participant' => true,
-        'support_worker' => true,
+        'account' => true,
     ];
 }

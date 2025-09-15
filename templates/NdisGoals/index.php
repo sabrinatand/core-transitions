@@ -3,8 +3,8 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\NdisGoal> $ndisGoals
  * @var string|null $role
- * @var array|null $canEditFor   // e.g. ['*' => true] or [<participant_id> => true]
- * @var array|null $canDeleteFor // e.g. ['*' => true] or [<participant_id> => true]
+ * @var array|null $canEditFor
+ * @var array|null $canDeleteFor
  * @var \App\Model\Entity\Participant[]|array|null $participants
  * @var \App\Model\Entity\Participant|null $lockedParticipant
  */
@@ -29,14 +29,6 @@ $short = function (?string $t, int $limit = 110): string {
     if ($t === '') return '—';
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
-$rawDiff  = $g->difficulty ?? $g->difficulty_level ?? null;
-$diffKey  = strtolower((string)$rawDiff);
-
-if ($diffKey !== '' && ctype_digit($diffKey)) {
-    $diffKey = ['1' => 'easy', '2' => 'medium', '3' => 'hard'][$diffKey] ?? '';
-}
-
-$diffLabel = $diffKey ? ucfirst($diffKey) : null;
 
 $role         = $role         ?? '';
 $canEditFor   = $canEditFor   ?? [];
@@ -54,26 +46,47 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             <?= $this->Html->link(
                 __('Active Goals'),
                 ['action' => 'index'],
-                ['class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''), 'role' => 'tab', 'aria-current' => $isActiveTab ? 'page' : null]
+                [
+                    'class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''),
+                    'role'  => 'tab',
+                    'aria-current' => $isActiveTab ? 'page' : null
+                ]
             ) ?>
-            <?= $this->Html->link(
-                __('Archived Goals'),
-                ['action' => 'archived'],
-                ['class' => 'tab-link' . ($inArchived ? ' is-active' : ''), 'role' => 'tab', 'aria-current' => $inArchived ? 'page' : null]
-            ) ?>
-        </nav>
 
-        <?php if ($role !== 'participant'): ?>
-            <!-- Use js-open-create if you want the modal; or remove that class to go to /add page -->
-            <a href="<?= $this->Url->build(['action'=>'add']) ?>"
-               class="btn goals-btn primary js-open-create tabs-add"
-               aria-label="<?= __('Create Goal') ?>">
-                <?= __('New goal') ?>
-            </a>
-        <?php endif; ?>
+            <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
+                <?= $this->Html->link(
+                    __('Archived Goals'),
+                    ['action' => 'archived'],
+                    [
+                        'class' => 'tab-link' . ($inArchived ? ' is-active' : ''),
+                        'role'  => 'tab',
+                        'aria-current' => $inArchived ? 'page' : null
+                    ]
+                ) ?>
+            <?php endif; ?>
+        </nav>
     </div>
 
+    <?php if (empty($ndisGoals) && in_array($role, ['admin', 'supportworker'], true)): ?>
         <div class="goals-grid">
+            <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
+                <div class="goal-add__icon" aria-hidden="true">
+                    <?= $this->Html->image('plus.png', ['alt' => '', 'aria-hidden' => 'true', 'style' => 'width:44px;height:44px;']) ?>
+                </div>
+                <div class="goal-add__text"><?= __('New goal') ?></div>
+            </a>
+        </div>
+    <?php elseif (!empty($ndisGoals)): ?>
+        <div class="goals-grid">
+            <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
+                <a class="goal-add card js-open-create" href="<?= $this->Url->build(['action' => 'add']) ?>" aria-label="<?= __('Create Goal') ?>">
+                    <div class="goal-add__icon" aria-hidden="true">
+                        <?= $this->Html->image('plus.png', ['alt' => '', 'class' => 'goal-add__img']) ?>
+                    </div>
+                    <div class="goal-add__text"><?= __('New goal') ?></div>
+                </a>
+            <?php endif; ?>
+
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
                 $pid    = $g->participant_id ?? null;
@@ -82,6 +95,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 $canEdit = (!empty($g->can_edit))
                     || ($canEditFor['*'] ?? false)
                     || ($pid !== null && ($canEditFor[$pid] ?? false));
+
                 $canDelete = ($role === 'admin')
                     || ($canDeleteFor['*'] ?? false)
                     || ($pidKey !== null && ($canDeleteFor[$pidKey] ?? false));
@@ -91,26 +105,14 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
                     : (($g->status === 'completed') ? 100 : 0);
                 ?>
-                <article
-                    class="goal-card card"
-                    data-goal-id="<?= (int)$g->id ?>"
-                    data-href="<?= $this->Url->build(['action' => 'view', $g->id]) ?>"
-                    tabindex="0" role="link"
-                    aria-label="<?= h(sprintf(__('Open goal: %s'), $g->title)) ?>"
-                >
+                <article class="goal-card card" data-goal-id="<?= (int)$g->id ?>">
                     <div class="goal-main">
                         <div class="goal-row">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
 
                             <div class="menu">
-                                <button
-                                    class="menu-btn"
-                                    aria-haspopup="true"
-                                    aria-expanded="false"
-                                    aria-controls="menu-<?= (int)$g->id ?>"
-                                     title="<?= __('Actions') ?>"
-                                >
-                                    <?= $this->Html->image('dots.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
+                                <button class="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-<?= (int)$g->id ?>" title="<?= __('Actions') ?>">
+                                    <?= $this->Html->image('settings.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
                                 </button>
 
                                 <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
@@ -127,24 +129,34 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                                                 <?= __('Edit') ?>
                                             </a>
 
-                                            <?php if ($inArchived): ?>
-                                                <?= $this->Form->postLink(
-                                                    __('Unarchive'),
-                                                    ['action' => 'unarchive', $g->id],
-                                                    ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Restore this goal to Active list?')]
-                                                ) ?>
-                                            <?php else: ?>
-                                                <?= $this->Form->postLink(
-                                                    __('Archive'),
-                                                    ['action' => 'archive', $g->id],
-                                                    ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Archive this goal? You can restore it from Archived tab.')]
-                                                ) ?>
+                                            <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
+                                                <?php if ($inArchived): ?>
+                                                    <?= $this->Form->postLink(
+                                                        __('Unarchive'),
+                                                        ['action' => 'unarchive', $g->id],
+                                                        ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Restore this goal to Active list?')]
+                                                    ) ?>
+                                                <?php else: ?>
+                                                    <?= $this->Form->postLink(
+                                                        __('Archive'),
+                                                        ['action' => 'archive', $g->id],
+                                                        ['class' => 'menu-item', 'role' => 'menuitem', 'confirm' => __('Archive this goal? You can restore it from Archived tab.')]
+                                                    ) ?>
+                                                <?php endif; ?>
                                             <?php endif; ?>
                                         <?php endif; ?>
 
-                                        <?php
-                                        // NOTE: No Delete option on index page
-                                        ?>
+                                        <?php if ($canDelete): ?>
+                                            <?= $this->Form->postLink(
+                                                __('Delete'),
+                                                ['action' => 'delete', $g->id],
+                                                [
+                                                    'class'   => 'menu-item danger',
+                                                    'role'    => 'menuitem',
+                                                    'confirm' => __('Are you sure you want to delete this goal ({0})? This action can not be undone.', h($g->title)),
+                                                ]
+                                            ) ?>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
@@ -182,6 +194,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 </template>
             <?php endforeach; ?>
         </div>
+    <?php endif; ?>
 
     <div class="paginator">
         <ul class="pagination">
@@ -191,11 +204,10 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             <?= $this->Paginator->next(__('next') . ' >') ?>
             <?= $this->Paginator->last(__('last') . ' >>') ?>
         </ul>
-        <p><?= $this->Paginator->counter(
-                __('Page {{page}} of {{pages}}, showing {{current}} record(s) out of {{count}} total')
-            ) ?></p>
+        <p><?= $this->Paginator->counter(__('Page {{page}} of {{pages}}, showing {{current}} record(s) out of {{count}} total')) ?></p>
     </div>
 </section>
+
 
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-lg">
@@ -224,108 +236,10 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
 </div>
 
 <script>
-    document.addEventListener('click', function(e){
-        const card = e.target.closest('.goal-card');
-        if (!card) return;
-
-        if (e.target.closest('a, button, input, textarea, select, [role="button"], .menu, .menu-pop')) {
-            return;
-        }
-
-        const href = card.getAttribute('data-href');
-        if (!href) return;
-
-        if (e.metaKey || e.ctrlKey) {
-            window.open(href, '_blank');
-        } else {
-            window.location.assign(href);
-        }
-    });
-
-    document.addEventListener('auxclick', function(e){
-        if (e.button !== 1) return; // only middle mouse
-        const card = e.target.closest('.goal-card');
-        if (!card) return;
-        if (e.target.closest('a, button, input, textarea, select, [role="button"], .menu, .menu-pop')) {
-            return;
-        }
-        const href = card.getAttribute('data-href');
-        if (href) window.open(href, '_blank');
-    });
-
-    document.addEventListener('keydown', function(e){
-        if (!(e.key === 'Enter' || e.key === ' ')) return;
-        const card = e.target.closest('.goal-card[tabindex]');
-        if (!card) return;
-        const href = card.getAttribute('data-href');
-        if (!href) return;
-        e.preventDefault();
-        window.location.assign(href);
-    });
-
     (function(){
         function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
         function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
 
-        // ----- Flash banner (page-level) -----
-        function ensureFlashRoot(){
-            let r = document.querySelector('.flash-banner-root');
-            if (!r) {
-                r = document.createElement('div');
-                r.className = 'flash-banner-root';
-                r.style.position = 'fixed';
-                r.style.top = '12px';
-                r.style.left = '50%';
-                r.style.transform = 'translateX(-50%)';
-                r.style.zIndex = '2000';
-                document.body.appendChild(r);
-            }
-            return r;
-        }
-        function showFlash(type, message){
-            const root = ensureFlashRoot();
-            const el = document.createElement('div');
-            el.className = 'flash-banner ' + (type === 'error' ? 'error' : 'success');
-            el.textContent = message || 'Saved.';
-            // minimal inline style (match your look & feel)
-            el.style.background   = (type === 'error') ? '#fef2f2' : '#ecfdf5';
-            el.style.border       = '1px solid ' + ((type === 'error') ? '#ef4444' : '#10b981');
-            el.style.color        = (type === 'error') ? '#7f1d1d' : '#065f46';
-            el.style.padding      = '10px 12px';
-            el.style.borderRadius = '10px';
-            el.style.boxShadow    = '0 6px 18px rgba(0,0,0,.06)';
-            el.style.fontWeight   = '600';
-            root.appendChild(el);
-            setTimeout(()=> el.remove(), 3500);
-        }
-        // Show any persisted flash after a reload
-        (function restoreFlash(){
-            const raw = sessionStorage.getItem('ndisgoal_flash');
-            if (!raw) return;
-            try {
-                const f = JSON.parse(raw);
-                if (f && f.ts && (Date.now() - f.ts) < 8000) {
-                    showFlash(f.t || 'success', f.m || 'Saved.');
-                }
-            } catch(_) {}
-            sessionStorage.removeItem('ndisgoal_flash');
-        })();
-        // Listen for popup's success broadcast; persist so it survives reloads
-        window.addEventListener('ndisgoal:flash', (e) => {
-            const d = e.detail || {};
-            const payload = { t: d.type || 'success', m: d.message || 'Saved.', ts: Date.now() };
-            sessionStorage.setItem('ndisgoal_flash', JSON.stringify(payload));
-            showFlash(payload.t, payload.m);
-            // If we don't reload, clear the stored flash shortly so it doesn't reappear later
-            setTimeout(()=> sessionStorage.removeItem('ndisgoal_flash'), 5000);
-        });
-
-        // Provide a simple list refresh hook used by the popup (will reload)
-        window.refreshGoalsList = function(){ location.reload(); };
-        // Provide a close hook used by the popup
-        window.closeGoalEditModal = function(){ hide('goalEditModal'); };
-
-        // ----- Existing behaviours -----
         document.addEventListener('click', function(e){
             const openBtn = e.target.closest('.js-open-create');
             if(openBtn){ e.preventDefault(); show('goalCreateModal'); }
@@ -365,7 +279,10 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         document.addEventListener('click', function(e){
             const closeBtn = e.target.closest('[data-close-modal]');
             if(closeBtn){ hide(closeBtn.getAttribute('data-close-modal')); }
-            if(e.target.classList && e.target.classList.contains('modal-overlay')){ hide(e.target.id); }
+
+            if(e.target.classList && e.target.classList.contains('modal-overlay')){
+                hide(e.target.id);
+            }
         });
 
         document.addEventListener('keydown', function(e){
@@ -377,4 +294,3 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
         });
     })();
 </script>
-
