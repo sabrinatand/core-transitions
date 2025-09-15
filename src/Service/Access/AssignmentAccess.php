@@ -55,6 +55,18 @@ class AssignmentAccess
         )));
     }
 
+    public function supportWorkerIdForAccount(int $accountId): ?int
+    {
+        // In the new model, the SW id == account id (if the role is supportworker).
+        $row = $this->tables->get('Accounts')->find()
+            ->select(['id'])
+            ->where(['id' => $accountId, 'role' => 'supportworker'])
+            ->enableHydration(false)
+            ->first();
+
+        return $row ? (int)$row['id'] : null;
+    }
+
     // ------------------ GUARDIAN ------------------
 
     public function guardianParticipantIdsByAccount(int $accountId): array
