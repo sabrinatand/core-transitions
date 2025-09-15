@@ -80,6 +80,16 @@ class AccountsTable extends Table
             'targetForeignKey' => 'account_id',
             'conditions'       => ['Guardians.role' => 'guardian'],
         ]);
+        if (!$this->associations()->has('SupportWorkers')) {
+            $this->belongsToMany('SupportWorkers', [
+                'className'        => 'Accounts',
+                'through'          => 'ParticipantSupportWorkers',
+                'foreignKey'       => 'participant_id',      // column on join table that points to the participant
+                'targetForeignKey' => 'support_worker_id',   // column on join table that points to the worker
+                'joinTable'        => 'participant_support_workers',
+                'saveStrategy'     => 'append',
+            ]);
+        }
 
         $this->hasMany('NdisGoals', [
             'className'  => 'NdisGoals',
@@ -139,15 +149,7 @@ class AccountsTable extends Table
         ]);
 
 
-// Participant -> SupportWorkers
-        $this->belongsToMany('SupportWorkers', [
-            'className'        => 'Accounts',
-            'joinTable'        => 'participant_support_workers',
-            'foreignKey'       => 'participant_id',
-            'targetForeignKey' => 'account_id',
-            'conditions'       => ['SupportWorkers.role' => 'supportworker'],
-            'propertyName'     => 'support_workers',
-        ]);
+
     }
 
     /**

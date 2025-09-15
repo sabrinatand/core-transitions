@@ -1,8 +1,28 @@
 <?php
 /** @var \App\View\AppView $this */
-/** @var \App\Model\Entity\Admin|null $admin */
+/** @var mixed $admin */ // may be Accounts entity or Admin with ->account relation
+/** @var int $participantsActive */
+/** @var int $supportWorkersActive */
 
 $this->assign('title', 'Admin Dashboard');
+
+/**
+ * Derive a pretty greeting name from an email address.
+ * - "john.doe-smith99@domain" => "John Doe Smith99"
+ */
+$identity = $this->request->getAttribute('identity');
+$email = (string)(
+    $admin->email
+    ?? ($admin->account->email ?? null)
+    ?? ($identity?->get('email') ?? '')
+);
+
+$beforeAt = $email !== '' ? (string)strstr($email, '@', true) : '';
+$prettyFromEmail = $beforeAt !== ''
+    ? ucwords(preg_replace('/[._-]+/', ' ', $beforeAt))
+    : 'Admin';
+
+$hiName = $admin->first_name ?? $prettyFromEmail;
 
 $kpis = [
     [
@@ -23,18 +43,11 @@ $kpis = [
 <section class="adb-shell container">
     <header class="adb-header">
         <h1 class="adb-title">Admin Dashboard</h1>
+
         <div class="adb-greeting">
-            <h2>
-                Hi,
-                <?= h(
-                    $admin?->first_name
-                    ?? ucfirst(strtok((string)$this->request->getAttribute('identity')?->get('first_name'), '@'))
-                    ?? 'Admin'
-                ) ?>!
-            </h2>
+            <h2>Hi, <?= h($hiName) ?>!</h2>
             <p class="muted">Here’s what’s happening today.</p>
         </div>
-
     </header>
 
     <div class="adb-grid">
@@ -42,7 +55,11 @@ $kpis = [
             <?php foreach ($kpis as $kpi): ?>
                 <article class="kpi card" data-source="placeholder">
                     <div class="kpi-icon">
-                        <?= $this->Html->image($kpi['icon'], ['alt' => '', 'loading' => 'lazy', 'class' => 'kpi-icon-img']) ?>
+                        <?= $this->Html->image($kpi['icon'], [
+                            'alt' => '',
+                            'loading' => 'lazy',
+                            'class' => 'kpi-icon-img'
+                        ]) ?>
                     </div>
                     <div class="kpi-label"><?= $kpi['labelHtml'] ?></div>
                     <div class="kpi-value" data-kpi="<?= h($kpi['key']) ?>">
@@ -51,7 +68,6 @@ $kpis = [
                 </article>
             <?php endforeach; ?>
         </div>
-
 
         <aside class="quick card">
             <h3 class="section-title">Quick Actions</h3>
@@ -67,7 +83,6 @@ $kpis = [
                 ['controller' => 'NdisGoals', 'action' => 'add'],
                 ['class' => 'qa-btn success']
             ) ?>
-
         </aside>
     </div>
 </section>
@@ -75,18 +90,20 @@ $kpis = [
 <script>
     (async function refreshKpis(){
         try {
-            const res = await fetch('<?= $this->Url->build(['controller' => 'Admins', 'action' => 'kpis']) ?>', {cache:'no-store'});
+            const res = await fetch('<?= $this->Url->build(['controller' => 'Admins', 'action' => 'kpis']) ?>', {
+                cache: 'no-store'
+            });
             if (res.ok) {
                 const data = await res.json();
-                const set = (key,val)=>{
+                const set = (key, val) => {
                     const el = document.querySelector(`.kpi-value[data-kpi="${key}"]`);
                     if (el) el.textContent = new Intl.NumberFormat().format(val ?? 0);
                 };
                 set('participants',   data.participants);
                 set('supportworkers', data.supportWorkers);
             }
-        } catch(e) {}
-        setTimeout(refreshKpis, 15000); // every 15s
+        } catch (e) {
+        }
+        setTimeout(refreshKpis, 15000);
     })();
 </script>
-

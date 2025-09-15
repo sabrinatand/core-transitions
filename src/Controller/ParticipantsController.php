@@ -6,26 +6,26 @@ namespace App\Controller;
 /**
  * Participants Controller
  *
- * @property \App\Model\Table\ParticipantsTable $Participants
+ * NOTE: Uses Accounts as the backing table for participants.
  */
 class ParticipantsController extends AppController
 {
     /**
      * Index method
      *
-     * @return \Cake\Http\Response|null|void Renders view
+     * @return \Cake\Http\Response|null|void
      */
     public function index()
     {
         $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
 
-        $A = $this->fetchTable('Accounts');
+        $A     = $this->fetchTable('Accounts');
         $Goals = $A->NdisGoals; // hasMany via participant_id
 
-        $q = trim((string)$this->request->getQuery('q', ''));
-        $goalFilter = (string)$this->request->getQuery('goal_filter', 'all');
-        $sortOpt = (string)$this->request->getQuery('sort', '');
+        $q          = trim((string)$this->request->getQuery('q', ''));
+        $goalFilter = (string)$this->request->getQuery('goal_filter', 'all'); // all|has-goals|no-goals
+        $sortOpt    = (string)$this->request->getQuery('sort', '');          // ''|newest|oldest|name_asc|name_desc
 
         $query = $A->find()
             ->enableAutoFields(true)
@@ -36,6 +36,7 @@ class ParticipantsController extends AppController
             ->leftJoinWith('NdisGoals')
             ->groupBy([$A->aliasField('id')]);
 
+        // Guardian: restrict to linked participants (keep this from ui_v2)
         if ($role === 'guardian') {
             $accountId = (int)$identity->get('id');
             $ids = $this->fetchTable('GuardiansParticipants')
@@ -46,35 +47,39 @@ class ParticipantsController extends AppController
                 ->all()
                 ->extract('participant_id')
                 ->toList();
-
             $query->where([$A->aliasField('id') . ' IN' => $ids ?: [0]]);
         }
 
-        // 授权范围（保留其他角色的限制）
+        // Authorization scope (keep for other roles)
         $query = $this->Authorization->applyScope($query, 'index');
 
+        // Search: first, last, full name AND email (pulling the email part from sql_change)
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
 
             $first = $A->aliasField('first_name');
             $last  = $A->aliasField('last_name');
+            // Handle nulls & trim in a DB-friendly way
             $full  = "TRIM(CONCAT(COALESCE($first, ''), ' ', COALESCE($last, '')))";
 
             $query->where([
                 'OR' => [
-                    "$first LIKE" => $like,
-                    "$last LIKE"  => $like,
-                    "$full LIKE"  => $like,
+                    "$first LIKE"               => $like,
+                    "$last LIKE"                => $like,
+                    "$full LIKE"                => $like,
+                    $A->aliasField('email') . ' LIKE' => $like, // <— NEW from sql_change
                 ]
             ]);
         }
 
+        // Goal count filters (same)
         if ($goalFilter === 'has-goals') {
             $query->having(['goals_count >' => 0]);
         } elseif ($goalFilter === 'no-goals') {
             $query->having(['goals_count' => 0]);
         }
 
+        // Sorting (same)
         switch ($sortOpt) {
             case 'newest':
                 $query->orderDesc($A->aliasField('created'));
@@ -98,23 +103,25 @@ class ParticipantsController extends AppController
         $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt'));
     }
 
-
-
     /**
      * View method
      *
      * @param string|null $id Participant id.
-     * @return \Cake\Http\Response|null|void Renders view
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
+     * @return \Cake\Http\Response|null|void
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException
      */
     public function view($id = null)
     {
         $A = $this->fetchTable('Accounts');
 
-
+        // Keep the role guard from ui_v2 AND merge extra contains from sql_change
         $participant = $A->find()
-            ->where([$A->aliasField('id') => $id, $A->aliasField('role') => 'participant'])
+            ->where([
+                $A->aliasField('id')   => $id,
+                $A->aliasField('role') => 'participant'
+            ])
             ->contain([
+                // ui_v2 contains
                 'Activities',
                 'Messages',
                 'NdisGoals' => function ($q) {
@@ -123,15 +130,31 @@ class ParticipantsController extends AppController
                 'ParticipantRewards',
                 'ParticipantSupportWorkers',
                 'ProgressUpdates',
+                // sql_change contains (lightweight selects + ordering)
+                'Guardians' => function ($q) {
+                    return $q->select([
+                        'Guardians.id','Guardians.first_name','Guardians.last_name','Guardians.email'
+                    ])
+                        ->orderByAsc('Guardians.first_name')
+                        ->orderByAsc('Guardians.last_name');
+                },
+                'SupportWorkers' => function ($q) {
+                    return $q->select([
+                        'SupportWorkers.id','SupportWorkers.first_name','SupportWorkers.last_name','SupportWorkers.email'
+                    ])
+                        ->orderByAsc('SupportWorkers.first_name')
+                        ->orderByAsc('SupportWorkers.last_name');
+                },
+                'GuardiansParticipants' => function ($q) {
+                    return $q->select(['account_id','participant_id','relationship']);
+                },
             ])
             ->firstOrFail();
 
-
+        // Entity authorization
         $this->Authorization->authorize($participant, 'view');
 
-
         $this->set(compact('participant'));
-
 
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
@@ -139,21 +162,24 @@ class ParticipantsController extends AppController
         }
     }
 
-
     /**
      * Add method
      *
-     * @return \Cake\Http\Response|null|void Redirects on successful add, renders view otherwise.
+     * @return \Cake\Http\Response|null|void
      */
     public function add()
     {
-        $account = $this->Accounts->newEmptyEntity();
-
-        $fromParticipants = $this->request->getQuery('from') === 'participants';
+        // We keep your use of $this->Accounts as in ui_v2.
+        $account          = $this->Accounts->newEmptyEntity();
+        $fromParticipants = ($this->request->getQuery('from') === 'participants');
 
         if ($this->request->is('post')) {
             $data = $this->request->getData();
 
+            // Accept old templates that may have posted participant[...]
+            unset($data['participant']); // <— from sql_change
+
+            // Force role when coming from /participants/add
             if ($fromParticipants) {
                 $data['role'] = 'participant';
             }
@@ -170,39 +196,34 @@ class ParticipantsController extends AppController
         $this->set(compact('account', 'fromParticipants'));
     }
 
-
-
-
     /**
      * Edit method
      *
      * @param string|null $id Participant id.
-     * @return \Cake\Http\Response|null|void Redirects on successful edit, renders view otherwise.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
+     * @return \Cake\Http\Response|null|void
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException
      */
     public function edit($id = null)
     {
         $A = $this->fetchTable('Accounts');
         $participant = $A->get($id, contain: []);
 
+        // Entity authorization
         $this->Authorization->authorize($participant, 'edit');
-
 
         if ($this->request->is(['patch', 'post', 'put'])) {
             $data = $this->request->getData();
             $data['role'] = $data['role'] ?? 'participant';
-            $participant = $A->patchEntity($participant, $data);
+            $participant  = $A->patchEntity($participant, $data);
+
             if ($A->save($participant)) {
                 $this->Flash->success(__('The participant has been saved.'));
-
-
                 return $this->redirect(['action' => 'index']);
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
+
         $accounts = $A->find(type: 'list', limit: 200)->all();
-
-
         $this->set(compact('participant', 'accounts'));
     }
 
@@ -210,24 +231,24 @@ class ParticipantsController extends AppController
      * Delete method
      *
      * @param string|null $id Participant id.
-     * @return \Cake\Http\Response|null Redirects to index.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
+     * @return \Cake\Http\Response|null
+     * @throws \Cake\Datasource\Exception\RecordNotFoundException
      */
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+
         $A = $this->fetchTable('Accounts');
         $participant = $A->get($id);
 
+        // Entity authorization
         $this->Authorization->authorize($participant, 'delete');
-
 
         if ($A->delete($participant)) {
             $this->Flash->success(__('The participant has been deleted.'));
         } else {
             $this->Flash->error(__('The participant could not be deleted. Please, try again.'));
         }
-
 
         return $this->redirect(['action' => 'index']);
     }

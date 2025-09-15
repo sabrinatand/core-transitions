@@ -40,27 +40,49 @@ class AccountsController extends AppController
     }
 
     /** List accounts */
+    /** List accounts */
     public function index()
     {
         $roleFilter = strtolower((string)$this->request->getQuery('role', 'all'));
-        $q = trim((string)$this->request->getQuery('q', ''));
+        $q          = trim((string)$this->request->getQuery('q', ''));
 
-        $query = $this->Accounts->find();
+        $A = $this->Accounts;
+        $query = $A->find();
+
+        // Tabs (role)
         $allowedRoles = ['admin','supportworker','participant','guardian'];
-
         if ($roleFilter !== 'all' && in_array($roleFilter, $allowedRoles, true)) {
-            $query->where(['Accounts.role' => $roleFilter]);
-        }
-        if ($q !== '') {
-            $query->where(['Accounts.email LIKE' => "%{$q}%"]);
+            $query->where([$A->aliasField('role') => $roleFilter]);
         }
 
-        $query->orderByDesc('Accounts.created');
+        // Search by first_name / last_name / full name / email
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $first = $A->aliasField('first_name');
+            $last  = $A->aliasField('last_name');
+            $email = $A->aliasField('email');
+            $full  = "TRIM(CONCAT(COALESCE($first, ''), ' ', COALESCE($last, '')))";
+            $query->where([
+                'OR' => [
+                    "$first LIKE" => $like,
+                    "$last  LIKE" => $like,
+                    "$full  LIKE" => $like,
+                    "$email LIKE" => $like,
+                ]
+            ]);
+        }
+
+        // Paginator: default order, 10 per page. Header clicks (?sort=&direction=) override this automatically.
+        $this->paginate = $this->paginate + [
+                'limit' => 10,
+                'order' => [$A->aliasField('created') => 'DESC'],
+            ];
 
         $accounts = $this->paginate($query);
 
         $this->set(compact('accounts', 'roleFilter', 'q'));
     }
+
 
     /** View account */
     public function view($id = null)

@@ -3,68 +3,144 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Account $account
  */
+
+$this->assign('title', __('Account'));
+
+$displayName = trim((string)($account->first_name ?? '') . ' ' . (string)($account->last_name ?? ''));
+if ($displayName === '') {
+    // fallback: part before "@"
+    $displayName = ucfirst((string)strtok((string)$account->email, '@'));
+}
+
+$initial = strtoupper(mb_substr($displayName !== '' ? $displayName : (string)$account->email, 0, 1));
+$roleLabels = [
+    'admin'         => __('Admin'),
+    'guardian'      => __('Guardian'),
+    'participant'   => __('Participant'),
+    'supportworker' => __('Support Worker'),
+];
+$roleChipClass = match ($account->role) {
+    'admin'         => 'chip chip-red',
+    'supportworker' => 'chip chip-blue',
+    'participant'   => 'chip chip-green',
+    'guardian'      => 'chip chip-grey',
+    default         => 'chip',
+};
 ?>
-<section class="pul-shell container">
-    <header class="pul-head">
-        <h1 class="pul-title"><?= __('Account') ?></h1>
-        <div class="pul-actions">
+
+<link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,600,0,0" />
+
+<section class="accv-shell container">
+    <header class="accv-head">
+        <div class="accv-left">
             <?= $this->Html->link(
-                __('Back'),
+                '<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span><span>' . h(__('Back')) . '</span>',
                 $this->request->referer(true),
-                ['class' => 'btn rf-btn']
+                ['class' => 'btn back-btn', 'escape' => false]
             ) ?>
+        </div>
+
+        <div class="accv-right">
             <?php if ($this->Identity->get('role') === 'admin'): ?>
-                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $account->id], ['class' => 'btn rf-btn']) ?>
+                <?= $this->Html->link(
+                    '<span class="material-symbols-outlined" aria-hidden="true">edit</span><span>' . h(__('Edit')) . '</span>',
+                    ['action' => 'edit', $account->id],
+                    ['class' => 'btn act-btn', 'escape' => false]
+                ) ?>
                 <?= $this->Form->postLink(
-                    __('Delete'),
+                    '<span class="material-symbols-outlined" aria-hidden="true">delete</span><span>' . h(__('Delete')) . '</span>',
                     ['action' => 'delete', $account->id],
                     [
+                        'class'   => 'btn danger-btn',
+                        'escape'  => false,
                         'confirm' => __('Are you sure you want to delete # {0}?', $account->id),
-                        'class'   => 'btn rf-btn danger'
                     ]
                 ) ?>
             <?php endif; ?>
         </div>
     </header>
 
-    <style>.pul-grid.pul-one{grid-template-columns:1fr;}</style>
+    <div class="accv-hero" aria-hidden="true"></div>
 
-    <div class="pul-grid pul-one">
-        <div class="pul-card">
-            <div class="pul-info">
-                <h4 class="pul-subtitle"><?= __('Details') ?></h4>
+    <article class="accv-card">
+        <div class="accv-avatar" aria-hidden="true"><?= h($initial) ?></div>
 
-                <p><strong><?= __('Email: ') ?></strong><?= h($account->email) ?></p>
-                <p><strong><?= __('Role: ') ?></strong><?= h($account->role) ?></p>
-                <p><strong><?= __('Active: ') ?></strong><?= $account->is_active ? __('Yes') : __('No') ?></p>
-
-                <?php if (!empty($account->first_name) || !empty($account->last_name)): ?>
-                    <p><strong><?= __('Name: ') ?></strong><?= h(trim(($account->first_name ?? '').' '.($account->last_name ?? ''))) ?></p>
-                <?php endif; ?>
-
-                <?php if (!empty($account->date_of_birth)): ?>
-                    <p><strong><?= __('Date of Birth: ') ?></strong><?= h($account->date_of_birth instanceof \Cake\I18n\DateInterface ? $account->date_of_birth->format('Y-m-d') : $account->date_of_birth) ?></p>
-                <?php endif; ?>
-
-                <?php if (!empty($account->diagnosis)): ?>
-                    <p><strong><?= __('Diagnosis: ') ?></strong></p>
-                    <blockquote class="pul-notes" style="margin-top:4px;">
-                        <?= $this->Text->autoParagraph(h($account->diagnosis)); ?>
-                    </blockquote>
-                <?php endif; ?>
-
-                <p><strong><?= __('Created: ') ?></strong><?= h($account->created) ?></p>
-                <p><strong><?= __('Modified: ') ?></strong><?= h($account->modified) ?></p>
+        <div class="accv-header">
+            <h2 class="accv-name">
+                <?= h($displayName) ?>
+                <span class="status-dot <?= $account->is_active ? 'on' : 'off' ?>"
+                      title="<?= $account->is_active ? h(__('Active')) : h(__('Inactive')) ?>"></span>
+            </h2>
+            <div class="accv-sub">
+                <span class="<?= $roleChipClass ?>"><?= h($roleLabels[$account->role] ?? $account->role) ?></span>
             </div>
         </div>
 
-        <?php if (!empty($account->notes)): ?>
-            <div class="pul-card">
-                <h4 class="pul-subtitle"><?= __('Notes') ?></h4>
-                <blockquote class="pul-notes">
-                    <?= $this->Text->autoParagraph(h($account->notes)); ?>
-                </blockquote>
+        <div class="accv-body">
+            <div class="field-grid">
+                <div class="field">
+                    <div class="label"><?= __('Email address') ?></div>
+                    <div class="value wrap-ellipsis"><?= h($account->email) ?></div>
+                </div>
+
+                <div class="field">
+                    <div class="label"><?= __('Status') ?></div>
+                    <div class="value"><?= $account->is_active ? __('Active') : __('Inactive') ?></div>
+                </div>
+
+                <?php if (!empty($account->date_of_birth)): ?>
+                    <div class="field">
+                        <div class="label"><?= __('Date of Birth') ?></div>
+                        <div class="value">
+                            <?= h($account->date_of_birth instanceof \Cake\I18n\DateInterface
+                                ? $account->date_of_birth->format('Y-m-d')
+                                : $account->date_of_birth) ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($displayName !== ''): ?>
+                    <div class="field">
+                        <div class="label"><?= __('Name') ?></div>
+                        <div class="value"><?= h($displayName) ?></div>
+                    </div>
+                <?php endif; ?>
+
+                <div class="field">
+                    <div class="label"><?= __('Created') ?></div>
+                    <div class="value"><?= h($account->created) ?></div>
+                </div>
+
+                <div class="field">
+                    <div class="label"><?= __('Modified') ?></div>
+                    <div class="value"><?= h($account->modified) ?></div>
+                </div>
             </div>
-        <?php endif; ?>
-    </div>
+
+            <?php if (!empty($account->diagnosis)): ?>
+                <hr class="accv-sep" />
+                <div class="block">
+                    <div class="block-title"><?= __('Diagnosis') ?></div>
+                    <blockquote class="accv-note">
+                        <?= $this->Text->autoParagraph(h($account->diagnosis)); ?>
+                    </blockquote>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($account->notes)): ?>
+                <hr class="accv-sep" />
+                <div class="block">
+                    <div class="block-title"><?= __('Notes') ?></div>
+                    <blockquote class="accv-note">
+                        <?= $this->Text->autoParagraph(h($account->notes)); ?>
+                    </blockquote>
+                </div>
+            <?php endif; ?>
+        </div>
+    </article>
 </section>
+
+<style>
+
+</style>
