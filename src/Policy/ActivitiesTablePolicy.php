@@ -17,12 +17,12 @@ class ActivitiesTablePolicy
             return $query;
         }
 
+        $role = strtolower((string)$user->get('role'));
         if ($role === 'participant') {
-            $accId = (int)$user->get('id');
-            return $query->matching('Participants', function ($q) use ($accId) {
-                return $q->where(['Participants.account_id' => $accId]);
-            });
+            return $query->where(['Activities.participant_id' => (int)$user->get('id')]);
         }
+        // supportworker/admin rules…
+        return $query;
 
         if ($role === 'supportworker') {
             $accId = (int)$user->get('id');
