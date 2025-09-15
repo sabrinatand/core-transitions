@@ -76,7 +76,6 @@ class ActivitiesController extends AppController
             ]);
 
         } elseif ($role === 'supportworker') {
-            // 只显示自己是 support worker 的活动
             $query = $this->Activities->find()
                 ->contain(['NdisGoals', 'Participants', 'SupportWorkers'])
                 ->where(['Activities.account_id' => (int)$identity->get('id')])
