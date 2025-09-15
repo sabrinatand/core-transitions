@@ -55,7 +55,11 @@ $makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
                 ['class' => 'btn rf-btn view-toggle']
             ) ?>
             <?php if ($isAdmin || $isSupportWorker): ?>
-                <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
+                <?= $this->Html->link(
+                    __('New Activity'),
+                    ['action' => 'add', '?' => array_merge($this->request->getQueryParams(), ['view' => $viewMode])],
+                    ['class' => 'btn rf-btn primary']
+                ) ?>
             <?php endif; ?>
         </div>
     </header>
@@ -177,10 +181,13 @@ $makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
                         <?php if ($isAdmin || $isSupportWorker): ?>
                             <td class="actions">
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
+                                <?= $this->Html->link(
+                                    __('Edit'),
+                                    ['action' => 'edit', $activity->id, '?' => $this->request->getQueryParams()]
+                                ) ?>
                                 <?= $this->Form->postLink(
                                     __('Delete'),
-                                    ['action' => 'delete', $activity->id],
+                                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams()],
                                     ['confirm' => __('Are you sure you want to delete {0}?', $makeActivityCode($activity))]
                                 ) ?>
                             </td>
