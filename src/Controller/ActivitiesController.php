@@ -211,7 +211,7 @@ class ActivitiesController extends AppController
         }
 
         if ($role === 'supportworker') {
-            $activity->support_worker_id = $accountId;
+            $activity->account_id = $accountId;
         }
 
         if ($this->request->is('post')) {
@@ -225,7 +225,7 @@ class ActivitiesController extends AppController
             }
 
             if ($role === 'supportworker') {
-                $activity->support_worker_id = $accountId;
+                $activity->account_id = $accountId;
             }
 
             $this->Authorization->authorize($activity, 'add');
@@ -244,9 +244,7 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-
         if ($role === 'supportworker') {
-
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
@@ -258,7 +256,6 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
-            // 只取这些 participants 的 goals
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title'
@@ -267,12 +264,10 @@ class ActivitiesController extends AppController
                 ->orderByAsc('title')
                 ->toArray();
 
-            // support worker 下拉框锁定自己
             $supportWorkers = [
                 $accountId => trim(($identity->get('first_name') ?? '') . ' ' . ($identity->get('last_name') ?? ''))
             ];
         } else {
-            // admin 等角色：所有人都能看到
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
@@ -306,9 +301,13 @@ class ActivitiesController extends AppController
             'contextParticipant',
             'goals',
             'supportWorkers',
-            'participants'
+            'participants',
+            'role',
+            'accountId',
+            'identity'
         ));
     }
+
 
     /**
      * Edit method
