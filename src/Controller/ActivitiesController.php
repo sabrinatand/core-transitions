@@ -41,7 +41,7 @@ class ActivitiesController extends AppController
         $isMilestone = $this->request->getQuery('is_milestone') ?? null;
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
 
-        // Sanitize filter inputs
+        // Sanitize datetime inputs
         $sanitizeDt = function (?string $s): ?string {
             if (!$s) return null;
             if (!preg_match('/^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}$/', $s, $m)) {
@@ -56,7 +56,7 @@ class ActivitiesController extends AppController
         $from = $sanitizeDt($from);
         $to   = $sanitizeDt($to);
 
-        // Who are we viewing?
+        // -------- Role-based queries --------
         if ($role === 'participant') {
             $participant = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name'])
@@ -75,7 +75,25 @@ class ActivitiesController extends AppController
                 'goal_id' => $goalId,
             ]);
 
-        } elseif ($role === 'supportworker' || $role === 'admin') {
+        } elseif ($role === 'supportworker') {
+            // 只显示自己是 support worker 的活动
+            $query = $this->Activities->find()
+                ->contain(['NdisGoals', 'Participants', 'SupportWorkers'])
+                ->where(['Activities.account_id' => (int)$identity->get('id')])
+                ->orderByDesc('Activities.activity_date')
+                ->orderByDesc('Activities.created');
+
+            if ($goalId) {
+                $query->where(['Activities.goal_id' => (int)$goalId]);
+            }
+            if ($from) {
+                $query->where(['Activities.activity_date >=' => $from]);
+            }
+            if ($to) {
+                $query->where(['Activities.activity_date <=' => $to]);
+            }
+
+        } elseif ($role === 'admin') {
             if ($participantIdQuery) {
                 $participant = $Accounts->find()
                     ->select(['id', 'first_name', 'last_name'])
@@ -111,6 +129,7 @@ class ActivitiesController extends AppController
             }
         }
 
+        // Milestone filter
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
