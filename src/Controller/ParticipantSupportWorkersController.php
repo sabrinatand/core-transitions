@@ -119,7 +119,7 @@ class ParticipantSupportWorkersController extends AppController
             ])
             ->where(['Participants.role' => 'participant'])
             ->orderBy(['Participants.first_name' => 'ASC'])
-            ->all();
+            ->toArray();
 
         $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
             ->find('list', [
@@ -130,7 +130,7 @@ class ParticipantSupportWorkersController extends AppController
             ])
             ->where(['SupportWorkers.role' => 'supportworker'])
             ->orderBy(['SupportWorkers.first_name' => 'ASC'])
-            ->all();
+            ->toArray();
 
         $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
     }
