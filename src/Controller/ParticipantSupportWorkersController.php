@@ -42,8 +42,9 @@ class ParticipantSupportWorkersController extends AppController
     public function add()
     {
         $participantSupportWorker = $this->ParticipantSupportWorkers->newEmptyEntity();
-
         $participantId = (int)$this->request->getQuery('participant_id');
+
+        $redirectUrl = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
 
         if ($this->request->is('post')) {
             $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity(
@@ -53,29 +54,19 @@ class ParticipantSupportWorkersController extends AppController
 
             if ($this->ParticipantSupportWorkers->save($participantSupportWorker)) {
                 $this->Flash->success(__('The participant support worker link has been saved.'));
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect($this->request->getData('redirect') ?: $redirectUrl);
             }
             $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
         }
 
         $participants = $this->ParticipantSupportWorkers->Participants
-            ->find('list', [
-                'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
-            ])
+            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
             ->where(['Participants.role' => 'participant'])
             ->orderBy(['Participants.first_name' => 'ASC'])
             ->toArray();
 
         $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
-            ->find('list', [
-                'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
-            ])
+            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
             ->where(['SupportWorkers.role' => 'supportworker'])
             ->orderBy(['SupportWorkers.first_name' => 'ASC'])
             ->toArray();
@@ -88,16 +79,16 @@ class ParticipantSupportWorkersController extends AppController
             'participantSupportWorker',
             'participants',
             'supportWorkers',
-            'participantId'
+            'participantId',
+            'redirectUrl'
         ));
     }
 
-    /**
-     * Edit method
-     */
     public function edit($id = null)
     {
-        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id, contain: []);
+        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id);
+        $redirectUrl = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
+
         if ($this->request->is(['patch', 'post', 'put'])) {
             $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity(
                 $participantSupportWorker,
@@ -105,34 +96,24 @@ class ParticipantSupportWorkersController extends AppController
             );
             if ($this->ParticipantSupportWorkers->save($participantSupportWorker)) {
                 $this->Flash->success(__('The participant support worker link has been saved.'));
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect($this->request->getData('redirect') ?: $redirectUrl);
             }
             $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
         }
 
         $participants = $this->ParticipantSupportWorkers->Participants
-            ->find('list', [
-                'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
-            ])
+            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
             ->where(['Participants.role' => 'participant'])
             ->orderBy(['Participants.first_name' => 'ASC'])
             ->toArray();
 
         $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
-            ->find('list', [
-                'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
-            ])
+            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
             ->where(['SupportWorkers.role' => 'supportworker'])
             ->orderBy(['SupportWorkers.first_name' => 'ASC'])
             ->toArray();
 
-        $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
+        $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers', 'redirectUrl'));
     }
 
 

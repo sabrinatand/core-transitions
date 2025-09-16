@@ -5,17 +5,19 @@
  * @var \Cake\Collection\CollectionInterface|string[] $participants
  * @var \Cake\Collection\CollectionInterface|string[] $supportWorkers
  * @var int|null $participantId
+ * @var string $redirectUrl
  */
 ?>
 <div class="row">
     <div class="column column-80">
         <div class="participantSupportWorkers form content">
             <?= $this->Form->create($participantSupportWorker) ?>
+            <?= $this->Form->hidden('redirect', ['value' => $redirectUrl]) ?>
+
             <fieldset>
                 <legend><?= __('Add Participant Support Worker') ?></legend>
                 <?php
                 if (!empty($participantId) && isset($participants[$participantId])) {
-                    // 用 FormHelper 来保持和 Support Worker 一致的样式
                     echo $this->Form->control('participant_display', [
                         'label'    => __('Participant'),
                         'value'    => $participants[$participantId],
@@ -45,13 +47,16 @@
                 echo $this->Form->control('end_date', ['empty' => true]);
                 ?>
             </fieldset>
-            <?= $this->Form->button(__('Submit')) ?>
-            <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
+
+            <div class="form-buttons" style="margin-top:1rem; display:flex; gap:.5rem;">
+                <?= $this->Form->button(__('Submit'), ['class' => 'button']) ?>
+                <?= $this->Html->link(__('Back'), $redirectUrl, ['class' => 'button button-outline']) ?>
+            </div>
+
             <?= $this->Form->end() ?>
         </div>
     </div>
 </div>
-
 
 <?php
 $swUrl = $this->Url->build(['controller' => 'ParticipantSupportWorkers', 'action' => 'supportWorkerOptions'], ['fullBase' => true]);
