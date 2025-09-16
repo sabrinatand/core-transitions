@@ -43,206 +43,455 @@ $statusClass = fn(?string $s): string =>
 
 // Activity Code: ACT-id
 $makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
+
+$shortPlain = function (?string $t, int $limit = 160): string {
+    $t = trim((string)$t);
+    if ($t === '') return '';
+    $t = preg_replace('/\s+/u', ' ', $t); // collapse whitespace
+    return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
+};
+
+$qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state message
 ?>
 
-<section class="rf-shell container act-shell">
-    <header class="rf-header act-head">
-        <h1 class="rf-title"><?= $showTable ? __('Activities (Table)') : __('Recent Activities') ?></h1>
-        <div class="act-actions">
+<section class="container act-shell">
+    <!-- Title + counter on left, tools on right -->
+    <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
+            <h1 style="margin:0;"><?= $showTable ? __('Activities (Table)') : __('Activities') ?></h1>
+            <span class="muted" style="font-size:1.1rem;" data-activities-counter>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+            </span>
+        </div>
+
+        <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <!-- Search keeps hidden filters -->
+            <?= $this->Form->create(null, [
+                'type' => 'get',
+                'class' => 'search-form',
+                'role' => 'search',
+                'id' => 'act-search-form',
+                'autocomplete' => 'off'
+            ]) ?>
+            <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
+            <?= $this->Form->hidden('participant_id', ['value' => $this->request->getQuery('participant_id')]) ?>
+            <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
+            <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
+            <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
+
+            <div class="search">
+                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+                <input
+                    class="search-input"
+                    type="search"
+                    name="q"
+                id="actSearchInput"
+                value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                placeholder="<?= __('Search by title') ?>"
+                aria-label="<?= __('Search activities by title') ?>"
+                autocomplete="off"
+                style="min-width:260px;"
+                />
+            </div>
+            <?= $this->Form->end() ?>
+
+            <!-- Filters popover (participant/goal/date range) -->
+            <div class="filters-wrap" style="position:relative;">
+                <button id="filtersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
+
+                <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
+                    <?= $this->Form->create(null, [
+                        'type' => 'get',
+                        'class' => 'filter-form',
+                        'id' => 'act-filter-form',
+                        'autocomplete' => 'off'
+                    ]) ?>
+                    <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
+                    <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
+
+                    <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
+                        <?php if (!$isParticipant && !empty($participantOptions)): ?>
+                            <div class="form-group">
+                                <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
+                                <select id="fp_participant_id" name="participant_id" class="form-select">
+                                    <?php $currentPid = (int)($this->request->getQuery('participant_id') ?? ($participant->id ?? 0)); ?>
+                                    <option value=""><?= __('All participants') ?></option>
+                                    <?php foreach ($participantOptions as $p): ?>
+                                        <?php
+                                        $pid = (int)$p->id;
+                                        $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid);
+                                        ?>
+                                        <option value="<?= $pid ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
+                                            <?= h($name) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="form-group">
+                            <label class="rf-label" for="fp_goal_id"><?= __('Goal') ?></label>
+                            <select id="fp_goal_id" name="goal_id" class="form-select">
+                                <option value=""><?= __('All goals') ?></option>
+                                <?php foreach ($goalOptions ?? [] as $g): ?>
+                                    <option value="<?= (int)$g->id ?>"
+                                        <?= ((string)$goalId === (string)$g->id) ? 'selected' : '' ?>>
+                                        <?= h($g->title) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="rf-label" for="fp_from"><?= __('From') ?></label>
+                            <input id="fp_from" type="datetime-local" name="from"
+                                   value="<?= h($from ?? '') ?>" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label class="rf-label" for="fp_to"><?= __('To') ?></label>
+                            <input id="fp_to" type="datetime-local" name="to"
+                                   value="<?= h($to ?? '') ?>" class="form-input">
+                        </div>
+                    </div>
+
+                    <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+                        <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
+                        <a href="<?= $this->Url->build(['action' => 'index', '?' => ['view' => $viewMode]]) ?>"
+                           class="btn rf-btn" role="button"><?= __('Clear') ?></a>
+                    </div>
+                    <?= $this->Form->end() ?>
+                </div>
+            </div>
+
+            <!-- View toggle -->
             <?= $this->Html->link(
                 $showTable ? __('Card view') : __('Table view'),
                 ['?' => array_merge($this->request->getQueryParams(), ['view' => $toggleTo])],
-                ['class' => 'btn rf-btn view-toggle']
+                ['class' => 'btn rf-btn']
             ) ?>
+
+            <!-- New Activity -->
             <?php if ($isAdmin || $isSupportWorker): ?>
                 <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
             <?php endif; ?>
         </div>
     </header>
 
-    <!-- Filters -->
-    <div class="rf-card act-filters">
-        <?= $this->Form->create(null, ['type' => 'get', 'id' => 'filters', 'class' => 'rf-form']) ?>
-        <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
-        <div class="rf-row rf-gap">
-            <?php if (!$isParticipant && !empty($participantOptions)): ?>
-                <div class="rf-col rf-col-4">
-                    <label class="rf-label" for="participant_id"><?= __('Participant') ?></label>
-                    <div class="rf-select-wrapper">
-                        <select id="participant_id" name="participant_id" class="rf-input">
-                            <?php $currentPid = (int)($this->request->getQuery('participant_id') ?? ($participant->id ?? 0)); ?>
-                            <option value="" <?= $currentPid === 0 ? 'selected' : '' ?>>
-                                <?= __('All participants') ?>
-                            </option>
-                            <?php foreach ($participantOptions as $p): ?>
-                                <?php $pid = (int)$p->id;
-                                $name = trim(($p->first_name ?? '').' '.($p->last_name ?? ''));
-                                $sel  = $pid === $currentPid ? 'selected' : ''; ?>
-                                <option value="<?= $pid ?>" <?= $sel ?>><?= h($name ?: ('#'.$pid)) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                        <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
-                    </div>
-                </div>
-            <?php endif; ?>
-
-            <div class="rf-col rf-col-4 rf-col-6-md">
-                <label class="rf-label" for="from"><?= __('From') ?></label>
-                <input id="from" type="datetime-local" name="from"
-                       value="<?= h($from ?? '') ?>"
-                       class="rf-input" min="1000-01-01T00:00" max="9999-12-31T23:59">
-            </div>
-            <div class="rf-col rf-col-4 rf-col-6-md">
-                <label class="rf-label" for="to"><?= __('To') ?></label>
-                <input id="to" type="datetime-local" name="to"
-                       value="<?= h($to ?? '') ?>"
-                       class="rf-input" min="1000-01-01T00:00" max="9999-12-31T23:59">
-            </div>
-
-            <div class="rf-col rf-col-6 rf-col-4-md">
-                <label class="rf-label" for="goal_id"><?= __('Goal') ?></label>
-                <div class="rf-select-wrapper">
-                    <select id="goal_id" name="goal_id" class="rf-input">
-                        <option value=""><?= __('All goals') ?></option>
-                        <?php foreach ($goalOptions ?? [] as $g): ?>
-                            <option value="<?= (int)$g->id ?>"
-                                    data-pid="<?= (int)($g->participant_id ?? 0) ?>"
-                                <?= ((string)$goalId === (string)$g->id) ? 'selected' : '' ?>>
-                                <?= h($g->title) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
-                </div>
-            </div>
-
-            <div class="rf-col rf-col-6 rf-col-4-md act-filter-cta">
-                <label class="rf-label" style="visibility:hidden">.</label>
-                <div style="display:flex; gap:8px;">
-                    <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
-                    <?= $this->Html->link(__('Clear'), ['action' => 'index', '?' => ['view' => $viewMode]], ['class' => 'btn rf-btn']) ?>
-                </div>
-            </div>
-        </div>
-        <?= $this->Form->end() ?>
-    </div>
-
-    <?php if ($showTable): ?>
-        <!-- TABLE VIEW -->
-        <div class="table-responsive card">
-            <table>
-                <thead>
-                <tr>
-                    <th><?= $this->Paginator->sort('id', __('Activity Code')) ?></th>
-                    <th><?= $this->Paginator->sort('title',__('Title')) ?></th>
-                    <th><?= $this->Paginator->sort('goal_id', __('Goal')) ?></th>
-                    <th><?= $this->Paginator->sort('is_milestone', __('Milestone?')) ?></th>
-                    <th><?= $this->Paginator->sort('account_id', __('Support Worker')) ?></th>
-                    <th><?= $this->Paginator->sort('participant_id', __('Participant')) ?></th>
-                    <th><?= $this->Paginator->sort('location', __('Location')) ?></th>
-                    <th><?= $this->Paginator->sort('status', __('Status')) ?></th>
-                    <th><?= $this->Paginator->sort('activity_date', __('Date')) ?></th>
-                    <th><?= $this->Paginator->sort('start_time', __('Start')) ?></th>
-                    <th><?= $this->Paginator->sort('finish_time', __('Finish')) ?></th>
-                    <th><?= $this->Paginator->sort('created') ?></th>
-                    <th><?= $this->Paginator->sort('modified') ?></th>
-                    <?php if ($isAdmin || $isSupportWorker || $isParticipant): ?>
-                        <th class="actions"><?= __('Actions') ?></th>
-                    <?php endif; ?>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($activities as $activity): ?>
-                    <?php $activityCode = $makeActivityCode($activity); ?>
+    <!-- CONTENT WRAPPER we will live-swap -->
+    <div id="actContainer" data-activities-container>
+        <?php if ($showTable): ?>
+            <!-- TABLE VIEW -->
+            <div class="table-wrap card">
+                <table class="act-table">
+                    <thead>
                     <tr>
-                        <td><?= h($activityCode) ?></td>
-                        <td><?= h($activity->title) ?></td>
-                        <td><?= $activity->ndis_goal ? h($activity->ndis_goal->title) : '' ?></td>
-                        <td><?= $activity->is_milestone ? __('Yes') : __('No') ?></td>
-                        <td><?= $activity->support_worker ? h($activity->support_worker->first_name.' '.$activity->support_worker->last_name) : '' ?></td>
-                        <td><?= $activity->participant ? h($activity->participant->first_name.' '.$activity->participant->last_name) : '' ?></td>
-                        <td><?= h($activity->location) ?></td>
-                        <td>
-                            <?php if (!empty($activity->status)): ?>
-                                <span class="pill status <?= $statusClass($activity->status) ?>">
-                                    <?= $prettyStatus($activity->status) ?>
-                                </span>
-                            <?php endif; ?>
-                        </td>
-                        <td><?= h($activity->activity_date) ?></td>
-                        <td><?= h($activity->start_time) ?></td>
-                        <td><?= h($activity->finish_time) ?></td>
-                        <td><?= h($activity->created) ?></td>
-                        <td><?= h($activity->modified) ?></td>
-                        <?php if ($isAdmin || $isSupportWorker): ?>
-                            <td class="actions">
-                                <?= $this->Html->link(__('View'), ['action' => 'view', $activity->id]) ?>
-                                <?= $this->Html->link(__('Edit'), ['action' => 'edit', $activity->id]) ?>
-                                <?= $this->Form->postLink(
-                                    __('Delete'),
-                                    ['action' => 'delete', $activity->id],
-                                    ['confirm' => __('Are you sure you want to delete {0}?', $makeActivityCode($activity))]
-                                ) ?>
-                            </td>
-                        <?php endif; ?>
+                        <th><?= $this->Paginator->sort('id', __('Code')) ?></th>
+                        <th><?= $this->Paginator->sort('title',__('Title')) ?></th>
+                        <th><?= $this->Paginator->sort('participant_id', __('Participant')) ?></th>
+                        <th><?= $this->Paginator->sort('account_id', __('Support Worker')) ?></th>
+                        <th><?= $this->Paginator->sort('activity_date', __('Date')) ?></th>
+                        <th><?= $this->Paginator->sort('start_time', __('Start')) ?></th>
+                        <th><?= $this->Paginator->sort('finish_time', __('Finish')) ?></th>
+                        <th><?= $this->Paginator->sort('status', __('Status')) ?></th>
+                        <th class="actions" style="text-align:right;"><?= __('Actions') ?></th>
                     </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php else: ?>
-        <!-- CARD VIEW -->
-        <div id="activity-list" class="act-cards">
-            <?php if (empty($activities) || $activities->count() === 0): ?>
-                <div class="card empty"><?= __('No recent activities found.') ?></div>
-            <?php else: ?>
-                <?php foreach ($activities as $a): ?>
-                    <?php $activityCode = $makeActivityCode($a); ?>
-                    <article class="card act-card" data-id="<?= (int)$a->id ?>">
-                        <div class="act-card__top">
-                            <h3 class="act-card__title">
-                                <?= h($a->title ?? __('Activity #{0}', $a->id)) ?>
-                            </h3>
-                            <?php if (!empty($a->status)): ?>
-                                <span class="pill status <?= $statusClass($a->status) ?>">
-                                    <?= $prettyStatus($a->status) ?>
-                                </span>
-                            <?php endif; ?>
-                        </div>
-                        <div class="act-card__meta muted">
-                            • <?= __('Activity Code: {0}', h($activityCode)) ?>
-                            <?php if ($a->activity_date): ?> • <?= __('Date: {0}', h($a->activity_date)) ?><?php endif; ?>
-                            <?php if ($a->start_time): ?> • <?= __('Start: {0}', h($a->start_time)) ?><?php endif; ?>
-                            <?php if ($a->finish_time): ?> • <?= __('Finish: {0}', h($a->finish_time)) ?><?php endif; ?>
-                            <?php if ($a->ndis_goal): ?> • <?= __('Goal: {0}', h($a->ndis_goal->title)) ?><?php endif; ?>
-                            • <?= __('Milestone: {0}', $a->is_milestone ? __('Yes') : __('No')) ?>
-                            <?php if ($a->support_worker): ?> • <?= __('Support Worker: {0}', h($a->support_worker->first_name.' '.$a->support_worker->last_name)) ?><?php endif; ?>
-                            <?php if ($a->participant): ?> • <?= __('Participant: {0}', h($a->participant->first_name.' '.$a->participant->last_name)) ?><?php endif; ?>
-                            <?php if (!empty($a->location)): ?> • <?= __('Location: {0}', h($a->location)) ?><?php endif; ?>
-                        </div>
-                        <?php if (!empty($a->description)): ?>
-                            <p class="act-card__desc"><?= nl2br(h($a->description)) ?></p>
-                        <?php endif; ?>
-                        <?php if ($isAdmin || $isSupportWorker || $isParticipant): ?>
-                            <div class="act-card__actions">
-                                <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['class'=>'btn rf-btn']) ?>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($activities as $a): ?>
+                        <?php
+                        $activityCode = $makeActivityCode($a);
+                        $pName = $a->participant ? trim(($a->participant->first_name ?? '').' '.($a->participant->last_name ?? '')) : '';
+                        $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
+                        ?>
+                        <tr>
+                            <td><?= h($activityCode) ?></td>
+                            <td><?= h($a->title) ?></td>
+                            <td><?= h($pName) ?></td>
+                            <td><?= h($sName) ?></td>
+                            <td><?= h($a->activity_date) ?></td>
+                            <td><?= h($a->start_time) ?></td>
+                            <td><?= h($a->finish_time) ?></td>
+                            <td>
+                                <?php if (!empty($a->status)): ?>
+                                    <span class="pill status <?= $statusClass($a->status) ?>">
+                                        <?= $prettyStatus($a->status) ?>
+                                    </span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="actions" style="text-align:right;">
+                                <?= $this->Html->link(__('View'), ['action' => 'view', $a->id]) ?>
                                 <?php if ($can('edit', $a)) : ?>
-                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['class'=>'btn rf-btn']) ?>
+                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id]) ?>
                                 <?php endif; ?>
                                 <?php if ($can('delete', $a)) : ?>
                                     <?= $this->Form->postLink(
                                         __('Delete'),
                                         ['action' => 'delete', $a->id],
-                                        ['confirm' => __('Delete activity {0}?', $makeActivityCode($a)), 'class'=>'btn rf-btn danger-soft']
+                                        ['confirm' => __('Delete activity {0}?', $activityCode)]
                                     ) ?>
                                 <?php endif; ?>
-                            </div>
-                        <?php endif; ?>
-                    </article>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
-    <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
 
-    <?= $this->element('pagination') ?>
+                    <?php if (count($activities) === 0): ?>
+                        <tr>
+                            <td colspan="9" class="muted" style="text-align:center;">
+                                <?= $qVal !== '' ? __('No matching search results :(') : __('No activities yet.') ?>
+                            </td>
+                        </tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php else: ?>
+            <!-- CARD VIEW -->
+            <div class="act-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">
+                <?php if (empty($activities) || $activities->count() === 0): ?>
+                    <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>'); grid-column:1 / -1;">
+                        <div class="empty-illustration" aria-hidden="true"></div>
+                        <h3 class="empty-title">
+                            <?= $qVal !== '' ? __('No matching search results :(') : __('No activities yet.') ?>
+                        </h3>
+                        <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($activities as $a): ?>
+                        <?php
+                        $activityCode = $makeActivityCode($a);
+                        $pName = $a->participant ? trim(($a->participant->first_name ?? '').' '.($a->participant->last_name ?? '')) : '';
+                        $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
+                        $desc  = $shortPlain($a->description ?? '');
+                        $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
+                        ?>
+                        <article class="card act-card row-link"
+                                 data-href="<?= $viewUrl ?>"
+                                 role="link" tabindex="0"
+                                 aria-label="<?= h(__('View activity: {0}', $a->title ?? $activityCode)) ?>"
+                                 style="padding:12px;">
+                            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                                <h3 class="act-card__title" style="margin:0;font-weight:700;">
+                                    <?= h($a->title ?? $activityCode) ?>
+                                </h3>
+                                <?php if (!empty($a->status)): ?>
+                                    <span class="pill status <?= $statusClass($a->status) ?>">
+                                        <?= $prettyStatus($a->status) ?>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+
+                            <?php if ($desc !== ''): ?>
+                                <p class="act-card__desc" style="margin:.35rem 0 .5rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
+                                    <?= h($desc) ?>
+                                </p>
+                            <?php endif; ?>
+
+                            <dl class="act-card__meta" style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:.95rem;">
+                                <dt class="muted"><?= __('Date') ?></dt>
+                                <dd><?= h($a->activity_date) ?: '—' ?></dd>
+
+                                <dt class="muted"><?= __('Start') ?></dt>
+                                <dd><?= h($a->start_time) ?: '—' ?></dd>
+
+                                <dt class="muted"><?= __('Finish') ?></dt>
+                                <dd><?= h($a->finish_time) ?: '—' ?></dd>
+
+                                <dt class="muted"><?= __('Participant') ?></dt>
+                                <dd><?= h($pName) ?: '—' ?></dd>
+
+                                <dt class="muted"><?= __('Support worker') ?></dt>
+                                <dd><?= h($sName) ?: '—' ?></dd>
+                            </dl>
+
+                            <div class="muted" style="margin-top:.5rem;font-size:.9rem;">
+                                <?= __('Activity Code: {0}', h($activityCode)) ?>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <?php
+    // Make paginator URLs keep current filters
+    $this->Paginator->options([
+        'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
+    ]);
+    ?>
+    <div class="paginator" style="margin-top:12px;">
+        <ul class="pagination">
+            <?= $this->Paginator->first('<< ' . __('first')) ?>
+            <?= $this->Paginator->prev('< ' . __('previous')) ?>
+            <?= $this->Paginator->numbers() ?>
+            <?= $this->Paginator->next(__('next') . ' >') ?>
+            <?= $this->Paginator->last(__('last') . ' >>') ?>
+        </ul>
+    </div>
 </section>
+
+<script>
+    (() => {
+        // ---------- Elements ----------
+        const searchForm  = document.getElementById('act-search-form');
+        const searchInput = document.getElementById('actSearchInput');
+
+        const filtersBtn  = document.getElementById('filtersBtn');
+        const popover     = document.getElementById('filterPopover');
+        const filterForm  = document.getElementById('act-filter-form');
+
+        // Ensure hidden inputs exist in the SEARCH form (mirrors Participants behavior)
+        function ensureHidden(name){
+            if (!searchForm) return null;
+            let el = searchForm.querySelector(`[name="${name}"]`);
+            if (!el) {
+                el = document.createElement('input');
+                el.type = 'hidden';
+                el.name = name;
+                searchForm.appendChild(el);
+            }
+            return el;
+        }
+        ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
+
+        // ---------- Debounced live search (same as Participants) ----------
+        let debounceTimer = null;
+        let composing = false;
+        let inFlight = null;
+
+        function queueSearch(delay){
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runSearch, delay);
+        }
+
+        function runSearch(){
+            if (!searchForm) return;
+
+            const params = new URLSearchParams(window.location.search);
+            const fd = new FormData(searchForm); // q + hidden filters
+            for (const [k, v] of fd.entries()) params.set(k, v);
+            params.set('page', '1');
+
+            const base = searchForm.getAttribute('action') || window.location.pathname;
+            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
+
+            if (inFlight) inFlight.abort();
+            inFlight = new AbortController();
+
+            fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
+                .then(r => r.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                    // Swap content wrapper
+                    const newWrap = doc.querySelector('[data-activities-container]');
+                    const curWrap = document.querySelector('[data-activities-container]');
+                    if (newWrap && curWrap) curWrap.replaceWith(newWrap);
+
+                    // Swap paginator
+                    const newPager = doc.querySelector('.paginator');
+                    const curPager = document.querySelector('.paginator');
+                    if (newPager && curPager) curPager.replaceWith(newPager);
+
+                    // Swap total counter
+                    const newCounter = doc.querySelector('[data-activities-counter]');
+                    const curCounter = document.querySelector('[data-activities-counter]');
+                    if (newCounter && curCounter) curCounter.replaceWith(newCounter);
+
+                    history.replaceState(null, '', url);
+                })
+                .catch(err => {
+                    if (err.name !== 'AbortError') searchForm.submit(); // fallback
+                });
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('compositionstart', () => { composing = true; });
+            searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
+            searchInput.addEventListener('input', () => { if (!composing) queueSearch(200); });
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { searchInput.value = ''; queueSearch(100); }
+            });
+        }
+
+        // ---------- Filters popover ----------
+        function openPopover(){
+            if (!popover) return;
+            popover.style.display = 'block';
+            filtersBtn?.setAttribute('aria-expanded', 'true');
+            (popover.querySelector('select, input, button') || popover).focus();
+        }
+        function closePopover(){
+            if (!popover) return;
+            popover.style.display = 'none';
+            filtersBtn?.setAttribute('aria-expanded', 'false');
+        }
+
+        filtersBtn?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const open = popover && popover.style.display !== 'none';
+            if (open) closePopover(); else openPopover();
+        });
+        document.addEventListener('click', (e) => {
+            if (!popover || popover.style.display === 'none') return;
+            if (e.target.closest('#filterPopover') || e.target.closest('#filtersBtn')) return;
+            closePopover();
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
+
+        // Apply from popover
+        filterForm?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            setHiddenFromFilter();
+            closePopover();
+            queueSearch(0);
+        });
+
+        // Instant apply on change (optional)
+        filterForm?.addEventListener('change', (e) => {
+            if (!e.target.matches('select, input')) return;
+            setHiddenFromFilter();
+            queueSearch(0);
+        });
+
+        function setHiddenFromFilter(){
+            const pid   = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
+            const gid   = filterForm.querySelector('[name="goal_id"]')?.value ?? '';
+            const from  = filterForm.querySelector('[name="from"]')?.value ?? '';
+            const to    = filterForm.querySelector('[name="to"]')?.value ?? '';
+            ensureHidden('participant_id').value = pid;
+            ensureHidden('goal_id').value        = gid;
+            ensureHidden('from').value           = from;
+            ensureHidden('to').value             = to;
+        }
+
+        // ---------- Card-as-link: click / Enter / Space ----------
+        document.addEventListener('click', function (e) {
+            const card = e.target.closest('.act-card.row-link');
+            if (!card) return;
+            if (e.target.closest('a, button, select, input, textarea, label, [role="button"]')) return;
+            if (window.getSelection?.().toString().length) return;
+
+            const url = card.getAttribute('data-href');
+            if (!url) return;
+            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
+            else window.location.href = url;
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const card = e.target.closest('.act-card.row-link');
+            if (!card) return;
+            const url = card.getAttribute('data-href');
+            if (url) { e.preventDefault(); window.location.href = url; }
+        });
+    })();
+</script>
+
+<style>
+    /* Tiny cues; move to your CSS if you like */
+    .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
+    .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+    .act-card.row-link:active { transform: translateY(1px); }
+</style>

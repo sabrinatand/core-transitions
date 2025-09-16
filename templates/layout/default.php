@@ -91,6 +91,10 @@ if (isset($roleCssMap[$role])) {
 <html lang="en">
 <head>
     <?= $this->Html->charset() ?>
+    <?= $this->Html->css(
+        'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0',
+        ['block' => true]
+    ) ?>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($cakeDescription) ?>: <?= h($this->fetch('title') ?: '') ?></title>
     <?= $this->Html->meta('icon') ?>

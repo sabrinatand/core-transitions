@@ -41,6 +41,12 @@ class ActivitiesController extends AppController
         $isMilestone = $this->request->getQuery('is_milestone') ?? null;
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
 
+// NEW: search term (title only)
+        $qRaw = trim((string)($this->request->getQuery('q') ?? ''));
+        $q    = $qRaw === '' ? null : $qRaw;
+// escape % and _ so they are literal
+        $like = $q ? '%' . addcslashes($q, '%_') . '%' : null;
+
         // Sanitize filter inputs
         $sanitizeDt = function (?string $s): ?string {
             if (!$s) return null;
@@ -113,6 +119,18 @@ class ActivitiesController extends AppController
 
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
+        }
+// Apply "search by title only"
+        if ($q) {
+            $conn   = $this->Activities->getConnection();
+            $driver = $conn->getDriver();
+            $query->where(function ($exp) use ($driver, $like) {
+                // Postgres supports ILIKE; fall back to LIKE elsewhere
+                if ($driver instanceof \Cake\Database\Driver\Postgres) {
+                    return $exp->ilike('Activities.title', $like);
+                }
+                return $exp->like('Activities.title', $like);
+            });
         }
 
         $query = $this->Authorization->applyScope($query, 'index');
