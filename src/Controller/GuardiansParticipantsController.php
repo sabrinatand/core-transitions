@@ -134,18 +134,30 @@ class GuardiansParticipantsController extends AppController
         $this->set(compact('link', 'guardian', 'participant'));
     }
 
+    // src/Controller/GuardiansParticipantsController.php
     public function add()
     {
         $link = $this->GuardiansParticipants->newEmptyEntity();
 
-        $prefillAccountId     = (int)($this->request->getQuery('account_id') ?? 0);
-        $prefillParticipantId = (int)($this->request->getQuery('participant_id') ?? 0);
+        $accountId     = (int)($this->request->getQuery('account_id') ?? 0);
+        $participantId = (int)($this->request->getQuery('participant_id') ?? 0);
 
-        if ($prefillAccountId) {
-            $link->account_id = $prefillAccountId;
+        $lockedGuardian = null;
+        $lockedParticipant = null;
+
+        if ($accountId > 0) {
+            $link->account_id = $accountId;
+            $lockedGuardian = $this->fetchTable('Accounts')->find()
+                ->select(['id','first_name','last_name','email'])
+                ->where(['id' => $accountId, 'role' => 'guardian'])
+                ->first();
         }
-        if ($prefillParticipantId) {
-            $link->participant_id = $prefillParticipantId;
+        if ($participantId > 0) {
+            $link->participant_id = $participantId;
+            $lockedParticipant = $this->fetchTable('Accounts')->find()
+                ->select(['id','first_name','last_name','email'])
+                ->where(['id' => $participantId, 'role' => 'participant'])
+                ->first();
         }
 
         if ($this->request->is('post')) {
@@ -158,13 +170,15 @@ class GuardiansParticipantsController extends AppController
 
             if ($this->GuardiansParticipants->save($link)) {
                 $this->Flash->success(__('Link created.'));
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['controller'=>'Accounts','action'=>'view',$link->participant_id]);
             }
+
             $this->Flash->error(__('Unable to create link. Make sure both records are valid and not duplicated.'));
         }
 
-        $this->set(compact('link', 'prefillAccountId', 'prefillParticipantId'));
+        $this->set(compact('link', 'lockedGuardian', 'lockedParticipant'));
     }
+
 
     public function edit(int $account_id, int $participant_id)
     {
