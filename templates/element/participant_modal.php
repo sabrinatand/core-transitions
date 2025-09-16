@@ -1,12 +1,5 @@
 <?php
-/**
- * @var \App\Model\Entity\Participant $participant
- * Expects $participant with associations like:
- * - NdisGoals
- * - (any of) Guardians / guardian_participants
- * - (any of) SupportWorkers / participant_support_workers
- */
-
+/** @var \App\Model\Entity\Participant $participant */
 $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
 $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd/MM/yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
@@ -23,79 +16,59 @@ $statusClass = function($s){
 
 $initial = strtoupper(mb_substr($participant->first_name ?: $participant->last_name ?: $fullName, 0, 1));
 
-/**
- * Normalize guardians/support workers into a simple list:
- * [['id'=>int,'label'=>string,'email'=>string|null,'relationship'=>string|null], ...]
- */
-$normalizePeople = function(array $items, string $role = ''): array {
+$normalizePeople = function(array $items): array {
     $out = [];
     foreach ($items as $it) {
-        // Case A: direct Account entity (belongsToMany('Guardians'/'SupportWorkers'))
+        // Direct account
         if (isset($it->id) && (isset($it->email) || isset($it->first_name) || isset($it->last_name))) {
             $name = trim((string)($it->first_name ?? '') . ' ' . (string)($it->last_name ?? ''));
-            $label = $name !== '' ? $name : (string)($it->email ?? '');
             $out[] = [
-                'id' => (int)$it->id,
-                'label' => $label,
+                'id'    => (int)$it->id,
+                'name'  => $name,
                 'email' => $it->email ?? null,
-                'relationship' => $it->_joinData->relationship ?? null,
             ];
             continue;
         }
-
-        // Case B: join entity (e.g., GuardiansParticipant / ParticipantSupportWorker)
-        // Try common property names that may hold the Account
+        // Join entity -> account
         $acc = $it->account ?? $it->guardian ?? $it->support_worker ?? null;
         if ($acc && isset($acc->id)) {
-            $name  = trim((string)($acc->first_name ?? '') . ' ' . (string)($acc->last_name ?? ''));
-            $label = $name !== '' ? $name : (string)($acc->email ?? '');
+            $name = trim((string)($acc->first_name ?? '') . ' ' . (string)($acc->last_name ?? ''));
             $out[] = [
-                'id' => (int)$acc->id,
-                'label' => $label,
+                'id'    => (int)$acc->id,
+                'name'  => $name,
                 'email' => $acc->email ?? null,
-                'relationship' => $it->relationship ?? $it->_joinData->relationship ?? null,
             ];
             continue;
         }
-
-        // Case C: very flat rows (fallback)
-        if (isset($it->id) || isset($it->participant_id) || isset($it->account_id)) {
-            $id = (int)($it->id ?? $it->account_id ?? $it->participant_id ?? 0);
-            $name = trim((string)($it->first_name ?? '') . ' ' . (string)($it->last_name ?? ''));
-            $label = $name !== '' ? $name : (string)($it->email ?? '');
-            if ($id > 0 && $label !== '') {
-                $out[] = [
-                    'id' => $id,
-                    'label' => $label,
-                    'email' => $it->email ?? null,
-                    'relationship' => $it->relationship ?? $it->_joinData->relationship ?? null,
-                ];
+        // Very flat rows
+        if (isset($it->id) || isset($it->account_id)) {
+            $id    = (int)($it->id ?? $it->account_id);
+            $name  = trim((string)($it->first_name ?? '') . ' ' . (string)($it->last_name ?? ''));
+            $email = $it->email ?? null;
+            if ($id > 0 && ($name !== '' || $email)) {
+                $out[] = ['id'=>$id,'name'=>$name,'email'=>$email];
             }
         }
-    }
-
-    // Optional: filter by role text if you pass Accounts with role; harmless if absent.
-    if ($role !== '') {
-        $out = array_values(array_filter($out, fn($r) => true)); // keep as-is; role filter skipped safely
     }
     return $out;
 };
 
-// Guardians: support either $participant->guardians OR $participant->guardian_participants
 $guardianRows = [];
 if (!empty($participant->guardians)) {
-    $guardianRows = $normalizePeople((array)$participant->guardians, 'guardian');
+    $guardianRows = $normalizePeople((array)$participant->guardians);
 } elseif (!empty($participant->guardian_participants)) {
-    $guardianRows = $normalizePeople((array)$participant->guardian_participants, 'guardian');
+    $guardianRows = $normalizePeople((array)$participant->guardian_participants);
 }
 
-// Support Workers: support either $participant->support_workers OR $participant->participant_support_workers
 $supportRows = [];
 if (!empty($participant->support_workers)) {
-    $supportRows = $normalizePeople((array)$participant->support_workers, 'supportworker');
+    $supportRows = $normalizePeople((array)$participant->support_workers);
 } elseif (!empty($participant->participant_support_workers)) {
-    $supportRows = $normalizePeople((array)$participant->participant_support_workers, 'supportworker');
+    $supportRows = $normalizePeople((array)$participant->participant_support_workers);
 }
+
+// include the CSS file you add in step 2
+echo $this->Html->css('participant-view');
 ?>
 <div class="pvm-grid">
     <aside class="pvm-left">
@@ -103,91 +76,73 @@ if (!empty($participant->support_workers)) {
         <h2 class="pvm-name"><?= h($fullName ?: __('Participant')) ?></h2>
         <div class="pvm-dob"><strong><?= __('Date of Birth') ?>:</strong> <?= h($dobText) ?></div>
 
-        <h3 class="pvm-sec"><?= __('Diagnosis') ?></h3>
-        <div class="pvm-box"><?= $participant->diagnosis ? nl2br(h($participant->diagnosis)) : '—' ?></div>
-
-        <h3 class="pvm-sec"><?= __('Notes') ?></h3>
-        <div class="pvm-box"><?= $participant->notes ? nl2br(h($participant->notes)) : '—' ?></div>
-
-        <!-- Guardians -->
-        <h3 class="pvm-sec" style="margin-top:14px;"><?= __('Guardians') ?></h3>
-        <?php if (empty($guardianRows)): ?>
-            <div class="pvm-callout pvm-callout--warn">
-                <span class="pvm-ico" aria-hidden="true"></span>
-                <?= __('No guardian connected') ?>
-            </div>
-        <?php else: ?>
-            <ul class="pvm-box" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;">
-                <?php foreach ($guardianRows as $g): ?>
-                    <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                        <div>
-                            <div><strong><?= h($g['label']) ?></strong></div>
-                            <?php if (!empty($g['email'])): ?>
-                                <div class="muted" style="font-size:.9rem;"><?= h($g['email']) ?></div>
-                            <?php endif; ?>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <?php if (!empty($g['relationship'])): ?>
-                                <span class="chip"><?= h($g['relationship']) ?></span>
-                            <?php endif; ?>
-                            <?= $this->Html->link(
-                                __('View'),
-                                ['controller'=>'Accounts','action'=>'view',$g['id']],
-                                ['class'=>'link']
-                            ) ?>
-                        </div>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
-
-        <div class="pvm-guardian" style="margin-top:8px;">
-            <?= $this->Html->link(
-                __('Connect guardian'),
-                ['controller'=>'GuardiansParticipants','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                ['class'=>'btn rf-btn']
-            ) ?>
+        <div class="pvm-field">
+            <div class="pvm-field-label"><?= __('Diagnosis') ?></div>
+            <div class="pvm-field-value"><?= $participant->diagnosis ? nl2br(h($participant->diagnosis)) : '—' ?></div>
         </div>
 
-        <!-- Support Workers -->
-        <h3 class="pvm-sec" style="margin-top:16px;"><?= __('Support Workers') ?></h3>
-        <?php if (empty($supportRows)): ?>
-            <div class="pvm-callout pvm-callout--info">
-                <span class="pvm-ico" aria-hidden="true"></span>
-                <?= __('No support worker connected') ?>
-            </div>
-        <?php else: ?>
-            <ul class="pvm-box" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;">
-                <?php foreach ($supportRows as $s): ?>
-                    <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                        <div>
-                            <div><strong><?= h($s['label']) ?></strong></div>
-                            <?php if (!empty($s['email'])): ?>
-                                <div class="muted" style="font-size:.9rem;"><?= h($s['email']) ?></div>
-                            <?php endif; ?>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <?= $this->Html->link(
-                                __('View'),
-                                ['controller'=>'Accounts','action'=>'view',$s['id']],
-                                ['class'=>'link']
-                            ) ?>
-                        </div>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php endif; ?>
+        <div class="pvm-field">
+            <div class="pvm-field-label"><?= __('Notes') ?></div>
+            <div class="pvm-field-value"><?= $participant->notes ? nl2br(h($participant->notes)) : '—' ?></div>
+        </div>
 
-        <div class="pvm-guardian" style="margin-top:8px;">
-            <?= $this->Html->link(
-                __('Connect support worker'),
-                ['controller'=>'ParticipantSupportWorkers','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                ['class'=>'btn rf-btn']
-            ) ?>
+        <div class="pvm-field">
+            <div class="pvm-field-label"><?= __('Guardians') ?></div>
+
+            <?php if (empty($guardianRows)): ?>
+                <div class="pvm-note muted"><?= __('No guardian connected') ?></div>
+                <?= $this->Html->link(
+                    __('Connect guardian'),
+                    ['controller'=>'GuardiansParticipants','action'=>'add','?' => ['participant_id'=>$participant->id]],
+                    ['class'=>'btn rf-btn pvm-connect-btn']
+                ) ?>
+            <?php else: ?>
+                <ul class="pvm-people">
+                    <?php foreach ($guardianRows as $g): ?>
+                        <li>
+                            <a class="pvm-person"
+                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',$g['id']]) ?>">
+                                <span class="pvm-person-name"><?= h($g['name'] ?: $g['email']) ?></span>
+                                <?php if (!empty($g['email'])): ?>
+                                    <span class="pvm-person-email"><?= h($g['email']) ?></span>
+                                <?php endif; ?>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <!-- Hide the connect button when at least one guardian exists -->
+            <?php endif; ?>
+        </div>
+
+        <div class="pvm-field">
+            <div class="pvm-field-label"><?= __('Support Workers') ?></div>
+
+            <?php if (empty($supportRows)): ?>
+                <div class="pvm-note muted"><?= __('No support worker connected') ?></div>
+                <?= $this->Html->link(
+                    __('Connect support worker'),
+                    ['controller'=>'ParticipantSupportWorkers','action'=>'add','?' => ['participant_id'=>$participant->id]],
+                    ['class'=>'btn rf-btn pvm-connect-btn']
+                ) ?>
+            <?php else: ?>
+                <ul class="pvm-people">
+                    <?php foreach ($supportRows as $s): ?>
+                        <li>
+                            <a class="pvm-person"
+                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',$s['id']]) ?>">
+                                <span class="pvm-person-name"><?= h($s['name'] ?: $s['email']) ?></span>
+                                <?php if (!empty($s['email'])): ?>
+                                    <span class="pvm-person-email"><?= h($s['email']) ?></span>
+                                <?php endif; ?>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <!-- Hide the connect button when at least one SW exists -->
+            <?php endif; ?>
         </div>
     </aside>
 
-    <!-- RIGHT: goals list -->
     <main class="pvm-right">
         <div class="pvm-right-head">
             <h3 class="pvm-sec"><?= __('Goals') ?></h3>

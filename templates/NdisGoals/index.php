@@ -104,15 +104,23 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 $done  = (int)($g->completed_milestones ?? 0);
                 $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
                     : (($g->status === 'completed') ? 100 : 0);
+                $viewUrl = $this->Url->build(['action' => 'view', $g->id]);
                 ?>
-                <article class="goal-card card" data-goal-id="<?= (int)$g->id ?>">
+                <article
+                    class="goal-card card"
+                    data-goal-id="<?= (int)$g->id ?>"
+                    data-href="<?= $viewUrl ?>"
+                    role="link"
+                    tabindex="0"
+                    aria-label="<?= h(__('View goal: {0}', $g->title)) ?>"
+                >
                     <div class="goal-main">
                         <div class="goal-row">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
 
                             <div class="menu">
                                 <button class="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-<?= (int)$g->id ?>" title="<?= __('Actions') ?>">
-                                    <?= $this->Html->image('settings.png', ['alt' => 'Settings', 'class' => 'menu-icon']) ?>
+                                    <?= $this->Html->image('dots.png', ['alt' => '', 'class' => 'menu-icon']) ?>
                                 </button>
 
                                 <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
@@ -208,7 +216,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
     </div>
 </section>
 
-
+<!-- Create -->
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-lg">
         <header class="modal-header">
@@ -225,6 +233,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
     </div>
 </div>
 
+<!-- Edit -->
 <div id="goalEditModal" class="modal-overlay" style="display:none;">
     <div class="modal-content modal-lg">
         <header class="modal-header">
@@ -235,16 +244,25 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
     </div>
 </div>
 
+<style>
+    /* minimal cues; move to your CSS file if you prefer */
+    .goal-card[role="link"] { cursor: pointer; }
+    .goal-card[role="link"]:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+    .goal-card[role="link"]:focus-within { outline: 3px solid #cdb898; outline-offset: 2px; }
+</style>
+
 <script>
     (function(){
         function show(id){ const el=document.getElementById(id); if(el) el.style.display='flex'; }
         function hide(id){ const el=document.getElementById(id); if(el) el.style.display='none'; }
 
+        // Open "Create" modal
         document.addEventListener('click', function(e){
             const openBtn = e.target.closest('.js-open-create');
             if(openBtn){ e.preventDefault(); show('goalCreateModal'); }
         });
 
+        // Open menu popover (three dots)
         document.addEventListener('click', function (e) {
             const btn = e.target.closest('.menu-btn');
             document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
@@ -258,6 +276,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             }
         });
 
+        // Load edit form into modal
         document.addEventListener('click', function(e){
             const editBtn = e.target.closest('.js-open-edit');
             if(!editBtn) return;
@@ -276,6 +295,7 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
             }
         });
 
+        // Close modals
         document.addEventListener('click', function(e){
             const closeBtn = e.target.closest('[data-close-modal]');
             if(closeBtn){ hide(closeBtn.getAttribute('data-close-modal')); }
@@ -284,12 +304,48 @@ $inArchived   = ($this->request->getParam('action') === 'archived');
                 hide(e.target.id);
             }
         });
-
         document.addEventListener('keydown', function(e){
             if (e.key === 'Escape'){
                 hide('goalCreateModal');
                 hide('goalEditModal');
                 document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
+            }
+        });
+
+        // -------- Full-card navigation (click) ----------
+        document.addEventListener('click', function(e){
+            const card = e.target.closest('.goal-card[role="link"]');
+            if (!card) return;
+
+            // Ignore clicks on interactive stuff inside the card
+            if (e.target.closest('a, button, .menu, .menu-pop, [role="menu"], [role="button"], input, select, textarea, label')) {
+                return;
+            }
+            // If selecting text, don't navigate
+            if (window.getSelection && window.getSelection().toString().length > 0) {
+                return;
+            }
+
+            const url = card.getAttribute('data-href');
+            if (!url) return;
+
+            if (e.metaKey || e.ctrlKey) {
+                window.open(url, '_blank');
+            } else {
+                window.location.href = url;
+            }
+        });
+
+        // -------- Keyboard navigation (Enter / Space) ----------
+        document.addEventListener('keydown', function(e){
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const card = e.target.closest('.goal-card[role="link"]');
+            if (!card) return;
+
+            const url = card.getAttribute('data-href');
+            if (url) {
+                e.preventDefault();
+                window.location.href = url;
             }
         });
     })();

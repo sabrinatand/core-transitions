@@ -858,6 +858,7 @@ select.rf-input::-ms-expand { display: none; }
 .pv-mini a{text-decoration:none}
 
 /* Participant view modal*/
+/* Participant view modal*/
 .modal-header.center-title{
     position: relative;
     display: flex;
@@ -889,8 +890,16 @@ select.rf-input::-ms-expand { display: none; }
     width: min(1100px, 96vw);
     max-height: 92vh;
     overflow: hidden;
+    /* NEW: make the body flex so the content area can scroll */
+    display: flex;
+    flex-direction: column;
 }
-.modal-body.is-pv{ padding: 0; }
+.modal-body.is-pv{
+    padding: 0;
+    /* NEW: allow the inner area to scroll within the fixed-height modal */
+    flex: 1 1 auto;
+    overflow: auto;
+}
 
 .pvm-grid{
     display:grid;
@@ -917,7 +926,12 @@ select.rf-input::-ms-expand { display: none; }
 .pvm-name{ margin: 0 0 2px; font-weight: 800; }
 .pvm-dob{ color:#6B5E52; margin-bottom: 14px; font-size: 14px; font-weight: 300; }
 .pvm-sec{
-    margin: 16px 0 8px; font-weight: 800; color:#6B5E52;
+    font-size: 14px;
+    font-weight: 800;
+    color: #5b4631;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    margin: 16px 0 6px;
 }
 .pvm-box{
     background:#fff; border:1px solid #eee6d9; border-radius:10px;
@@ -955,6 +969,15 @@ select.rf-input::-ms-expand { display: none; }
 .pvm-right-head{
     display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;
 }
+.pvm-conn-title{
+    font-size: 13px;
+    font-weight: 800;
+    color: #7b6a56;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin: 0 0 8px;
+}
+
 .pvm-add{
     width: 36px; height: 36px; border-radius: 10px;
     border: 1px solid #eee6d9; background:#fff;
@@ -993,3 +1016,63 @@ select.rf-input::-ms-expand { display: none; }
 .pvm-bar > span{ display:block; height:100%; background:#6b5125; }
 .pv-loading, .pv-error{ padding: 16px; }
 
+/* ========================= */
+/* NEW: Plain “no box” fields */
+/* ========================= */
+
+.pvm-field{ margin-top: 14px; }
+.pvm-field-label{
+    font-size: 12px;
+    font-weight: 800;
+    color: #877760;          /* subdued label */
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin: 0 0 4px;
+}
+.pvm-field-value{
+    font-size: 16px;
+    line-height: 1.55;
+    color: #2b2a28;          /* strong readable body */
+    font-weight: 500;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+/* NEW: helper note style (empty state text) */
+.pvm-note{
+    font-size: 14px;
+    color:#6B5E52;
+}
+
+.pvm-people{
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.pvm-person{
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px dashed #eee6d9;
+    border-radius: 8px;      /* improves focus ring */
+    text-decoration: none;
+    color: inherit;
+}
+.pvm-person:last-child{ border-bottom: none; }
+.pvm-person-name{
+    display: block;
+    font-size: 15px;
+    font-weight: 700;        /* name stands out */
+    color: #1f2937;
+}
+.pvm-person-email{
+    display: block;
+    font-size: 13px;
+    color: #6B5E52;          /* muted subtext */
+}
+.pvm-person:hover .pvm-person-name{ color: #6b5125; text-decoration: underline; }
+.pvm-person:focus-visible{ outline: 3px solid #cdb898; outline-offset: 2px; }
+
+/* NEW: spacing on “Connect …” buttons shown only when no connections exist */
+.pvm-connect-btn{ margin-top:8px; }
