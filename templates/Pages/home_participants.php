@@ -3,6 +3,7 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Participant $participant
  * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\NdisGoal[] $goals
+ * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Activity[] $activities
  */
 $this->assign('title', 'Dashboard');
 
@@ -12,92 +13,110 @@ $label = function(string $status): string {
         'in_progress' => __('In Progress'),
         'on_hold'     => __('On Hold'),
         'completed'   => __('Completed'),
-        default       => h($status),
+        default       => (string)$status,
     };
 };
 
-// Graceful defaults if $goals not set
 $goals = $goals ?? [];
 
-
+/** Filter out archived goals (if the flag exists) */
 $visibleGoals = [];
 foreach ($goals as $g) {
     $archived = property_exists($g, 'is_archived') ? (int)$g->is_archived === 1 : false;
-    if ($archived) {
-        continue;
-    }
-    $visibleGoals[] = $g;
+    if (!$archived) $visibleGoals[] = $g;
 }
-?>
 
+/** Participant + counts */
+$first   = (string)($participant->first_name ?? '');
+$initial = strtoupper(mb_substr($first !== '' ? $first : (string)($participant->last_name ?? 'P'), 0, 1));
+
+$goalsAchieved = 0;
+$milestonesCompleted = 0;
+foreach ($visibleGoals as $g) {
+    if (($g->status ?? null) === 'completed') $goalsAchieved++;
+    $milestonesCompleted += (int)($g->completed_milestones ?? 0);
+}
+
+/** Support team */
+$supportTeam = [];
+if (!empty($participant->support_workers)) {
+    $supportTeam = $participant->support_workers;
+} elseif (!empty($participant->activities)) {
+    $seen = [];
+    foreach ((array)$participant->activities as $a) {
+        $sw = $a->support_worker ?? null;
+        $sid = $sw->id ?? null;
+        if ($sw && $sid !== null && !isset($seen[$sid])) { $supportTeam[] = $sw; $seen[$sid] = true; }
+    }
+}
+
+/** NEW: icon URLs */
+$goalsIcon      = $this->Url->image('goals.png');
+$milestonesIcon = $this->Url->image('milestones.png');
+?>
 <section class="pdb-shell">
     <div class="pdb-grid container">
-        <!-- LEFT: Profile column -->
+        <!-- LEFT: Profile -->
         <aside class="pdb-profile card">
             <div class="profile-header">
                 <div class="avatar">
-                    <?= $this->Html->image('/img/placeholder.png', ['alt' => 'Participant Avatar']) ?>
+                    <div class="av-sq" aria-hidden="true"><?= h($initial) ?></div>
                 </div>
-                <h2 class="name"><?= h($participant->first_name ?? 'Participant Name') ?></h2>
-                <div class="level">LEVEL <?= (int)($participant->level ?? 1) ?></div>
-
-                <div class="xp">
-                    <?php
-                    $xpCurrent = (int)($participant->xp_current ?? 20);
-                    $xpMax     = max(1, (int)($participant->xp_max ?? 100));
-                    $xpPct     = min(100, (int)round($xpCurrent * 100 / $xpMax));
-                    ?>
-                    <div class="xp-bar"><span style="width: <?= $xpPct ?>%"></span></div>
-                    <div class="xp-label"><?= $xpCurrent ?>/<?= $xpMax ?></div>
-                </div>
+                <h2 class="name"><?= h($participant->first_name ?? __('Participant')) ?></h2>
             </div>
 
-            <div class="badges">
-                <div class="section-title">
-                    <h3>Badges</h3>
-                    <a class="link-sm" href="#"><?= __('See All') ?></a>
-                </div>
-                <div class="badge-row">
-                    <div class="badge"><?= $this->Html->image('/img/badges/placeholder.png', ['alt' => 'Badge']) ?></div>
-                    <div class="badge"><?= $this->Html->image('/img/badges/placeholder.png', ['alt' => 'Badge']) ?></div>
-                    <div class="badge"><?= $this->Html->image('/img/badges/placeholder.png', ['alt' => 'Badge']) ?></div>
-                </div>
-            </div>
-
+            <!-- Stat pills with your PNG icons -->
             <div class="stats">
                 <div class="stat pill">
-                    <?= $this->Html->image('/img/icons/checklist.svg', ['alt' => '']) ?>
+                    <img src="<?= $milestonesIcon ?>" alt="" class="ico-img" />
                     <div>
-                        <div class="value"><?= (int)($participant->milestones_completed ?? 0) ?></div>
+                        <div class="value"><?= (int)$milestonesCompleted ?></div>
                         <div class="label"><?= __('Milestones Completed') ?></div>
                     </div>
                 </div>
                 <div class="stat pill">
-                    <?= $this->Html->image('/img/icons/target.svg', ['alt' => '']) ?>
+                    <img src="<?= $goalsIcon ?>" alt="" class="ico-img" />
                     <div>
-                        <div class="value"><?= (int)($participant->goals_achieved ?? 0) ?></div>
+                        <div class="value"><?= (int)$goalsAchieved ?></div>
                         <div class="label"><?= __('Goals Achieved') ?></div>
                     </div>
                 </div>
             </div>
-        </aside>
 
-        <!-- RIGHT: Goals -->
-        <main class="pdb-main">
             <div class="section-title">
-                <h2><?= __('Your Progress') ?></h2>
+                <h3 style="margin:0"><?= __('Support Team') ?></h3>
+                <span aria-hidden="true" class="muted">›</span>
             </div>
 
-            <?php if (empty($visibleGoals)): ?>
-                <section class="card">
-                    <strong><?= __('No goals assigned yet. Please check back soon!') ?></strong>
-                </section>
-            <?php else: ?>
+            <div class="team">
+                <?php if (!empty($supportTeam)): ?>
+                    <?php foreach ($supportTeam as $u):
+                        $nm  = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: ($u->email ?? ('#' . (int)($u->id ?? 0)));
+                        $ini = strtoupper(mb_substr($u->first_name ?: $nm, 0, 1));
+                        $url = $this->Url->build(['controller'=>'Accounts','action'=>'view',$u->id]);
+                        ?>
+                        <a class="chip" href="<?= $url ?>">
+                            <div class="chip-av"><div class="av-circle" aria-hidden="true"><?= h($ini) ?></div></div>
+                            <div class="chip-txt"><?= h($nm) ?></div>
+                        </a>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <span class="muted"><?= __('No support workers assigned.') ?></span>
+                <?php endif; ?>
+            </div>
+        </aside>
 
-                <!-- Dynamic tabs from visible goals -->
+        <!-- RIGHT: Your Progress -->
+        <main class="pdb-main">
+            <div class="section-title"><h2><?= __('Your Progress') ?></h2></div>
+
+            <?php if (empty($visibleGoals)): ?>
+                <section class="card"><strong><?= __('No goals assigned yet. Please check back soon!') ?></strong></section>
+            <?php else: ?>
+                <!-- Tabs -->
                 <div class="goal-tabs" role="tablist" style="margin-bottom:8px;">
                     <?php $i=1; foreach ($visibleGoals as $g): ?>
-                        <a href="#g<?= (int)$g->id ?>" class="tab goal-tab" role="tab" aria-controls="g<?= (int)$g->id ?>">
+                        <a href="#g<?= (int)$g->id ?>" class="tab" role="tab" aria-controls="g<?= (int)$g->id ?>">
                             <?= __('Goal {0}', $i++) ?>
                         </a>
                     <?php endforeach; ?>
@@ -106,21 +125,21 @@ foreach ($goals as $g) {
             <?php
             $i=1;
             foreach ($visibleGoals as $g):
-            $total = (int)($g->total_milestones ?? 0);
-            $done  = (int)($g->completed_milestones ?? 0);
-            $pct   = ($g->status === 'completed') ? 100 : ($total > 0 ? (int)round($done * 100 / $total) : 0);
+            $totalMil = (int)($g->total_milestones ?? 0);
+            $doneMil  = (int)($g->completed_milestones ?? 0);
 
-            // Build simple "steps" line of dots
+            $actDone  = (int)($g->completed_activities ?? $doneMil);
+            $actTotal = (int)($g->total_activities ?? ($totalMil > 0 ? $totalMil : max($doneMil, 5)));
+
             $steps = [];
-            for ($s=1; $s <= max(5, $total); $s++) {
-                $steps[] = ['done' => ($s <= $done)];
-            }
+            $stepsCount = max(5, $totalMil, 5);
+            for ($s = 1; $s <= $stepsCount; $s++) $steps[] = ['done' => ($s <= $doneMil)];
             ?>
-                <!-- One goal card per goal -->
                 <article id="g<?= (int)$g->id ?>" class="goal-card card" role="tabpanel" aria-labelledby="tab-g<?= (int)$g->id ?>">
                     <header class="goal-header">
                         <div class="goal-title">
-                            <?= $this->Html->image('/img/icons/trophy.svg', ['alt' => '', 'aria-hidden' => 'true']) ?>
+                            <!-- Use goals.png as the header icon -->
+                            <img src="<?= $goalsIcon ?>" alt="" class="ico-img" />
                             <h3><?= __('GOAL {0} – {1}', $i++, h($g->title)) ?></h3>
                         </div>
                         <span class="muted"><?= $label((string)$g->status) ?></span>
@@ -130,25 +149,14 @@ foreach ($goals as $g) {
                         <p class="muted"><?= h($g->description) ?></p>
                     <?php endif; ?>
 
-                    <!-- Steps (dots) -->
                     <div class="steps">
                         <?php foreach ($steps as $step): ?>
-                            <div class="step <?= $step['done'] ? 'done' : '' ?>"></div>
+                            <div class="step<?= $step['done'] ? ' done' : '' ?>"></div>
                         <?php endforeach; ?>
                         <div class="finish-flag" aria-hidden="true">🏁</div>
                     </div>
 
-                    <!-- Progress bar + facts -->
-                    <div class="progress">
-                        <div class="bar"><span style="width: <?= $pct ?>%"></span></div>
-                        <div class="percent"><?= $pct ?>%</div>
-                    </div>
-                    <div class="progress-meta">
-                        <span><?= __('Milestones: {0}/{1}', $done, $total) ?></span>
-                        <?php if (!empty($g->target_date)): ?>
-                            <span><?= __('Target: {0}', $this->Time->i18nFormat($g->target_date, 'MMM d, y')) ?></span>
-                        <?php endif; ?>
-                    </div>
+                    <div class="act-count"><?= $actDone ?>/<?= $actTotal ?> <?= __('Activities') ?></div>
 
                     <div class="goal-actions">
                         <button
@@ -164,33 +172,16 @@ foreach ($goals as $g) {
                 </article>
             <?php endforeach; ?>
 
-                <!-- Modal -->
-                <div id="goalModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:9999;">
-                    <div style="max-width:560px; margin:8% auto; background:#fff; border-radius:12px; padding:16px 18px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <h3 id="gmTitle" style="margin:0;"></h3>
-                            <button class="btn-sm outline" onclick="closeGoalModal()" aria-label="Close">&times;</button>
-                        </div>
-                        <p id="gmDesc" class="muted" style="white-space:pre-wrap;"></p>
-                        <p><strong><?= __('Status') ?>:</strong> <span id="gmStatus"></span></p>
-                        <p><strong><?= __('Target date') ?>:</strong> <span id="gmTarget"></span></p>
-                        <div style="text-align:right; margin-top:8px;">
-                            <button class="btn-sm" onclick="closeGoalModal()"><?= __('Close') ?></button>
-                        </div>
-                    </div>
-                </div>
-
                 <style>
                     .goal-card { display:none; }
-                    .goal-card.active { display:block; }
-                    .goal-tab.active { font-weight:700; box-shadow: inset 0 -2px 0 var(--focus, #b08b57); }
-                    .progress-meta { display:flex; gap:16px; font-size:12px; color: var(--muted, #666); margin-top:6px; }
-                    .goal-actions { margin-top:12px; }
+                    .goal-card.is-active { display:block; }
+                    .goal-tabs .tab.is-active { color:var(--ink); border-bottom:3px solid var(--brand); }
+                    .act-count{font-weight:700;font-size:20px;margin:4px 0 0}
                 </style>
 
                 <script>
                     (function(){
-                        const tabs  = Array.from(document.querySelectorAll('.goal-tab'));
+                        const tabs  = Array.from(document.querySelectorAll('.goal-tabs .tab'));
                         const cards = Array.from(document.querySelectorAll('.goal-card'));
 
                         function show(hash){
@@ -198,24 +189,22 @@ foreach ($goals as $g) {
                             const t = tabs.find(x => x.getAttribute('href') === hash);
                             const c = document.querySelector(hash);
                             if(!t || !c) return false;
-                            tabs.forEach(x => x.classList.remove('active'));
-                            cards.forEach(x => x.classList.remove('active'));
-                            t.classList.add('active');
-                            c.classList.add('active');
+                            tabs.forEach(x => x.classList.remove('is-active'));
+                            cards.forEach(x => x.classList.remove('is-active'));
+                            t.classList.add('is-active');
+                            c.classList.add('is-active');
                             return true;
                         }
 
-                        tabs.forEach(t => {
-                            t.addEventListener('click', e => {
-                                e.preventDefault();
-                                const hash = t.getAttribute('href');
-                                if (show(hash)) history.replaceState(null, '', hash);
-                            });
-                        });
+                        tabs.forEach(t => t.addEventListener('click', e => {
+                            e.preventDefault();
+                            const hash = t.getAttribute('href');
+                            if (show(hash)) history.replaceState(null, '', hash);
+                        }));
 
                         if (!show(location.hash)) {
-                            if (tabs[0]) tabs[0].classList.add('active');
-                            if (cards[0]) cards[0].classList.add('active');
+                            if (tabs[0]) tabs[0].classList.add('is-active');
+                            if (cards[0]) cards[0].classList.add('is-active');
                         }
                         window.addEventListener('hashchange', () => show(location.hash));
                     })();
@@ -230,63 +219,34 @@ foreach ($goals as $g) {
                             document.getElementById('goalModal').style.display = 'block';
                         } catch(e){}
                     }
-                    function closeGoalModal(){
-                        document.getElementById('goalModal').style.display = 'none';
-                    }
+                    function closeGoalModal(){ document.getElementById('goalModal').style.display = 'none'; }
                 </script>
             <?php endif; ?>
         </main>
 
         <?php
-        // Graceful default if controller doesn't set $activities
         $activities = $activities ?? [];
-
-        // Pretty label for activity status
         $activityStatus = function (?string $s): string {
             return match ((string)$s) {
                 'scheduled'   => __('Scheduled'),
                 'in_progress' => __('In Progress'),
                 'done'        => __('Completed'),
                 'cancelled'   => __('Cancelled'),
-                default       => h((string)$s),
+                default       => (string)$s,
             };
         };
-
-        // Simple helper to build a small “pill class” per status
-        $activityStatusClass = function (?string $s): string {
-            $s = strtolower((string)$s);
-            return 'st-' . preg_replace('/[^a-z0-9]+/', '-', $s);
-        };
+        $activityStatusClass = fn (?string $s) => 'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
         ?>
-
-        <!-- Activities header -->
         <div class="section-title" style="margin-top:18px;">
             <h2><?= __('Recent Activities') ?></h2>
-            <?= $this->Html->link(
-                __('View All'),
-                ['controller' => 'Activities', 'action' => 'index'],
-                ['class' => 'btn-sm outline']
-            ) ?>
+            <?= $this->Html->link(__('View All'), ['controller' => 'Activities', 'action' => 'index'], ['class' => 'btn-sm outline']) ?>
         </div>
 
         <?php if (empty($activities) || (is_countable($activities) ? count($activities) : $activities->count()) === 0): ?>
-            <section class="card">
-                <strong><?= __('No recent activities found.') ?></strong>
-            </section>
+            <section class="card"><strong><?= __('No recent activities found.') ?></strong></section>
         <?php else: ?>
-            <?php
-            // show up to 5 most recent items
-            $shown = 0;
-            foreach ($activities as $a):
-                if ($shown >= 5) { break; }
-                $shown++;
-
-                // Title fallbacks: milestone > goal > generic
-                $title = $a->milestone->title
-                    ?? $a->goal->title
-                    ?? ($a->title ?? __('Activity #{0}', (int)$a->id));
-
-                // When text
+            <?php $shown = 0; foreach ($activities as $a): if ($shown++ >= 5) break;
+                $title = $a->milestone->title ?? $a->goal->title ?? ($a->title ?? __('Activity #{0}', (int)$a->id));
                 $when = ($a->activity_date instanceof \Cake\I18n\FrozenTime)
                     ? $a->activity_date->i18nFormat('d MMM y, h:mm a')
                     : (string)($a->activity_date ?? '');
@@ -294,32 +254,25 @@ foreach ($goals as $g) {
                 <article class="card" style="margin-bottom:.75rem;">
                     <header class="goal-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                         <div class="goal-title" style="display:flex;align-items:center;gap:8px;">
-                            <?= $this->Html->image('/img/icons/checklist.svg', ['alt' => '', 'aria-hidden' => 'true']) ?>
+                            <img src="<?= $milestonesIcon ?>" alt="" class="ico-img" />
                             <h3 style="margin:0"><?= h($title) ?></h3>
                         </div>
                         <?php if (!empty($a->status)): ?>
-                            <span class="pill <?= $activityStatusClass($a->status) ?>">
-                        <?= $activityStatus($a->status) ?>
-                    </span>
+                            <span class="pill <?= $activityStatusClass($a->status) ?>"><?= $activityStatus($a->status) ?></span>
                         <?php endif; ?>
                     </header>
-
                     <div class="muted" style="margin:.25rem 0">
                         <?= h($when) ?>
                         <?php if (!empty($a->goal?->title)): ?> • <?= __('Goal: {0}', h($a->goal->title)) ?><?php endif; ?>
                         <?php if (!empty($a->location)): ?> • <?= __('Location: {0}', h($a->location)) ?><?php endif; ?>
                     </div>
-
                     <?php if (!empty($a->description)): ?>
-                        <p style="margin:.35rem 0 0; white-space:pre-wrap;">
-                            <?= nl2br(h($a->description)) ?>
-                        </p>
+                        <p style="margin:.35rem 0 0; white-space:pre-wrap;"><?= nl2br(h($a->description)) ?></p>
                     <?php endif; ?>
                 </article>
             <?php endforeach; ?>
         <?php endif; ?>
 
-        <!-- Small status pill styles -->
         <style>
             .pill { font-size:.85rem; border:1px solid #ddd; border-radius:999px; padding:.15rem .6rem }
             .pill.st-scheduled   { background:#fff8e5; border-color:#e0c77a }
@@ -329,3 +282,52 @@ foreach ($goals as $g) {
         </style>
     </div>
 </section>
+
+<style>
+    .container{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,4vw,24px);}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;}
+
+    .pdb-shell{background:var(--paper);min-height:100vh;}
+    .pdb-grid{display:grid;grid-template-columns: 320px 1fr;gap:24px;padding-block:24px;}
+    @media (max-width: 980px){ .pdb-grid{grid-template-columns:1fr;} }
+
+    .pdb-profile{display:flex;flex-direction:column;gap:16px}
+    .profile-header{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
+    .pdb-profile .name{margin:0;font:700 20px/1.2 "Poppins", system-ui, sans-serif}
+
+    /* Initial avatars */
+    .av-sq{width:72px;height:72px;border-radius:16px;background:#f3efe6;display:grid;place-items:center;font-weight:800;font-size:32px;color:#2f3b2f;letter-spacing:.5px}
+    .av-circle{width:40px;height:40px;border-radius:50%;background:#e8eefc;display:grid;place-items:center;font-weight:700;color:#334155}
+
+    .badges .section-title,
+    .pdb-main .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 10px}
+    .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .pill{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:#FCFAF6}
+    .pill .value{font-weight:700}
+    .pill .label{font-size:12px;color:var(--muted)}
+
+    /* New: image icon style */
+    .ico-img{width:20px;height:20px;object-fit:contain;display:block}
+
+    .pdb-main{display:flex;flex-direction:column;gap:16px}
+    .goal-tabs{display:flex;gap:16px;border-bottom:2px solid var(--line);padding-bottom:6px}
+    .goal-tabs .tab{background:none;border:0;padding:8px 6px;font-weight:700;color:var(--muted);cursor:pointer}
+
+    .goal-card .goal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+    .goal-title{display:flex;align-items:center;gap:10px}
+    .goal-card .muted{color:var(--muted);margin:0 0 8px}
+    .steps{position:relative;display:flex;align-items:center;gap:24px;margin:8px 0 12px}
+    .step{width:28px;height:28px;border-radius:999px;border:2px solid var(--brand);background:#F2E7D6}
+    .step.done{background:var(--brand);border-color:var(--brand)}
+    .steps::before{content:"";position:absolute;left:14px;right:42px;height:2px;background:var(--line);z-index:-1}
+    .finish-flag{margin-left:auto;font-size:20px}
+
+    .team{display:flex;gap:12px;flex-wrap:wrap}
+    .chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:8px 10px;text-decoration:none;color:inherit}
+    .chip-txt{font-weight:600}
+
+    .btn-sm{background:var(--brand);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
+    .btn-sm.outline{background:transparent;color:var(--brand);border:2px solid var(--brand)}
+    .link-sm{font-weight:700;color:var(--brand);text-decoration:none}
+    .link-sm:hover{text-decoration:underline}
+</style>
