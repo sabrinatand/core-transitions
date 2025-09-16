@@ -80,6 +80,7 @@ class PagesController extends AppController
                     'Accounts.role'      => 'participant',
                     'Accounts.is_active' => 1,
                 ])
+                ->contain(['SupportWorkers'])
                 ->first();
 
             if (!$participant) {
@@ -139,7 +140,7 @@ class PagesController extends AppController
                 ->limit(5)
                 ->all();
 
-            $this->set(compact('participant', 'NdisGoals', 'activities'));
+            $this->set(compact('participant', 'goals', 'activities'));
             return $this->render('home_participants');
         }
         //support worker dashboard
