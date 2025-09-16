@@ -42,11 +42,15 @@ class ParticipantSupportWorkersController extends AppController
     public function add()
     {
         $participantSupportWorker = $this->ParticipantSupportWorkers->newEmptyEntity();
+
+        $participantId = (int)$this->request->getQuery('participant_id');
+
         if ($this->request->is('post')) {
             $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity(
                 $participantSupportWorker,
                 $this->request->getData()
             );
+
             if ($this->ParticipantSupportWorkers->save($participantSupportWorker)) {
                 $this->Flash->success(__('The participant support worker link has been saved.'));
                 return $this->redirect(['action' => 'index']);
@@ -63,7 +67,7 @@ class ParticipantSupportWorkersController extends AppController
             ])
             ->where(['Participants.role' => 'participant'])
             ->orderBy(['Participants.first_name' => 'ASC'])
-            ->all();
+            ->toArray();
 
         $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
             ->find('list', [
@@ -74,9 +78,18 @@ class ParticipantSupportWorkersController extends AppController
             ])
             ->where(['SupportWorkers.role' => 'supportworker'])
             ->orderBy(['SupportWorkers.first_name' => 'ASC'])
-            ->all();
+            ->toArray();
 
-        $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
+        if ($participantId && array_key_exists($participantId, $participants)) {
+            $participantSupportWorker->participant_id = $participantId;
+        }
+
+        $this->set(compact(
+            'participantSupportWorker',
+            'participants',
+            'supportWorkers',
+            'participantId'
+        ));
     }
 
     /**

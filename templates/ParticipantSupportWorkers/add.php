@@ -4,6 +4,7 @@
  * @var \App\Model\Entity\ParticipantSupportWorker $participantSupportWorker
  * @var \Cake\Collection\CollectionInterface|string[] $participants
  * @var \Cake\Collection\CollectionInterface|string[] $supportWorkers
+ * @var int|null $participantId
  */
 ?>
 <div class="row">
@@ -13,16 +14,32 @@
             <fieldset>
                 <legend><?= __('Add Participant Support Worker') ?></legend>
                 <?php
-                echo $this->Form->control('participant_id', [
-                    'options' => $participants,
-                    'id' => 'participant-id',
-                    'empty' => 'Select participant…',
-                ]);
+                if (!empty($participantId) && isset($participants[$participantId])) {
+                    // 用 FormHelper 来保持和 Support Worker 一致的样式
+                    echo $this->Form->control('participant_display', [
+                        'label'    => __('Participant'),
+                        'value'    => $participants[$participantId],
+                        'disabled' => true,
+                        'class'    => 'form-control',
+                    ]);
+                    echo $this->Form->hidden('participant_id', [
+                        'value' => $participantId,
+                        'id'    => 'participant-id'
+                    ]);
+                } else {
+                    echo $this->Form->control('participant_id', [
+                        'options' => $participants,
+                        'id'      => 'participant-id',
+                        'empty'   => 'Select participant…',
+                        'label'   => 'Participant',
+                    ]);
+                }
+
                 echo $this->Form->control('account_id', [
                     'options' => $supportWorkers,
-                    'id' => 'support-worker-id',
-                    'empty' => 'Select support worker…',
-                    'label' => 'Support Worker',
+                    'id'      => 'support-worker-id',
+                    'empty'   => 'Select support worker…',
+                    'label'   => 'Support Worker',
                 ]);
                 echo $this->Form->control('start_date');
                 echo $this->Form->control('end_date', ['empty' => true]);
@@ -34,6 +51,7 @@
         </div>
     </div>
 </div>
+
 
 <?php
 $swUrl = $this->Url->build(['controller' => 'ParticipantSupportWorkers', 'action' => 'supportWorkerOptions'], ['fullBase' => true]);
@@ -94,6 +112,7 @@ $ptUrl = $this->Url->build(['controller' => 'ParticipantSupportWorkers', 'action
         }
 
         async function loadParticipantsForSW(swid, includeId=0) {
+            if (!pidSel || pidSel.tagName === 'INPUT') return;
             const prev = pidSel.value;
             disableWhileLoading(pidSel);
             const url = `${'<?= h($ptUrl) ?>'}/${encodeURIComponent(swid)}${includeId>0?`?include_id=${includeId}`:''}`;
@@ -103,15 +122,17 @@ $ptUrl = $this->Url->build(['controller' => 'ParticipantSupportWorkers', 'action
             enable(pidSel);
         }
 
-        pidSel.addEventListener('change', () => {
-            const pid = Number(pidSel.value || 0);
-            const keepSW = Number(swSel.value || 0);
-            if (pid) loadSWForParticipant(pid, keepSW);
-        });
+        if (pidSel && pidSel.tagName !== 'INPUT') {
+            pidSel.addEventListener('change', () => {
+                const pid = Number(pidSel.value || 0);
+                const keepSW = Number(swSel.value || 0);
+                if (pid) loadSWForParticipant(pid, keepSW);
+            });
+        }
 
         swSel.addEventListener('change', () => {
             const sw = Number(swSel.value || 0);
-            const keepPID = Number(pidSel.value || 0);
+            const keepPID = Number(pidSel?.value || 0);
             if (sw) loadParticipantsForSW(sw, keepPID);
         });
     });
