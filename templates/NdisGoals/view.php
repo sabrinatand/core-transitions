@@ -45,6 +45,7 @@ if ($rawLog !== '') {
 
 $identity = $this->request->getAttribute('identity');
 $isAdmin = strtolower((string)($identity?->get('role'))) === 'admin';
+$isGuardian = strtolower((string)($identity?->get('role'))) === 'guardian';
 $isArchived = (int)($ndisGoal->is_archived ?? 0) === 1;
 
 $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
@@ -62,6 +63,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         <h1 class="rf-title"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
+            <?php if (!$isGuardian): // hide for guardians ?>
             <?= $this->Html->link(
                 __('Add Activity'),
                 ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
@@ -71,6 +73,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             <button type="button" class="btn rf-btn primary" onclick="openGoalEditModal()">
                 <?= __('Edit Goal') ?>
             </button>
+            <?php endif; ?>
 
             <?php if ($isAdmin): ?>
                 <?php if ($isArchived): ?>
@@ -96,6 +99,20 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         </div>
 
     </header>
+
+    <?php if (!$isGuardian): // also hide the edit modal for guardians ?>
+        <div id="goalEditModal" class="modal-overlay" style="display:none;">
+            <div class="modal-content modal-lg">
+                <header class="modal-header">
+                    <h2 style="margin:0;"><?= __('Edit Goal') ?></h2>
+                    <button type="button" class="modal-close" data-close-modal="goalEditModal">×</button>
+                </header>
+                <div class="modal-body">
+                    <?= $this->element('edit_form', ['ndisGoal' => $ndisGoal]) ?>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <div id="goalEditModal" class="modal-overlay" style="display:none;">
         <div class="modal-content modal-lg">

@@ -23,6 +23,15 @@ class NdisGoalsController extends AppController
 
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
+        $action = (string)$this->request->getParam('action');
+
+        // Guardians cannot add/edit goals
+        if (in_array($action, ['add', 'edit'], true) && $role === 'guardian') {
+            $this->Flash->error(__('Guardians are not allowed to modify goals.'));
+            $this->redirect($this->referer(['action' => 'index'], true));
+            $event->stopPropagation();
+            return;
+        }
 
         if (in_array($this->request->getParam('action'), ['add','edit','delete'], true)
             && $role === 'participant') {
