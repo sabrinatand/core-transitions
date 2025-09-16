@@ -262,9 +262,9 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        // ========== 下拉数据 ==========
+
         if ($role === 'supportworker') {
-            // 只取该 supportworker 被分配的 participants
+
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))

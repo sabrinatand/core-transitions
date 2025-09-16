@@ -67,38 +67,37 @@ class PagesController extends AppController
             if (!$result || !$result->isValid()) {
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
-            $identity = $this->Authentication->getIdentity();
 
-            $Participants = $this->fetchTable('Participants');
-            $participant = $Participants->find()
-                ->select(['id', 'first_name'])
-                ->where(['account_id' => $identity->get('id')])
+            $identity  = $this->Authentication->getIdentity();
+            $accountId = (int)$identity->get('id');
+
+            // participants are Accounts (role = participant)
+            $Accounts = $this->fetchTable('Accounts');
+            $participant = $Accounts->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where([
+                    'Accounts.id'        => $accountId,
+                    'Accounts.role'      => 'participant',
+                    'Accounts.is_active' => 1,
+                ])
                 ->first();
 
             if (!$participant) {
-                $this->Flash->error(__('No participant profile is linked to this account.'));
+                $this->Flash->error(__('No participant account found or account is inactive.'));
                 return $this->redirect('/');
             }
 
+            // ---- Goals (basic fields only) ----
             $NdisGoals = $this->fetchTable('NdisGoals');
-            $q = $NdisGoals->find('active');
-            $func = $q->func();
-            $completedExpr = $q->newExpr()->add(
-                'SUM(CASE WHEN Milestones.is_completed = 1 THEN 1 ELSE 0 END)'
-            );
-
-            $goals = $q->select([
-                'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
-                'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
-                'total_milestones'     => $func->count('Milestones.id'),
-                'completed_milestones' => $completedExpr,
-            ])
-                ->leftJoinWith('Milestones')
+            $goals = $NdisGoals->find('active')
+                ->select([
+                    'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
+                    'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
+                ])
                 ->where([
                     'NdisGoals.participant_id' => $participant->id,
                     'NdisGoals.status IN'      => ['planned', 'in_progress', 'on_hold'],
                 ])
-                ->groupBy('NdisGoals.id')
                 ->orderBy([
                     'NdisGoals.created' => 'ASC',
                     'NdisGoals.id'      => 'ASC',
@@ -106,21 +105,41 @@ class PagesController extends AppController
                 ->limit(3)
                 ->all();
 
+            // ---- Derive milestone progress from Activities (is_milestone = 1) ----
             $Activities = $this->fetchTable('Activities');
-            $A = $Activities->getAlias();
 
+            foreach ($goals as $g) {
+                // total milestone-activities for this goal
+                $total = $Activities->find()
+                    ->where(['goal_id' => $g->id, 'is_milestone' => 1])
+                    ->count();
+
+                // completed milestone-activities (status value depends on your enum; using 'done')
+                $done = $Activities->find()
+                    ->where([
+                        'goal_id'       => $g->id,
+                        'is_milestone'  => 1,
+                        'status'        => 'done',   // use 'completed' if that’s your status string
+                    ])
+                    ->count();
+
+                $g->set('total_milestones',     $total);
+                $g->set('completed_milestones', $done);
+            }
+
+            // ---- Recent activities (participant_id points to accounts.id) ----
+            $A = $Activities->getAlias();
             $activities = $Activities->find()
                 ->where([$A . '.participant_id' => $participant->id])
                 ->contain([
-                    'Goals' => fn($q) => $q->select(['id', 'title']),
-                    'Milestones' => fn($q) => $q->select(['id', 'title']),
+                    'NdisGoals'      => fn($q) => $q->select(['id', 'title']),
                 ])
                 ->orderByDesc($A . '.activity_date')
                 ->orderByDesc($A . '.created')
                 ->limit(5)
                 ->all();
 
-            $this->set(compact('participant', 'goals', 'activities'));
+            $this->set(compact('participant', 'NdisGoals', 'activities'));
             return $this->render('home_participants');
         }
         //support worker dashboard
