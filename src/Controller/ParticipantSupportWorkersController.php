@@ -54,7 +54,6 @@ class ParticipantSupportWorkersController extends AppController
             $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
         }
 
-        // ✅ Participants (Accounts.role = participant)
         $participants = $this->ParticipantSupportWorkers->Participants
             ->find('list', [
                 'keyField'   => 'id',
@@ -66,7 +65,6 @@ class ParticipantSupportWorkersController extends AppController
             ->orderBy(['Participants.first_name' => 'ASC'])
             ->all();
 
-        // ✅ Support Workers (Accounts.role = supportworker)
         $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
             ->find('list', [
                 'keyField'   => 'id',
@@ -99,7 +97,6 @@ class ParticipantSupportWorkersController extends AppController
             $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
         }
 
-        // ✅ Participants
         $participants = $this->ParticipantSupportWorkers->Participants
             ->find('list', [
                 'keyField'   => 'id',
@@ -111,7 +108,6 @@ class ParticipantSupportWorkersController extends AppController
             ->orderBy(['Participants.first_name' => 'ASC'])
             ->all();
 
-        // ✅ Support Workers
         $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
             ->find('list', [
                 'keyField'   => 'id',
