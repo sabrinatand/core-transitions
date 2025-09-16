@@ -139,7 +139,9 @@ $csrf = $this->request->getAttribute('csrfToken');
 
         <footer class="modal-footer">
             <button class="btn rf-btn" id="am_submit" type="button" disabled><?= __('Add link') ?></button>
-            <button class="btn rf-btn" data-close-modal="assignModal" type="button"><?= __('Cancel') ?></button>
+            <button class="btn rf-btn" data-close-modal="assignModal" type="button">
+                <?= __('Cancel') ?>
+            </button>
         </footer>
     </div>
 </div>
@@ -356,6 +358,14 @@ $csrf = $this->request->getAttribute('csrfToken');
                 const data=parseJsonSafe(await res.text());if(!res.ok||!data.ok){alert(T_FAILED_REMOVE);return;}
                 btn.closest('.gp-item')?.remove();const ul=$('#list-'+gid);if(ul&&!ul.children.length){const pl=document.createElement('li');pl.className='muted';pl.textContent=T_NONE_YET;ul.appendChild(pl);}
             }catch(err){console.error(err);alert(T_FAILED_REMOVE);}
+        });
+        // handle modal close buttons
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-close-modal]');
+            if (btn) {
+                const target = btn.getAttribute('data-close-modal');
+                closeModal('#' + target);
+            }
         });
     })();
 </script>
