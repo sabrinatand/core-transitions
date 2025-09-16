@@ -111,26 +111,23 @@ class NdisGoalsController extends AppController
      */
     public function add(?int $participant_id = null)
     {
-        $identity = $this->request->getAttribute('identity');
-        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
+        $ndisGoal = $this->NdisGoals->newEmptyEntity();
+
         $Participants = $this->NdisGoals->Participants;
 
-        // build participant dropdown
-        $listQuery = $Participants->find('participants')
+        $participants = $Participants->find()
             ->select(['id','first_name','last_name'])
             ->orderByAsc('first_name')
             ->orderByAsc('last_name')
-            ->groupBy('id');
-
-        $listQuery = $this->Authorization->applyScope($listQuery, 'index');
-
-        $participants = $listQuery->all()
+            ->all()
             ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
             ->toArray();
 
-        $ndisGoal = $this->NdisGoals->newEmptyEntity();
-        if ($participant_id !== null) {
+        $lockedParticipant = null;
+        if ($participant_id && array_key_exists($participant_id, $participants)) {
             $ndisGoal->participant_id = $participant_id;
+            $lockedParticipant = $Participants->get($participant_id);
         }
 
         if ($this->request->is('post')) {
@@ -140,19 +137,19 @@ class NdisGoalsController extends AppController
                 ['fields' => ['participant_id','title','description','status','target_date','difficulty']]
             );
 
-            $this->Authorization->authorize($ndisGoal, 'add');
-
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The goal has been saved.'));
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['controller'=>'Participants','action'=>'view',$ndisGoal->participant_id]);
             }
 
             $this->Flash->error(__('The goal could not be saved. Please, try again.'));
         }
 
         $backUrl = ['action' => 'index'];
-        $this->set(compact('ndisGoal', 'participants', 'backUrl'));
+        $this->set(compact('ndisGoal','participants','lockedParticipant','backUrl'));
     }
+
+
 
     /**
      * Edit method

@@ -2,9 +2,9 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\NdisGoal $ndisGoal
- * @var \Cake\Collection\CollectionInterface|string[] $participants
+ * @var array $participants
  * @var \App\Model\Entity\Participant|null $lockedParticipant
- * @var array $backUrl
+ * @var array|string $backUrl
  */
 use Cake\I18n\FrozenDate;
 $today = FrozenDate::today();
@@ -21,9 +21,6 @@ if (!is_string($backUrl) || $backUrl === '' || $backUrl === $current) {
     }
 }
 
-/**
- * Form templates (unchanged styling, just explicit):
- */
 $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
@@ -34,8 +31,6 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 ?>
-
-
 
 <section class="rf-shell container">
     <header class="rf-header">
@@ -49,7 +44,6 @@ $this->Form->setTemplates([
     </header>
 
     <div class="rf-card">
-        <!-- novalidate: keep client validation consistent with server + our JS -->
         <?= $this->Form->create($ndisGoal, ['id' => 'goalForm', 'novalidate' => true]) ?>
 
         <!-- Title -->
@@ -58,7 +52,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->label('title', __('Title*'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('title', [
                     'type'        => 'text',
-                    'label'       => false,            // we rendered label above
+                    'label'       => false,
                     'placeholder' => __('E.g. Improve swimming skills'),
                     'class'       => 'rf-input',
                     'maxlength'   => 100,
@@ -109,7 +103,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->label('target_date', __('Target date'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('target_date', [
                     'type'  => 'date',
-                    'label' => false,        // <-- make sure this is false
+                    'label' => false,
                     'empty' => true,
                     'min'   => $today->format('Y-m-d'),
                     'class' => 'rf-input'
@@ -158,42 +152,31 @@ $this->Form->setTemplates([
     </div>
 </section>
 
-<!-- Small helpers for live character counter + 4-digit year clamp -->
-<style>
-
-</style>
-
 <script>
     (function(){
-        // === Character counters for any input/textarea with maxlength ===
         function updateCharHint(el){
             const name = el.getAttribute('name');
             const max  = parseInt(el.getAttribute('maxlength') || '0', 10);
             const hint = document.querySelector(`.char-hint[data-for="${name}"]`);
             if (!hint || !max) return;
-
             if (el.value.length > max) el.value = el.value.slice(0, max);
             const remaining = max - el.value.length;
             hint.textContent = `${remaining} characters remaining`;
             hint.classList.toggle('too-long', remaining < 0);
         }
-
         document.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
             ['input','paste','change'].forEach(evt =>
                 el.addEventListener(evt, () => updateCharHint(el))
             );
-            updateCharHint(el); // initial paint
+            updateCharHint(el);
         });
 
-        // === 4-digit year clamp for target_date (kept) ===
         const td = document.querySelector('input[name="target_date"]');
         if (td) {
             td.setAttribute('max', '9999-12-31');
-
             function clampYearTo4(el){
                 let v = el.value;
                 if (!v) return;
-
                 if (/[\/.]/.test(v)) {
                     const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
                     if (m) {
@@ -206,7 +189,6 @@ $this->Form->setTemplates([
                     el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
                     return;
                 }
-
                 if (v.includes('-')) {
                     el.value = v.replace(
                         /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
@@ -214,17 +196,13 @@ $this->Form->setTemplates([
                     );
                     return;
                 }
-
                 el.value = v.replace(/(\d{4})\d+/, '$1');
             }
-
             td.addEventListener('input',  () => clampYearTo4(td));
             td.addEventListener('blur',   () => clampYearTo4(td));
             td.addEventListener('change', () => clampYearTo4(td));
-
             const form = document.getElementById('goalForm');
             if (form) form.addEventListener('submit', () => clampYearTo4(td));
         }
     })();
 </script>
-
