@@ -126,10 +126,11 @@ class NdisGoalsController extends AppController
     public function add(?int $participant_id = null)
     {
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
+        $redirectUrl    = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
+
         $ndisGoal = $this->NdisGoals->newEmptyEntity();
 
         $Participants = $this->NdisGoals->Participants;
-
         $participants = $Participants->find()
             ->select(['id','first_name','last_name'])
             ->orderByAsc('first_name')
@@ -153,17 +154,16 @@ class NdisGoalsController extends AppController
 
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The goal has been saved.'));
-                return $this->redirect(['controller'=>'Participants','action'=>'view',$ndisGoal->participant_id]);
+                return $this->redirect(
+                    $this->request->getData('redirect') ?: ['controller'=>'Participants','action'=>'view',$ndisGoal->participant_id]
+                );
             }
 
             $this->Flash->error(__('The goal could not be saved. Please, try again.'));
         }
 
-        $backUrl = ['action' => 'index'];
-        $this->set(compact('ndisGoal','participants','lockedParticipant','backUrl'));
+        $this->set(compact('ndisGoal','participants','lockedParticipant','redirectUrl'));
     }
-
-
 
     /**
      * Edit method

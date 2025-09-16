@@ -45,6 +45,11 @@ $this->Form->setTemplates([
 
     <div class="rf-card">
         <?= $this->Form->create($ndisGoal, ['id' => 'goalForm', 'novalidate' => true]) ?>
+        <?php
+        $this->Form->unlockField('participant_id');
+        $this->Form->unlockField('redirect');
+        ?>
+        <?= $this->Form->hidden('redirect', ['value' => $backUrl]) ?>
 
         <!-- Title -->
         <div class="rf-row">
