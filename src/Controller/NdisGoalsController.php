@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 namespace App\Controller;
+use App\Service\Access\AssignmentAccess;
 
 /**
  * NdisGoals Controller
@@ -40,6 +41,12 @@ class NdisGoalsController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
 
+        $guardianIds = [];
+        if ($role === 'guardian') {
+            $guardianIds = (new AssignmentAccess())
+                ->guardianParticipantIdsByAccount((int)$identity->get('id'));
+        }
+
         $query = $this->NdisGoals->find('active')
             ->select([
                 'NdisGoals.id','NdisGoals.participant_id','NdisGoals.title',
@@ -54,9 +61,21 @@ class NdisGoalsController extends AppController
             ? (int)$this->request->getQuery('participant_id') : null);
 
         if ($requestedPid !== null) {
-            $participant = $this->NdisGoals->Participants->get($requestedPid, fields: ['id']);
-            $this->Authorization->authorize($participant, 'view');
+            if ($role === 'guardian') {
+                if (!in_array($requestedPid, $guardianIds, true)) {
+                    // Why: prevent access to non-linked participant
+                    $this->Flash->error(__('You are not linked to this participant.'));
+                    return $this->redirect(['action' => 'index']);
+                }
+                // Skip authorize() here; some AccountsPolicy variants don’t handle guardian view.
+            } else {
+                $participant = $this->NdisGoals->Participants->get($requestedPid, fields: ['id']);
+                $this->Authorization->authorize($participant, 'view');
+            }
             $query->where(['NdisGoals.participant_id' => $requestedPid]);
+        } elseif ($role === 'guardian') {
+            // Limit guardian to their linked participants when no specific participant selected
+            $query->where(['NdisGoals.participant_id IN' => $guardianIds ?: [0]]);
         }
 
         // apply table policy
@@ -75,7 +94,12 @@ class NdisGoalsController extends AppController
                 ->orderByAsc('last_name')
                 ->groupBy('id');
 
-            $listQuery = $this->Authorization->applyScope($listQuery, 'index');
+            if ($role === 'guardian') {
+                // Why: only show guardian-linked participants in dropdown
+                $listQuery->where(['Participants.id IN' => $guardianIds ?: [0]]);
+            } else {
+                $listQuery = $this->Authorization->applyScope($listQuery, 'index');
+            }
 
             $participants = $listQuery->all()
                 ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
