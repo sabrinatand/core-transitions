@@ -49,20 +49,24 @@ $today = FrozenDate::today();
 
     <div class="rf-field">
         <?= $this->Form->label('status', __('Status*'), ['class' => 'rf-label', 'for' => 'goal-edit-status']) ?>
-        <?= $this->Form->control('status', [
-            'type'     => 'select',
-            'id'       => 'goal-edit-status',
-            'label'    => false,
-            'class'    => 'rf-input',
-            'required' => true,
-            'options'  => [
-                'planned'     => __('Not Started'),
-                'in_progress' => __('In Progress'),
-                'on_hold'     => __('On Hold'),
-                'completed'   => __('Completed'),
-            ],
-        ]) ?>
+        <div class="rf-select-wrapper">
+            <?= $this->Form->control('status', [
+                'type'     => 'select',
+                'id'       => 'goal-edit-status',
+                'label'    => false,
+                'class'    => 'rf-input',
+                'required' => true,
+                'options'  => [
+                    'planned'     => __('Not Started'),
+                    'in_progress' => __('In Progress'),
+                    'on_hold'     => __('On Hold'),
+                    'completed'   => __('Completed'),
+                ],
+            ]) ?>
+            <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
+        </div>
     </div>
+
 
     <div class="rf-field">
         <?= $this->Form->label('target_date', __('Target Date'), ['class' => 'rf-label', 'for' => 'goal-edit-target-date']) ?>
@@ -79,15 +83,19 @@ $today = FrozenDate::today();
 
     <div class="rf-field">
         <?= $this->Form->label('difficulty', __('Difficulty*'), ['class' => 'rf-label', 'for' => 'goal-edit-difficulty']) ?>
-        <?= $this->Form->control('difficulty', [
-            'type'     => 'select',
-            'id'       => 'goal-edit-difficulty',
-            'label'    => false,
-            'class'    => 'rf-input',
-            'required' => true,
-            'options'  => ['easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard'],
-        ]) ?>
+        <div class="rf-select-wrapper">
+            <?= $this->Form->control('difficulty', [
+                'type'     => 'select',
+                'id'       => 'goal-edit-difficulty',
+                'label'    => false,
+                'class'    => 'rf-input',
+                'required' => true,
+                'options'  => ['easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard'],
+            ]) ?>
+            <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
+        </div>
     </div>
+
 
     <div class="rf-actions">
         <button type="submit" class="btn rf-btn primary"><?= __('Save Changes') ?></button>

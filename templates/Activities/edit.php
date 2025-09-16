@@ -99,7 +99,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                         'options' => $statusOptions,
                         'required'=> true,
                     ]) ?>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
         </div>
@@ -145,7 +145,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                         'label'   => false,
                         'options' => [0 => __('No'), 1 => __('Yes')],
                     ]) ?>
-                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
 
