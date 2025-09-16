@@ -96,7 +96,20 @@ class NdisGoalsController extends AppController
     {
         $ndisGoal = $this->NdisGoals->find()
             ->where(['NdisGoals.id' => $id])
-            ->contain(['Participants'])
+            ->contain([
+                'Participants',
+                'Activities' => function($q){
+                    return $q->select([
+                        'id',
+                        'title',
+                        'status',
+                        'start_time',
+                        'finish_time',
+                        'goal_id'
+                    ])
+                        ->orderByAsc('start_time');
+                }
+            ])
             ->firstOrFail();
 
         $this->Authorization->authorize($ndisGoal, 'view');
@@ -105,6 +118,7 @@ class NdisGoalsController extends AppController
 
         $this->set(compact('ndisGoal', 'backUrl'));
     }
+
 
     /**
      * Add method

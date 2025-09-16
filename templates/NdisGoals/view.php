@@ -127,15 +127,15 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($ndisGoal->status) ?>">
-            <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
-          </span>
+                        <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
+                    </span>
                 </p>
 
                 <p><strong><?= __('Difficulty: ') ?></strong>
                     <span class="dif-pill <?= $difClass ?>">
-            <span class="dot" aria-hidden="true"></span>
-            <?= h(ucfirst((string)$ndisGoal->difficulty)) ?>
-          </span>
+                        <span class="dot" aria-hidden="true"></span>
+                        <?= h(ucfirst((string)$ndisGoal->difficulty)) ?>
+                    </span>
                 </p>
             </div>
 
@@ -167,6 +167,29 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             </blockquote>
         </div>
 
+        <!-- Activities Section -->
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Activities') ?></h4>
+            <?php if (!empty($ndisGoal->activities)): ?>
+                <ul class="pvm-people">
+                    <?php foreach ($ndisGoal->activities as $a): ?>
+                        <li>
+                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
+                                <span class="pvm-person-name"><?= h($a->title ?: __('(Untitled Activity)')) ?></span>
+                                <?php if (!empty($a->status)): ?>
+                                    <span class="chip <?= $chipForStatus($a->status) ?>">
+                                        <?= h(ucfirst((string)$a->status)) ?>
+                                    </span>
+                                <?php endif; ?>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php else: ?>
+                <p class="muted"><?= __('No activities linked to this goal yet.') ?></p>
+            <?php endif; ?>
+        </div>
+
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Edit History') ?></h4>
             <?php if (!empty($history)): ?>
@@ -194,7 +217,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
     function openGoalEditModal(){ document.getElementById('goalEditModal').style.display = 'flex'; }
     function closeGoalEditModal(){ document.getElementById('goalEditModal').style.display = 'none'; }
 
-    // Delegate closing for any element with data-close-modal="goalEditModal"
     document.addEventListener('click', function(e){
         const closer = e.target.closest('[data-close-modal]');
         if(!closer) return;
@@ -204,18 +226,17 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         if (modal) modal.style.display = 'none';
     });
 
-    // Click outside to close
     document.addEventListener('click', function(e){
         if (e.target.classList && e.target.classList.contains('modal-overlay')){
             e.target.style.display = 'none';
         }
     });
 
-    // ESC to close
     document.addEventListener('keydown', function(e){
         if (e.key === 'Escape'){ closeGoalEditModal(); }
     });
 </script>
+
 
 <style>
     .rf-form input,
