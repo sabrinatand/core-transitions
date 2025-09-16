@@ -53,6 +53,10 @@ $shortPlain = function (?string $t, int $limit = 160): string {
 
 $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state message
 ?>
+<head>
+    <!-- search icon (same as Accounts/Participants pages) -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
+</head>
 
 <section class="container act-shell">
     <!-- Title + counter on left, tools on right -->
@@ -85,12 +89,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                     class="search-input"
                     type="search"
                     name="q"
-                id="actSearchInput"
-                value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                placeholder="<?= __('Search by title') ?>"
-                aria-label="<?= __('Search activities by title') ?>"
-                autocomplete="off"
-                style="min-width:260px;"
+                    id="actSearchInput"
+                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                    placeholder="<?= __('Search by title') ?>"
+                    aria-label="<?= __('Search activities by title') ?>"
+                    autocomplete="off"
+                    style="min-width:260px;"
                 />
             </div>
             <?= $this->Form->end() ?>
@@ -164,11 +168,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             </div>
 
             <!-- View toggle -->
-            <?= $this->Html->link(
-                $showTable ? __('Card view') : __('Table view'),
-                ['?' => array_merge($this->request->getQueryParams(), ['view' => $toggleTo])],
-                ['class' => 'btn rf-btn']
-            ) ?>
+<!--            --><?php //= $this->Html->link(
+//                $showTable ? __('Card view') : __('Table view'),
+//                ['?' => array_merge($this->request->getQueryParams(), ['view' => $toggleTo])],
+//                ['class' => 'btn rf-btn']
+//            ) ?>
 
             <!-- New Activity -->
             <?php if ($isAdmin || $isSupportWorker): ?>
@@ -180,13 +184,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
     <!-- CONTENT WRAPPER we will live-swap -->
     <div id="actContainer" data-activities-container>
         <?php if ($showTable): ?>
-            <!-- TABLE VIEW -->
+            <!-- TABLE VIEW (styled like Accounts table) -->
             <div class="table-wrap card">
-                <table class="act-table">
+                <table class="acct-table">
                     <thead>
                     <tr>
-                        <th><?= $this->Paginator->sort('id', __('Code')) ?></th>
-                        <th><?= $this->Paginator->sort('title',__('Title')) ?></th>
+                        <th><?= $this->Paginator->sort('title', __('Title')) ?></th>
                         <th><?= $this->Paginator->sort('participant_id', __('Participant')) ?></th>
                         <th><?= $this->Paginator->sort('account_id', __('Support Worker')) ?></th>
                         <th><?= $this->Paginator->sort('activity_date', __('Date')) ?></th>
@@ -202,41 +205,73 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                         $activityCode = $makeActivityCode($a);
                         $pName = $a->participant ? trim(($a->participant->first_name ?? '').' '.($a->participant->last_name ?? '')) : '';
                         $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
+                        $firstLetter = strtoupper(mb_substr($a->title ?: 'A', 0, 1));
+                        $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
                         ?>
-                        <tr>
-                            <td><?= h($activityCode) ?></td>
-                            <td><?= h($a->title) ?></td>
-                            <td><?= h($pName) ?></td>
-                            <td><?= h($sName) ?></td>
-                            <td><?= h($a->activity_date) ?></td>
-                            <td><?= h($a->start_time) ?></td>
-                            <td><?= h($a->finish_time) ?></td>
+                        <tr class="row-link" data-href="<?= $viewUrl ?>" role="link" tabindex="0">
+                            <td>
+                                <div class="cell-flex">
+                                    <div class="avatar-dot"><?= h($firstLetter) ?></div>
+                                    <div class="cell-stack">
+                                        <div class="txt-strong wrap-wide">
+                                            <?= h($a->title ?: $activityCode) ?>
+                                        </div>
+                                        <div class="muted small wrap-ellipsis-lg">
+                                            <?= __('Code: {0}', h($activityCode)) ?>
+                                            <?php if ($a->activity_date): ?> • <?= h($a->activity_date) ?><?php endif; ?>
+                                            <?php if ($a->start_time || $a->finish_time): ?>
+                                                • <?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td class="wrap-ellipsis-lg"><?= h($pName) ?: '—' ?></td>
+                            <td class="wrap-ellipsis-lg"><?= h($sName) ?: '—' ?></td>
+                            <td class="nowrap muted"><?= h($a->activity_date) ?: '—' ?></td>
+                            <td class="nowrap"><?= h($a->start_time) ?: '—' ?></td>
+                            <td class="nowrap"><?= h($a->finish_time) ?: '—' ?></td>
                             <td>
                                 <?php if (!empty($a->status)): ?>
                                     <span class="pill status <?= $statusClass($a->status) ?>">
                                         <?= $prettyStatus($a->status) ?>
                                     </span>
+                                <?php else: ?>
+                                    —
                                 <?php endif; ?>
                             </td>
-                            <td class="actions" style="text-align:right;">
-                                <?= $this->Html->link(__('View'), ['action' => 'view', $a->id]) ?>
-                                <?php if ($can('edit', $a)) : ?>
-                                    <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id]) ?>
-                                <?php endif; ?>
-                                <?php if ($can('delete', $a)) : ?>
-                                    <?= $this->Form->postLink(
-                                        __('Delete'),
-                                        ['action' => 'delete', $a->id],
-                                        ['confirm' => __('Delete activity {0}?', $activityCode)]
-                                    ) ?>
-                                <?php endif; ?>
+
+                            <td class="actions" style="text-align:right; position:relative;">
+                                <button class="menu-btn dots-btn" aria-haspopup="true" aria-expanded="false" title="<?= __('Actions') ?>">
+                                    <img src="<?= $this->Url->image('dots.png') ?>" alt="" aria-hidden="true" />
+                                </button>
+                                <div class="menu-pop" role="menu" tabindex="-1" style="right:0;">
+                                    <div class="menu-list">
+                                        <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?php if ($can('edit', $a)) : ?>
+                                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?php endif; ?>
+                                        <?php if ($can('delete', $a)) : ?>
+                                            <?= $this->Form->postLink(
+                                                __('Delete'),
+                                                ['action' => 'delete', $a->id],
+                                                [
+                                                    'class'   => 'menu-item danger',
+                                                    'role'    => 'menuitem',
+                                                    'confirm' => __('Delete activity {0}?', $activityCode)
+                                                ]
+                                            ) ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
 
                     <?php if (count($activities) === 0): ?>
                         <tr>
-                            <td colspan="9" class="muted" style="text-align:center;">
+                            <td colspan="8" class="muted" style="text-align:center;">
                                 <?= $qVal !== '' ? __('No matching search results :(') : __('No activities yet.') ?>
                             </td>
                         </tr>
@@ -354,7 +389,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         }
         ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
 
-        // ---------- Debounced live search (same as Participants) ----------
+        // ---------- Debounced live search (same as Accounts/Participants) ----------
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -466,6 +501,49 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             ensureHidden('to').value             = to;
         }
 
+        // ---------- Three-dots actions menu (same as Accounts) ----------
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.menu-btn');
+            const openMenus = document.querySelectorAll('.menu-pop.open');
+
+            if(!btn){
+                if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
+                return;
+            }
+            e.stopPropagation();
+            openMenus.forEach(m => m.classList.remove('open'));
+            const pop = btn.parentElement?.querySelector('.menu-pop');
+            if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); }
+        });
+        document.addEventListener('keydown', e => {
+            if(e.key === 'Escape'){
+                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
+            }
+        });
+
+        // ---------- Row-as-link: click / Enter / Space ----------
+        document.addEventListener('click', function (e) {
+            const row = e.target.closest('.acct-table tbody tr.row-link');
+            if (!row) return;
+            // Skip interactive controls
+            if (e.target.closest('a, button, .menu-btn, .menu-pop, select, input, textarea, label, [role="menu"], [role="button"]')) return;
+            // Ignore while selecting text
+            if (window.getSelection?.().toString().length) return;
+
+            const url = row.getAttribute('data-href');
+            if (!url) return;
+
+            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
+            else window.location.href = url;
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const row = e.target.closest('.acct-table tbody tr.row-link');
+            if (!row) return;
+            const url = row.getAttribute('data-href');
+            if (url) { e.preventDefault(); window.location.href = url; }
+        });
+
         // ---------- Card-as-link: click / Enter / Space ----------
         document.addEventListener('click', function (e) {
             const card = e.target.closest('.act-card.row-link');
@@ -478,7 +556,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
             else window.location.href = url;
         });
-
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             const card = e.target.closest('.act-card.row-link');
@@ -490,7 +567,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
 </script>
 
 <style>
-    /* Tiny cues; move to your CSS if you like */
+    /* Tiny cues; these match what you used elsewhere */
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }

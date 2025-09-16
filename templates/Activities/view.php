@@ -2,89 +2,175 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
+ * @var mixed $backUrl
  */
 
-$activityCode = 'ACT-' . (string)$activity->id;
-?>
-<div class="row">
-    <div class="column column-80">
-        <div class="activities view content">
-            <h3>
-                <?= h($activityCode . ' ' . ($activity->title ?? '')) ?>
-            </h3>
-            <table>
-                <tr>
-                    <th><?= __('Activity Code') ?></th>
-                    <td><?= h($activityCode) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Goal') ?></th>
-                    <td><?= $activity->ndis_goal ? $this->Html->link(
-                            $activity->ndis_goal->title,
-                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id]
-                        ) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Is Milestone') ?></th>
-                    <td><?= $activity->is_milestone ? __('Yes') : __('No') ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Participant') ?></th>
-                    <td><?= $activity->participant ? $this->Html->link(
-                            trim(($activity->participant->first_name ?? '') . ' ' . ($activity->participant->last_name ?? '')),
-                            ['controller' => 'Accounts', 'action' => 'view', $activity->participant->id]
-                        ) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Support Worker') ?></th>
-                    <td><?= $activity->support_worker ? $this->Html->link(
-                            trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? '')),
-                            ['controller' => 'Accounts', 'action' => 'view', $activity->support_worker->id]
-                        ) : '' ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Location') ?></th>
-                    <td><?= h($activity->location) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Activity Date') ?></th>
-                    <td><?= h($activity->activity_date) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Start Time') ?></th>
-                    <td><?= h($activity->start_time) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Finish Time') ?></th>
-                    <td><?= h($activity->finish_time) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Created') ?></th>
-                    <td><?= h($activity->created) ?></td>
-                </tr>
-                <tr>
-                    <th><?= __('Modified') ?></th>
-                    <td><?= h($activity->modified) ?></td>
-                </tr>
-            </table>
+$this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
-            <?php if (!empty($activity->description)): ?>
-                <div class="text">
-                    <strong><?= __('Description') ?></strong>
-                    <blockquote>
-                        <?= $this->Text->autoParagraph(h($activity->description)); ?>
-                    </blockquote>
-                </div>
+$activityCode = 'ACT-' . (string)$activity->id;
+
+// Authorization helper (optional, matches your other views)
+$authz    = $this->request->getAttribute('authorization');
+$identity = $this->request->getAttribute('identity');
+$can = function (string $ability) use ($authz, $identity, $activity): bool {
+    return $authz && $identity ? (bool)$authz->can($identity, $ability, $activity) : false;
+};
+
+// Status helpers
+$prettyStatus = function (?string $s): string {
+    return match ((string)$s) {
+        'scheduled'   => __('Scheduled'),
+        'in_progress' => __('In Progress'),
+        'done'        => __('Completed'),
+        'cancelled'   => __('Cancelled'),
+        default       => (string)$s,
+    };
+};
+$chipForStatus = function (?string $s): string {
+    return match ((string)$s) {
+        'scheduled'   => 'chip chip-blue',
+        'in_progress' => 'chip chip-blue',
+        'done'        => 'chip chip-green',
+        'cancelled'   => 'chip chip-grey',
+        default       => 'chip',
+    };
+};
+
+// Names/links
+$pName = $activity->participant
+    ? trim(($activity->participant->first_name ?? '') . ' ' . ($activity->participant->last_name ?? ''))
+    : null;
+$sName = $activity->support_worker
+    ? trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''))
+    : null;
+
+$backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'Activities', 'action' => 'index'];
+$statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
+?>
+<section class="rf-shell container">
+
+    <!-- Header (same pattern as Goals) -->
+    <header class="rf-header">
+        <?= $this->Html->link(
+            $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
+            $backSafe,
+            ['escape'=>false,'class'=>'rf-back-link','aria-label'=>__('Back'),
+                'onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
+        ) ?>
+
+        <h1 class="rf-title">
+            <?= h($activity->title ?: $activityCode) ?>
+        </h1>
+
+        <div class="rf-actions" style="display:flex;gap:10px;">
+            <?php if ($can('edit')): ?>
+                <?= $this->Html->link(__('Edit Activity'), ['action' => 'edit', $activity->id], ['class'=>'btn rf-btn primary']) ?>
             <?php endif; ?>
 
-            <!-- Back button -->
-            <div class="actions" style="margin-top:1rem">
-                <?= $this->Html->link(
-                    __('Back to Activities'),
-                    $backUrl,
-                    ['class' => 'btn rf-btn']
+            <?php if ($can('delete')): ?>
+                <?= $this->Form->postLink(
+                    __('Delete'),
+                    ['action' => 'delete', $activity->id],
+                    ['class'=>'btn rf-btn',
+                        'confirm'=>__('Delete activity {0}?', $activityCode)]
                 ) ?>
+            <?php endif; ?>
+        </div>
+    </header>
+
+    <!-- Content grid (pul-cards like Goal view) -->
+    <div class="pul-grid">
+
+        <!-- Overview -->
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Activity Overview') ?></h4>
+
+            <div class="pul-info">
+                <p><strong><?= __('Activity Code: ') ?></strong><?= h($activityCode) ?></p>
+
+                <p><strong><?= __('Status: ') ?></strong>
+                    <span class="<?= $chipForStatus($activity->status) ?>">
+                        <?= h($statusLabel) ?>
+                    </span>
+                </p>
+
+                <p><strong><?= __('Milestone: ') ?></strong>
+                    <?= (int)$activity->is_milestone === 1 ? __('Yes') : __('No') ?>
+                </p>
+            </div>
+
+            <div class="pul-info">
+                <p><strong><?= __('Goal: ') ?></strong>
+                    <?php if ($activity->ndis_goal): ?>
+                        <?= $this->Html->link(
+                            h($activity->ndis_goal->title),
+                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id]
+                        ) ?>
+                    <?php else: ?>
+                        <?= __('—') ?>
+                    <?php endif; ?>
+                </p>
+
+                <p><strong><?= __('Participant: ') ?></strong>
+                    <?php if ($activity->participant): ?>
+                        <?= $this->Html->link(
+                            h($pName ?: ('#'.$activity->participant->id)),
+                            ['controller' => 'Accounts', 'action' => 'view', $activity->participant->id]
+                        ) ?>
+                    <?php else: ?>
+                        <?= __('—') ?>
+                    <?php endif; ?>
+                </p>
+
+                <p><strong><?= __('Support Worker: ') ?></strong>
+                    <?php if ($activity->support_worker): ?>
+                        <?= $this->Html->link(
+                            h($sName ?: ('#'.$activity->support_worker->id)),
+                            ['controller' => 'Accounts', 'action' => 'view', $activity->support_worker->id]
+                        ) ?>
+                    <?php else: ?>
+                        <?= __('—') ?>
+                    <?php endif; ?>
+                </p>
+            </div>
+        </div>
+
+        <!-- Schedule / When & Where -->
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Schedule') ?></h4>
+            <div class="pul-info">
+                <p><strong><?= __('Date: ') ?></strong><?= h($activity->activity_date) ?: '—' ?></p>
+                <p><strong><?= __('Start: ') ?></strong><?= h($activity->start_time) ?: '—' ?></p>
+                <p><strong><?= __('Finish: ') ?></strong><?= h($activity->finish_time) ?: '—' ?></p>
+                <p><strong><?= __('Location: ') ?></strong><?= h($activity->location) ?: '—' ?></p>
+            </div>
+        </div>
+
+        <!-- Description -->
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Description') ?></h4>
+            <blockquote class="pul-notes">
+                <?= $activity->description
+                    ? $this->Text->autoParagraph(h($activity->description))
+                    : '<span class="muted">'.__('No description.').'</span>' ?>
+            </blockquote>
+        </div>
+
+        <!-- Meta / Audit -->
+        <div class="pul-card">
+            <h4 class="pul-subtitle"><?= __('Details & History') ?></h4>
+            <div class="pul-info">
+                <p><strong><?= __('Created: ') ?></strong><?= h($activity->created) ?></p>
+                <p><strong><?= __('Modified: ') ?></strong><?= h($activity->modified) ?></p>
             </div>
         </div>
     </div>
-</div>
+
+    <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <?= $this->Html->link(
+            __('Back'),
+            $backSafe,
+            ['class'=>'btn rf-btn','onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
+        ) ?>
+    </div>
+</section>
