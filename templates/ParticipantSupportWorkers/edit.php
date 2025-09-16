@@ -116,7 +116,7 @@ $ptUrl = $this->Url->build(
         }
 
         async function loadParticipantsForSW(swid, includeId=0) {
-            if (!pidSel || pidSel.tagName === 'INPUT') return; // 如果 participant 被锁定，就跳过
+            if (!pidSel || pidSel.tagName === 'INPUT') return;
             const prev = pidSel.value;
             disableWhileLoading(pidSel);
             const url = `${'<?= h($ptUrl) ?>'}/${encodeURIComponent(swid)}${includeId>0?`?include_id=${includeId}`:''}`;
