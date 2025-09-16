@@ -183,10 +183,7 @@ class NdisGoalsController extends AppController
         $listQuery = $this->Authorization->applyScope($listQuery, 'index');
 
         $participants = $listQuery->all()
-            ->combine(
-                'id',
-                fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
-            )
+            ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
             ->toArray();
 
         if ($this->request->is(['patch','post','put'])) {
@@ -197,17 +194,22 @@ class NdisGoalsController extends AppController
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
+                // Always set the flash; AJAX flows won’t render a layout, but the next full page will.
+                $msg = __('The goal "{0}" was updated.', (string)$ndisGoal->title);
+                $this->Flash->success($msg);
+
                 if ($this->request->is('ajax')) {
+                    // Why: give the client a toast payload even without a layout.
                     return $this->response
+                        ->withHeader('X-Flash', $msg)
                         ->withType('application/json')
                         ->withStringBody(json_encode([
                             'success' => true,
                             'id'      => $ndisGoal->id,
-                            'message' => __('The goal has been updated.')
+                            'message' => $msg,
                         ]));
                 }
 
-                $this->Flash->success(__('The goal has been updated.'));
                 return $this->redirect(['action' => 'index']);
             }
 
