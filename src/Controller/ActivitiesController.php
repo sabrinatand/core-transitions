@@ -81,7 +81,24 @@ class ActivitiesController extends AppController
                 'goal_id' => $goalId,
             ]);
 
-        } elseif ($role === 'supportworker' || $role === 'admin') {
+        } elseif ($role === 'supportworker') {
+            $query = $this->Activities->find()
+                ->contain(['NdisGoals', 'Participants', 'SupportWorkers'])
+                ->where(['Activities.account_id' => (int)$identity->get('id')])
+                ->orderByDesc('Activities.activity_date')
+                ->orderByDesc('Activities.created');
+
+            if ($goalId) {
+                $query->where(['Activities.goal_id' => (int)$goalId]);
+            }
+            if ($from) {
+                $query->where(['Activities.activity_date >=' => $from]);
+            }
+            if ($to) {
+                $query->where(['Activities.activity_date <=' => $to]);
+            }
+
+        } elseif ($role === 'admin') {
             if ($participantIdQuery) {
                 $participant = $Accounts->find()
                     ->select(['id', 'first_name', 'last_name'])
@@ -204,6 +221,7 @@ class ActivitiesController extends AppController
 
         $goalIdQuery        = (int)($this->request->getQuery('goal_id') ?? 0);
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
+        $viewMode           = (string)($this->request->getQuery('view') ?? 'cards');
 
         $contextGoal        = null;
         $contextParticipant = null;
@@ -229,7 +247,7 @@ class ActivitiesController extends AppController
         }
 
         if ($role === 'supportworker') {
-            $activity->support_worker_id = $accountId;
+            $activity->account_id = $accountId;
         }
 
         if ($this->request->is('post')) {
@@ -243,7 +261,7 @@ class ActivitiesController extends AppController
             }
 
             if ($role === 'supportworker') {
-                $activity->support_worker_id = $accountId;
+                $activity->account_id = $accountId;
             }
 
             $this->Authorization->authorize($activity, 'add');
@@ -252,19 +270,27 @@ class ActivitiesController extends AppController
                 $this->Flash->success(__('The activity has been saved.'));
 
                 if ($contextGoal) {
-                    return $this->redirect(['controller' => 'NdisGoals', 'action' => 'view', $contextGoal->id]);
+                    return $this->redirect([
+                        'controller' => 'NdisGoals',
+                        'action' => 'view',
+                        $contextGoal->id,
+                        '?' => ['view' => $viewMode]
+                    ]);
                 }
                 if ($contextParticipant) {
-                    return $this->redirect(['controller' => 'Accounts', 'action' => 'view', $contextParticipant->id]);
+                    return $this->redirect([
+                        'controller' => 'Accounts',
+                        'action' => 'view',
+                        $contextParticipant->id,
+                        '?' => ['view' => $viewMode]
+                    ]);
                 }
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['action' => 'index', '?' => ['view' => $viewMode]]);
             }
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-
         if ($role === 'supportworker') {
-
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
@@ -276,7 +302,6 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
-            // 只取这些 participants 的 goals
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title'
@@ -285,12 +310,10 @@ class ActivitiesController extends AppController
                 ->orderByAsc('title')
                 ->toArray();
 
-            // support worker 下拉框锁定自己
             $supportWorkers = [
                 $accountId => trim(($identity->get('first_name') ?? '') . ' ' . ($identity->get('last_name') ?? ''))
             ];
         } else {
-            // admin 等角色：所有人都能看到
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
@@ -315,7 +338,8 @@ class ActivitiesController extends AppController
                 ->toArray();
         }
 
-        $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index'], true);
+        $backUrl = $this->request->getQuery('back') ??
+            $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
 
         $this->set(compact(
             'activity',
@@ -324,10 +348,13 @@ class ActivitiesController extends AppController
             'contextParticipant',
             'goals',
             'supportWorkers',
-            'participants'
+            'participants',
+            'role',
+            'accountId',
+            'identity',
+            'viewMode'
         ));
     }
-
     /**
      * Edit method
      */
@@ -337,6 +364,7 @@ class ActivitiesController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
         $accountId = (int)($identity?->get('id') ?? 0);
+        $viewMode  = (string)($this->request->getQuery('view') ?? 'cards');
 
         $this->Authorization->authorize($activity, 'edit');
 
@@ -353,8 +381,20 @@ class ActivitiesController extends AppController
 
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
-                return $this->redirect(['action' => 'index', '?' => $this->request->getQueryParams()]);
+
+                $backUrl = $this->request->getQuery('back');
+                if (!empty($backUrl)) {
+                    return $this->redirect($backUrl);
+                }
+
+                $ref = $this->referer(null, true);
+                if (!empty($ref) && $ref !== $this->request->getRequestTarget()) {
+                    return $this->redirect($ref);
+                }
+
+                return $this->redirect(['action' => 'index', '?' => ['view' => $viewMode]]);
             }
+
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
@@ -369,9 +409,7 @@ class ActivitiesController extends AppController
 
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
+                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
             ])
                 ->where(['id' => (int)$activity->participant_id, 'role' => 'participant'])
                 ->toArray();
@@ -387,9 +425,7 @@ class ActivitiesController extends AppController
 
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
+                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
             ])
                 ->where(['id' => (int)$activity->participant_id, 'role' => 'participant'])
                 ->toArray();
@@ -404,9 +440,7 @@ class ActivitiesController extends AppController
 
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
-                'valueField' => function ($row) {
-                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-                }
+                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
             ])
                 ->where(['role' => 'participant'])
                 ->orderByAsc('first_name')
@@ -415,19 +449,17 @@ class ActivitiesController extends AppController
 
         $supportWorkers = $this->fetchTable('Accounts')->find('list', [
             'keyField'   => 'id',
-            'valueField' => function ($row) {
-                return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
-            }
+            'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
         ])
             ->where(['role' => 'supportworker'])
             ->orderByAsc('first_name')
             ->toArray();
 
-        $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index'], true);
+        $backUrl = $this->request->getQuery('back') ??
+            $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
 
-        $this->set(compact('activity', 'backUrl','goals', 'supportWorkers', 'participants'));
+        $this->set(compact('activity', 'backUrl','goals', 'supportWorkers', 'participants', 'viewMode'));
     }
-
 
     /**
      * Delete method
@@ -439,10 +471,15 @@ class ActivitiesController extends AppController
 
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
+
         if ($role === 'supportworker') {
-            if ($identity->get('id') !== $activity->support_worker_id) {
+            if ((int)$identity->get('id') !== (int)$activity->account_id) {
                 $this->Flash->error(__('You cannot delete activities that are not yours.'));
-                return $this->redirect(['action' => 'view', $activity->id]);
+                return $this->redirect([
+                    'action' => 'view',
+                    $activity->id,
+                    '?' => $this->request->getQueryParams()
+                ]);
             }
         }
 
@@ -454,8 +491,11 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be deleted. Please, try again.'));
         }
 
-        return $this->redirect(['action' => 'index', '?' => $this->request->getQueryParams()]);
+        $queryParams = $this->request->getQueryParams();
+        return $this->redirect(['action' => 'index', '?' => $queryParams]);
     }
+
+
 
     public function feed()
     {

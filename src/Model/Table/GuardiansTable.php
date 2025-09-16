@@ -92,7 +92,7 @@ class GuardiansTable extends Table
         // Name
         $validator
             ->scalar('name')
-            ->maxLength('name', 120)
+            ->maxLength('name', 60)
             ->requirePresence('name', 'create')
             ->notEmptyString('name', __('Name is required.'))
             ->add('name', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Name is required.')])

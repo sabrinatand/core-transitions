@@ -53,7 +53,11 @@ class ParticipantSupportWorkersTable extends Table
             'joinType' => 'INNER',
             'conditions' => ['Accounts.role' => 'supportworker'],
         ]);
-
+        $this->belongsTo('SupportWorkers', [
+            'className' => 'Accounts',
+            'foreignKey' => 'support_worker_id',
+            'joinType' => 'INNER',
+        ]);
     }
 
     public function validationDefault(Validator $validator): Validator

@@ -50,7 +50,7 @@ $lockedPname = $contextGoal
         ? trim(($contextParticipant->first_name ?? '') . ' ' . ($contextParticipant->last_name ?? ''))
         : '');
 
-$supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
+$supportWorkerLocked = ($isSW && !empty($activity->account_id));
 ?>
 <section class="rf-shell container">
     <header class="rf-header">
@@ -162,11 +162,11 @@ $supportWorkerLocked = ($isSW && !empty($activity->support_worker_id));
             </div>
 
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('support_worker_id', __('Support Worker'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->label('account_id', __('Support Worker'), ['class' => 'rf-label']) ?>
                 <?php if ($supportWorkerLocked): ?>
-                    <?= $this->Form->hidden('support_worker_id', ['value' => (int)$activity->support_worker_id]) ?>
+                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
                 <?php endif; ?>
-                <?= $this->Form->control('support_worker_id', [
+                <?= $this->Form->control('account_id', [
                     'type'     => 'select',
                     'label'    => false,
                     'options'  => $supportWorkers,

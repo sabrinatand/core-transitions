@@ -1,6 +1,6 @@
 <?php
 /**
- * File: templates/NdisGoals/edit_form.php  (resolved)
+ * File: templates/NdisGoals/edit_form.php
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\NdisGoal $ndisGoal
  */
@@ -25,6 +25,7 @@ $today = FrozenDate::today();
             'class'       => 'rf-input',
             'maxlength'   => 100,
             'required'    => true,
+            // Client guard against < and >
             'pattern'     => '^[^<>]*$',
             'title'       => __('Angle brackets are not allowed.'),
             'spellcheck'  => 'true',
@@ -74,10 +75,8 @@ $today = FrozenDate::today();
             'type'  => 'date',
             'id'    => 'goal-edit-target-date',
             'label' => false,
-            'empty' => true,           // allow historical fix-ups when editing
+            'empty' => true, // allow historical edits
             'class' => 'rf-input',
-            // If you want to enforce a future date even on edit, uncomment:
-            // 'min' => $today->format('Y-m-d'),
         ]) ?>
     </div>
 
@@ -111,18 +110,16 @@ $today = FrozenDate::today();
 </div>
 
 <style>
-    /* rf-form look (same as your goal edit) */
     .rf-form input,
     .rf-form textarea,
-    .rf-form select { background-color:#fff; background-image:none; background-repeat:no-repeat; }
+    .rf-form select { background:#fff; background-image:none; background-repeat:no-repeat; }
     .rf-form .rf-input,
     .rf-form .rf-textarea,
     .rf-form select { border:1px solid #e5e7eb; border-radius:10px; padding:8px 12px; font-size:1.5rem; color:#111827; width:100%; box-sizing:border-box; }
     .rf-form .rf-textarea { min-height:120px; resize:vertical; }
     .rf-field { margin-bottom:14px; }
     .rf-actions { display:flex; gap:10px; margin-top:16px; }
-    .rf-form select { -webkit-appearance:none; -moz-appearance:none; appearance:none; padding-right:2rem; }
-    .rf-form select::-ms-expand { display:none; }
+    .rf-form select { appearance:none; padding-right:2rem; }
     .rf-form input:focus, .rf-form textarea:focus, .rf-form select:focus {
         outline:0; border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.15);
     }
@@ -133,9 +130,8 @@ $today = FrozenDate::today();
 
 <script>
     (function(){
-        const container = document.getElementById('goalEditModalContent');
         const form = document.getElementById('goalEditForm');
-        if (!form || !container) return;
+        if (!form) return;
 
         function clearFieldErrors(scope){
             scope.querySelectorAll('.rf-field').forEach(w=>{
@@ -164,24 +160,34 @@ $today = FrozenDate::today();
             }
         }
 
-        // character counters
-        function cssEscapeSafe(s){ try { return CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]]/g,"\\$&"); } catch(e){ return s; } }
-        function updateCharHint(el){
-            const max = parseInt(el.getAttribute('maxlength') || el.maxLength || '0', 10);
-            if (!max) return;
-            const hint = form.querySelector(`.char-hint[data-for="${cssEscapeSafe(el.id)}"]`);
-            if (!hint) return;
-            if (el.value.length > max) el.value = el.value.slice(0, max);
-            hint.textContent = `${max - el.value.length} characters remaining`;
+        // Simple client-side guard so users see feedback even before the server blocks.
+        function hasDisallowedHTML(s){
+            if (typeof s !== 'string') return false;
+            // flags on angle brackets or any <tag> including <script>
+            return /<[^>]*>/.test(s);
         }
-        form.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
-            ['input','paste','change'].forEach(evt=>el.addEventListener(evt, ()=>updateCharHint(el)));
-            updateCharHint(el);
-        });
 
-        // 4-digit year clamp
-        const td = form.querySelector('#goal-edit-target-date');
-        if (td) {
+        // Character counters (unchanged)
+        (function initCounters(){
+            function cssEscapeSafe(s){ try { return CSS && CSS.escape ? CSS.escape(s) : s.replace(/["\\]]/g,"\\$&"); } catch(e){ return s; } }
+            function updateCharHint(el){
+                const max = parseInt(el.getAttribute('maxlength') || el.maxLength || '0', 10);
+                if (!max) return;
+                const hint = form.querySelector(`.char-hint[data-for="${cssEscapeSafe(el.id)}"]`);
+                if (!hint) return;
+                if (el.value.length > max) el.value = el.value.slice(0, max);
+                hint.textContent = `${max - el.value.length} characters remaining`;
+            }
+            form.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el=>{
+                ['input','paste','change'].forEach(evt=>el.addEventListener(evt, ()=>updateCharHint(el)));
+                updateCharHint(el);
+            });
+        })();
+
+        // 4-digit year clamp (unchanged)
+        (function initDateClamp(){
+            const td = form.querySelector('#goal-edit-target-date');
+            if (!td) return;
             td.setAttribute('max', '9999-12-31');
             function clampYearTo4(el){
                 let v = el.value; if (!v) return;
@@ -198,49 +204,89 @@ $today = FrozenDate::today();
             }
             ['input','blur','change'].forEach(evt=>td.addEventListener(evt, ()=>clampYearTo4(td)));
             form.addEventListener('submit', ()=>clampYearTo4(td));
-        }
+        })();
 
-        // AJAX submit (handles 422 validation JSON)
+        // AJAX submit with robust error handling
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             clearFieldErrors(form);
 
-            const token = form.querySelector('input[name="_csrfToken"]')?.value;
-            const res   = await fetch(form.action, {
-                method: form.method || 'POST',
-                headers: {'X-Requested-With': 'XMLHttpRequest', ...(token ? {'X-CSRF-Token': token} : {})},
-                body: new FormData(form),
-            });
-
-            if (res.status === 422) {
-                let payload = null;
-                try { payload = await res.json(); } catch {}
-                if (payload && payload.errors) {
-                    Object.entries(payload.errors).forEach(([field, issues]) => {
-                        const inputId = mapFieldId(field);
-                        const messages = Array.isArray(issues) ? issues : Object.values(issues || {});
-                        const firstMsg = String(messages[0] || 'Invalid value.');
-                        if (inputId) showFieldError(inputId, firstMsg);
-                    });
-                } else {
-                    const text = await res.text();
-                    showFieldError(mapFieldId('title') || 'goal-edit-title', text);
-                }
+            // 0) Local guard so users see a message instantly
+            const titleVal = (document.getElementById('goal-edit-title')?.value || '').trim();
+            const descVal  = (document.getElementById('goal-edit-description')?.value || '').trim();
+            if (hasDisallowedHTML(titleVal)) {
+                showFieldError('goal-edit-title', 'HTML is not allowed in title.');
+                return;
+            }
+            if (descVal && hasDisallowedHTML(descVal)) {
+                showFieldError('goal-edit-description', 'HTML is not allowed in description.');
                 return;
             }
 
-            if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
-                const data = await res.json();
-                if (data.success) {
-                    try { window.dispatchEvent(new CustomEvent('ndisgoal:updated', { detail: { id: data.id } })); } catch(_){}
-                    if (typeof closeGoalEditModal === 'function') closeGoalEditModal();
-                    if (typeof refreshGoalsList === 'function') refreshGoalsList(); else location.reload();
+            const token = form.querySelector('input[name="_csrfToken"]')?.value;
+
+            try {
+                const res = await fetch(form.action, {
+                    method: form.method || 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json', // avoid HTML exception pages
+                        ...(token ? {'X-CSRF-Token': token} : {}),
+                    },
+                    body: new FormData(form),
+                });
+
+                // 1) Server-side blocks (middleware or policy)
+                if (res.status === 403 || res.status === 400) {
+                    showFieldError('goal-edit-title', 'Blocked: input contains disallowed HTML or scripts.');
                     return;
                 }
-            }
 
-            const txt = await res.text();
-            showFieldError(mapFieldId('title') || 'goal-edit-title', txt);
+                // 2) Validation errors
+                if (res.status === 422) {
+                    let payload = null;
+                    try { payload = await res.json(); } catch {}
+                    if (payload && payload.errors) {
+                        Object.entries(payload.errors).forEach(([field, issues]) => {
+                            const inputId = mapFieldId(field);
+                            const messages = Array.isArray(issues) ? issues : Object.values(issues || {});
+                            const firstMsg = String(messages[0] || 'Invalid value.');
+                            if (inputId) showFieldError(inputId, firstMsg);
+                        });
+                    } else {
+                        showFieldError('goal-edit-title', await res.text());
+                    }
+                    return;
+                }
+
+                // 3) Success → close modal, show page flash, refresh list
+                if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+                    const data = await res.json();
+                    if (data.success) {
+                        if (typeof closeGoalEditModal === 'function') closeGoalEditModal();
+                        setTimeout(() => {
+                            try {
+                                window.dispatchEvent(new CustomEvent('ndisgoal:flash', {
+                                    detail: { type: 'success', message: 'The goal has been updated.' }
+                                }));
+                                window.dispatchEvent(new CustomEvent('ndisgoal:updated', { detail: { id: data.id } }));
+                            } catch(_) {}
+                            if (typeof refreshGoalsList === 'function') refreshGoalsList(); else location.reload();
+                        }, 60);
+                        return;
+                    }
+                }
+
+                // 4) Any other non-2xx
+                if (!res.ok) {
+                    showFieldError('goal-edit-title', 'Unexpected error. Please try again.');
+                    return;
+                }
+            } catch (err) {
+                // 5) Network/fetch error
+                console.error(err);
+                showFieldError('goal-edit-title', 'Network error. Please try again.');
+            }
         });
     })();
 </script>

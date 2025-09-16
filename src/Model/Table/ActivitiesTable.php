@@ -24,8 +24,7 @@ class ActivitiesTable extends Table
         // Support worker (account_id)
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',
-            'conditions' => ['Accounts.role' => 'supportworker'],
-            'joinType' => 'LEFT',
+            'joinType'   => 'LEFT',
         ]);
 
         // Participant (participant_id) → Accounts with role=participant
@@ -42,7 +41,9 @@ class ActivitiesTable extends Table
         $this->belongsTo('SupportWorkers', [
             'className'    => 'Accounts',
             'foreignKey'   => 'account_id',
+            'conditions'   => ['SupportWorkers.role' => 'supportworker'],
             'propertyName' => 'support_worker',
+            'joinType'     => 'LEFT',
         ]);
 
         $this->belongsTo('NdisGoals', [

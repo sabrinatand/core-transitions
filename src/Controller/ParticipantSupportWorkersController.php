@@ -55,14 +55,25 @@ class ParticipantSupportWorkersController extends AppController
         }
 
         $participants = $this->ParticipantSupportWorkers->Participants
-            ->find('list')
+            ->find('list', [
+                'keyField'   => 'id',
+                'valueField' => function ($row) {
+                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+                }
+            ])
+            ->where(['Participants.role' => 'participant'])
             ->orderBy(['Participants.first_name' => 'ASC'])
             ->all();
 
-        $supportWorkers = $this->ParticipantSupportWorkers->Accounts
-            ->find('list')
-            ->where(['Accounts.role' => 'supportworker'])
-            ->orderBy(['Accounts.first_name' => 'ASC'])
+        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
+            ->find('list', [
+                'keyField'   => 'id',
+                'valueField' => function ($row) {
+                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+                }
+            ])
+            ->where(['SupportWorkers.role' => 'supportworker'])
+            ->orderBy(['SupportWorkers.first_name' => 'ASC'])
             ->all();
 
         $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
@@ -87,18 +98,31 @@ class ParticipantSupportWorkersController extends AppController
         }
 
         $participants = $this->ParticipantSupportWorkers->Participants
-            ->find('list')
+            ->find('list', [
+                'keyField'   => 'id',
+                'valueField' => function ($row) {
+                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+                }
+            ])
+            ->where(['Participants.role' => 'participant'])
             ->orderBy(['Participants.first_name' => 'ASC'])
             ->all();
 
-        $supportWorkers = $this->ParticipantSupportWorkers->Accounts
-            ->find('list')
-            ->where(['Accounts.role' => 'supportworker'])
-            ->orderBy(['Accounts.first_name' => 'ASC'])
+        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
+            ->find('list', [
+                'keyField'   => 'id',
+                'valueField' => function ($row) {
+                    return trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''));
+                }
+            ])
+            ->where(['SupportWorkers.role' => 'supportworker'])
+            ->orderBy(['SupportWorkers.first_name' => 'ASC'])
             ->all();
 
         $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers'));
     }
+
+
 
     /**
      * Delete method

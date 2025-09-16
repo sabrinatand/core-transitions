@@ -80,6 +80,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             </div>
         <?php else: ?>
             <?= $this->Form->control('role', [
+                'id' => 'roleSelect',
                 'type' => 'select',
                 'label' => __('Role *'),
                 'empty' => __('-- Select role --'),
@@ -102,7 +103,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 
         <!-- Participant-specific fields -->
         <div id="block-participant" class="role-block rf-card soft"
-             style="<?= $fromParticipants ? 'block' : 'none' ?>">
+             style="display: <?= $fromParticipants ? 'block' : 'none' ?>">
             <h4 class="pul-subtitle"><?= __('Participant Profile') ?></h4>
             <?= $this->Form->control('date_of_birth', [
                 'type' => 'date',
