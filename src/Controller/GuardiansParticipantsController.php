@@ -134,15 +134,16 @@ class GuardiansParticipantsController extends AppController
         $this->set(compact('link', 'guardian', 'participant'));
     }
 
-    // src/Controller/GuardiansParticipantsController.php
+
     public function add()
     {
         $link = $this->GuardiansParticipants->newEmptyEntity();
 
         $accountId     = (int)($this->request->getQuery('account_id') ?? 0);
         $participantId = (int)($this->request->getQuery('participant_id') ?? 0);
+        $redirectUrl   = $this->request->getQuery('redirect') ?? $this->referer(['controller'=>'Accounts','action'=>'index'], true);
 
-        $lockedGuardian = null;
+        $lockedGuardian    = null;
         $lockedParticipant = null;
 
         if ($accountId > 0) {
@@ -170,15 +171,15 @@ class GuardiansParticipantsController extends AppController
 
             if ($this->GuardiansParticipants->save($link)) {
                 $this->Flash->success(__('Link created.'));
-                return $this->redirect(['controller'=>'Accounts','action'=>'view',$link->participant_id]);
+                // 优先使用 redirect 参数，否则跳 participant view
+                return $this->redirect($data['redirect'] ?? $redirectUrl ?? ['controller'=>'Accounts','action'=>'view',$link->participant_id]);
             }
 
             $this->Flash->error(__('Unable to create link. Make sure both records are valid and not duplicated.'));
         }
 
-        $this->set(compact('link', 'lockedGuardian', 'lockedParticipant'));
+        $this->set(compact('link', 'lockedGuardian', 'lockedParticipant', 'redirectUrl'));
     }
-
 
     public function edit(int $account_id, int $participant_id)
     {
@@ -186,6 +187,8 @@ class GuardiansParticipantsController extends AppController
             'account_id'     => $account_id,
             'participant_id' => $participant_id,
         ]);
+
+        $redirectUrl = $this->request->getQuery('redirect') ?? $this->referer(['controller'=>'Accounts','action'=>'view',$participant_id], true);
 
         if ($this->request->is(['patch', 'post', 'put'])) {
             $link->setAccess('account_id', false);
@@ -200,16 +203,15 @@ class GuardiansParticipantsController extends AppController
 
             if ($this->GuardiansParticipants->save($link)) {
                 $this->Flash->success(__('Link updated.'));
-                return $this->redirect(
-                    $this->request->getQuery('redirect') ?: ['action' => 'view', $account_id, $participant_id]
-                );
+                return $this->redirect($data['redirect'] ?? $redirectUrl);
             }
             $this->Flash->error(__('Unable to update link.'));
         }
 
         [$accountOptions, $participantOptions] = $this->buildOptions();
-        $this->set(compact('link', 'accountOptions', 'participantOptions'));
+        $this->set(compact('link', 'accountOptions', 'participantOptions', 'redirectUrl'));
     }
+
 
     public function delete($account_id = null, $participant_id = null)
     {

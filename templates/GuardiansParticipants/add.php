@@ -2,8 +2,9 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\GuardiansParticipant $link
- * @var \App\Model\Entity\Participant|null $lockedParticipant
  * @var \App\Model\Entity\Account|null $lockedGuardian
+ * @var \App\Model\Entity\Account|null $lockedParticipant
+ * @var string $redirectUrl
  */
 ?>
 <div class="container" style="max-width:820px;margin:2rem auto;">
@@ -15,7 +16,10 @@
     <?php
     $this->Form->unlockField('account_id');
     $this->Form->unlockField('participant_id');
+    $this->Form->unlockField('redirect');
     ?>
+
+    <?= $this->Form->hidden('redirect', ['value' => $redirectUrl]) ?>
 
     <fieldset>
         <?php if (!empty($lockedGuardian)): ?>
@@ -60,7 +64,7 @@
 
     <div style="margin-top:1rem;display:flex;gap:.5rem;">
         <?= $this->Form->button(__('Save'), ['class' => 'button']) ?>
-        <?= $this->Html->link(__('Cancel'), ['action' => 'index'], ['class' => 'button button-outline']) ?>
+        <?= $this->Html->link(__('Back'), $redirectUrl, ['class' => 'button button-outline']) ?>
     </div>
 
     <?= $this->Form->end() ?>
@@ -147,3 +151,4 @@
         });
     });
 </script>
+
