@@ -99,81 +99,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             </div>
             <?= $this->Form->end() ?>
 
-            <!-- Filters popover (participant/goal/date range) -->
-            <div class="filters-wrap" style="position:relative;">
-                <button id="filtersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
-
-                <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
-                    <?= $this->Form->create(null, [
-                        'type' => 'get',
-                        'class' => 'filter-form',
-                        'id' => 'act-filter-form',
-                        'autocomplete' => 'off'
-                    ]) ?>
-                    <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
-                    <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
-
-                    <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
-                        <?php if (!$isParticipant && !empty($participantOptions)): ?>
-                            <div class="form-group">
-                                <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
-                                <select id="fp_participant_id" name="participant_id" class="form-select">
-                                    <?php $currentPid = (int)($this->request->getQuery('participant_id') ?? ($participant->id ?? 0)); ?>
-                                    <option value=""><?= __('All participants') ?></option>
-                                    <?php foreach ($participantOptions as $p): ?>
-                                        <?php
-                                        $pid = (int)$p->id;
-                                        $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid);
-                                        ?>
-                                        <option value="<?= $pid ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
-                                            <?= h($name) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        <?php endif; ?>
-
-                        <div class="form-group">
-                            <label class="rf-label" for="fp_goal_id"><?= __('Goal') ?></label>
-                            <select id="fp_goal_id" name="goal_id" class="form-select">
-                                <option value=""><?= __('All goals') ?></option>
-                                <?php foreach ($goalOptions ?? [] as $g): ?>
-                                    <option value="<?= (int)$g->id ?>"
-                                        <?= ((string)$goalId === (string)$g->id) ? 'selected' : '' ?>>
-                                        <?= h($g->title) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="rf-label" for="fp_from"><?= __('From') ?></label>
-                            <input id="fp_from" type="datetime-local" name="from"
-                                   value="<?= h($from ?? '') ?>" class="form-input">
-                        </div>
-                        <div class="form-group">
-                            <label class="rf-label" for="fp_to"><?= __('To') ?></label>
-                            <input id="fp_to" type="datetime-local" name="to"
-                                   value="<?= h($to ?? '') ?>" class="form-input">
-                        </div>
-                    </div>
-
-                    <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
-                        <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
-                        <a href="<?= $this->Url->build(['action' => 'index', '?' => ['view' => $viewMode]]) ?>"
-                           class="btn rf-btn" role="button"><?= __('Clear') ?></a>
-                    </div>
-                    <?= $this->Form->end() ?>
-                </div>
-            </div>
-
-            <!-- View toggle -->
-<!--            --><?php //= $this->Html->link(
-//                $showTable ? __('Card view') : __('Table view'),
-//                ['?' => array_merge($this->request->getQueryParams(), ['view' => $toggleTo])],
-//                ['class' => 'btn rf-btn']
-//            ) ?>
-
             <!-- New Activity -->
             <?php if ($isAdmin || $isSupportWorker): ?>
                 <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
@@ -252,6 +177,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                         <?php if ($can('edit', $a)) : ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php endif; ?>
+
+                                        <!-- New Buttons -->
+                                        <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+
                                         <?php if ($can('delete', $a)) : ?>
                                             <?= $this->Form->postLink(
                                                 __('Delete'),
@@ -341,6 +271,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                             <div class="muted" style="margin-top:.5rem;font-size:.9rem;">
                                 <?= __('Activity Code: {0}', h($activityCode)) ?>
                             </div>
+
+                            <!-- New Buttons -->
+                            <div style="margin-top:.5rem;display:flex;gap:8px;flex-wrap:wrap;">
+                                <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['class' => 'btn rf-btn']) ?>
+                                <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['class' => 'btn rf-btn primary']) ?>
+                            </div>
                         </article>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -389,7 +325,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         }
         ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
 
-        // ---------- Debounced live search (same as Accounts/Participants) ----------
+        // ---------- Debounced live search ----------
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -483,7 +419,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             queueSearch(0);
         });
 
-        // Instant apply on change (optional)
+        // Instant apply on change
         filterForm?.addEventListener('change', (e) => {
             if (!e.target.matches('select, input')) return;
             setHiddenFromFilter();
@@ -501,7 +437,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             ensureHidden('to').value             = to;
         }
 
-        // ---------- Three-dots actions menu (same as Accounts) ----------
+        // ---------- Three-dots actions menu ----------
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -521,18 +457,14 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             }
         });
 
-        // ---------- Row-as-link: click / Enter / Space ----------
+        // ---------- Row-as-link ----------
         document.addEventListener('click', function (e) {
             const row = e.target.closest('.acct-table tbody tr.row-link');
             if (!row) return;
-            // Skip interactive controls
             if (e.target.closest('a, button, .menu-btn, .menu-pop, select, input, textarea, label, [role="menu"], [role="button"]')) return;
-            // Ignore while selecting text
             if (window.getSelection?.().toString().length) return;
-
             const url = row.getAttribute('data-href');
             if (!url) return;
-
             if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
             else window.location.href = url;
         });
@@ -544,13 +476,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             if (url) { e.preventDefault(); window.location.href = url; }
         });
 
-        // ---------- Card-as-link: click / Enter / Space ----------
+        // ---------- Card-as-link ----------
         document.addEventListener('click', function (e) {
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             if (e.target.closest('a, button, select, input, textarea, label, [role="button"]')) return;
             if (window.getSelection?.().toString().length) return;
-
             const url = card.getAttribute('data-href');
             if (!url) return;
             if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
