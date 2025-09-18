@@ -85,10 +85,10 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 'label' => __('Role *'),
                 'empty' => __('-- Select role --'),
                 'options' => [
-                    'admin' => __('Admin'),
-                    'guardian' => __('Guardian'),
                     'participant' => __('Participant'),
+                    'guardian' => __('Guardian'),
                     'supportworker' => __('Support Worker'),
+                    'admin' => __('Admin'),
                 ],
                 'class' => 'rf-input'
             ]) ?>
