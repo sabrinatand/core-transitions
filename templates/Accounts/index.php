@@ -400,15 +400,6 @@ $roleChip = function (?string $role): string {
         queueSearch(0);
     });
 
-        // Instant apply on change (optional)
-        filterForm?.addEventListener('change', (e) => {
-        if (!e.target.matches('select[name="status"], select[name="sort_by"]')) return;
-        const status  = filterForm.querySelector('select[name="status"]')?.value || 'all';
-        const sort_by = filterForm.querySelector('select[name="sort_by"]')?.value || '';
-        setHidden('status', status);
-        setHidden('sort_by', sort_by);
-        queueSearch(0);
-    });
 
         // ---------- Inline status quick-submit in rows ----------
         document.addEventListener('change', function(e){
