@@ -99,8 +99,12 @@ if (isset($roleCssMap[$role])) {
     <title><?= h($cakeDescription) ?>: <?= h($this->fetch('title') ?: '') ?></title>
     <?= $this->Html->meta('icon') ?>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
-    <?= $this->fetch('meta') . $this->fetch('css') . $this->fetch('script') ?>
+    <?= $this->fetch('meta') ?>
+    <?= $this->fetch('css') ?>
+    <?php // queue scripts for later (do not render here) ?>
+    <?= $this->Html->script('ui-confirm.js', ['block' => true]) ?>
 </head>
+
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
@@ -113,12 +117,16 @@ if (isset($roleCssMap[$role])) {
 <?php endif; ?>
 
 
+
 <main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
     <?= $this->Flash->render() ?>
     <?= $this->fetch('content') ?>
     <?php if (!$isLogin): ?>
         <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
     <?php endif; ?>
+
+    <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
 </main>
+<?= $this->fetch('script') ?>
 </body>
 </html>
