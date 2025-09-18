@@ -85,10 +85,10 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 'label' => __('Role *'),
                 'empty' => __('-- Select role --'),
                 'options' => [
-                    'admin' => __('Admin'),
-                    'guardian' => __('Guardian'),
                     'participant' => __('Participant'),
+                    'guardian' => __('Guardian'),
                     'supportworker' => __('Support Worker'),
+                    'admin' => __('Admin'),
                 ],
                 'class' => 'rf-input'
             ]) ?>
@@ -114,6 +114,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 'class' => 'rf-input',
                 'id' => 'participantDob'
             ]) ?>
+            <small id="dobError" class="rf-error" style="display:none;color:#b91c1c;"></small>
             <?= $this->Form->control('diagnosis', [
                 'type' => 'textarea',
                 'label' => __('Diagnosis'),
@@ -145,6 +146,22 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         </div>
 
         <?= $this->Form->end() ?>
+
+        <div id="confirmModal" class="modal-overlay" style="display:none;">
+            <div class="modal-content modal-sm">
+                <header class="modal-header">
+                    <h3 style="margin:0;"><?= __('Confirm Account Creation') ?></h3>
+                    <button type="button" class="modal-close" data-close-modal="confirmModal">×</button>
+                </header>
+                <div class="modal-body">
+                    <p id="confirmText" style="margin:0;"></p>
+                </div>
+                <footer class="modal-footer" style="display:flex;gap:10px;justify-content:flex-end;">
+                    <button type="button" class="btn rf-btn" data-close-modal="confirmModal"><?= __('Cancel') ?></button>
+                    <button type="button" class="btn rf-btn primary" id="confirmCreateBtn"><?= __('Create') ?></button>
+                </footer>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -178,36 +195,54 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         }
         document.querySelectorAll('.rf-form textarea[maxlength]').forEach(bindCounter);
 
-        // Clamp DOB year
-        const dob = document.getElementById('participantDob');
-        if (dob){
-            dob.addEventListener('input', e => {
-                const parts = e.target.value.split('-');
-                if (parts[0] && parts[0].length > 4){
-                    parts[0] = parts[0].slice(0,4);
-                    e.target.value = parts.join('-');
-                }
-            });
-        }
 
-        // Confirm dialog
+
+        // Clean in-UI confirm + DOB check
         const form = document.getElementById('accountForm');
-        if (form){
-            form.addEventListener('submit', function(e){
-                const email = (form.querySelector('input[name="email"]')?.value || '').trim();
-                const roleSelect = document.getElementById('roleSelect');
-                const roleText = (roleSelect && roleSelect.value)
-                    ? roleSelect.options[roleSelect.selectedIndex].text.trim()
-                    : '';
-                let msg = email
-                    ? `Create account for "${email}"${roleText ? ` as ${roleText}` : ''}?`
-                    : `Create this account now?`;
-                if (!window.confirm(msg)) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
-            });
+        const dobEl = document.getElementById('participantDob');
+        const dobErr = document.getElementById('dobError');
+        const modal = document.getElementById('confirmModal');
+        const confirmBtn = document.getElementById('confirmCreateBtn');
+        const confirmText = document.getElementById('confirmText');
+        let pendingSubmit = false;
+
+        function validateDob(){
+            if (!dobEl || !dobEl.value) { dobErr.style.display='none'; return true; }
+            const today = new Date(); today.setHours(0,0,0,0);
+            const picked = new Date(dobEl.value + 'T00:00:00');
+            const ok = picked <= today;
+            if (!ok){ dobErr.textContent = '<?= __('Date of birth must be today or earlier.') ?>'; dobErr.style.display='inline'; }
+            else { dobErr.style.display='none'; }
+            return ok;
         }
+        dobEl?.addEventListener('change', validateDob);
+
+        function openModal(msg){ confirmText.textContent = msg; modal.style.display = 'flex'; }
+        function closeModal(){ modal.style.display = 'none'; }
+        document.addEventListener('click', e => {
+            if (e.target.closest('[data-close-modal="confirmModal"]')) { e.preventDefault(); closeModal(); }
+            if (e.target === modal) closeModal();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+        form?.addEventListener('submit', function(e){
+            if (pendingSubmit) return; // let the second pass go through
+            e.preventDefault();
+            if (!validateDob()) return;
+            const email = (form.querySelector('input[name="email"]')?.value || '').trim();
+            const roleText = (() => {
+                const sel = document.getElementById('roleSelect');
+                if (!sel) return '<?= __('Account') ?>';
+                return (sel.options[sel.selectedIndex]?.text || '<?= __('Account') ?>').trim();
+            })();
+            const msg = email
+                ? `<?= __('Create account for') ?> "${email}" <?= __('as') ?> ${roleText}?`
+                : `<?= __('Create this account now?') ?>`;
+            openModal(msg);
+        });
+        document.getElementById('confirmCreateBtn')?.addEventListener('click', function(){
+            pendingSubmit = true; closeModal(); form?.submit();
+        });
     })();
 </script>
 
@@ -224,4 +259,11 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
     .rf-form .rf-textarea { min-height:120px; resize:vertical; }
     .rf-field { margin-bottom:14px; }
     .rf-actions { display:flex; gap:10px; margin-top:16px; }
+
+    .modal-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);z-index:1000;}
+    .modal-content{background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:16px;width:min(520px,92vw);}
+    .modal-sm{width:min(420px,92vw);}
+    .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+    .modal-close{background:transparent;border:0;font-size:20px;line-height:1;cursor:pointer;}
+    .modal-footer{margin-top:12px;}
 </style>
