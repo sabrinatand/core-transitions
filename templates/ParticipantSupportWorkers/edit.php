@@ -13,11 +13,23 @@
             <fieldset>
                 <legend><?= __('Edit Participant Support Worker') ?></legend>
                 <?php
-                echo $this->Form->control('participant_id', [
-                    'options' => $participants,
-                    'id' => 'participant-id',
-                    'empty' => 'Select participant…',
-                ]);
+                if (!empty($participantSupportWorker->participant_id) && isset($participants[$participantSupportWorker->participant_id])) {
+                    echo $this->Form->hidden('participant_id', [
+                        'value' => $participantSupportWorker->participant_id,
+                        'id'    => 'participant-id'
+                    ]);
+                    echo '<div class="form-group">';
+                    echo '<label>' . __('Participant') . '</label>';
+                    echo '<input type="text" value="' . h($participants[$participantSupportWorker->participant_id]) . '" disabled class="form-control">';
+                    echo '</div>';
+                } else {
+                    echo $this->Form->control('participant_id', [
+                        'options' => $participants,
+                        'id' => 'participant-id',
+                        'empty' => 'Select participant…',
+                    ]);
+                }
+
                 echo $this->Form->control('account_id', [
                     'options' => $supportWorkers,
                     'id' => 'support-worker-id',
@@ -93,6 +105,7 @@ $ptUrl = $this->Url->build(
         }
 
         async function loadSWForParticipant(pid, includeId=0) {
+            if (!swSel) return;
             const prev = swSel.value;
             disableWhileLoading(swSel);
             const url = `${'<?= h($swUrl) ?>'}/${encodeURIComponent(pid)}${includeId>0?`?include_id=${includeId}`:''}`;
@@ -103,6 +116,7 @@ $ptUrl = $this->Url->build(
         }
 
         async function loadParticipantsForSW(swid, includeId=0) {
+            if (!pidSel || pidSel.tagName === 'INPUT') return;
             const prev = pidSel.value;
             disableWhileLoading(pidSel);
             const url = `${'<?= h($ptUrl) ?>'}/${encodeURIComponent(swid)}${includeId>0?`?include_id=${includeId}`:''}`;
@@ -112,19 +126,27 @@ $ptUrl = $this->Url->build(
             enable(pidSel);
         }
 
-        pidSel.addEventListener('change', () => {
-            const pid = Number(pidSel.value || 0);
-            const keepSW = Number(swSel.value || 0);
-            if (pid) loadSWForParticipant(pid, keepSW);
-        });
+        if (pidSel && pidSel.tagName !== 'INPUT') {
+            pidSel.addEventListener('change', () => {
+                const pid = Number(pidSel.value || 0);
+                const keepSW = Number(swSel.value || 0);
+                if (pid) loadSWForParticipant(pid, keepSW);
+            });
+        }
 
-        swSel.addEventListener('change', () => {
-            const sw = Number(swSel.value || 0);
-            const keepPID = Number(pidSel.value || 0);
-            if (sw) loadParticipantsForSW(sw, keepPID);
-        });
+        if (swSel) {
+            swSel.addEventListener('change', () => {
+                const sw = Number(swSel.value || 0);
+                const keepPID = Number(pidSel?.value || 0);
+                if (sw) loadParticipantsForSW(sw, keepPID);
+            });
+        }
 
-        if (pidSel.value) loadSWForParticipant(Number(pidSel.value), <?= $curSW ?>);
-        if (swSel.value)  loadParticipantsForSW(Number(swSel.value), <?= $curPID ?>);
+        if (pidSel && pidSel.tagName !== 'INPUT' && pidSel.value) {
+            loadSWForParticipant(Number(pidSel.value), <?= $curSW ?>);
+        }
+        if (swSel && swSel.value) {
+            loadParticipantsForSW(Number(swSel.value), <?= $curPID ?>);
+        }
     });
 </script>

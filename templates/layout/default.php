@@ -30,12 +30,12 @@ $menus = [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
         ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
-        ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],
-        ['label' => 'Assign Guardian',    'url' => ['controller' => 'GuardiansParticipants', 'action' => 'index'],                 'match' => ['GuardiansParticipants', null]],
+//        ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],
+//        ['label' => 'Assign Guardian',    'url' => ['controller' => 'GuardiansParticipants', 'action' => 'index'],                 'match' => ['GuardiansParticipants', null]],
         ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],
 //        ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
-        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
+//        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
     ],
     'guardian' => [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
@@ -55,7 +55,7 @@ $menus = [
         ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
         ['label' => 'Activities', 'url' => ['controller' => 'Activities',  'action' => 'index'],                        'match' => ['Activities', null]],
         ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
-        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
+//        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
 //        ['label' => 'Milestones',   'url' => ['controller' => 'Milestones','action' => 'index'],                    'match' => ['Milestones', null]],
     ],
     'public' => [
@@ -99,7 +99,10 @@ if (isset($roleCssMap[$role])) {
     <title><?= h($cakeDescription) ?>: <?= h($this->fetch('title') ?: '') ?></title>
     <?= $this->Html->meta('icon') ?>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
-    <?= $this->fetch('meta') . $this->fetch('css') . $this->fetch('script') ?>
+    <?= $this->fetch('meta') ?>
+    <?= $this->fetch('css') ?>
+    <?php // queue scripts for later (do not render here) ?>
+    <?= $this->Html->script('ui-confirm.js', ['block' => true]) ?>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -183,7 +186,9 @@ if (isset($roleCssMap[$role])) {
 
 
     </style>
+
+    <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
 </main>
+<?= $this->fetch('script') ?>
 </body>
 </html>
-

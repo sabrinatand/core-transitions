@@ -244,6 +244,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                         <?php if ($can('edit', $a)) : ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php endif; ?>
+
+                                        <!-- Brought from main -->
+                                        <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+
                                         <?php if ($can('delete', $a)) : ?>
                                             <?= $this->Form->postLink(
                                                 __('Delete'),
@@ -332,6 +337,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
 
                             <div class="muted" style="margin-top:.5rem;font-size:.9rem;">
                                 <?= __('Activity Code: {0}', h($activityCode)) ?>
+                            </div>
+
+                            <!-- Brought from main -->
+                            <div style="margin-top:.5rem;display:flex;gap:8px;flex-wrap:wrap;">
+                                <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['class' => 'btn rf-btn']) ?>
+                                <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['class' => 'btn rf-btn primary']) ?>
                             </div>
                         </article>
                     <?php endforeach; ?>
@@ -435,10 +446,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
 
         if (searchInput) {
             searchInput.addEventListener('compositionstart', () => { composing = true; });
-            searchInput.addEventListener('compositionend', () => {
-                composing = false;
-                queueSearch(0);
-            });
+            searchInput.addEventListener('compositionend', () => { composing = false; queueSearch(0); });
             searchInput.addEventListener('input', () => { if (!composing) queueSearch(200); });
             searchInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') { searchInput.value = ''; queueSearch(100); }
@@ -471,16 +479,15 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply from popover — copy values into hidden search form fields,
-        // KEEP popover OPEN, then fetch.
+        // APPLY: copy values to hidden fields, KEEP popover OPEN, then fetch
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             setHiddenFromFilter();
-            openPopover();   // stay open on Apply
+            openPopover(); // keep open after Apply
             queueSearch(0);
         });
 
-        // REMOVE instant apply on change — results only change on Apply or Clear.
+        // No instant apply on change — results only update on Apply or Clear.
 
         function setHiddenFromFilter(){
             const pid   = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
@@ -494,6 +501,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         }
 
         // CLEAR: reset controls, keep popover OPEN, refresh results
+        const clearBtn = document.getElementById('actFilterClear');
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
 
@@ -512,11 +520,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             ensureHidden('from').value           = '';
             ensureHidden('to').value             = '';
 
-            openPopover(); // keep it open
+            openPopover(); // keep open
             queueSearch(0);
         });
 
-        // ---------- Three-dots actions menu (same as Accounts) ----------
+        // ---------- Three-dots actions menu ----------
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -550,10 +558,10 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             else window.location.href = url;
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;  // <-- fix
-            const card = e.target.closest('.act-card.row-link');
-            if (!card) return;
-            const url = card.getAttribute('data-href');
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const row = e.target.closest('.acct-table tbody tr.row-link');
+            if (!row) return;
+            const url = row.getAttribute('data-href');
             if (url) { e.preventDefault(); window.location.href = url; }
         });
 
@@ -570,7 +578,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             else window.location.href = url;
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' a') return;
+            if (e.key !== 'Enter' && e.key !== ' ') return;   // keep the correct keys
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             const url = card.getAttribute('data-href');
