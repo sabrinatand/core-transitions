@@ -483,7 +483,6 @@
     .ngl-grid { grid-template-columns: 1fr; }
 }
 
-/* Card layout */
 .ngl-card {
     display:grid;
     grid-template-columns: auto 1px 1fr;
@@ -491,7 +490,6 @@
     align-items: stretch;
 }
 
-/* Left date badge */
 .ngl-date { padding: 8px 10px; width: 120px; }
 .ngl-date__label {
     display:flex; align-items:center; gap:6px;
@@ -500,7 +498,6 @@
 }
 .ngl-cal { width: 25px; height: 25px; object-fit: contain; }
 
-/* the badge box */
 .ngl-date__block {
     border:1px solid var(--line,#E8E0D6);
     border-radius: 12px;
@@ -512,10 +509,8 @@
 .ngl-mon   { font-weight:600; color:#523e19; }
 .ngl-year  { color:#6B5E52; }
 
-/* divider */
 .ngl-div { width:1px; background: #e8e2d8; }
 
-/* right content */
 .ngl-main { display:grid; gap:8px; align-content:start; }
 .ngl-goal { margin:0; font: 700 18px/1.2 var(--font-heading,"Poppins",system-ui); }
 .ngl-meta .muted { color: var(--muted,#6B5E52); }
@@ -615,7 +610,6 @@
 }
 
 /** Account Index **/
-/* Toolbar (tabs left, tools right) */
 .acct-toolbar{
     display:flex;
     align-items:center;
@@ -624,7 +618,6 @@
 }
 .acct-toolbar .tabs-nav{ flex:1; }
 
-/* Tools (search, filters, new account) */
 .tools-right{
     display:flex;
     align-items:center;

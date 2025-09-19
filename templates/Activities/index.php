@@ -159,20 +159,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                     </div>
 
                     <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
-                        <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
-                        <a href="<?= $this->Url->build(['action' => 'index', '?' => ['view' => $viewMode]]) ?>"
-                           class="btn rf-btn" role="button"><?= __('Clear') ?></a>
+                        <button class="btn rf-btn primary" type="submit" id="actFilterApply"><?= __('Apply') ?></button>
+                        <button class="btn rf-btn" type="button" id="actFilterClear"><?= __('Clear') ?></button>
                     </div>
                     <?= $this->Form->end() ?>
                 </div>
             </div>
-
-            <!-- View toggle -->
-<!--            --><?php //= $this->Html->link(
-//                $showTable ? __('Card view') : __('Table view'),
-//                ['?' => array_merge($this->request->getQueryParams(), ['view' => $toggleTo])],
-//                ['class' => 'btn rf-btn']
-//            ) ?>
 
             <!-- New Activity -->
             <?php if ($isAdmin || $isSupportWorker): ?>
@@ -374,6 +366,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         const filtersBtn  = document.getElementById('filtersBtn');
         const popover     = document.getElementById('filterPopover');
         const filterForm  = document.getElementById('act-filter-form');
+        const clearBtn    = document.getElementById('actFilterClear');
 
         // Ensure hidden inputs exist in the SEARCH form (mirrors Participants behavior)
         function ensureHidden(name){
@@ -389,7 +382,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         }
         ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
 
-        // ---------- Debounced live search (same as Accounts/Participants) ----------
+        // ---------- Debounced live search (typing in search updates results) ----------
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -442,7 +435,10 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
 
         if (searchInput) {
             searchInput.addEventListener('compositionstart', () => { composing = true; });
-            searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
+            searchInput.addEventListener('compositionend', () => {
+                composing = false;
+                queueSearch(0);
+            });
             searchInput.addEventListener('input', () => { if (!composing) queueSearch(200); });
             searchInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') { searchInput.value = ''; queueSearch(100); }
@@ -475,20 +471,16 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply from popover
+        // Apply from popover — copy values into hidden search form fields,
+        // KEEP popover OPEN, then fetch.
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             setHiddenFromFilter();
-            closePopover();
+            openPopover();   // stay open on Apply
             queueSearch(0);
         });
 
-        // Instant apply on change (optional)
-        filterForm?.addEventListener('change', (e) => {
-            if (!e.target.matches('select, input')) return;
-            setHiddenFromFilter();
-            queueSearch(0);
-        });
+        // REMOVE instant apply on change — results only change on Apply or Clear.
 
         function setHiddenFromFilter(){
             const pid   = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
@@ -500,6 +492,29 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             ensureHidden('from').value           = from;
             ensureHidden('to').value             = to;
         }
+
+        // CLEAR: reset controls, keep popover OPEN, refresh results
+        clearBtn?.addEventListener('click', (e) => {
+            e.preventDefault();
+
+            const selPid = filterForm.querySelector('[name="participant_id"]');
+            const selGid = filterForm.querySelector('[name="goal_id"]');
+            const inpFrom= filterForm.querySelector('[name="from"]');
+            const inpTo  = filterForm.querySelector('[name="to"]');
+
+            if (selPid) selPid.value = '';
+            if (selGid) selGid.value = '';
+            if (inpFrom) inpFrom.value = '';
+            if (inpTo)   inpTo.value   = '';
+
+            ensureHidden('participant_id').value = '';
+            ensureHidden('goal_id').value        = '';
+            ensureHidden('from').value           = '';
+            ensureHidden('to').value             = '';
+
+            openPopover(); // keep it open
+            queueSearch(0);
+        });
 
         // ---------- Three-dots actions menu (same as Accounts) ----------
         document.addEventListener('click', function(e){
@@ -521,13 +536,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             }
         });
 
-        // ---------- Row-as-link: click / Enter / Space ----------
+        // ---------- Row-as-link ----------
         document.addEventListener('click', function (e) {
             const row = e.target.closest('.acct-table tbody tr.row-link');
             if (!row) return;
-            // Skip interactive controls
             if (e.target.closest('a, button, .menu-btn, .menu-pop, select, input, textarea, label, [role="menu"], [role="button"]')) return;
-            // Ignore while selecting text
             if (window.getSelection?.().toString().length) return;
 
             const url = row.getAttribute('data-href');
@@ -537,14 +550,14 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             else window.location.href = url;
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            const row = e.target.closest('.acct-table tbody tr.row-link');
-            if (!row) return;
-            const url = row.getAttribute('data-href');
+            if (e.key !== 'Enter' && e.key !== ' ') return;  // <-- fix
+            const card = e.target.closest('.act-card.row-link');
+            if (!card) return;
+            const url = card.getAttribute('data-href');
             if (url) { e.preventDefault(); window.location.href = url; }
         });
 
-        // ---------- Card-as-link: click / Enter / Space ----------
+        // ---------- Card-as-link ----------
         document.addEventListener('click', function (e) {
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
@@ -557,7 +570,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             else window.location.href = url;
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
+            if (e.key !== 'Enter' && e.key !== ' a') return;
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             const url = card.getAttribute('data-href');

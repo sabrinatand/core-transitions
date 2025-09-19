@@ -35,6 +35,7 @@ $roleChip = function (?string $role): string {
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
+
 <section class="container">
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
@@ -81,6 +82,7 @@ $roleChip = function (?string $role): string {
             <?= $this->Form->hidden('role',    ['value' => $roleFilter]) ?>
             <?= $this->Form->hidden('status',  ['value' => $this->request->getQuery('status', 'all')]) ?>
             <?= $this->Form->hidden('sort_by', ['value' => $this->request->getQuery('sort_by', '')]) ?>
+
             <div class="search">
                 <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
                 <input
@@ -88,20 +90,17 @@ $roleChip = function (?string $role): string {
                     type="search"
                     name="q"
                     id="acctSearchInput"
-                value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                placeholder="<?= __('Search by name or email') ?>"
-                aria-label="<?= __('Search accounts') ?>"
-                autocomplete="off"
+                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                    placeholder="<?= __('Search by name or email') ?>"
+                    aria-label="<?= __('Search accounts') ?>"
+                    autocomplete="off"
                 />
             </div>
             <?= $this->Form->end() ?>
 
-
             <!-- Filters popover -->
             <div class="filters-wrap">
-                <button id="filtersBtn" class="btn rf-btn" type="button">
-                    <?= __('Filters') ?>
-                </button>
+                <button id="filtersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
                 <div id="filterPopover" class="filter-popover" aria-hidden="true">
                     <?= $this->Form->create(null, [
@@ -111,7 +110,7 @@ $roleChip = function (?string $role): string {
                         'autocomplete' => 'off'
                     ]) ?>
                     <?= $this->Form->hidden('role', ['value' => $roleFilter]) ?>
-                    <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
+                    <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
 
                     <div class="filter-pop-grid">
                         <div class="form-group">
@@ -144,9 +143,12 @@ $roleChip = function (?string $role): string {
                     </div>
 
                     <div class="filter-pop-actions">
-                        <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit']) ?>
-                        <a href="<?= $this->Url->build(['action' => 'index', '?' => ['role' => $roleFilter]]) ?>"
-                           class="btn rf-btn" role="button"><?= __('Clear') ?></a>
+                        <?= $this->Form->button(__('Apply'), [
+                            'class' => 'btn rf-btn primary',
+                            'type'  => 'submit',
+                            'id'    => 'acctFilterApply'
+                        ]) ?>
+                        <button class="btn rf-btn" type="button" id="acctFilterClear"><?= __('Clear') ?></button>
                     </div>
                     <?= $this->Form->end() ?>
                 </div>
@@ -156,12 +158,12 @@ $roleChip = function (?string $role): string {
             <?= $this->Html->link(__('New Account'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
         </div>
     </div>
+
     <div class="table-wrap card">
         <table class="acct-table">
             <thead>
             <tr>
                 <th><?= $this->Paginator->sort('first_name', __('Name')) ?></th>
-                <!-- Email intentionally removed -->
                 <th><?= __('Role') ?></th>
                 <th><?= __('Status') ?></th>
                 <th class="th-created"><?= $this->Paginator->sort('created', __('Created')) ?></th>
@@ -170,12 +172,7 @@ $roleChip = function (?string $role): string {
             </thead>
             <tbody>
             <?php foreach ($accounts as $a): ?>
-                <tr
-                    class="row-link"
-                    data-href="<?= $this->Url->build(['action' => 'view', $a->id]) ?>"
-                    role="link"
-                    tabindex="0"
-                >
+                <tr class="row-link" data-href="<?= $this->Url->build(['action' => 'view', $a->id]) ?>" role="link" tabindex="0">
                     <td>
                         <div class="cell-flex">
                             <div class="avatar-dot">
@@ -196,16 +193,13 @@ $roleChip = function (?string $role): string {
                     </td>
 
                     <td>
-                        <span class="<?= $roleChip($a->role) ?>">
-                            <?= h($roleLabels[$a->role] ?? $a->role) ?>
-                        </span>
+            <span class="<?= $roleChip($a->role) ?>">
+              <?= h($roleLabels[$a->role] ?? $a->role) ?>
+            </span>
                     </td>
 
                     <td>
-                        <?= $this->Form->create(null, [
-                            'url'   => ['action' => 'toggleActive', $a->id],
-                            'style' => 'display:inline;'
-                        ]) ?>
+                        <?= $this->Form->create(null, ['url' => ['action' => 'toggleActive', $a->id], 'style' => 'display:inline;']) ?>
                         <?php
                         $current = $a->is_active ? 'active' : 'inactive';
                         echo $this->Form->select('status_fake', ['active'=>__('Active'),'inactive'=>__('Inactive')], [
@@ -268,207 +262,196 @@ $roleChip = function (?string $role): string {
 </section>
 
 <script>
-        (() => {
+    (() => {
         // ---------- Elements ----------
-        const searchForm  = document.getElementById('acct-search-form');   // search bar (q + hidden role/status/sort_by)
+        const searchForm  = document.getElementById('acct-search-form');
         const searchInput = document.getElementById('acctSearchInput');
 
-        const filtersBtn  = document.getElementById('filtersBtn');         // the "Filters" button
-        const popover     = document.getElementById('filterPopover');      // popover container
-        const filterForm  = document.getElementById('acct-filter-form');   // form inside the popover
+        const filtersBtn  = document.getElementById('filtersBtn');
+        const popover     = document.getElementById('filterPopover');
+        const filterForm  = document.getElementById('acct-filter-form');
+        const clearBtn    = document.getElementById('acctFilterClear');
 
         // Ensure hidden inputs (status/sort_by/role) exist in the SEARCH form
         function ensureHidden(name){
-        if (!searchForm) return null;
-        let el = searchForm.querySelector(`[name="${name}"]`);
-        if (!el) {
-        el = document.createElement('input');
-        el.type = 'hidden';
-        el.name = name;
-        searchForm.appendChild(el);
-    }
-        return el;
-    }
+            if (!searchForm) return null;
+            let el = searchForm.querySelector(`[name="${name}"]`);
+            if (!el) {
+                el = document.createElement('input');
+                el.type = 'hidden';
+                el.name = name;
+                searchForm.appendChild(el);
+            }
+            return el;
+        }
         ensureHidden('status');
         ensureHidden('sort_by');
-        ensureHidden('role'); // usually already present
+        ensureHidden('role');
 
-        // ---------- Debounced live search (same logic you used before) ----------
+        // ---------- Debounced live search ----------
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
 
         function queueSearch(delay){
-        if (debounceTimer) clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(runSearch, delay);
-    }
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runSearch, delay);
+        }
 
         function runSearch(){
-        if (!searchForm) return;
+            if (!searchForm) return;
 
-        // Start from current URL params to preserve tab, etc.
-        const params = new URLSearchParams(window.location.search);
+            const params = new URLSearchParams(window.location.search);
+            const fd = new FormData(searchForm);
+            for (const [k, v] of fd.entries()) params.set(k, v);
+            params.set('page', '1');
 
-        // Copy all fields from the SEARCH form (q, role, status, sort_by)
-        const fd = new FormData(searchForm);
-        for (const [k, v] of fd.entries()) params.set(k, v);
+            const base = searchForm.getAttribute('action') || window.location.pathname;
+            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
 
-        // Reset page on new query
-        params.set('page', '1');
+            if (inFlight) inFlight.abort();
+            inFlight = new AbortController();
 
-        const base = searchForm.getAttribute('action') || window.location.pathname;
-        const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
+            fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
+                .then(r => r.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
 
-        if (inFlight) inFlight.abort();
-        inFlight = new AbortController();
+                    const newBody = doc.querySelector('.acct-table tbody');
+                    const curBody = document.querySelector('.acct-table tbody');
+                    if (newBody && curBody) curBody.replaceWith(newBody);
 
-        fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
-        .then(r => r.text())
-        .then(html => {
-        const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const newPager = doc.querySelector('.paginator');
+                    const curPager = document.querySelector('.paginator');
+                    if (newPager && curPager) curPager.replaceWith(newPager);
 
-        // Swap table body
-        const newBody = doc.querySelector('.acct-table tbody');
-        const curBody = document.querySelector('.acct-table tbody');
-        if (newBody && curBody) curBody.replaceWith(newBody);
+                    const newCounter = doc.querySelector('[data-accounts-counter]');
+                    const curCounter = document.querySelector('[data-accounts-counter]');
+                    if (newCounter && curCounter) curCounter.replaceWith(newCounter);
 
-        // Swap paginator
-        const newPager = doc.querySelector('.paginator');
-        const curPager = document.querySelector('.paginator');
-        if (newPager && curPager) curPager.replaceWith(newPager);
-
-        // Swap total counter
-        const newCounter = doc.querySelector('[data-accounts-counter]');
-        const curCounter = document.querySelector('[data-accounts-counter]');
-        if (newCounter && curCounter) curCounter.replaceWith(newCounter);
-
-        // Keep URL in sync
-        history.replaceState(null, '', url);
-    })
-        .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
-    }
+                    history.replaceState(null, '', url);
+                })
+                .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
+        }
 
         if (searchInput) {
-        searchInput.addEventListener('compositionstart', () => { composing = true; });
-        searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
-        searchInput.addEventListener('input', () => { if (!composing) queueSearch(200); });
-        searchInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') { searchInput.value = ''; queueSearch(100); }
-    });
-    }
+            searchInput.addEventListener('compositionstart', () => { composing = true; });
+            searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
+            searchInput.addEventListener('input', () => { if (!composing) queueSearch(200); });
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { searchInput.value = ''; queueSearch(100); }
+            });
+        }
 
-        // ---------- Filters popover (updates hidden fields in the SEARCH form, then calls the same search) ----------
+        // ---------- Filters popover ----------
         function setHidden(name, value){
-        const el = ensureHidden(name);
-        if (el) el.value = value ?? '';
-    }
+            const el = ensureHidden(name);
+            if (el) el.value = value ?? '';
+        }
 
         function openPopover(){
-        if (!popover) return;
-        popover.classList.add('open');
-        filtersBtn?.setAttribute('aria-expanded', 'true');
-        // focus first control
-        (popover.querySelector('select, input, button') || popover).focus();
-    }
+            if (!popover) return;
+            popover.classList.add('open');
+            filtersBtn?.setAttribute('aria-expanded', 'true');
+            (popover.querySelector('select, input, button') || popover).focus();
+        }
         function closePopover(){
-        if (!popover) return;
-        popover.classList.remove('open');
-        filtersBtn?.setAttribute('aria-expanded', 'false');
-    }
+            if (!popover) return;
+            popover.classList.remove('open');
+            filtersBtn?.setAttribute('aria-expanded', 'false');
+        }
 
         filtersBtn?.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (popover?.classList.contains('open')) closePopover(); else openPopover();
-    });
+            e.preventDefault();
+            e.stopPropagation();
+            if (popover?.classList.contains('open')) closePopover(); else openPopover();
+        });
 
         document.addEventListener('click', (e) => {
-        if (!popover?.classList.contains('open')) return;
-        if (e.target.closest('#filterPopover') || e.target.closest('#filtersBtn')) return;
-        closePopover();
-    });
+            if (!popover?.classList.contains('open')) return;
+            if (e.target.closest('#filterPopover') || e.target.closest('#filtersBtn')) return;
+            closePopover();
+        });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply from popover (submit)
+        // APPLY: copy values into hidden search form fields, KEEP POPOVER OPEN, refresh
         filterForm?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const status  = filterForm.querySelector('select[name="status"]')?.value || 'all';
-        const sort_by = filterForm.querySelector('select[name="sort_by"]')?.value || '';
-        setHidden('status', status);
-        setHidden('sort_by', sort_by);
-        closePopover();
-        queueSearch(0);
-    });
+            e.preventDefault();
+            const status  = filterForm.querySelector('select[name="status"]')?.value || 'all';
+            const sort_by = filterForm.querySelector('select[name="sort_by"]')?.value || '';
+            setHidden('status',  status);
+            setHidden('sort_by', sort_by);
+            openPopover();   // stay open
+            queueSearch(0);  // apply now
+        });
 
-        // Instant apply on change (optional)
-        filterForm?.addEventListener('change', (e) => {
-        if (!e.target.matches('select[name="status"], select[name="sort_by"]')) return;
-        const status  = filterForm.querySelector('select[name="status"]')?.value || 'all';
-        const sort_by = filterForm.querySelector('select[name="sort_by"]')?.value || '';
-        setHidden('status', status);
-        setHidden('sort_by', sort_by);
-        queueSearch(0);
-    });
+        // CLEAR: reset selects + hidden fields, KEEP POPOVER OPEN, refresh
+        clearBtn?.addEventListener('click', (e) => {
+            e.preventDefault();
+            const selStatus = filterForm.querySelector('select[name="status"]');
+            const selSort   = filterForm.querySelector('select[name="sort_by"]');
+            if (selStatus) selStatus.value = 'all';
+            if (selSort)   selSort.value   = '';
+
+            setHidden('status',  'all');
+            setHidden('sort_by', '');
+
+            openPopover();   // keep it open
+            queueSearch(0);
+        });
 
         // ---------- Inline status quick-submit in rows ----------
         document.addEventListener('change', function(e){
-        const sel = e.target.closest('.account-status-select');
-        if(!sel) return;
-        const current = sel.getAttribute('data-current');
-        const chosen  = sel.value;
-        if(current !== chosen){
-        const f = sel.closest('form');
-        if(f) f.submit();
-    }
-    });
+            const sel = e.target.closest('.account-status-select');
+            if(!sel) return;
+            const current = sel.getAttribute('data-current');
+            const chosen  = sel.value;
+            if(current !== chosen){
+                const f = sel.closest('form');
+                if(f) f.submit();
+            }
+        });
 
         // ---------- Three-dots actions menu ----------
         document.addEventListener('click', function(e){
-        const btn = e.target.closest('.menu-btn');
-        const openMenus = document.querySelectorAll('.menu-pop.open');
+            const btn = e.target.closest('.menu-btn');
+            const openMenus = document.querySelectorAll('.menu-pop.open');
 
-        // click outside: close any open menus
-        if(!btn){
-        if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
-        return;
-    }
-
-        e.stopPropagation();
-        openMenus.forEach(m => m.classList.remove('open'));
-        const pop = btn.parentElement?.querySelector('.menu-pop');
-        if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); }
-    });
+            if(!btn){
+                if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
+                return;
+            }
+            e.stopPropagation();
+            openMenus.forEach(m => m.classList.remove('open'));
+            const pop = btn.parentElement?.querySelector('.menu-pop');
+            if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); }
+        });
         document.addEventListener('keydown', e => {
-        if(e.key === 'Escape'){
-        document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
-    }
-    });
+            if(e.key === 'Escape'){
+                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
+            }
+        });
 
         // ---------- Row-as-link: click / Enter / Space ----------
         document.addEventListener('click', function (e) {
-        const row = e.target.closest('.acct-table tbody tr.row-link');
-        if (!row) return;
+            const row = e.target.closest('.acct-table tbody tr.row-link');
+            if (!row) return;
+            if (e.target.closest('a, button, .menu-btn, .menu-pop, select, input, textarea, label, [role="menu"], [role="button"]')) return;
+            if (window.getSelection?.().toString().length) return;
 
-        // Skip interactive controls
-        if (e.target.closest('a, button, .menu-btn, .menu-pop, select, input, textarea, label, [role="menu"], [role="button"]')) return;
+            const url = row.getAttribute('data-href');
+            if (!url) return;
 
-        // Ignore while selecting text
-        if (window.getSelection?.().toString().length) return;
-
-        const url = row.getAttribute('data-href');
-        if (!url) return;
-
-        if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
-        else window.location.href = url;
-    });
+            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
+            else window.location.href = url;
+        });
 
         document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        const row = e.target.closest('.acct-table tbody tr.row-link');
-        if (!row) return;
-
-        const url = row.getAttribute('data-href');
-        if (url) { e.preventDefault(); window.location.href = url; }
-    });
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const row = e.target.closest('.acct-table tbody tr.row-link');
+            if (!row) return;
+            const url = row.getAttribute('data-href');
+            if (url) { e.preventDefault(); window.location.href = url; }
+        });
     })();
 </script>
