@@ -26,15 +26,15 @@ class NdisGoalsController extends AppController
         $role     = strtolower((string)($identity?->get('role') ?? ''));
         $action   = (string)$this->request->getParam('action');
 
-        // Main branch rule: guardians cannot add/edit
-        if (in_array($action, ['add','edit'], true) && $role === 'guardian') {
+        // Guardians cannot add/edit goals
+        if (in_array($action, ['add', 'edit'], true) && $role === 'guardian') {
             $this->Flash->error(__('Guardians are not allowed to modify goals.'));
             $this->redirect($this->referer(['action' => 'index'], true));
             $event->stopPropagation();
             return;
         }
 
-        // Your branch rule: participants cannot add/edit/delete
+        // Participants cannot add/edit/delete
         if (in_array($action, ['add','edit','delete'], true) && $role === 'participant') {
             $this->Flash->error(__('Participants are not allowed to modify goals.'));
             $this->redirect($this->referer(['action' => 'index'], true));
@@ -45,8 +45,7 @@ class NdisGoalsController extends AppController
 
     /**
      * Build the base query for goals (active or archived) and apply UI search/filters.
-     *
-     * Adds guardian scoping from main, plus participant/status/difficulty/q filters from your branch.
+     * Adds guardian scoping, plus participant/status/difficulty/q filters.
      *
      * @param 'active'|'archived' $scope
      * @param array<int> $guardianIds guardian-linked participant IDs (only used when role is guardian)
@@ -169,7 +168,7 @@ class NdisGoalsController extends AppController
      */
     public function index(?int $participantId = null)
     {
-        // Route param takes precedence over query param (your branch behavior)
+        // Route param takes precedence over query param
         if ($participantId !== null) {
             $this->request = $this->request->withQueryParams(
                 ['participant_id' => $participantId] + $this->request->getQueryParams()
@@ -179,7 +178,7 @@ class NdisGoalsController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
 
-        // Main: guardian scoping
+        // Guardian scoping
         $guardianIds = [];
         if ($role === 'guardian' && $identity) {
             $guardianIds = (new AssignmentAccess())
@@ -189,7 +188,7 @@ class NdisGoalsController extends AppController
         $query     = $this->buildGoalsQuery('active', $guardianIds);
         $ndisGoals = $this->paginate($query, ['limit' => 20]);
 
-        // Participants dropdown for filters (entity list expected by the view)
+        // Participants dropdown for filters (array of entities; matches index view)
         $participants = [];
         if ($role !== 'participant') {
             $Participants = $this->NdisGoals->Participants;
@@ -205,7 +204,6 @@ class NdisGoalsController extends AppController
                 $listQuery = $this->Authorization->applyScope($listQuery, 'index');
             }
 
-            // IMPORTANT: the goals index view expects an array of entities, not id=>name
             $participants = $listQuery->all()->toList();
         }
 
@@ -263,12 +261,12 @@ class NdisGoalsController extends AppController
         }
 
         $this->set(compact('ndisGoals', 'role', 'participants'));
-        // Reuse the same view (your branch behavior; keeps the tabs working)
+        // Reuse the same view (keeps the tabs working)
         return $this->render('index');
     }
 
     /**
-     * View — include Activities list (from main)
+     * View — include Activities list (ordered)
      */
     public function view($id = null)
     {
@@ -300,7 +298,7 @@ class NdisGoalsController extends AppController
      */
     public function add(?int $participant_id = null)
     {
-        // Support redirect target + preselected participant (from main)
+        // Support redirect target + preselected participant
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
         $redirectUrl    = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
 
@@ -379,7 +377,7 @@ class NdisGoalsController extends AppController
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
-                // Set a nice message (main) + keep your AJAX JSON flow
+                // Set a nice message + keep AJAX JSON flow
                 $msg = __('The goal "{0}" was updated.', (string)$ndisGoal->title);
                 $this->Flash->success($msg);
 

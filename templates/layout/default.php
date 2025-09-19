@@ -192,3 +192,4 @@ if (isset($roleCssMap[$role])) {
 <?= $this->fetch('script') ?>
 </body>
 </html>
+

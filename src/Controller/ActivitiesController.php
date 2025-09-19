@@ -151,13 +151,6 @@ class ActivitiesController extends AppController
         }
 
         $query = $this->Authorization->applyScope($query, 'index');
-        $withPeople = [
-            'NdisGoals' => fn($q) => $q->select(['id','title']),
-            'Participants' => fn($q) => $q->select(['id','first_name','last_name']),
-            'SupportWorkers' => fn($q) => $q->select(['id','first_name','last_name']),
-        ];
-        $query->contain($withPeople);
-
         $activities = $this->paginate($query, ['limit' => 20]);
 
         // Goals
