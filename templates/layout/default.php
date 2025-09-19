@@ -186,8 +186,6 @@ if (isset($roleCssMap[$role])) {
 
 
     </style>
-
-    <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
 </main>
 <?= $this->fetch('script') ?>
 </body>
