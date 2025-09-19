@@ -104,7 +104,6 @@ if (isset($roleCssMap[$role])) {
     <?php // queue scripts for later (do not render here) ?>
     <?= $this->Html->script('ui-confirm.js', ['block' => true]) ?>
 </head>
-
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
@@ -191,3 +190,4 @@ if (isset($roleCssMap[$role])) {
 <?= $this->fetch('script') ?>
 </body>
 </html>
+

@@ -23,8 +23,8 @@ class NdisGoalsController extends AppController
         parent::beforeFilter($event);
 
         $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
-        $action = (string)$this->request->getParam('action');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $action   = (string)$this->request->getParam('action');
 
         // Guardians cannot add/edit goals
         if (in_array($action, ['add', 'edit'], true) && $role === 'guardian') {
@@ -45,25 +45,19 @@ class NdisGoalsController extends AppController
 
     /**
      * Build the base query for goals (active or archived) and apply UI search/filters.
-     * Prioritises ui_v2 search & filters, with security_features guardian scoping preserved.
+     * Adds guardian scoping, plus participant/status/difficulty/q filters.
      *
      * @param 'active'|'archived' $scope
+     * @param array<int> $guardianIds guardian-linked participant IDs (only used when role is guardian)
      * @return \Cake\ORM\Query
      */
-    private function buildGoalsQuery(string $scope = 'active')
+    private function buildGoalsQuery(string $scope = 'active', array $guardianIds = [])
     {
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
 
-        $Goals = $this->NdisGoals;
+        $Goals        = $this->NdisGoals;
         $Participants = $Goals->Participants;
-
-        // Guardian linkage set (security_features)
-        $guardianIds = [];
-        if ($role === 'guardian' && $identity) {
-            $guardianIds = (new AssignmentAccess())
-                ->guardianParticipantIdsByAccount((int)$identity->get('id'));
-        }
 
         // ---- Base finder
         $query = $Goals->find($scope)
@@ -75,9 +69,10 @@ class NdisGoalsController extends AppController
                 'NdisGoals.status',
                 'NdisGoals.difficulty',
                 'NdisGoals.target_date',
+                'NdisGoals.is_archived',
             ])
             ->contain([
-                'Participants' => fn($q) => $q->select([
+                'Participants' => fn ($q) => $q->select([
                     'Participants.id',
                     'Participants.first_name',
                     'Participants.last_name',
@@ -85,10 +80,10 @@ class NdisGoalsController extends AppController
                 ]),
             ]);
 
-        // ---- Filters (participant / status / difficulty) — ui_v2
+        // ---- Filters (participant / status / difficulty / q)
         $participantId = $this->request->getQuery('participant_id');
 
-        // Accept status in code or human label like the participants page style
+        // Status accepts either code or human label
         $statusRaw = (string)($this->request->getQuery('status') ?? '');
         $statusMap = [
             'not started' => 'planned',
@@ -107,12 +102,16 @@ class NdisGoalsController extends AppController
         $difficulty    = in_array(strtolower($difficultyRaw), $allowedDiff, true)
             ? strtolower($difficultyRaw) : '';
 
-        // Participant filter: numeric; if participant role, default to self; guardian restriction preserved
+        // Participant filter:
+        // - if numeric ?participant_id provided, enforce view auth (non-guardian) or guardian linkage
+        // - if role participant, default to self
         if (is_numeric($participantId)) {
             $pid = (int)$participantId;
+
             if ($role === 'guardian') {
+                // Guardian can only see their linked participants
                 if (!in_array($pid, $guardianIds, true)) {
-                    // not linked → empty result safely
+                    // Force empty result safely
                     $query->where(['1 = 0']);
                 } else {
                     $query->where(['NdisGoals.participant_id' => $pid]);
@@ -129,7 +128,7 @@ class NdisGoalsController extends AppController
         } elseif ($role === 'participant' && $identity) {
             $query->where(['NdisGoals.participant_id' => (int)$identity->get('id')]);
         } elseif ($role === 'guardian') {
-            // When no specific participant selected, restrict to guardian-linked set
+            // No explicit participant selected: limit to guardian-linked
             $query->where(['NdisGoals.participant_id IN' => $guardianIds ?: [0]]);
         }
 
@@ -140,19 +139,19 @@ class NdisGoalsController extends AppController
             $query->where(['NdisGoals.difficulty' => $difficulty]);
         }
 
-        // Free-text search by title and participant full name (ui_v2)
         $q = trim((string)($this->request->getQuery('q') ?? ''));
         if ($q !== '') {
-            $like = '%' . addcslashes($q, '%_') . '%';
-            $concat = $Goals->find()->func()->concat([
+            $like   = '%' . addcslashes($q, '%_') . '%';
+            $concat = $this->NdisGoals->find()->func()->concat([
                 'Participants.first_name' => 'identifier',
                 ' ',
                 'Participants.last_name'  => 'identifier',
             ]);
+
             $query->where(function ($exp) use ($like, $concat) {
                 return $exp->or([
                     'NdisGoals.title LIKE' => $like,
-                    $exp->like($concat, $like),
+                    $exp->like($concat, $like), // participant full name
                 ]);
             });
         }
@@ -169,21 +168,28 @@ class NdisGoalsController extends AppController
      */
     public function index(?int $participantId = null)
     {
-        // If route param is provided, prefer it over ?participant_id
+        // Route param takes precedence over query param
         if ($participantId !== null) {
             $this->request = $this->request->withQueryParams(
                 ['participant_id' => $participantId] + $this->request->getQueryParams()
             );
         }
 
-        $query = $this->buildGoalsQuery('active');
-        $ndisGoals = $this->paginate($query, ['limit' => 20]);
-
-        // Participants dropdown for filters (non-participant roles only)
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
-        $participants = [];
 
+        // Guardian scoping
+        $guardianIds = [];
+        if ($role === 'guardian' && $identity) {
+            $guardianIds = (new AssignmentAccess())
+                ->guardianParticipantIdsByAccount((int)$identity->get('id'));
+        }
+
+        $query     = $this->buildGoalsQuery('active', $guardianIds);
+        $ndisGoals = $this->paginate($query, ['limit' => 20]);
+
+        // Participants dropdown for filters (array of entities; matches index view)
+        $participants = [];
         if ($role !== 'participant') {
             $Participants = $this->NdisGoals->Participants;
             $listQuery = $Participants->find('participants')
@@ -192,18 +198,13 @@ class NdisGoalsController extends AppController
                 ->orderByAsc('last_name')
                 ->groupBy('id');
 
-            // Guardian limit in dropdown
-            if ($role === 'guardian' && $identity) {
-                $guardianIds = (new AssignmentAccess())
-                    ->guardianParticipantIdsByAccount((int)$identity->get('id'));
+            if ($role === 'guardian') {
                 $listQuery->where(['Participants.id IN' => $guardianIds ?: [0]]);
             } else {
                 $listQuery = $this->Authorization->applyScope($listQuery, 'index');
             }
 
-            $participants = $listQuery->all()
-                ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
-                ->toArray();
+            $participants = $listQuery->all()->toList();
         }
 
         foreach ($ndisGoals as $g) {
@@ -214,7 +215,7 @@ class NdisGoalsController extends AppController
     }
 
     /**
-     * Archived goals (same search/filters)
+     * Archived goals (same search/filters) — reuse index view so the tabs work.
      */
     public function archived(?int $participantId = null)
     {
@@ -224,12 +225,19 @@ class NdisGoalsController extends AppController
             );
         }
 
-        $query = $this->buildGoalsQuery('archived');
-        $ndisGoals = $this->paginate($query, ['limit' => 20]);
-
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
 
+        $guardianIds = [];
+        if ($role === 'guardian' && $identity) {
+            $guardianIds = (new AssignmentAccess())
+                ->guardianParticipantIdsByAccount((int)$identity->get('id'));
+        }
+
+        $query     = $this->buildGoalsQuery('archived', $guardianIds);
+        $ndisGoals = $this->paginate($query, ['limit' => 20]);
+
+        // Participants dropdown matching index()
         $participants = [];
         if ($role !== 'participant') {
             $Participants = $this->NdisGoals->Participants;
@@ -239,17 +247,13 @@ class NdisGoalsController extends AppController
                 ->orderByAsc('last_name')
                 ->groupBy('id');
 
-            if ($role === 'guardian' && $identity) {
-                $guardianIds = (new AssignmentAccess())
-                    ->guardianParticipantIdsByAccount((int)$identity->get('id'));
+            if ($role === 'guardian') {
                 $listQuery->where(['Participants.id IN' => $guardianIds ?: [0]]);
             } else {
                 $listQuery = $this->Authorization->applyScope($listQuery, 'index');
             }
 
-            $participants = $listQuery->all()
-                ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
-                ->toArray();
+            $participants = $listQuery->all()->toList();
         }
 
         foreach ($ndisGoals as $g) {
@@ -257,11 +261,12 @@ class NdisGoalsController extends AppController
         }
 
         $this->set(compact('ndisGoals', 'role', 'participants'));
-        $this->render('index'); // reuse the same view with Archived tab active
+        // Reuse the same view (keeps the tabs working)
+        return $this->render('index');
     }
 
     /**
-     * View method (keeps Activities contain + ordering from security_features)
+     * View — include Activities list (ordered)
      */
     public function view($id = null)
     {
@@ -271,9 +276,14 @@ class NdisGoalsController extends AppController
                 'Participants',
                 'Activities' => function ($q) {
                     return $q->select([
-                        'id', 'title', 'status', 'start_time', 'finish_time', 'goal_id'
+                        'id',
+                        'title',
+                        'status',
+                        'start_time',
+                        'finish_time',
+                        'goal_id',
                     ])->orderByAsc('start_time');
-                }
+                },
             ])
             ->firstOrFail();
 
@@ -284,27 +294,33 @@ class NdisGoalsController extends AppController
     }
 
     /**
-     * Add method
+     * Add
      */
     public function add(?int $participant_id = null)
     {
-        $Participants = $this->NdisGoals->Participants;
+        // Support redirect target + preselected participant
+        $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
+        $redirectUrl    = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
 
+        $Participants = $this->NdisGoals->Participants;
         $listQuery = $Participants->find('participants')
             ->select(['id','first_name','last_name'])
             ->orderByAsc('first_name')
             ->orderByAsc('last_name')
             ->groupBy('id');
-
         $listQuery = $this->Authorization->applyScope($listQuery, 'index');
 
+        // The form wants id=>name for selects
         $participants = $listQuery->all()
             ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
             ->toArray();
 
         $ndisGoal = $this->NdisGoals->newEmptyEntity();
-        if ($participant_id !== null) {
+
+        $lockedParticipant = null;
+        if ($participant_id && array_key_exists($participant_id, $participants)) {
             $ndisGoal->participant_id = $participant_id;
+            $lockedParticipant = $Participants->get($participant_id);
         }
 
         if ($this->request->is('post')) {
@@ -318,18 +334,23 @@ class NdisGoalsController extends AppController
 
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The goal has been saved.'));
-                return $this->redirect(['action' => 'index']);
+                // Prefer explicit redirect param, else go to participant page, else index
+                return $this->redirect(
+                    $this->request->getData('redirect')
+                        ?: $redirectUrl
+                        ?: ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant_id]
+                );
             }
 
             $this->Flash->error(__('The goal could not be saved. Please, try again.'));
         }
 
         $backUrl = ['action' => 'index'];
-        $this->set(compact('ndisGoal', 'participants', 'backUrl'));
+        $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'redirectUrl', 'backUrl'));
     }
 
     /**
-     * Edit method (keeps ajax JSON response; adds optional X-Flash header like security_features)
+     * Edit
      */
     public function edit($id = null)
     {
@@ -342,7 +363,6 @@ class NdisGoalsController extends AppController
             ->orderByAsc('first_name')
             ->orderByAsc('last_name')
             ->groupBy('id');
-
         $listQuery = $this->Authorization->applyScope($listQuery, 'index');
 
         $participants = $listQuery->all()
@@ -357,11 +377,13 @@ class NdisGoalsController extends AppController
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
+                // Set a nice message + keep AJAX JSON flow
                 $msg = __('The goal "{0}" was updated.', (string)$ndisGoal->title);
+                $this->Flash->success($msg);
 
                 if ($this->request->is('ajax')) {
                     return $this->response
-                        ->withHeader('X-Flash', $msg)
+                        ->withHeader('X-Flash', $msg) // lets client toast immediately
                         ->withType('application/json')
                         ->withStringBody(json_encode([
                             'success' => true,
@@ -370,7 +392,6 @@ class NdisGoalsController extends AppController
                         ]));
                 }
 
-                $this->Flash->success($msg);
                 return $this->redirect(['action' => 'index']);
             }
 
@@ -399,7 +420,7 @@ class NdisGoalsController extends AppController
     }
 
     /**
-     * Delete method
+     * Delete
      */
     public function delete($id = null)
     {
@@ -422,9 +443,6 @@ class NdisGoalsController extends AppController
         return $this->redirect(['action' => 'index']);
     }
 
-    /**
-     * Archive / Unarchive (unchanged)
-     */
     public function archive($id = null)
     {
         $this->request->allowMethod(['post','patch','put']);

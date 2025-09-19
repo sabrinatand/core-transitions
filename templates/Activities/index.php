@@ -490,6 +490,8 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             queueSearch(0);
         });
 
+        // REMOVE instant apply on change — results only change on Apply or Clear.
+
         function setHiddenFromFilter(){
             const pid   = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
             const gid   = filterForm.querySelector('[name="goal_id"]')?.value ?? '';
@@ -556,10 +558,10 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             else window.location.href = url;
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;  // <-- fix
-            const card = e.target.closest('.act-card.row-link');
-            if (!card) return;
-            const url = card.getAttribute('data-href');
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const row = e.target.closest('.acct-table tbody tr.row-link');
+            if (!row) return;
+            const url = row.getAttribute('data-href');
             if (url) { e.preventDefault(); window.location.href = url; }
         });
 
@@ -576,7 +578,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             else window.location.href = url;
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' a') return;
+            if (e.key !== 'Enter' && e.key !== ' ') return;   // keep the correct keys
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             const url = card.getAttribute('data-href');
