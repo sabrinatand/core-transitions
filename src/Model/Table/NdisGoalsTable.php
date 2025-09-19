@@ -236,4 +236,12 @@ class NdisGoalsTable extends Table
     {
         return $q->where(['NdisGoals.is_archived' => 1]);
     }
+    public function beforeDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        if ((int)$entity->get('is_archived') !== 1) {
+            // Abort the delete; controller guard already shows a nice message.
+            $event->stopPropagation();
+            // Returning without deleting makes ->delete() return false.
+        }
+    }
 }

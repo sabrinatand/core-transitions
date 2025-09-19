@@ -204,7 +204,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                                             <?php endif; ?>
                                         <?php endif; ?>
 
-                                        <?php if ($role === 'admin'): ?>
+                                        <?php if ($role === 'admin' && $inArchived): ?>
                                             <?= $this->Form->postLink(__('Delete'), ['action' => 'delete', $g->id], [
                                                 'class' => 'menu-item danger',
                                                 'role'  => 'menuitem',

@@ -407,6 +407,12 @@ class NdisGoalsController extends AppController
         $ndisGoal = $this->NdisGoals->get($id);
         $this->Authorization->authorize($ndisGoal, 'delete');
 
+        // HARD GUARD: only allow delete if archived
+        if ((int)$ndisGoal->get('is_archived') !== 1) {
+            $this->Flash->error(__('Active goals cannot be deleted. Please archive the goal first.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
         if ($this->NdisGoals->delete($ndisGoal)) {
             $this->Flash->success(__('The goal has been deleted.'));
         } else {
