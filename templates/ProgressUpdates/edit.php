@@ -2,38 +2,41 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\ProgressUpdate $progressUpdate
- * @var string[]|\Cake\Collection\CollectionInterface $milestones
- * @var string[]|\Cake\Collection\CollectionInterface $participants
- * @var string[]|\Cake\Collection\CollectionInterface $goals
- * @var string[]|\Cake\Collection\CollectionInterface $accounts
  */
 ?>
 <div class="row">
-    <aside class="column">
-        <div class="side-nav">
-            <h4 class="heading"><?= __('Actions') ?></h4>
-            <?= $this->Form->postLink(
-                __('Delete'),
-                ['action' => 'delete', $progressUpdate->id],
-                ['confirm' => __('Are you sure you want to delete # {0}?', $progressUpdate->id), 'class' => 'side-nav-item']
-            ) ?>
-            <?= $this->Html->link(__('List Progress Updates'), ['action' => 'index'], ['class' => 'side-nav-item']) ?>
-        </div>
-    </aside>
     <div class="column column-80">
         <div class="progressUpdates form content">
             <?= $this->Form->create($progressUpdate) ?>
             <fieldset>
-                <legend><?= __('Edit Progress Update') ?></legend>
+                <legend><?= __('Edit Shift Note') ?></legend>
                 <?php
-                    echo $this->Form->control('milestone_id', ['options' => $milestones, 'empty' => true]);
-                    echo $this->Form->control('participant_id', ['options' => $participants]);
-                    echo $this->Form->control('goal_id', ['options' => $goals, 'empty' => true]);
-                    echo $this->Form->control('account_id', ['options' => $accounts]);
-                    echo $this->Form->control('notes');
+                echo $this->Form->control('activity_id', [
+                    'value' => $progressUpdate->activity_id,
+                    'disabled' => true,
+                    'label' => __('Activity ID')
+                ]);
+                echo $this->Form->control('participant_id', [
+                    'value' => $progressUpdate->participant?->first_name . ' ' . $progressUpdate->participant?->last_name,
+                    'disabled' => true,
+                    'label' => __('Participant')
+                ]);
+                echo $this->Form->control('account_id', [
+                    'value' => $progressUpdate->account?->first_name . ' ' . $progressUpdate->account?->last_name,
+                    'disabled' => true,
+                    'label' => __('Account')
+                ]);
+
+                echo $this->Form->control('title');
+                echo $this->Form->control('support_provided', ['type' => 'textarea']);
+                echo $this->Form->control('overall_wellbeing', ['type' => 'textarea']);
+                echo $this->Form->control('progress_toward_goals', ['type' => 'textarea']);
+                echo $this->Form->control('concerns', ['type' => 'textarea']);
+                echo $this->Form->control('action_taken', ['type' => 'textarea']);
+                echo $this->Form->control('next_steps', ['type' => 'textarea']);
                 ?>
             </fieldset>
-            <?= $this->Form->button(__('Submit')) ?>
+            <?= $this->Form->button(__('Save Changes')) ?>
             <?= $this->Form->end() ?>
         </div>
     </div>
