@@ -60,7 +60,7 @@ $this->Form->setTemplates([
                     'label'       => false,
                     'placeholder' => __('E.g. Improve swimming skills'),
                     'class'       => 'rf-input',
-                    'maxlength'   => 100,
+                    'maxlength'   => 50,
                     'required'    => true,
                     'pattern'     => '^[^<>]*$',
                     'title'       => __('Angle brackets are not allowed.'),

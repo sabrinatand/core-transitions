@@ -82,7 +82,7 @@ class NdisGoalsTable extends Table
 
         $validator
             ->scalar('title')
-            ->maxLength('title', 100, __('Title cannot exceed 100 characters.'))
+            ->maxLength('title', 50, __('Title cannot exceed 50 characters.'))
             ->requirePresence('title', 'create')
             ->notEmptyString('title', __('Title is required.'))
             ->add('title', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Title is required.'), 'last' => true])
