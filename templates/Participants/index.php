@@ -20,12 +20,12 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
             <h1 class="pl-title" style="margin:0;"><?= __('Participants') ?></h1>
         </div>
 
-        <!-- Toolbar: (left spacer) | (right: Search, Filters, Add) -->
+        <!-- Toolbar -->
         <div class="acct-toolbar" style="margin-bottom:14px;">
             <nav class="tabs-nav" aria-hidden="true"></nav>
 
             <div class="tools-right">
-                <!-- SEARCH (keeps current filters via hidden inputs) -->
+                <!-- SEARCH (debounced; keeps hidden filters) -->
                 <?= $this->Form->create(null, [
                     'type' => 'get',
                     'class' => 'search-form',
@@ -50,7 +50,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                 </div>
                 <?= $this->Form->end() ?>
 
-                <!-- FILTERS POPOVER (Status + Sort) -->
+                <!-- FILTERS POPOVER -->
                 <div class="filters-wrap">
                     <button id="plFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
@@ -94,10 +94,8 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                         </div>
 
                         <div class="filter-pop-actions">
-                            <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit']) ?>
-                            <a href="<?= $this->Url->build(['action' => 'index']) ?>" class="btn rf-btn" role="button">
-                                <?= __('Clear') ?>
-                            </a>
+                            <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit', 'id'=>'plFilterApply']) ?>
+                            <button class="btn rf-btn" type="button" id="plFilterClear"><?= __('Clear') ?></button>
                         </div>
                         <?= $this->Form->end() ?>
                     </div>
@@ -203,14 +201,14 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 <script>
     (() => {
         // ----- Elements -----
-        const searchForm  = document.getElementById('pl-search-form');   // search bar (q + hidden goal_filter/sort)
+        const searchForm  = document.getElementById('pl-search-form');
         const searchInput = document.getElementById('plSearchInput');
 
-        const filtersBtn  = document.getElementById('plFiltersBtn');     // Filters button
-        const popover     = document.getElementById('plFilterPopover');  // popover container
-        const filterForm  = document.getElementById('pl-filter-form');   // form inside the popover
+        const filtersBtn  = document.getElementById('plFiltersBtn');
+        const popover     = document.getElementById('plFilterPopover');
+        const filterForm  = document.getElementById('pl-filter-form');
+        const clearBtn    = document.getElementById('plFilterClear');
 
-        // Ensure hidden inputs exist in the SEARCH form
         function ensureHidden(name){
             if (!searchForm) return null;
             let el = searchForm.querySelector(`[name="${name}"]`);
@@ -225,7 +223,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         ensureHidden('goal_filter');
         ensureHidden('sort');
 
-        // ----- Debounced live search (same pattern as Accounts) -----
+        // ----- Debounced live search (typing updates results) -----
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -239,7 +237,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
             if (!searchForm) return;
 
             const params = new URLSearchParams(window.location.search);
-            const fd = new FormData(searchForm);           // q + hidden goal_filter/sort
+            const fd = new FormData(searchForm); // q + hidden goal_filter/sort
             for (const [k, v] of fd.entries()) params.set(k, v);
             params.set('page', '1');
 
@@ -302,29 +300,33 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply filters (submit)
+        // APPLY: update hidden fields, keep popover OPEN, then refresh
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const status = filterForm.querySelector('select[name="goal_filter"]')?.value || 'all';
             const sort   = filterForm.querySelector('select[name="sort"]')?.value || '';
-            const goalHidden = ensureHidden('goal_filter');
-            const sortHidden = ensureHidden('sort');
-            if (goalHidden) goalHidden.value = status;
-            if (sortHidden) sortHidden.value = sort;
-            closePopover();
-            queueSearch(0);
+
+            ensureHidden('goal_filter').value = status;
+            ensureHidden('sort').value        = sort;
+
+            openPopover();   // ensure it stays open (don’t close on apply)
+            queueSearch(0);  // results update only when Apply (or Clear) is clicked
         });
 
-        // Instant apply on change
-        filterForm?.addEventListener('change', (e) => {
-            if (!e.target.matches('select[name="goal_filter"], select[name="sort"]')) return;
-            const status = filterForm.querySelector('select[name="goal_filter"]')?.value || 'all';
-            const sort   = filterForm.querySelector('select[name="sort"]')?.value || '';
-            const goalHidden = ensureHidden('goal_filter');
-            const sortHidden = ensureHidden('sort');
-            if (goalHidden) goalHidden.value = status;
-            if (sortHidden) sortHidden.value = sort;
-            queueSearch(0);
+        // CLEAR: reset selects, keep popover OPEN, then refresh
+        clearBtn?.addEventListener('click', (e) => {
+            e.preventDefault();
+
+            const selStatus = filterForm.querySelector('select[name="goal_filter"]');
+            const selSort   = filterForm.querySelector('select[name="sort"]');
+            if (selStatus) selStatus.value = 'all';
+            if (selSort)   selSort.value   = '';
+
+            ensureHidden('goal_filter').value = 'all';
+            ensureHidden('sort').value        = '';
+
+            openPopover();   // stay open
+            queueSearch(0);  // apply cleared filters now
         });
 
         // ----- Participant modal (unchanged) -----

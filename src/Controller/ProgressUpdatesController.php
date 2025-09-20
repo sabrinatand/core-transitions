@@ -76,6 +76,20 @@ class ProgressUpdatesController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
 
+        $activityId = (int)$this->request->getQuery('activity_id');
+        $activity = null;
+        $locked = false;
+        if ($activityId) {
+            $activity = $this->ProgressUpdates->Activities->get($activityId, [
+                'contain' => ['Participants', 'SupportWorkers']
+            ]);
+
+            $progressUpdate->activity_id    = $activity->id;
+            $progressUpdate->participant_id = $activity->participant_id;
+            $progressUpdate->account_id     = $activity->account_id;
+            $locked = true;
+        }
+
         if ($this->request->is('post')) {
             $data = $this->request->getData();
 
@@ -83,36 +97,46 @@ class ProgressUpdatesController extends AppController
                 $data['account_id'] = $identity->get('id');
             }
 
+            if ($activity) {
+                $data['activity_id']    = $activity->id;
+                $data['participant_id'] = $activity->participant_id;
+                $data['account_id']     = $activity->account_id;
+            }
+
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $data);
             $this->Authorization->authorize($progressUpdate, 'add');
 
             if ($this->ProgressUpdates->save($progressUpdate)) {
                 $this->Flash->success(__('The progress update has been saved.'));
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $progressUpdate->activity_id]);
             }
             $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
         }
 
-        if ($role === 'supportworker') {
-            $participants = $this->ProgressUpdates->Participants
-                ->find('list')
-                ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
-                    return $q->where(['ParticipantSupportWorkers.account_id' => $identity->get('id')]);
-                })
-                ->all();
+        if (!$locked) {
+            if ($role === 'supportworker') {
+                $participants = $this->ProgressUpdates->Participants
+                    ->find('list')
+                    ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
+                        return $q->where(['ParticipantSupportWorkers.account_id' => $identity->get('id')]);
+                    })
+                    ->all();
 
-            $accounts = $this->ProgressUpdates->Accounts
-                ->find('list')
-                ->where(['Accounts.id' => $identity->get('id')])
-                ->all();
+                $accounts = $this->ProgressUpdates->Accounts
+                    ->find('list')
+                    ->where(['Accounts.id' => $identity->get('id')])
+                    ->all();
+            } else {
+                $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
+                $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+            }
+
+            $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
         } else {
-            $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-            $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+            $participants = $accounts = $activities = [];
         }
 
-        $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
-
-        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
+        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities', 'activity', 'locked'));
     }
 
     /**

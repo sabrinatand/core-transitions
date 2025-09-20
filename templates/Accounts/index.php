@@ -35,6 +35,7 @@ $roleChip = function (?string $role): string {
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
+
 <section class="container">
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
@@ -81,6 +82,7 @@ $roleChip = function (?string $role): string {
             <?= $this->Form->hidden('role',    ['value' => $roleFilter]) ?>
             <?= $this->Form->hidden('status',  ['value' => $this->request->getQuery('status', 'all')]) ?>
             <?= $this->Form->hidden('sort_by', ['value' => $this->request->getQuery('sort_by', '')]) ?>
+
             <div class="search">
                 <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
                 <input
@@ -95,7 +97,6 @@ $roleChip = function (?string $role): string {
                 />
             </div>
             <?= $this->Form->end() ?>
-
 
             <!-- Filters popover -->
             <div class="filters-wrap">
@@ -145,8 +146,7 @@ $roleChip = function (?string $role): string {
 
                     <div class="filter-pop-actions">
                         <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit']) ?>
-                        <a id="filterClearBtn"
-                           href="<?= $this->Url->build(['action' => 'index', '?' => ['role' => $roleFilter]]) ?>"
+                        <a href="<?= $this->Url->build(['action' => 'index', '?' => ['role' => $roleFilter]]) ?>"
                            class="btn rf-btn" role="button"><?= __('Clear') ?></a>
                     </div>
                     <?= $this->Form->end() ?>
@@ -157,12 +157,12 @@ $roleChip = function (?string $role): string {
             <?= $this->Html->link(__('New Account'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
         </div>
     </div>
+
     <div class="table-wrap card">
         <table class="acct-table">
             <thead>
             <tr>
                 <th><?= $this->Paginator->sort('first_name', __('Name')) ?></th>
-                <!-- Email intentionally removed -->
                 <th><?= __('Role') ?></th>
                 <th><?= __('Status') ?></th>
                 <th class="th-created"><?= $this->Paginator->sort('created', __('Created')) ?></th>
