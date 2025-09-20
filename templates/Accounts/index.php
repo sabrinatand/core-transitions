@@ -145,7 +145,8 @@ $roleChip = function (?string $role): string {
 
                     <div class="filter-pop-actions">
                         <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit']) ?>
-                        <a href="<?= $this->Url->build(['action' => 'index', '?' => ['role' => $roleFilter]]) ?>"
+                        <a id="filterClearBtn"
+                           href="<?= $this->Url->build(['action' => 'index', '?' => ['role' => $roleFilter]]) ?>"
                            class="btn rf-btn" role="button"><?= __('Clear') ?></a>
                     </div>
                     <?= $this->Form->end() ?>
