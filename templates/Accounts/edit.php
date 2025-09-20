@@ -7,6 +7,7 @@ $this->assign('title', __('Edit Account'));
 
 $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 $role = strtolower((string)($account->role ?? ''));
+$isSuper = !empty($account->is_super_admin); // ← add
 ?>
 
 <section class="rf-shell container">
@@ -18,7 +19,20 @@ $role = strtolower((string)($account->role ?? ''));
                 'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
         ) ?>
         <h1 class="rf-title"><?= __('Edit Account') ?></h1>
-        <button type="submit" form="accountForm" class="btn rf-btn primary"><?= __('Save Changes') ?></button>
+        <div style="display:flex;gap:10px;align-items:center;">
+            <?php if (!$isSuper):?>
+                <?= $this->Form->postLink(
+                    __('Delete'),
+                    ['action' => 'delete', $account->id],
+                    [
+                        'id'      => 'deleteBtn',
+                        'class'   => 'btn rf-btn danger',
+                        'confirm' => __('Are you sure you want to delete "{0}" ?', $account->email),
+                    ]
+                ) ?>
+            <?php endif; ?>
+            <button type="submit" form="accountForm" class="btn rf-btn primary"><?= __('Save Changes') ?></button>
+        </div>
     </header>
 
     <div class="rf-card">
@@ -196,6 +210,15 @@ $role = strtolower((string)($account->role ?? ''));
         }
         bindAutoCap('input[name="first_name"]');
         bindAutoCap('input[name="last_name"]');
+
+        // Hide delete when role is Admin (if the select is ever enabled)
+        const delBtn = document.getElementById('deleteBtn');
+        function toggleDeleteByRole(){
+            if (!delBtn || !sel) return;
+            delBtn.style.display = (String(sel.value).toLowerCase() === 'admin') ? 'none' : '';
+        }
+        toggleDeleteByRole();
+        sel?.addEventListener('change', toggleDeleteByRole);
 
         // Confirmation
         const form = document.getElementById('accountForm');
