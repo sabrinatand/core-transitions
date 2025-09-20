@@ -146,8 +146,10 @@ $roleChip = function (?string $role): string {
 
                     <div class="filter-pop-actions">
                         <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit']) ?>
-                        <a href="<?= $this->Url->build(['action' => 'index', '?' => ['role' => $roleFilter]]) ?>"
+                        <a id="filterClearBtn"
+                           href="<?= $this->Url->build(['action' => 'index', '?' => ['role' => $roleFilter]]) ?>"
                            class="btn rf-btn" role="button"><?= __('Clear') ?></a>
+
                     </div>
                     <?= $this->Form->end() ?>
                 </div>
@@ -390,17 +392,38 @@ $roleChip = function (?string $role): string {
     });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply from popover (submit)
-        filterForm?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const status  = filterForm.querySelector('select[name="status"]')?.value || 'all';
-        const sort_by = filterForm.querySelector('select[name="sort_by"]')?.value || '';
-        setHidden('status', status);
-        setHidden('sort_by', sort_by);
-        closePopover();
-        queueSearch(0);
-    });
+// APPLY from popover (keep open)
+            filterForm?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const status  = filterForm.querySelector('select[name="status"]')?.value || 'all';
+                const sort_by = filterForm.querySelector('select[name="sort_by"]')?.value || '';
+                setHidden('status', status);
+                setHidden('sort_by', sort_by);
+                // ⛔ do not closePopover();
+                queueSearch(0);
+            });
 
+// CLEAR button (keep open)
+            document.getElementById('filterClearBtn')?.addEventListener('click', (e) => {
+                e.preventDefault();
+
+                // Reset selects to defaults
+                const statusSel  = filterForm.querySelector('select[name="status"]');
+                const sortSel    = filterForm.querySelector('select[name="sort_by"]');
+                if (statusSel) statusSel.value = 'all';
+                if (sortSel)   sortSel.value   = '';
+
+                // Reset hidden inputs that power the search
+                setHidden('status', 'all');
+                setHidden('sort_by', '');
+
+                // Optional: also clear search box but keep role/tab
+                const searchInput = document.getElementById('acctSearchInput');
+                if (searchInput) searchInput.value = '';
+
+                // ⛔ do not closePopover();
+                queueSearch(0);
+            });
 
         // ---------- Inline status quick-submit in rows ----------
         document.addEventListener('change', function(e){
