@@ -122,7 +122,7 @@ class ProgressUpdatesTable extends Table
                 return false;
             }
 
-            return $activity->status === 'completed';
+            return $activity->status === 'done';
         }, 'activityCompleted', [
             'errorField' => 'activity_id',
             'message' => 'Shift note can only be added when the activity is completed.'
