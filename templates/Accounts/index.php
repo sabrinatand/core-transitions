@@ -254,9 +254,10 @@ $roleChip = function (?string $role): string {
     </div>
 
     <?php
-    // Make paginator URLs keep current filters
+    $qs = $this->request->getQueryParams();
+    unset($qs['page']); // ← do not lock the current page into generated links
     $this->Paginator->options([
-        'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
+        'url' => ['action' => 'index', '?' => $qs],
     ]);
     ?>
     <div class="paginator" style="margin-top:12px;">
