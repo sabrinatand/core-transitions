@@ -107,6 +107,27 @@ class ProgressUpdatesTable extends Table
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['activity_id'], 'Activities'), ['errorField' => 'activity_id']);
 
+        $rules->add(function ($entity, $options) {
+            if (!$entity->activity_id) {
+                return false;
+            }
+
+            $Activities = $this->getAssociation('Activities')->getTarget();
+            $activity = $Activities->find()
+                ->select(['id', 'status'])
+                ->where(['id' => $entity->activity_id])
+                ->first();
+
+            if (!$activity) {
+                return false;
+            }
+
+            return $activity->status === 'completed';
+        }, 'activityCompleted', [
+            'errorField' => 'activity_id',
+            'message' => 'Shift note can only be added when the activity is completed.'
+        ]);
+
         return $rules;
     }
 }

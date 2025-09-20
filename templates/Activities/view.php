@@ -49,7 +49,7 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
 ?>
 <section class="rf-shell container">
 
-    <!-- Header (same pattern as Goals) -->
+    <!-- Header -->
     <header class="rf-header">
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
@@ -78,7 +78,56 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
         </div>
     </header>
 
-    <!-- Content grid (pul-cards like Goal view) -->
+    <!-- Progress Updates -->
+    <div class="pul-card">
+        <h4 class="pul-subtitle"><?= __('Shift Note') ?></h4>
+
+        <?php if (!empty($activity->progress_updates)): ?>
+            <div class="pul-list">
+                <?php foreach ($activity->progress_updates as $update): ?>
+                    <div class="pul-list-item" style="margin-bottom:12px;padding:8px;border-bottom:1px solid #eee;">
+                        <p><strong><?= h($update->title ?: __('(No title)')) ?></strong></p>
+                        <p class="muted" style="font-size:.9rem;">
+                            <?= __('By: ') ?><?= h($update->account?->first_name . ' ' . $update->account?->last_name) ?>
+                            • <?= h($update->created) ?>
+                        </p>
+                        <?php if (!empty($update->support_provided)): ?>
+                            <p><?= h(mb_strimwidth($update->support_provided, 0, 120, '…')) ?></p>
+                        <?php endif; ?>
+                        <div style="margin-top:6px;display:flex;gap:8px;">
+                            <?= $this->Html->link(__('View'), [
+                                'controller' => 'ProgressUpdates',
+                                'action' => 'view',
+                                $update->id
+                            ], ['class'=>'btn rf-btn small']) ?>
+
+                            <?= $this->Html->link(__('Edit'), [
+                                'controller' => 'ProgressUpdates',
+                                'action' => 'edit',
+                                $update->id
+                            ], ['class'=>'btn rf-btn small']) ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <p class="muted"><?= __('No shift note yet.') ?></p>
+        <?php endif; ?>
+
+        <div style="margin-top:10px;">
+            <?php if ($activity->status === 'done'): ?>
+                <?= $this->Html->link(
+                    __('Add Progress Update'),
+                    ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $activity->id]],
+                    ['class'=>'btn rf-btn primary']
+                ) ?>
+            <?php else: ?>
+                <p class="muted"><?= __('Shift notes can only be added once the activity is completed.') ?></p>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <!-- Content grid -->
     <div class="pul-grid">
 
         <!-- Overview -->
@@ -135,7 +184,7 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
             </div>
         </div>
 
-        <!-- Schedule / When & Where -->
+        <!-- Schedule -->
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Schedule') ?></h4>
             <div class="pul-info">
@@ -156,7 +205,7 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
             </blockquote>
         </div>
 
-        <!-- Meta / Audit -->
+        <!-- Meta -->
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Details & History') ?></h4>
             <div class="pul-info">
