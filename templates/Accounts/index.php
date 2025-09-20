@@ -222,7 +222,7 @@ $roleChip = function (?string $role): string {
                     </td>
 
                     <td class="th-created nowrap muted">
-                        <?= h($a->created?->format('M j, Y') ?? $a->created) ?>
+                        <?= h($a->created ? $a->created->i18nFormat('dd MMM yyyy') : '') ?>
                     </td>
 
                     <td class="actions" style="text-align:right; position:relative;">
