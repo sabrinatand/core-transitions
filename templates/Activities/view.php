@@ -106,6 +106,15 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
                                 'action' => 'edit',
                                 $update->id
                             ], ['class'=>'btn rf-btn small']) ?>
+
+                            <?= $this->Form->postLink(
+                                __('Delete'),
+                                ['controller' => 'ProgressUpdates', 'action' => 'delete', $update->id],
+                                [
+                                    'class' => 'btn rf-btn small danger',
+                                    'confirm' => __('Are you sure you want to delete progress update #{0}?', $update->id)
+                                ]
+                            ) ?>
                         </div>
                     </div>
                 <?php endforeach; ?>
