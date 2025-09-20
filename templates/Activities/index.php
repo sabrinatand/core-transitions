@@ -246,14 +246,17 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                         <?php endif; ?>
 
                                         <!-- Only Add Progress Update -->
-                                        <?php if ($a->status === 'done'): ?>
+                                        <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
                                             <?= $this->Html->link(__('Add Shift Note'), [
                                                 'controller' => 'ProgressUpdates',
                                                 'action' => 'add',
                                                 '?' => ['activity_id' => $a->id]
                                             ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                            <span class="muted menu-item"><?= __('Shift note already added') ?></span>
+                                        <?php else: ?>
+                                            <span class="muted menu-item"><?= __('Shift note available after completion.') ?></span>
                                         <?php endif; ?>
-
 
                                         <?php if ($can('delete', $a)) : ?>
                                             <?= $this->Form->postLink(
@@ -346,20 +349,21 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                             </div>
 
                             <!-- Only Add Progress Update -->
-                            <div style="margin-top:.5rem;display:flex;gap:8px;flex-wrap:wrap;">
-                                <?php if ($a->status === 'done'): ?>
-                                    <?= $this->Html->link(__('Add Shift Note'), [
-                                        'controller' => 'ProgressUpdates',
-                                        'action' => 'add',
-                                        '?' => ['activity_id' => $a->id]
-                                    ], ['class' => 'btn rf-btn primary']) ?>
-                                <?php else: ?>
-                                    <span class="muted" style="font-size:.85rem;">
-                                    <?= __('Shift note available after completion.') ?>
-                                    </span>
-                                <?php endif; ?>
-
-                            </div>
+                            <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                <?= $this->Html->link(__('Add Shift Note'), [
+                                    'controller' => 'ProgressUpdates',
+                                    'action' => 'add',
+                                    '?' => ['activity_id' => $a->id]
+                                ], ['class' => 'btn rf-btn primary']) ?>
+                            <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                <span class="muted" style="font-size:.85rem;">
+                                <?= __('Shift note already added') ?>
+                                </span>
+                            <?php else: ?>
+                                <span class="muted" style="font-size:.85rem;">
+                                <?= __('Shift note available after completion.') ?>
+                                </span>
+                            <?php endif; ?>
                         </article>
                     <?php endforeach; ?>
                 <?php endif; ?>

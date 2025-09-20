@@ -107,6 +107,11 @@ class ProgressUpdatesTable extends Table
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['activity_id'], 'Activities'), ['errorField' => 'activity_id']);
 
+        $rules->add($rules->isUnique(
+            ['activity_id'],
+            'Each activity can only have one shift note.'
+        ));
+
         $rules->add(function ($entity, $options) {
             if (!$entity->activity_id) {
                 return false;
@@ -130,4 +135,5 @@ class ProgressUpdatesTable extends Table
 
         return $rules;
     }
+
 }

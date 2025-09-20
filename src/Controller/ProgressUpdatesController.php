@@ -85,6 +85,11 @@ class ProgressUpdatesController extends AppController
                 'contain' => ['Participants', 'SupportWorkers']
             ]);
 
+            if (!empty($activity->progress_updates)) {
+                $this->Flash->error(__('This activity already has a shift note. You cannot add another one.'));
+                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
+            }
+
             if ($activity->status !== 'done') {
                 $this->Flash->error(__('You can only add a shift note after the activity is done.'));
                 return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
