@@ -107,6 +107,8 @@ class ProgressUpdatesController extends AppController
                 $data['activity_id']    = $activity->id;
                 $data['participant_id'] = $activity->participant_id;
                 $data['account_id']     = $activity->account_id;
+                $data['start_time']     = $activity->start_time;
+                $data['finish_time']    = $activity->finish_time;
             }
 
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $data);
