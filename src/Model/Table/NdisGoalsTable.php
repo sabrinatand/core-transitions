@@ -86,7 +86,7 @@ class NdisGoalsTable extends Table
 
         $validator
             ->scalar('title')
-            ->maxLength('title', 100, __('Title cannot exceed 100 characters.'))
+            ->maxLength('title', 50, __('Title cannot exceed 50 characters.'))
             ->requirePresence('title', 'create')
             ->notEmptyString('title', __('Title is required.'))
             ->add('title', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Title is required.'), 'last' => true])
@@ -271,5 +271,13 @@ class NdisGoalsTable extends Table
     public function findArchived(SelectQuery $q, array $opts = [])
     {
         return $q->where(['NdisGoals.is_archived' => 1]);
+    }
+    public function beforeDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        if ((int)$entity->get('is_archived') !== 1) {
+            // Abort the delete; controller guard already shows a nice message.
+            $event->stopPropagation();
+            // Returning without deleting makes ->delete() return false.
+        }
     }
 }
