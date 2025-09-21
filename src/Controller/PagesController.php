@@ -97,7 +97,7 @@ class PagesController extends AppController
                 ])
                 ->where([
                     'NdisGoals.participant_id' => $participant->id,
-                    'NdisGoals.status IN'      => ['planned', 'in_progress', 'on_hold'],
+                    'NdisGoals.status IN'      => ['planned', 'in_progress', 'on_hold','completed'],
                     'NdisGoals.show_on_dashboard'=> true,
                 ])
                 ->orderBy([

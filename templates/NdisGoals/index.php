@@ -242,7 +242,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                             </div>
                         </div>
 
-                        <?php if (!$inArchived && in_array($role, ['supportworker','admin'], true) && in_array($g->status, ['planned','in_progress'])): ?>
+                        <?php if (!$inArchived && in_array($role, ['supportworker','admin'], true) && in_array($g->status, ['planned','in_progress','completed'])): ?>
                             <div class="goal-dashboard-toggle" style="margin-top:8px;">
                                 <label>
                                     <input type="checkbox"
