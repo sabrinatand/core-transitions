@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- 主机： 127.0.0.1
--- 生成日期： 2025-09-21 16:43:50
+-- 生成日期： 2025-09-21 17:01:12
 -- 服务器版本： 10.4.32-MariaDB
 -- PHP 版本： 8.2.12
 
@@ -101,8 +101,6 @@ CREATE TABLE `activities` (
 --
 
 INSERT INTO `activities` (`id`, `goal_id`, `participant_id`, `account_id`, `start_time`, `finish_time`, `title`, `status`, `occurred_at`, `description`, `location`, `activity_date`, `is_milestone`, `created`, `modified`) VALUES
-(33, 29, 20, 21, '12:11:13', '17:11:16', 'sdajhsjda', 'done', NULL, 'sadouashdijahjsikd', 'dsadnjasd', '2025-09-21', 1, '2025-09-21 12:11:18', '2025-09-21 12:11:18'),
-(34, 39, 36, 21, '15:37:14', '17:37:16', 'jjjj', 'done', NULL, 'adhuhiuah', 'adajlkh', '2025-09-21', 1, '2025-09-21 14:37:17', '2025-09-21 14:37:17'),
 (35, 36, 34, 21, NULL, NULL, 'sda', 'done', NULL, '', '', '2025-09-21', 0, '2025-09-21 14:46:58', '2025-09-21 14:46:58'),
 (36, 35, 34, 21, '17:11:01', '21:11:03', 'a', 'done', NULL, 'sadaiuydsuiayduia', 'adsaduah', '2025-09-21', 0, '2025-09-21 15:11:05', '2025-09-21 15:11:05');
 
@@ -194,21 +192,17 @@ CREATE TABLE `ndis_goals` (
 --
 
 INSERT INTO `ndis_goals` (`id`, `participant_id`, `created_by_id`, `title`, `description`, `edit_log`, `status`, `difficulty`, `is_archived`, `target_date`, `created`, `modified`, `show_on_dashboard`) VALUES
-(22, 36, 21, 'G4', 'dsadnjasgdhj', NULL, 'in_progress', 'medium', 0, '2025-09-21', '2025-09-21 05:38:38', '2025-09-21 11:11:46', 0),
-(23, 36, 21, 'G5', 'sadnjaksghbdjhasbvhe', NULL, 'completed', 'medium', 0, '2025-09-21', '2025-09-21 05:38:58', '2025-09-21 14:13:53', 0),
-(24, 36, 21, 'G6', 'sadnjkabdjkab', NULL, 'in_progress', 'medium', 0, '2025-09-21', '2025-09-21 05:39:35', '2025-09-21 11:11:44', 0),
-(27, 20, 21, 'G1', 'sdadjakhdjska', NULL, 'completed', 'medium', 0, '2025-09-25', '2025-09-21 11:17:20', '2025-09-21 14:16:27', 1),
-(28, 20, 21, 'G9', 'sadnajkdnjakld', NULL, 'in_progress', 'medium', 1, '2025-09-30', '2025-09-21 11:19:16', '2025-09-21 14:15:21', 1),
-(29, 20, 21, 'Hdsjkadkja', 'sdadnklajnldj', NULL, 'in_progress', 'medium', 0, '2025-09-21', '2025-09-21 11:43:58', '2025-09-21 11:43:58', 0),
 (30, 34, 21, 'Sadasuihduiajhdsi', 'asdmajikhdjsakhdka', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:12:08', '2025-09-21 12:12:08', 0),
 (31, 34, 21, 'Sadasuihduiajhdsiweweqe', 'asdmajikhdjsakhdka', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:15:41', '2025-09-21 12:15:41', 0),
 (32, 34, 21, 'Sadhajhsdjahdksa', 'sadakopdjakljdklahfuisgfyugfyia', NULL, 'in_progress', 'medium', 0, '2025-09-28', '2025-09-21 12:26:12', '2025-09-21 12:26:12', 0),
-(33, 20, 21, 'Iiiiiii', 'sadasjkdgahjg', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:32:59', '2025-09-21 14:00:58', 0),
-(34, 20, 21, 'Jhfjshfjd', 'sdfiusgfis', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:37:06', '2025-09-21 12:37:06', 0),
 (35, 34, 21, 'Jdshfjhajk', 'sadaiojdoiajd', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 13:05:18', '2025-09-21 13:05:18', 0),
 (36, 34, 21, 'Tttt1', 'sadjiahgdihsagidgha', NULL, 'in_progress', 'medium', 0, '2025-09-21', '2025-09-21 13:06:24', '2025-09-21 14:36:52', 1),
-(39, 36, 21, 'Sdahdsuah', 'dsajduiahduiaq', NULL, 'in_progress', 'medium', 0, '2025-09-21', '2025-09-21 13:18:57', '2025-09-21 13:18:57', 0),
-(40, 36, 21, 'G3', 'fdsfshfiuz', NULL, 'in_progress', 'medium', 1, '2025-09-21', '2025-09-21 13:23:41', '2025-09-21 14:03:30', 1);
+(41, 20, 21, 'G1', 'asdasiodjoa', NULL, 'in_progress', 'medium', 0, '2025-09-22', '2025-09-22 00:54:42', '2025-09-22 00:54:42', 0),
+(42, 20, 21, 'G2', 'sdaikhjsdjia', NULL, 'planned', 'medium', 0, '2025-09-22', '2025-09-22 00:54:53', '2025-09-22 00:54:53', 0),
+(43, 20, 21, 'G3', 'fdsjfioksjfd', NULL, 'in_progress', 'medium', 0, '2025-09-24', '2025-09-22 00:55:06', '2025-09-22 00:55:06', 0),
+(44, 20, 21, 'G4', 'dasdkkajdka', NULL, 'on_hold', 'medium', 0, '2025-09-22', '2025-09-22 00:55:22', '2025-09-22 00:55:22', 0),
+(45, 20, 21, 'G5', 'hsajhdjahksdjkalj', NULL, 'planned', 'hard', 0, '2025-09-30', '2025-09-22 00:55:40', '2025-09-22 00:55:40', 0),
+(46, 36, 21, 'T1', 'dsadoajdop', NULL, 'planned', 'medium', 0, '2025-09-23', '2025-09-22 01:00:53', '2025-09-22 01:00:53', 0);
 
 -- --------------------------------------------------------
 
@@ -437,7 +431,7 @@ ALTER TABLE `messages`
 -- 使用表AUTO_INCREMENT `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=41;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=47;
 
 --
 -- 使用表AUTO_INCREMENT `participant_rewards`
