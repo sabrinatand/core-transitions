@@ -54,6 +54,10 @@ return [
             // Allow the AJAX endpoints to roles that can use add/edit
             'supportworkeroptions' => ['admin','supportworker'],
             'participantoptions'   => ['admin','supportworker'],
+
+            // allow quick-connect & search from participant modal
+            'addlink' => ['admin','supportworker'],
+            'unlink'  => ['admin','supportworker'],
         ],
 
 

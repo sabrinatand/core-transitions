@@ -1,120 +1,205 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var iterable<\App\Model\Entity\ParticipantSupportWorker> $participantSupportWorkers
+ * @var array<int,\App\Model\Entity\Account> $participants
+ * @var array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
+ * @var string $csrf
  */
-$this->assign('title', __('Participant Support Workers'));
+$this->assign('title', __('Assign Support Workers'));
 $today = new \DateTimeImmutable('today');
 ?>
 
-<section class="psw container">
-    <header class="psw-head">
-        <h1 class="psw-title"><?= __('Participant Support Workers') ?></h1>
-        <?= $this->Html->link(
-            __('New Participant Support Worker'),
-            ['action' => 'add'],
-            ['class' => 'btn rf-btn primary psw-new']
-        ) ?>
+<section class="gp container">
+    <header class="gp-head">
+        <h1 class="gp-title"><?= __('Assign Support Workers') ?></h1>
     </header>
 
-    <div class="card table-responsive">
-        <table class="psw-table">
-            <thead>
-            <tr>
-                <th><?= $this->Paginator->sort('id', __('Id')) ?></th>
-                <th><?= $this->Paginator->sort('participant_id', __('Participant')) ?></th>
-                <!-- ⚠️ support_worker_id 改成 account_id -->
-                <th><?= $this->Paginator->sort('account_id', __('Support Worker')) ?></th>
-                <th><?= $this->Paginator->sort('start_date', __('Start Date')) ?></th>
-                <th><?= $this->Paginator->sort('end_date', __('End Date')) ?></th>
-                <th><?= __('Status') ?></th>
-                <th><?= $this->Paginator->sort('created', __('Created')) ?></th>
-                <th class="actions" style="text-align:right;"><?= __('Actions') ?></th>
-            </tr>
-            </thead>
-
-            <tbody>
-            <?php foreach ($participantSupportWorkers as $row): ?>
+    <?php if (empty($participants)): ?>
+        <p class="muted"><?= __('No participants found.') ?></p>
+    <?php else: ?>
+        <div class="gp-grid">
+            <?php foreach ($participants as $p): ?>
                 <?php
-                $start = $row->start_date ? $row->start_date->format('M j, y') : '—';
-                $end   = $row->end_date   ? $row->end_date->format('M j, y')   : '—';
-                $isActive = !$row->end_date || ($row->end_date >= $today);
-                $statusLabel = $isActive ? __('Active') : __('Ended');
-                $statusClass = $isActive ? 'chip chip-green' : 'chip chip-grey';
+                $pid   = (int)$p->id;
+                $pname = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) ?: ($p->email ?? ('#' . $pid));
+                $links = $p->support_workers ?? [];
                 ?>
-                <tr>
-                    <td><?= $this->Number->format($row->id) ?></td>
+                <article class="gp-card">
+                    <header class="gp-card-head">
+                        <h2 class="gp-card-title">
+                            <?= h($pname) ?> <span class="muted">#<?= $pid ?></span>
+                        </h2>
+                        <button
+                            class="btn rf-btn small js-open-psw-add psv-connect-btn"
+                            data-participant-id="<?= $pid ?>"
+                            data-participant-name="<?= h($pname) ?>"
+                            type="button"
+                        >
+                            <?= __('Assign support worker') ?>
+                        </button>
+                    </header>
 
-                    <td>
-                        <?php if ($row->hasValue('participant')): ?>
-                            <?= $this->Html->link(
-                                h($row->participant->first_name ?? __('View')),
-                                ['controller' => 'Participants', 'action' => 'view', $row->participant->id]
-                            ) ?>
-                        <?php endif; ?>
-                    </td>
-
-                    <td>
-                        <?php if ($row->hasValue('account')): ?>
-                            <?= $this->Html->link(
-                                h($row->account->first_name ?? __('View')),
-                                ['controller' => 'Accounts', 'action' => 'view', $row->account->id]
-                            ) ?>
-                        <?php endif; ?>
-                    </td>
-
-                    <td><?= h($start) ?></td>
-                    <td><?= h($end) ?></td>
-                    <td><span class="<?= $statusClass ?>"><?= $statusLabel ?></span></td>
-                    <td><?= h($row->created?->format('M j, y, g:i A') ?? $row->created) ?></td>
-
-                    <td class="actions" style="text-align:right;">
-                        <?= $this->Html->link(__('View'), ['action' => 'view', $row->id], ['class' => 'menu-link']) ?>
-                        <?= $this->Html->link(__('Edit'), ['action' => 'edit', $row->id], ['class' => 'menu-link']) ?>
-                        <?= $this->Form->postLink(
-                            __('Delete'),
-                            ['action' => 'delete', $row->id],
-                            [
-                                'class'   => 'menu-link danger',
-                                'confirm' => __('Are you sure you want to delete assignment #{0}?', $row->id),
-                            ]
-                        ) ?>
-                    </td>
-                </tr>
+                    <div class="gp-card-body">
+                        <ul class="psw-list" id="swlist-<?= $pid ?>">
+                            <?php if (empty($links)): ?>
+                                <li class="muted psv-note"><?= __('No support workers yet.') ?></li>
+                            <?php else: ?>
+                                <?php foreach ($links as $L):
+                                    $start = $L['start_date'] ? (new \DateTimeImmutable($L['start_date']))->format('M j, y') : '—';
+                                    $end   = $L['end_date']   ? (new \DateTimeImmutable($L['end_date']))->format('M j, y')   : '—';
+                                    $isActive = !$L['end_date'] || (new \DateTimeImmutable($L['end_date'])) >= $today;
+                                    $statusClass = $isActive ? 'chip chip-green' : 'chip chip-grey';
+                                    $display = trim(($L['first_name'] ?? '') . ' ' . ($L['last_name'] ?? '')) ?: ($L['email'] ?? ('#'.$L['account_id']));
+                                    ?>
+                                    <li class="sw-item" data-link-id="<?= (int)$L['link_id'] ?>" data-swid="<?= (int)$L['account_id'] ?>">
+                                        <div class="sw-left">
+                                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$L['account_id']]) ?>">
+                                                <span class="pvm-person-name"><?= h($display) ?></span>
+                                                <?php if (!empty($L['email'])): ?>
+                                                    <span class="pvm-person-email"><?= h($L['email']) ?></span>
+                                                <?php endif; ?>
+                                            </a>
+                                        </div>
+                                        <div class="sw-right">
+                                            <span class="chip"><?= __('Start:') ?> <?= h($start) ?></span>
+                                            <span class="chip"><?= __('End:') ?> <?= h($end) ?></span>
+                                            <span class="<?= $statusClass ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
+                                            <button
+                                                class="link danger js-psw-remove"
+                                                type="button"
+                                                data-link-id="<?= (int)$L['link_id'] ?>"
+                                            ><?= __('Remove') ?></button>
+                                        </div>
+                                    </li>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </ul>
+                    </div>
+                </article>
             <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-
-    <div class="paginator">
-        <ul class="pagination">
-            <?= $this->Paginator->first('<< ' . __('first')) ?>
-            <?= $this->Paginator->prev('< ' . __('previous')) ?>
-            <?= $this->Paginator->numbers() ?>
-            <?= $this->Paginator->next(__('next') . ' >') ?>
-            <?= $this->Paginator->last(__('last') . ' >>') ?>
-        </ul>
-        <p><?= $this->Paginator->counter(
-                __('Page {{page}} of {{pages}}, showing {{current}} record(s) out of {{count}} total')
-            ) ?></p>
-    </div>
+        </div>
+    <?php endif; ?>
 </section>
 
+<?= $this->element('assign_support_worker_modal', [
+    'allSupportWorkers' => $allSupportWorkers ?? [],
+    'csrf' => $csrf ?? ''
+]) ?>
+
 <style>
-    .psw.container { padding: 8px 0 16px; }
-    .psw-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin: 4px 0 14px; }
-    .psw-title{ margin:0; font-size:1.2rem; font-weight:700; color:#2b2b2b; }
-    .psw-new{ white-space:nowrap; }
-    .card{ background:#fff; border:1px solid #eee; border-radius:12px; }
-    .psw-table{ width:100%; border-collapse:separate; border-spacing:0; }
-    .psw-table thead th{ font-weight:700; color:#5b5f73; padding:14px 16px; border-bottom:1px solid #e5e7eb; }
-    .psw-table tbody td{ padding:14px 16px; border-bottom:1px solid #f0f2f5; vertical-align:middle; }
-    .psw-table tbody tr:last-child td{ border-bottom:0; }
+    .gp.container { padding: 8px 0 16px; }
+    .gp-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin: 4px 0 14px; }
+    .gp-title { margin:0; font-size:1.2rem; font-weight:700; color:#2b2b2b; }
+    .gp-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
+    .gp-card { background:#fff; border:1px solid #eee; border-radius:12px; }
+    .gp-card-head { display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid #eee; }
+    .gp-card-title { margin:0; font-size:1rem; font-weight:700; }
+    .gp-card-title .muted { font-weight:400; margin-left:6px; }
+    .gp-card-body { padding:10px 14px 12px; }
+    .muted { color:#6b7280; }
+    .psw-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+    .sw-item { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .sw-left .pvm-person { text-decoration:none; }
+    .pvm-person-name { font-weight:600; }
+    .pvm-person-email { display:block; font-size:.9em; color:#6b7280; }
+    .sw-right { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
     .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:.9rem; background:#f3f4f6; color:#111827; }
     .chip-green{ background:#dcfce7; }
     .chip-grey{ background:#e5e7eb; }
-    .menu-link{ margin-left:10px; }
-    .menu-link:first-child{ margin-left:0; }
-    .menu-link.danger{ color:#b91c1c; }
-    .menu-link:hover{ text-decoration:underline; }
+    .link.danger { color:#b91c1c; background:transparent; border:0; cursor:pointer; }
+    .btn.small { padding:6px 10px; font-size:.95rem; }
 </style>
+
+<script>
+    (function(){
+        const CSRF = '<?= h($csrf ?? '') ?>' || (document.querySelector('meta[name="csrfToken"]')?.content || '');
+        const T_NONE_YET = <?= json_encode(__('No support workers yet.')) ?>;
+        const T_ASSIGN = <?= json_encode(__('Assign support worker')) ?>;
+        const T_ASSIGN_ANOTHER = <?= json_encode(__('Assign another support worker')) ?>;
+        const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_REMOVE_Q = <?= json_encode(__('Remove this link?')) ?>;
+
+        const $ = (s,r=document)=>r.querySelector(s);
+
+        // Open modal with participant context
+        document.addEventListener('click', e=>{
+            const btn = e.target.closest('.js-open-psw-add');
+            if(!btn) return;
+
+            const pid   = btn.dataset.participantId;
+            const pname = btn.dataset.participantName;
+
+            $('#psw_participant_id').value = pid;
+            $('#psw_participant_label').textContent = '<?= __('Participant:') ?> ' + pname + ' (#' + pid + ')';
+
+            // reset form + render full list
+            window.SWCombo.resetForParticipant(pid);
+            $('#psw_start').value = '';
+            $('#psw_end').value   = '';
+
+            const modal = document.getElementById('assignSWModal');
+            if (modal) modal.style.display = 'flex';
+            setTimeout(() => { window.SWCombo.openInitialListForParticipant(pid); }, 0);
+        });
+
+        // Remove link by link id
+        document.addEventListener('click', async e=>{
+            const btn = e.target.closest('.js-psw-remove');
+            if(!btn) return;
+
+            if(!confirm(T_REMOVE_Q)) return;
+
+            const linkId = btn.dataset.linkId;
+            if(!linkId) return;
+
+            const li = btn.closest('.sw-item');
+            const ul = li?.closest('.psw-list');
+
+            try{
+                const body = new URLSearchParams({ id: linkId });
+                const res = await fetch('<?= $this->Url->build(['action'=>'unlink']) ?>', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRF-Token': CSRF,
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: body.toString()
+                });
+
+                const raw = await res.text(); let data={}; try{ data = JSON.parse(raw); }catch{}
+                if(!res.ok || !data.ok){
+                    alert((data && data.message) || T_FAILED_REMOVE);
+                    return;
+                }
+
+                // remove from UI
+                li?.remove();
+
+                if (ul && !ul.querySelector('.sw-item')) {
+                    const placeholder = document.createElement('li');
+                    placeholder.className = 'muted psv-note';
+                    placeholder.textContent = T_NONE_YET;
+                    ul.appendChild(placeholder);
+
+                    const card = ul.closest('.gp-card');
+                    const hdrBtn = card?.querySelector('.psv-connect-btn');
+                    if (hdrBtn) hdrBtn.textContent = T_ASSIGN;
+                }
+            }catch{
+                alert(T_FAILED_REMOVE);
+            }
+        });
+
+        // Close modal buttons (delegated)
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-close-modal]');
+            if (!btn) return;
+            const id = btn.getAttribute('data-close-modal');
+            const modal = document.getElementById(id);
+            if (modal) modal.style.display = 'none';
+        });
+    })();
+</script>

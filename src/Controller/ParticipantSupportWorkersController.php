@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\Event\EventInterface;
+
 /**
  * ParticipantSupportWorkers Controller
  *
@@ -10,167 +12,238 @@ namespace App\Controller;
  */
 class ParticipantSupportWorkersController extends AppController
 {
+    public function initialize(): void
+    {
+        parent::initialize();
+
+        // Unlock AJAX endpoints for FormProtection if present
+        if ($this->components()->has('FormProtection')) {
+            $this->FormProtection->setConfig('unlockedActions', [
+                'addLink', 'unlink', 'typeaheadSupportWorkers', 'supportWorkerOptions', 'participantOptions'
+            ]);
+        }
+    }
+
+    public function beforeFilter(EventInterface $event): void
+    {
+        parent::beforeFilter($event);
+        // Authorization is handled by your global ACL. Per-action Authorization is skipped for AJAX endpoints below.
+    }
+
     /**
-     * Index method
+     * Participant cards with assigned Support Workers
      */
     public function index()
     {
-        $query = $this->ParticipantSupportWorkers->find()
-            ->contain(['Participants', 'Accounts'])
-            ->orderBy(['ParticipantSupportWorkers.id' => 'ASC']);
-        $participantSupportWorkers = $this->paginate($query);
+        $Accounts = $this->fetchTable('Accounts');
+        $PSW      = $this->ParticipantSupportWorkers;
 
-        $this->set(compact('participantSupportWorkers'));
-    }
-
-    /**
-     * View method
-     */
-    public function view($id = null)
-    {
-        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id, contain: [
-            'Participants',
-            'Accounts'
-        ]);
-
-        $this->set(compact('participantSupportWorker'));
-    }
-
-    /**
-     * Add method
-     */
-    public function add()
-    {
-        $participantSupportWorker = $this->ParticipantSupportWorkers->newEmptyEntity();
-        $participantId = (int)$this->request->getQuery('participant_id');
-
-        $redirectUrl = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
-
-        if ($this->request->is('post')) {
-            $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity(
-                $participantSupportWorker,
-                $this->request->getData()
-            );
-
-            if ($this->ParticipantSupportWorkers->save($participantSupportWorker)) {
-                $this->Flash->success(__('The participant support worker link has been saved.'));
-                return $this->redirect($this->request->getData('redirect') ?: $redirectUrl);
-            }
-            $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
-        }
-
-        $participants = $this->ParticipantSupportWorkers->Participants
-            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
-            ->where(['Participants.role' => 'participant'])
-            ->orderBy(['Participants.first_name' => 'ASC'])
+        // Participants (cards)
+        $participants = $Accounts->find()
+            ->select(['id','first_name','last_name','email'])
+            ->where(['role' => 'participant'])
+            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->enableHydration(true)
+            ->all()
+            ->indexBy('id')
             ->toArray();
 
-        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
-            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
-            ->where(['SupportWorkers.role' => 'supportworker'])
-            ->orderBy(['SupportWorkers.first_name' => 'ASC'])
-            ->toArray();
+        if ($participants) {
+            $pids = array_keys($participants);
 
-        if ($participantId && array_key_exists($participantId, $participants)) {
-            $participantSupportWorker->participant_id = $participantId;
-        }
+            // Links for those participants + SW details
+            $links = $PSW->find()
+                ->select([
+                    'id'             => 'ParticipantSupportWorkers.id',
+                    'participant_id' => 'ParticipantSupportWorkers.participant_id',
+                    'account_id'     => 'ParticipantSupportWorkers.account_id',
+                    'start_date'     => 'ParticipantSupportWorkers.start_date',
+                    'end_date'       => 'ParticipantSupportWorkers.end_date',
+                    'sw_first_name'  => 'SW.first_name',
+                    'sw_last_name'   => 'SW.last_name',
+                    'sw_email'       => 'SW.email',
+                ])
+                ->join([
+                    'SW' => [
+                        'table' => 'accounts',
+                        'type'  => 'INNER',
+                        'conditions' => [
+                            'SW.id = ParticipantSupportWorkers.account_id',
+                            'SW.role' => 'supportworker',
+                        ]
+                    ],
+                ])
+                ->where(['ParticipantSupportWorkers.participant_id IN' => $pids])
+                ->orderBy(['SW.first_name' => 'ASC', 'SW.last_name' => 'ASC'])
+                ->enableHydration(false)
+                ->all()
+                ->toList();
 
-        $this->set(compact(
-            'participantSupportWorker',
-            'participants',
-            'supportWorkers',
-            'participantId',
-            'redirectUrl'
-        ));
-    }
-
-    public function edit($id = null)
-    {
-        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id);
-        $redirectUrl = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
-
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $participantSupportWorker = $this->ParticipantSupportWorkers->patchEntity(
-                $participantSupportWorker,
-                $this->request->getData()
-            );
-            if ($this->ParticipantSupportWorkers->save($participantSupportWorker)) {
-                $this->Flash->success(__('The participant support worker link has been saved.'));
-                return $this->redirect($this->request->getData('redirect') ?: $redirectUrl);
-            }
-            $this->Flash->error(__('The participant support worker link could not be saved. Please, try again.'));
-        }
-
-        $participants = $this->ParticipantSupportWorkers->Participants
-            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
-            ->where(['Participants.role' => 'participant'])
-            ->orderBy(['Participants.first_name' => 'ASC'])
-            ->toArray();
-
-        $supportWorkers = $this->ParticipantSupportWorkers->SupportWorkers
-            ->find('list', ['keyField' => 'id', 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))])
-            ->where(['SupportWorkers.role' => 'supportworker'])
-            ->orderBy(['SupportWorkers.first_name' => 'ASC'])
-            ->toArray();
-
-        $this->set(compact('participantSupportWorker', 'participants', 'supportWorkers', 'redirectUrl'));
-    }
-
-
-
-    /**
-     * Delete method
-     */
-    public function delete($id = null)
-    {
-        $this->request->allowMethod(['post', 'delete']);
-        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id);
-        if ($this->ParticipantSupportWorkers->delete($participantSupportWorker)) {
-            $this->Flash->success(__('The participant support worker link has been deleted.'));
-        } else {
-            $this->Flash->error(__('The participant support worker link could not be deleted. Please, try again.'));
-        }
-
-        return $this->redirect(['action' => 'index']);
-    }
-
-    /**
-     * Dashboard for support worker
-     */
-    public function dashboard()
-    {
-        $identity = $this->request->getAttribute('identity');
-        $userAccountId = $identity?->get('id');
-
-        if (!$userAccountId) {
-            $this->Flash->error(__('Cannot determine logged-in support worker.'));
-            return $this->redirect('/');
-        }
-
-        // Support worker account
-        $supportWorker = $this->ParticipantSupportWorkers->Accounts
-            ->find()
-            ->where(['Accounts.id' => $userAccountId, 'Accounts.role' => 'supportworker'])
-            ->firstOrFail();
-
-        // Participants assigned to this support worker
-        $assignedLinks = $this->ParticipantSupportWorkers->find()
-            ->contain(['Participants'])
-            ->where(['account_id' => $userAccountId])
-            ->all();
-
-        $assignedParticipants = [];
-        foreach ($assignedLinks as $link) {
-            if (!empty($link->participant)) {
-                $assignedParticipants[] = $link->participant;
+            foreach ($links as $r) {
+                $pid = (int)$r['participant_id'];
+                $participants[$pid]->support_workers ??= [];
+                $participants[$pid]->support_workers[] = [
+                    'link_id'     => (int)$r['id'],
+                    'account_id'  => (int)$r['account_id'],
+                    'first_name'  => (string)$r['sw_first_name'],
+                    'last_name'   => (string)$r['sw_last_name'],
+                    'email'       => (string)$r['sw_email'],
+                    'start_date'  => $r['start_date'],
+                    'end_date'    => $r['end_date'],
+                ];
             }
         }
 
-        $this->set(compact('supportWorker', 'assignedParticipants'));
+        // Preload list for combobox
+        $allSupportWorkers = $Accounts->find()
+            ->select(['id','first_name','last_name','email'])
+            ->where(['role' => 'supportworker'])
+            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->enableHydration(true)
+            ->all()
+            ->map(function ($sw) {
+                $name  = trim(($sw->first_name ?? '') . ' ' . ($sw->last_name ?? ''));
+                $label = $name !== '' ? $name : (string)$sw->email;
+                return [
+                    'id'    => (int)$sw->id,
+                    'label' => $label . ' — ' . (string)$sw->email,
+                    'email' => (string)$sw->email,
+                ];
+            })
+            ->toList();
+
+        $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
+        $this->set(compact('participants', 'allSupportWorkers', 'csrf'));
     }
 
     /**
-     * AJAX: Support Worker options for a participant
+     * AJAX: add link (participant_id + account_id + start_date + end_date)
+     */
+    public function addLink()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['post']);
+
+        $aid   = (int)($this->request->getData('account_id') ?? 0);
+        $pid   = (int)($this->request->getData('participant_id') ?? 0);
+        $start = trim((string)($this->request->getData('start_date') ?? ''));
+        $end   = trim((string)($this->request->getData('end_date') ?? ''));
+
+        if ($aid <= 0 || $pid <= 0) {
+            return $this->response->withType('application/json')
+                ->withStatus(400)
+                ->withStringBody(json_encode([
+                    'ok' => false,
+                    'message' => __('Missing account or participant id.'),
+                ]));
+        }
+
+        $link = $this->ParticipantSupportWorkers->newEmptyEntity();
+        $data = ['account_id' => $aid, 'participant_id' => $pid];
+        if ($start !== '') { $data['start_date'] = $start; }
+        if ($end   !== '') { $data['end_date']   = $end;   }
+
+        $link = $this->ParticipantSupportWorkers->patchEntity($link, $data);
+
+        if (!$link->getErrors() && $this->ParticipantSupportWorkers->save($link)) {
+            $Accounts = $this->fetchTable('Accounts');
+            $sw = $Accounts->get($aid, ['fields'=>['id','first_name','last_name','email']]);
+
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode([
+                    'ok' => true,
+                    'link' => [
+                        'id'         => (int)$link->id,
+                        'account_id' => (int)$sw->id,
+                        'first_name' => (string)($sw->first_name ?? ''),
+                        'last_name'  => (string)($sw->last_name ?? ''),
+                        'email'      => (string)($sw->email ?? ''),
+                        'start_date' => $link->start_date ? $link->start_date->format('Y-m-d') : null,
+                        'end_date'   => $link->end_date ? $link->end_date->format('Y-m-d') : null,
+                    ],
+                ]));
+        }
+
+        return $this->response->withType('application/json')
+            ->withStatus(422)
+            ->withStringBody(json_encode([
+                'ok' => false,
+                'message' => __('Failed to save link.'),
+                'errors'  => $link->getErrors(),
+            ]));
+    }
+
+    /**
+     * AJAX: unlink by link id
+     */
+    public function unlink()
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['post','delete']);
+
+        $id = (int)($this->request->getData('id') ?? 0);
+        if ($id <= 0) {
+            return $this->response->withType('application/json')
+                ->withStatus(400)
+                ->withStringBody(json_encode(['ok'=>false, 'message'=>__('Missing link id.')]));
+        }
+
+        $deleted = $this->ParticipantSupportWorkers->deleteAll(['id' => $id]);
+        if ($deleted) {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode(['ok' => true]));
+        }
+
+        return $this->response->withType('application/json')
+            ->withStatus(500)
+            ->withStringBody(json_encode(['ok'=>false, 'message'=>__('Failed to remove link (database error).')]));
+    }
+
+    /**
+     * AJAX: typeahead support workers
+     */
+    public function typeaheadSupportWorkers()
+    {
+        $this->request->allowMethod(['get']);
+
+        $q = trim((string)$this->request->getQuery('q', ''));
+        if ($q === '') {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode(['items' => []]));
+        }
+
+        $Accounts = $this->fetchTable('Accounts');
+        $like = '%' . addcslashes($q, '%_') . '%';
+
+        $rows = $Accounts->find()
+            ->select(['id','first_name','last_name','email'])
+            ->where(['role' => 'supportworker'])
+            ->andWhere([
+                'OR' => [
+                    'first_name LIKE' => $like,
+                    'last_name LIKE'  => $like,
+                    'email LIKE'      => $like,
+                    "CONCAT(first_name,' ',last_name) LIKE" => $like,
+                ]
+            ])
+            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->limit(20)
+            ->enableHydration(false)
+            ->all()
+            ->toList();
+
+        $items = array_map(function($r){
+            $name  = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
+            $label = $name !== '' ? $name : (string)$r['email'];
+            return ['id'=>(int)$r['id'], 'label'=>$label . ' — ' . (string)$r['email'], 'email'=>(string)$r['email']];
+        }, $rows);
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode(['items'=>$items]));
+    }
+
+    /**
+     * Option endpoints kept (used elsewhere)
      */
     public function supportWorkerOptions($participantId = null)
     {
@@ -207,9 +280,6 @@ class ParticipantSupportWorkersController extends AppController
         return $this->response->withType('application/json')->withStringBody(json_encode($all));
     }
 
-    /**
-     * AJAX: Participant options for a support worker
-     */
     public function participantOptions($supportWorkerId = null)
     {
         $this->Authorization->skipAuthorization();
