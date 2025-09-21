@@ -53,72 +53,80 @@ class GuardiansParticipantsController extends AppController
         $Accounts = $this->fetchTable('Accounts');
         $GP       = $this->fetchTable('GuardiansParticipants');
 
-        $guardians = $Accounts->find()
+        // Participants to show as cards
+        $participants = $Accounts->find()
             ->select(['id', 'first_name', 'last_name', 'email'])
-            ->where(['role' => 'guardian'])
+            ->where(['role' => 'participant'])
             ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
             ->enableHydration(true)
             ->all()
             ->indexBy('id')
             ->toArray();
 
-        if ($guardians) {
-            $guardianIds = array_keys($guardians);
+        if ($participants) {
+            $participantIds = array_keys($participants);
 
+            // Pull guardian links for those participants
             $links = $GP->find()
                 ->select([
-                    'account_id'     => 'GuardiansParticipants.account_id',
                     'participant_id' => 'GuardiansParticipants.participant_id',
+                    'account_id'     => 'GuardiansParticipants.account_id',
                     'relationship'   => 'GuardiansParticipants.relationship',
-                    'p_first_name'   => 'P.first_name',
-                    'p_last_name'    => 'P.last_name',
-                    'p_email'        => 'P.email',
+                    'g_first_name'   => 'G.first_name',
+                    'g_last_name'    => 'G.last_name',
+                    'g_email'        => 'G.email',
                 ])
                 ->join([
-                    'P' => [
+                    'G' => [
                         'table' => 'accounts',
                         'type' => 'INNER',
                         'conditions' => [
-                            'P.id = GuardiansParticipants.participant_id',
-                            'P.role' => 'participant',
+                            'G.id = GuardiansParticipants.account_id',
+                            'G.role' => 'guardian',
                         ],
                     ],
                 ])
-                ->where(['GuardiansParticipants.account_id IN' => $guardianIds])
-                ->orderBy(['P.first_name' => 'ASC', 'P.last_name' => 'ASC'])
+                ->where(['GuardiansParticipants.participant_id IN' => $participantIds])
+                ->orderBy(['G.first_name' => 'ASC', 'G.last_name' => 'ASC'])
                 ->enableHydration(false)
                 ->all()
                 ->toList();
 
             foreach ($links as $row) {
-                $gId = (int)$row['account_id'];
-                if (!isset($guardians[$gId]->guardian_participants)) {
-                    $guardians[$gId]->guardian_participants = [];
+                $pId = (int)$row['participant_id'];
+                if (!isset($participants[$pId]->participant_guardians)) {
+                    $participants[$pId]->participant_guardians = [];
                 }
-                $guardians[$gId]->guardian_participants[] = [
-                    'participant_id' => (int)$row['participant_id'],
-                    'first_name'     => (string)$row['p_first_name'],
-                    'last_name'      => (string)$row['p_last_name'],
-                    'email'          => (string)$row['p_email'],
-                    'relationship'   => (string)$row['relationship'],
+                $participants[$pId]->participant_guardians[] = [
+                    'guardian_id' => (int)$row['account_id'],
+                    'first_name'  => (string)$row['g_first_name'],
+                    'last_name'   => (string)$row['g_last_name'],
+                    'email'       => (string)$row['g_email'],
+                    'relationship'=> (string)$row['relationship'],
                 ];
             }
         }
 
-        $allParticipants = $Accounts->find()
-            ->select(['id', 'first_name', 'last_name'])
-            ->where(['role' => 'participant'])
+        // For the combobox: all guardians to pick from (id + label)
+        $allGuardians = $Accounts->find()
+            ->select(['id', 'first_name', 'last_name', 'email'])
+            ->where(['role' => 'guardian'])
             ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
             ->enableHydration(true)
             ->all()
-            ->map(fn($p) => [
-                'id'    => (int)$p->id,
-                'label' => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')),
-            ])
+            ->map(function ($g) {
+                $name  = trim(($g->first_name ?? '') . ' ' . ($g->last_name ?? ''));
+                $label = $name !== '' ? $name : (string)$g->email;
+                return [
+                    'id'    => (int)$g->id,
+                    'label' => $label . ' — ' . (string)$g->email,
+                ];
+            })
             ->toList();
 
-        $this->set(compact('guardians', 'allParticipants'));
+        $this->set(compact('participants', 'allGuardians'));
     }
+
 
     public function view($account_id = null, $participant_id = null)
     {

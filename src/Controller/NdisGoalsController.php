@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Service\Access\AssignmentAccess;
+use Cake\Routing\Router;
 
 /**
  * NdisGoals Controller
@@ -15,13 +16,15 @@ class NdisGoalsController extends AppController
     public function initialize(): void
     {
         parent::initialize();
-        $this->loadComponent('FormProtection');
+//        $this->loadComponent('FormProtection');
     }
 
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
-
+        if ($this->request->getParam('action') === 'toggleDashboard') {
+            $this->getEventManager()->off($this->FormProtection);
+        }
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
         $action   = (string)$this->request->getParam('action');
@@ -70,6 +73,7 @@ class NdisGoalsController extends AppController
                 'NdisGoals.difficulty',
                 'NdisGoals.target_date',
                 'NdisGoals.is_archived',
+                'NdisGoals.show_on_dashboard',
             ])
             ->contain([
                 'Participants' => fn ($q) => $q->select([
@@ -293,59 +297,81 @@ class NdisGoalsController extends AppController
         $this->set(compact('ndisGoal', 'backUrl'));
     }
 
-    /**
-     * Add
-     */
+
+
     public function add(?int $participant_id = null)
     {
-        // Support redirect target + preselected participant
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
-        $redirectUrl    = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
+
+        $redirectUrl = ['controller' => 'Participants', 'action' => 'index'];
 
         $Participants = $this->NdisGoals->Participants;
         $listQuery = $Participants->find('participants')
-            ->select(['id','first_name','last_name'])
+            ->select(['id', 'first_name', 'last_name'])
             ->orderByAsc('first_name')
             ->orderByAsc('last_name')
             ->groupBy('id');
         $listQuery = $this->Authorization->applyScope($listQuery, 'index');
 
-        // The form wants id=>name for selects
         $participants = $listQuery->all()
             ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
             ->toArray();
 
         $ndisGoal = $this->NdisGoals->newEmptyEntity();
-
         $lockedParticipant = null;
+
         if ($participant_id && array_key_exists($participant_id, $participants)) {
             $ndisGoal->participant_id = $participant_id;
             $lockedParticipant = $Participants->get($participant_id);
         }
 
         if ($this->request->is('post')) {
+            $identity  = $this->request->getAttribute('identity');
+            $accountId = (int)$identity?->get('id');
+            $role      = strtolower((string)$identity?->get('role'));
+
+            $data = $this->request->getData();
+
+            if (isset($data['title']) && is_array($data['title'])) {
+                $data['title'] = reset($data['title']);
+            }
+
+            $pid = (int)($data['participant_id'] ?? $participant_id);
+
+            $data['created_by_id'] = $accountId;
+
+            if ($role === 'supportworker' && $pid > 0) {
+                $goalCount = $this->NdisGoals->find()
+                    ->where([
+                        'participant_id' => $pid,
+                        'created_by_id'  => $accountId,
+                    ])
+                    ->count();
+
+                if ($goalCount >= 5) {
+                    $this->Flash->error(__('A support worker can only create up to 5 goals for this participant.'));
+                    return $this->redirect($redirectUrl);
+                }
+            }
+
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
-                $this->request->getData(),
-                ['fields' => ['participant_id','title','description','status','target_date','difficulty']]
+                $data,
+                ['fields' => ['participant_id','title','description','status','target_date','difficulty','created_by_id']]
             );
 
             $this->Authorization->authorize($ndisGoal, 'add');
 
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The goal has been saved.'));
-                // Prefer explicit redirect param, else go to participant page, else index
-                return $this->redirect(
-                    $this->request->getData('redirect')
-                        ?: $redirectUrl
-                        ?: ['controller' => 'Participants', 'action' => 'view', $ndisGoal->participant_id]
-                );
+                return $this->redirect($redirectUrl);
             }
 
             $this->Flash->error(__('The goal could not be saved. Please, try again.'));
         }
 
-        $backUrl = ['action' => 'index'];
+        $backUrl = ['controller' => 'NdisGoals', 'action' => 'index'];
+
         $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'redirectUrl', 'backUrl'));
     }
 
@@ -428,6 +454,12 @@ class NdisGoalsController extends AppController
         $ndisGoal = $this->NdisGoals->get($id);
         $this->Authorization->authorize($ndisGoal, 'delete');
 
+        // HARD GUARD: only allow delete if archived
+        if ((int)$ndisGoal->get('is_archived') !== 1) {
+            $this->Flash->error(__('Active goals cannot be deleted. Please archive the goal first.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
         if ($this->NdisGoals->delete($ndisGoal)) {
             $this->Flash->success(__('The goal has been deleted.'));
         } else {
@@ -453,19 +485,29 @@ class NdisGoalsController extends AppController
         return $this->redirect($this->referer(['action' => 'index'], true));
     }
 
-    public function unarchive($id = null)
+    public function toggleDashboard($id = null)
     {
-        $this->request->allowMethod(['post','patch','put']);
-        $goal = $this->NdisGoals->get($id);
-        $this->Authorization->authorize($goal, 'unarchive');
+        $this->request->allowMethod(['post']);
 
-        $goal->is_archived = 0;
+        $goal = $this->NdisGoals->get($id);
+        $data = json_decode((string)$this->request->getBody(), true);
+        $checked = (bool)($data['checked'] ?? false);
+
+        \Cake\Log\Log::debug("toggleDashboard: start, id={$id}, checked=" . ($checked ? 'true' : 'false'));
+
+        $goal->set('show_on_dashboard', $checked);
+
         if ($this->NdisGoals->save($goal)) {
-            $this->Flash->success(__('Goal unarchived.'));
-        } else {
-            $this->Flash->error(__('Failed to unarchive the goal.'));
+            \Cake\Log\Log::debug("toggleDashboard: save SUCCESS");
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode(['success' => true, 'checked' => $checked]));
         }
 
-        return $this->redirect($this->referer(['action' => 'archived'], true));
+        \Cake\Log\Log::error("toggleDashboard: save FAILED");
+        \Cake\Log\Log::error(print_r($goal->getErrors(), true));
+
+        return $this->response->withType('application/json')
+            ->withStringBody(json_encode(['success' => false]));
     }
+
 }

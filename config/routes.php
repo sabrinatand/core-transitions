@@ -48,6 +48,12 @@ return function (RouteBuilder $routes): void {
      * `{action}` markers.
      */
     $routes->setRouteClass(DashedRoute::class);
+//    //
+//    $routes->post('/ndis-goals/toggle-dashboard/:id', [
+//        'controller' => 'NdisGoals', 'action' => 'toggleDashboard'
+//    ])->setPass(['id']);
+
+
 
     $routes->scope('/', function (RouteBuilder $builder): void {
         /*

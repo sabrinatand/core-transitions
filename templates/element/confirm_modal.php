@@ -1,4 +1,3 @@
-// File: templates/element/confirm_modal.php
 <div id="appConfirmModal" class="modal-overlay" style="display:none;">
   <div class="modal-content modal-sm">
     <header class="modal-header">

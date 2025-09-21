@@ -27,7 +27,6 @@ $isAdmin         = $role === 'admin';
 
 $viewMode  = (string)($this->request->getQuery('view') ?? 'cards');
 $showTable = $viewMode === 'table';
-$toggleTo  = $showTable ? 'cards' : 'table';
 
 $prettyStatus = function (?string $s): string {
     return match ((string)$s) {
@@ -41,25 +40,22 @@ $prettyStatus = function (?string $s): string {
 $statusClass = fn(?string $s): string =>
     'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
 
-// Activity Code: ACT-id
 $makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
 
 $shortPlain = function (?string $t, int $limit = 160): string {
     $t = trim((string)$t);
     if ($t === '') return '';
-    $t = preg_replace('/\s+/u', ' ', $t); // collapse whitespace
+    $t = preg_replace('/\s+/u', ' ', $t);
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
 
-$qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state message
+$qVal = trim((string)($this->request->getQuery('q') ?? ''));
 ?>
 <head>
-    <!-- search icon (same as Accounts/Participants pages) -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
 <section class="container act-shell">
-    <!-- Title + counter on left, tools on right -->
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
             <h1 style="margin:0;"><?= $showTable ? __('Activities (Table)') : __('Activities') ?></h1>
@@ -69,7 +65,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-            <!-- Search keeps hidden filters -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -99,10 +94,8 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             </div>
             <?= $this->Form->end() ?>
 
-            <!-- Filters popover (participant/goal/date range) -->
             <div class="filters-wrap" style="position:relative;">
                 <button id="filtersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
-
                 <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
@@ -166,17 +159,14 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                 </div>
             </div>
 
-            <!-- New Activity -->
             <?php if ($isAdmin || $isSupportWorker): ?>
                 <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
             <?php endif; ?>
         </div>
     </header>
 
-    <!-- CONTENT WRAPPER we will live-swap -->
     <div id="actContainer" data-activities-container>
         <?php if ($showTable): ?>
-            <!-- TABLE VIEW (styled like Accounts table) -->
             <div class="table-wrap card">
                 <table class="acct-table">
                     <thead>
@@ -207,6 +197,9 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                     <div class="cell-stack">
                                         <div class="txt-strong wrap-wide">
                                             <?= h($a->title ?: $activityCode) ?>
+                                            <?php if ($a->is_milestone): ?>
+                                                <span class="chip chip-blue" style="margin-left:6px;"><?= __('Milestone') ?></span>
+                                            <?php endif; ?>
                                         </div>
                                         <div class="muted small wrap-ellipsis-lg">
                                             <?= __('Code: {0}', h($activityCode)) ?>
@@ -245,9 +238,17 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php endif; ?>
 
-                                        <!-- New Buttons -->
-                                        <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-                                        <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                            <?= $this->Html->link(__('Add Shift Note'), [
+                                                'controller' => 'ProgressUpdates',
+                                                'action' => 'add',
+                                                '?' => ['activity_id' => $a->id]
+                                            ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                            <span class="muted menu-item"><?= __('Shift note already added') ?></span>
+                                        <?php else: ?>
+                                            <span class="muted menu-item"><?= __('Shift note available after completion.') ?></span>
+                                        <?php endif; ?>
 
                                         <?php if ($can('delete', $a)) : ?>
                                             <?= $this->Form->postLink(
@@ -277,7 +278,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                 </table>
             </div>
         <?php else: ?>
-            <!-- CARD VIEW -->
             <div class="act-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">
                 <?php if (empty($activities) || $activities->count() === 0): ?>
                     <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>'); grid-column:1 / -1;">
@@ -304,6 +304,9 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                             <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
                                 <h3 class="act-card__title" style="margin:0;font-weight:700;">
                                     <?= h($a->title ?? $activityCode) ?>
+                                    <?php if ($a->is_milestone): ?>
+                                        <span class="chip chip-blue" style="margin-left:6px;"><?= __('Milestone') ?></span>
+                                    <?php endif; ?>
                                 </h3>
                                 <?php if (!empty($a->status)): ?>
                                     <span class="pill status <?= $statusClass($a->status) ?>">
@@ -339,11 +342,21 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                 <?= __('Activity Code: {0}', h($activityCode)) ?>
                             </div>
 
-                            <!-- New Buttons -->
-                            <div style="margin-top:.5rem;display:flex;gap:8px;flex-wrap:wrap;">
-                                <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['class' => 'btn rf-btn']) ?>
-                                <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['class' => 'btn rf-btn primary']) ?>
-                            </div>
+                            <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                <?= $this->Html->link(__('Add Shift Note'), [
+                                    'controller' => 'ProgressUpdates',
+                                    'action' => 'add',
+                                    '?' => ['activity_id' => $a->id]
+                                ], ['class' => 'btn rf-btn primary']) ?>
+                            <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                <span class="muted" style="font-size:.85rem;">
+                                <?= __('Shift note already added') ?>
+                                </span>
+                            <?php else: ?>
+                                <span class="muted" style="font-size:.85rem;">
+                                <?= __('Shift note available after completion.') ?>
+                                </span>
+                            <?php endif; ?>
                         </article>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -352,7 +365,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
     </div>
 
     <?php
-    // Make paginator URLs keep current filters
     $this->Paginator->options([
         'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
     ]);
@@ -367,6 +379,20 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         </ul>
     </div>
 </section>
+
+<style>
+    .chip {
+        display:inline-block;
+        padding:2px 8px;
+        border-radius:12px;
+        font-size:0.75rem;
+        line-height:1.2;
+    }
+    .chip-blue {
+        background:#e0f2ff;
+        color:#0366d6;
+    }
+</style>
 
 <script>
     (() => {

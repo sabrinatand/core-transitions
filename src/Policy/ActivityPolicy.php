@@ -39,7 +39,6 @@ class ActivityPolicy
         }
 
         if ($role === 'supportworker') {
-            // 允许添加，只要 account_id = 自己
             return (int)$a->account_id === (int)$u->get('id');
         }
 

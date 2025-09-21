@@ -36,7 +36,7 @@ class ParticipantsController extends AppController
             ->leftJoinWith('NdisGoals')
             ->groupBy([$A->aliasField('id')]);
 
-        // Guardian: restrict to linked participants (keep this from ui_v2)
+        // Guardian: restrict to linked participants
         if ($role === 'guardian') {
             $accountId = (int)$identity->get('id');
             $ids = $this->fetchTable('GuardiansParticipants')
@@ -50,36 +50,34 @@ class ParticipantsController extends AppController
             $query->where([$A->aliasField('id') . ' IN' => $ids ?: [0]]);
         }
 
-        // Authorization scope (keep for other roles)
+        // Authorization scope
         $query = $this->Authorization->applyScope($query, 'index');
 
-        // Search: first, last, full name AND email (pulling the email part from sql_change)
+        // Search by first, last, full name, or email
         if ($q !== '') {
-            $like = '%' . addcslashes($q, '%_') . '%';
-
+            $like  = '%' . addcslashes($q, '%_') . '%';
             $first = $A->aliasField('first_name');
             $last  = $A->aliasField('last_name');
-            // Handle nulls & trim in a DB-friendly way
             $full  = "TRIM(CONCAT(COALESCE($first, ''), ' ', COALESCE($last, '')))";
 
             $query->where([
                 'OR' => [
-                    "$first LIKE"               => $like,
-                    "$last LIKE"                => $like,
-                    "$full LIKE"                => $like,
-                    $A->aliasField('email') . ' LIKE' => $like, // <— NEW from sql_change
+                    "$first LIKE"                    => $like,
+                    "$last LIKE"                     => $like,
+                    "$full LIKE"                     => $like,
+                    $A->aliasField('email') . ' LIKE' => $like,
                 ]
             ]);
         }
 
-        // Goal count filters (same)
+        // Goal count filters
         if ($goalFilter === 'has-goals') {
             $query->having(['goals_count >' => 0]);
         } elseif ($goalFilter === 'no-goals') {
             $query->having(['goals_count' => 0]);
         }
 
-        // Sorting (same)
+        // Sorting
         switch ($sortOpt) {
             case 'newest':
                 $query->orderDesc($A->aliasField('created'));
@@ -100,8 +98,30 @@ class ParticipantsController extends AppController
         }
 
         $participants = $this->paginate($query);
-        $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt'));
+
+        // -------- Preload guardians for assign_guardian_modal (so empty input shows full list) --------
+        // Adjust the limit if you have many guardians.
+        $guardiansQ = $A->find()
+            ->select(['id','first_name','last_name','email'])
+            ->where([$A->aliasField('role') => 'guardian'])
+            ->orderAsc($A->aliasField('first_name'))
+            ->orderAsc($A->aliasField('last_name'))
+            ->limit(500);
+
+        $allGuardians = [];
+        foreach ($guardiansQ as $g) {
+            $name = trim(($g->first_name ?? '') . ' ' . ($g->last_name ?? ''));
+            $allGuardians[] = [
+                'id'    => (int)$g->id,
+                'label' => $name !== '' ? $name : (string)$g->email,
+                'email' => (string)($g->email ?? ''),
+            ];
+        }
+        // ----------------------------------------------------------------------------------------------
+
+        $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt', 'allGuardians'));
     }
+
 
     /**
      * View method

@@ -81,6 +81,7 @@ class AppController extends Controller
         $public = [
             'accounts' => ['login', 'forgotpassword', 'resetpassword'],
             'pages' => ['display', 'home'], // allow "/" and /pages/*
+            'ndisgoals' => ['toggledashboard'],
         ];
 
         $controller = strtolower((string)$this->request->getParam('controller'));

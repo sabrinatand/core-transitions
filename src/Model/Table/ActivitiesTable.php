@@ -62,6 +62,10 @@ class ActivitiesTable extends Table
                 $q->orderByDesc('Activities.occurred_at');
             }
         });
+        $this->hasOne('ProgressUpdates', [
+            'foreignKey' => 'activity_id',
+            'dependent' => true,
+        ]);
     }
 
     public function validationDefault(Validator $validator): Validator
@@ -86,6 +90,7 @@ class ActivitiesTable extends Table
             ->requirePresence('activity_date', 'create')
             ->notEmptyDate('activity_date');
 
+        // KEEP your activity statuses exactly
         $validator->scalar('status')->inList(
             'status',
             ['scheduled','in_progress','done','cancelled'],
@@ -108,8 +113,47 @@ class ActivitiesTable extends Table
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
 
+        // NEW: Ensure the selected goal actually belongs to the selected participant
+        $rules->add(function ($entity) {
+            $goalId = (int)($entity->goal_id ?? 0);
+            $pid    = (int)($entity->participant_id ?? 0);
+            if (!$goalId || !$pid) {
+                return true; // other validators will complain if required fields are missing
+            }
+            $goal = $this->NdisGoals->find()
+                ->select(['id','participant_id'])
+                ->where(['id' => $goalId])
+                ->first();
+
+            return $goal && (int)$goal->participant_id === $pid;
+        }, 'goalBelongsToParticipant', [
+            'errorField' => 'goal_id',
+            'message'    => __('Selected goal does not belong to the chosen participant.'),
+        ]);
+
+        // NEW: Block saving activities to inactive goals (but allow existing rows to persist)
+        // Applies on create OR when goal_id is being changed.
+        $rules->add(function ($entity) {
+            if (empty($entity->goal_id)) return true;
+            if (!($entity->isNew() || $entity->isDirty('goal_id'))) return true;
+
+            $goal = $this->NdisGoals->find()
+                ->select(['id','is_archived','status'])
+                ->where(['id' => (int)$entity->goal_id])
+                ->first();
+
+            if (!$goal) return false;
+
+            $isActive = ((int)$goal->is_archived === 0) && in_array((string)$goal->status, ['planned','in_progress','on_hold'], true);
+            return $isActive;
+        }, 'goalMustBeActive', [
+            'errorField' => 'goal_id',
+            'message'    => __('You can only link activities to active goals.'),
+        ]);
+
         return $rules;
     }
+
 
     public function findRecentForParticipant(\Cake\ORM\Query $q, array $opts)
     {

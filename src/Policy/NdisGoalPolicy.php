@@ -56,7 +56,13 @@ class NdisGoalPolicy
 
     // entity-level
     public function canView(IdentityInterface $u, NdisGoal $g): bool      { return $this->canSee($u, $g); }
-    public function canEdit(IdentityInterface $u, NdisGoal $g): bool      { return $this->canManage($u, $g); }
+    public function canEdit($identity, NdisGoal $goal)
+    {
+        return in_array($identity->role, ['admin', 'supportworker']);
+    }
+
+
+
     public function canDelete(IdentityInterface $u, NdisGoal $g): bool    { return $this->canManage($u, $g); }
     public function canArchive(IdentityInterface $u, NdisGoal $g): bool   { return $this->canManage($u, $g); }
     public function canUnarchive(IdentityInterface $u, NdisGoal $g): bool { return $this->canManage($u, $g); }

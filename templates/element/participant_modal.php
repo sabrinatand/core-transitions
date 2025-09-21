@@ -1,5 +1,23 @@
 <?php
-/** @var \App\Model\Entity\Participant $participant */
+/**
+ * View: participants_modal
+ *
+ * Renders the participant detail (for the modal) and integrates the
+ * /templates/element/assign_guardian_modal.php popup so clicking
+ * “Connect guardian” opens that element-bound modal.
+ *
+ * Expects (from controller action that renders the modal):
+ * - \App\Model\Entity\Participant $participant
+ * - array<int,array{id:int,label:string}> $allGuardians  (for the combobox)
+ *
+ * NOTE: Do NOT include the assign_guardian_modal element here.
+ *       It must be included once on the host page (participants index)
+ *       to avoid double-binding/const re-declare issues.
+ */
+
+$csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
+$allGuardians = $allGuardians ?? []; // keep empty-safe
+
 $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
 $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd/MM/yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
@@ -14,33 +32,24 @@ $statusClass = function($s){
     };
 };
 
-$initial = strtoupper(mb_substr($participant->first_name ?: $participant->last_name ?: $fullName, 0, 1));
-
+// helpers to normalize related lists
 $normalizePeople = function(array $items): array {
     $out = [];
     foreach ($items as $it) {
         // Direct account
         if (isset($it->id) && (isset($it->email) || isset($it->first_name) || isset($it->last_name))) {
             $name = trim((string)($it->first_name ?? '') . ' ' . (string)($it->last_name ?? ''));
-            $out[] = [
-                'id'    => (int)$it->id,
-                'name'  => $name,
-                'email' => $it->email ?? null,
-            ];
+            $out[] = ['id' => (int)$it->id, 'name' => $name, 'email' => $it->email ?? null];
             continue;
         }
         // Join entity -> account
         $acc = $it->account ?? $it->guardian ?? $it->support_worker ?? null;
         if ($acc && isset($acc->id)) {
             $name = trim((string)($acc->first_name ?? '') . ' ' . (string)($acc->last_name ?? ''));
-            $out[] = [
-                'id'    => (int)$acc->id,
-                'name'  => $name,
-                'email' => $acc->email ?? null,
-            ];
+            $out[] = ['id' => (int)$acc->id, 'name' => $name, 'email' => $acc->email ?? null];
             continue;
         }
-        // Very flat rows
+        // Flat rows
         if (isset($it->id) || isset($it->account_id)) {
             $id    = (int)($it->id ?? $it->account_id);
             $name  = trim((string)($it->first_name ?? '') . ' ' . (string)($it->last_name ?? ''));
@@ -67,12 +76,15 @@ if (!empty($participant->support_workers)) {
     $supportRows = $normalizePeople((array)$participant->participant_support_workers);
 }
 
-// include the CSS file you add in step 2
+$initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1));
+
+// include any page CSS you already use for this view
 echo $this->Html->css('participant-view');
 ?>
+
 <div class="pvm-grid">
     <aside class="pvm-left">
-        <div class="pvm-avatar" aria-hidden="true"><?= $initial ?></div>
+        <div class="pvm-avatar" aria-hidden="true"><?= h($initial) ?></div>
         <h2 class="pvm-name"><?= h($fullName ?: __('Participant')) ?></h2>
         <div class="pvm-dob"><strong><?= __('Date of Birth') ?>:</strong> <?= h($dobText) ?></div>
 
@@ -86,22 +98,32 @@ echo $this->Html->css('participant-view');
             <div class="pvm-field-value"><?= $participant->notes ? nl2br(h($participant->notes)) : '—' ?></div>
         </div>
 
+        <!-- Guardians section -->
         <div class="pvm-field">
             <div class="pvm-field-label"><?= __('Guardians') ?></div>
 
             <?php if (empty($guardianRows)): ?>
                 <div class="pvm-note muted"><?= __('No guardian connected') ?></div>
-                <?= $this->Html->link(
-                    __('Connect guardian'),
-                    ['controller'=>'GuardiansParticipants','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                    ['class'=>'btn rf-btn pvm-connect-btn']
-                ) ?>
+
+                <!-- This button triggers the (global) element modal -->
+                <button
+                    type="button"
+                    class="btn rf-btn pvm-connect-btn js-open-assign-guardian"
+                    data-participant-id="<?= (int)$participant->id ?>"
+                    data-participant-name="<?= h($fullName) ?>"
+                >
+                    <?= __('Connect guardian') ?>
+                </button>
+
+                <!-- Provide empty UL so the element JS can find #list-<pid> -->
+                <ul class="pvm-people" id="list-<?= (int)$participant->id ?>"></ul>
+
             <?php else: ?>
-                <ul class="pvm-people">
+                <ul class="pvm-people" id="list-<?= (int)$participant->id ?>">
                     <?php foreach ($guardianRows as $g): ?>
-                        <li>
+                        <li class="gp-item" data-gid="<?= (int)$g['id'] ?>">
                             <a class="pvm-person"
-                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',$g['id']]) ?>">
+                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$g['id']]) ?>">
                                 <span class="pvm-person-name"><?= h($g['name'] ?: $g['email']) ?></span>
                                 <?php if (!empty($g['email'])): ?>
                                     <span class="pvm-person-email"><?= h($g['email']) ?></span>
@@ -110,10 +132,20 @@ echo $this->Html->css('participant-view');
                         </li>
                     <?php endforeach; ?>
                 </ul>
-                <!-- Hide the connect button when at least one guardian exists -->
+
+                <button
+                    type="button"
+                    class="btn rf-btn pvm-connect-btn js-open-assign-guardian"
+                    data-participant-id="<?= (int)$participant->id ?>"
+                    data-participant-name="<?= h($fullName) ?>"
+                    style="margin-top:8px;"
+                >
+                    <?= __('Connect another guardian') ?>
+                </button>
             <?php endif; ?>
         </div>
 
+        <!-- Support workers (unchanged) -->
         <div class="pvm-field">
             <div class="pvm-field-label"><?= __('Support Workers') ?></div>
 
@@ -129,7 +161,7 @@ echo $this->Html->css('participant-view');
                     <?php foreach ($supportRows as $s): ?>
                         <li>
                             <a class="pvm-person"
-                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',$s['id']]) ?>">
+                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$s['id']]) ?>">
                                 <span class="pvm-person-name"><?= h($s['name'] ?: $s['email']) ?></span>
                                 <?php if (!empty($s['email'])): ?>
                                     <span class="pvm-person-email"><?= h($s['email']) ?></span>
@@ -138,7 +170,6 @@ echo $this->Html->css('participant-view');
                         </li>
                     <?php endforeach; ?>
                 </ul>
-                <!-- Hide the connect button when at least one SW exists -->
             <?php endif; ?>
         </div>
     </aside>
@@ -179,3 +210,62 @@ echo $this->Html->css('participant-view');
         <?php endif; ?>
     </main>
 </div>
+
+<script>
+    /**
+     * Bridge: open the already-loaded element modal when “Connect guardian” is clicked.
+     * Requires the assign_guardian_modal element to be included once on the host page.
+     */
+    (function(){
+        const $ = (sel, root=document)=>root.querySelector(sel);
+
+        function getAssignModal(){ return document.getElementById('assignModal'); }
+
+        function ensureAtBodyRoot(){
+            const m = getAssignModal();
+            if (m && m.parentElement !== document.body) {
+                document.body.appendChild(m);
+            }
+        }
+
+        function openAssign(pid, pname){
+            // Ensure the modal is in <body>
+            const m = document.getElementById('assignModal');
+            if (m && m.parentElement !== document.body) document.body.appendChild(m);
+            if (!m) {
+                console.warn('[assign_guardian_modal] Not found on page. Include the element on participants index.');
+                return;
+            }
+
+            // Fill fields
+            const pidInput = document.getElementById('am_participant_id');
+            const label    = document.getElementById('am_participant_label');
+            const relInput = document.getElementById('am_relationship');
+
+            if (pidInput) pidInput.value = String(pid || '');
+            if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' +
+                (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
+            if (relInput) relInput.value = '';
+
+            // Show modal first
+            m.style.display = 'flex';
+
+            // Then reset & open the initial list (the element code suppresses the initial outside click)
+            if (window.GuardianCombo && typeof window.GuardianCombo.resetForParticipant === 'function') {
+                window.GuardianCombo.resetForParticipant(String(pid || ''));
+            }
+            if (window.GuardianCombo && typeof window.GuardianCombo.openInitialListForParticipant === 'function') {
+                window.GuardianCombo.openInitialListForParticipant(String(pid || ''));
+            }
+        }
+
+
+        document.addEventListener('click', (e)=>{
+            const btn = e.target.closest('.js-open-assign-guardian');
+            if (!btn) return;
+            const pid   = btn.getAttribute('data-participant-id');
+            const pname = btn.getAttribute('data-participant-name') || '';
+            openAssign(pid, pname);
+        });
+    })();
+</script>

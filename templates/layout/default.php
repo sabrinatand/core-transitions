@@ -124,6 +124,9 @@ if (isset($roleCssMap[$role])) {
         <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
     <?php endif; ?>
 
+    <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
+
+
     <script>
         (function () {
             const stack = document.getElementById('toast-stack');
@@ -151,7 +154,6 @@ if (isset($roleCssMap[$role])) {
             });
         })();
     </script>
-
 
     <style>
         /* ========== Toast base ========== */
@@ -264,8 +266,6 @@ if (isset($roleCssMap[$role])) {
         }
 
     </style>
-
-
 </main>
 <?= $this->fetch('script') ?>
 </body>

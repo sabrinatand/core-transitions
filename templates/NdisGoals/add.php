@@ -25,11 +25,12 @@ $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
     'label'               => '<label class="rf-label"{{attrs}}>{{text}}</label>',
-    'input'               => '<input class="rf-input{{class}}" type="{{type}}" name="{{name}}"{{attrs}}/>',
-    'textarea'            => '<textarea class="rf-textarea{{class}}" name="{{name}}"{{attrs}}>{{value}}</textarea>',
-    'select'              => '<select class="rf-input{{class}}" name="{{name}}"{{attrs}}>{{content}}</select>',
+    'input'               => '<input type="{{type}}" name="{{name}}"{{attrs}} value="{{value}}"/>',
+    'textarea'            => '<textarea name="{{name}}"{{attrs}}>{{value}}</textarea>',
+    'select'              => '<select name="{{name}}"{{attrs}}>{{content}}</select>',
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
+
 ?>
 
 <section class="rf-shell container">
@@ -49,7 +50,8 @@ $this->Form->setTemplates([
         $this->Form->unlockField('participant_id');
         $this->Form->unlockField('redirect');
         ?>
-        <?= $this->Form->hidden('redirect', ['value' => $backUrl]) ?>
+        <?= $this->Form->hidden('redirect', ['value' => $this->Url->build($backUrl)]) ?>
+
 
         <!-- Title -->
         <div class="rf-row">
@@ -60,7 +62,7 @@ $this->Form->setTemplates([
                     'label'       => false,
                     'placeholder' => __('E.g. Improve swimming skills'),
                     'class'       => 'rf-input',
-                    'maxlength'   => 100,
+                    'maxlength'   => 50,
                     'required'    => true,
                     'pattern'     => '^[^<>]*$',
                     'title'       => __('Angle brackets are not allowed.'),
