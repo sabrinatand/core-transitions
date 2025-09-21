@@ -17,6 +17,16 @@ class ActivitiesController extends AppController
         parent::initialize();
     }
 
+    // NEW: helper to decide if a goal is active for creating activities
+    // Active = not archived AND goal status NOT completed
+    private function isGoalActive(object $goal = null): bool
+    {
+        if (!$goal) return false;
+        if ((int)($goal->is_archived ?? 0) === 1) return false;
+        $st = (string)($goal->status ?? '');
+        return in_array($st, ['planned','in_progress','on_hold'], true);
+    }
+
     /**
      * Index method
      */
@@ -233,6 +243,13 @@ class ActivitiesController extends AppController
                 ->where(['NdisGoals.id' => $goalIdQuery])
                 ->contain(['Participants'])
                 ->first();
+
+            // NEW: reject inactive goal context
+            if ($contextGoal && !$this->isGoalActive($contextGoal)) {
+                $this->Flash->error(__('You cannot add activities to an inactive goal.'));
+                $contextGoal = null;
+            }
+
             if ($contextGoal) {
                 $activity->goal_id        = (int)$contextGoal->id;
                 $activity->participant_id = (int)$contextGoal->participant_id;
@@ -273,6 +290,25 @@ class ActivitiesController extends AppController
             if ($role === 'supportworker') {
                 // keep locked to current SW
                 $activity->account_id = $accountId;
+            }
+
+            // NEW: Guard against tampering: ensure goal_id points to an ACTIVE goal
+            if (!empty($activity->goal_id)) {
+                $goal = $this->Activities->NdisGoals->find()
+                    ->select(['id','participant_id','is_archived','status'])
+                    ->where(['id' => (int)$activity->goal_id])
+                    ->first();
+
+                if (!$goal || !$this->isGoalActive($goal)) {
+                    $this->Flash->error(__('The selected goal is inactive. Please choose an active goal.'));
+                    return $this->redirect($this->request->getRequestTarget());
+                }
+
+                // Ensure participant_id matches goal’s participant (if provided)
+                if (!empty($activity->participant_id) && (int)$activity->participant_id !== (int)$goal->participant_id) {
+                    $this->Flash->error(__('The selected goal does not belong to the chosen participant.'));
+                    return $this->redirect($this->request->getRequestTarget());
+                }
             }
 
             $this->Authorization->authorize($activity, 'add');
@@ -316,12 +352,16 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
-            // Goals only for those participants
+            // Goals only for those participants (NEW: only active goals)
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title',
             ])
-                ->where(['participant_id IN' => array_keys($participants) ?: [0]])
+                ->where([
+                    'participant_id IN' => array_keys($participants) ?: [0],
+                    'is_archived' => 0,
+                    'status IN' => ['planned','in_progress','on_hold'],
+                ])
                 ->orderByAsc('title')
                 ->toArray();
 
@@ -339,10 +379,15 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
+            // NEW: Goals list only active
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title',
             ])
+                ->where([
+                    'is_archived' => 0,
+                    'status IN' => ['planned','in_progress','on_hold'],
+                ])
                 ->orderByAsc('title')
                 ->toArray();
 
@@ -378,10 +423,14 @@ class ActivitiesController extends AppController
             $swParticipantsMap = [];
         }
 
-        // 2) Participant -> Goals
+        // 2) Participant -> Goals (NEW: only active goals)
         $participantGoalsMap = [];
         $goalRows = $this->Activities->NdisGoals->find()
             ->select(['id','participant_id'])
+            ->where([
+                'is_archived' => 0,
+                'status IN' => ['planned','in_progress','on_hold'],
+            ])
             ->all();
         foreach ($goalRows as $g) {
             $pid = (int)$g->participant_id;
@@ -417,9 +466,12 @@ class ActivitiesController extends AppController
     /**
      * Edit method
      */
+    /**
+     * Edit method
+     */
     public function edit($id = null)
     {
-        $activity = $this->Activities->get($id, contain: []);
+        $activity = $this->Activities->get($id, contain: []); // keep as-is
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
         $accountId = (int)($identity?->get('id') ?? 0);
@@ -436,6 +488,28 @@ class ActivitiesController extends AppController
             if ($role === 'supportworker') {
                 $activity->participant_id    = $originalParticipantId;
                 $activity->support_worker_id = $accountId ?: $originalSupportWorkerId;
+            }
+
+            // If goal_id was changed, only allow changing to an ACTIVE goal.
+            // Keeping an existing inactive link is okay for history.
+            if ($activity->isDirty('goal_id') && !empty($activity->goal_id)) {
+                $newGoal = $this->Activities->NdisGoals->find()
+                    ->select(['id','participant_id','is_archived','status'])
+                    ->where(['id' => (int)$activity->goal_id])
+                    ->first();
+
+                // Must belong to the activity's participant AND be active
+                $belongs = $newGoal && (int)$newGoal->participant_id === (int)$activity->participant_id;
+                $isActive = $newGoal && $this->isGoalActive($newGoal);
+
+                if (!$belongs) {
+                    $this->Flash->error(__('The selected goal does not belong to the participant.'));
+                    return $this->redirect($this->request->getRequestTarget());
+                }
+                if (!$isActive) {
+                    $this->Flash->error(__('You can only assign an active goal.'));
+                    return $this->redirect($this->request->getRequestTarget());
+                }
             }
 
             if ($this->Activities->save($activity)) {
@@ -457,53 +531,43 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        if ($activity->goal_id) {
-            $goals = $this->Activities->NdisGoals->find('list', [
-                'keyField'   => 'id',
-                'valueField' => 'title'
+        // ------- Build dropdown lists for EDIT -------
+        // Participant is locked to the activity's participant.
+        $participants = $this->fetchTable('Accounts')->find('list', [
+            'keyField'   => 'id',
+            'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
+        ])
+            ->where(['id' => (int)$activity->participant_id, 'role' => 'participant'])
+            ->toArray();
+
+        // Goals: show all ACTIVE goals for this participant.
+        // If the currently linked goal is INACTIVE, include it as well (for history) and label it.
+        $activeGoals = $this->Activities->NdisGoals->find('list', [
+            'keyField'   => 'id',
+            'valueField' => 'title'
+        ])
+            ->where([
+                'participant_id' => (int)$activity->participant_id,
+                'is_archived' => 0,
+                'status IN' => ['planned','in_progress','on_hold'],
             ])
+            ->orderByAsc('title')
+            ->toArray();
+
+        $goals = $activeGoals;
+        $currentGoalInactive = false;
+
+        if (!empty($activity->goal_id) && !array_key_exists((int)$activity->goal_id, $activeGoals)) {
+            $current = $this->Activities->NdisGoals->find()
+                ->select(['id','title','is_archived','status'])
                 ->where(['id' => (int)$activity->goal_id])
-                ->orderByAsc('title')
-                ->toArray();
+                ->first();
 
-            $participants = $this->fetchTable('Accounts')->find('list', [
-                'keyField'   => 'id',
-                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
-            ])
-                ->where(['id' => (int)$activity->participant_id, 'role' => 'participant'])
-                ->toArray();
-
-        } elseif ($activity->participant_id) {
-            $goals = $this->Activities->NdisGoals->find('list', [
-                'keyField'   => 'id',
-                'valueField' => 'title'
-            ])
-                ->where(['participant_id' => (int)$activity->participant_id])
-                ->orderByAsc('title')
-                ->toArray();
-
-            $participants = $this->fetchTable('Accounts')->find('list', [
-                'keyField'   => 'id',
-                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
-            ])
-                ->where(['id' => (int)$activity->participant_id, 'role' => 'participant'])
-                ->toArray();
-
-        } else {
-            $goals = $this->Activities->NdisGoals->find('list', [
-                'keyField'   => 'id',
-                'valueField' => 'title'
-            ])
-                ->orderByAsc('title')
-                ->toArray();
-
-            $participants = $this->fetchTable('Accounts')->find('list', [
-                'keyField'   => 'id',
-                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
-            ])
-                ->where(['role' => 'participant'])
-                ->orderByAsc('first_name')
-                ->toArray();
+            if ($current) {
+                $currentGoalInactive = !$this->isGoalActive($current);
+                // Add the current inactive goal so it stays visible/selected
+                $goals[(int)$current->id] = (string)$current->title . ' ' . __('(inactive)');
+            }
         }
 
         $supportWorkers = $this->fetchTable('Accounts')->find('list', [
@@ -517,8 +581,17 @@ class ActivitiesController extends AppController
         $backUrl = $this->request->getQuery('back') ??
             $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
 
-        $this->set(compact('activity', 'backUrl','goals', 'supportWorkers', 'participants', 'viewMode'));
+        $this->set(compact(
+            'activity',
+            'backUrl',
+            'goals',
+            'supportWorkers',
+            'participants',
+            'viewMode',
+            'currentGoalInactive'
+        ));
     }
+
 
     /**
      * Delete method

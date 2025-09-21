@@ -73,6 +73,11 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     <div class="rf-card">
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'novalidate' => true]) ?>
 
+        <?php
+        // IMPORTANT: goal_id starts disabled and is enabled via JS; allow it through FormProtection.
+        $this->Form->unlockField('goal_id');
+        ?>
+
         <!-- Support Worker / Participant -->
         <div class="rf-row rf-gap">
             <!-- Support Worker -->
@@ -447,7 +452,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             );
 
             if (Object.keys(goalSubset).length === 0) {
-                setHint(goalHint, '<?= addslashes(__('This participant has no goals yet — you cannot create an activity until a goal exists.')) ?>');
+                setHint(goalHint, '<?= addslashes(__('This participant has no active goals yet — you cannot create an activity until an active goal exists.')) ?>');
             } else {
                 setHint(goalHint, '');
             }

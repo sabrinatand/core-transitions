@@ -5,6 +5,7 @@
  * @var \Cake\Collection\CollectionInterface|array $goals
  * @var \Cake\Collection\CollectionInterface|array $participants
  * @var array|string|null $backUrl
+ * @var bool $currentGoalInactive
  */
 
 $this->assign('title', __('Edit Activity'));
@@ -62,6 +63,11 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
     <div class="rf-card">
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form']) ?>
 
+        <?php
+        // goal_id may be restricted/augmented dynamically; make sure FormProtection allows it.
+        $this->Form->unlockField('goal_id');
+        ?>
+
         <!-- Author -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
@@ -106,7 +112,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
 
         <!-- Participant + Goal -->
         <div class="rf-row rf-gap">
-            <!-- Participant -->
+            <!-- Participant (locked) -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
                 <label class="rf-label"><?= __('Participant*') ?></label>
@@ -116,6 +122,8 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                     </strong>
                 </div>
             </div>
+
+            <!-- Support worker (locked display) -->
             <div class="rf-col rf-col-6">
                 <label class="rf-label"><?= __('Support Worker') ?></label>
                 <div class="rf-locked">
@@ -123,15 +131,27 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                     <span class="muted"><?= __('Locked to your account') ?></span>
                 </div>
             </div>
-            <!-- Goal -->
+
+            <!-- Goal (editable) -->
             <div class="rf-col rf-col-6">
-                <?= $this->Form->hidden('goal_id', ['value' => (int)$activity->goal_id]) ?>
-                <label class="rf-label"><?= __('Goal*') ?></label>
-                <div class="rf-locked">
-                    <strong>
-                        <?= h($goals[$activity->goal_id] ?? ('#' . (int)$activity->goal_id)) ?>
-                    </strong>
+                <?= $this->Form->label('goal_id', __('Goal*')) ?>
+                <div class="rf-select-wrapper">
+                    <?= $this->Form->control('goal_id', [
+                        'type'     => 'select',
+                        'label'    => false,
+                        'options'  => $goals, // active goals + current inactive one (if any)
+                        'empty'    => false,
+                        'class'    => 'rf-input',
+                        // No per-option disabling needed because we only ever include one inactive (the current) for display.
+                        // Changing away from it removes it from the list on next load.
+                    ]) ?>
+                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
                 </div>
+                <?php if (!empty($currentGoalInactive)): ?>
+                    <small class="muted">
+                        <?= __('This goal is inactive. You can keep it for history, but you cannot switch to another inactive goal.') ?>
+                    </small>
+                <?php endif; ?>
             </div>
         </div>
 
