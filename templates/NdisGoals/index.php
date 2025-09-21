@@ -200,6 +200,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
                                         <?php if (!empty($g->can_edit)): ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id, '?' => ['modal' => 1]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                            <?= $this->Html->link(
+                                                __('Add Activity'),
+                                                ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
+                                                ['role' => 'menuitem', 'class' => 'menu-item']
+                                            ) ?>
                                             <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
                                                 <?= $this->Form->postLink(__('Archive'), ['action' => 'archive', $g->id], ['class' => 'menu-item', 'role'=>'menuitem', 'confirm'=>__('Archive this goal?')]) ?>
                                             <?php elseif ($inArchived): ?>
