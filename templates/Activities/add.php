@@ -2,12 +2,14 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
- * @var \Cake\Collection\CollectionInterface|string[] $goals
- * @var \Cake\Collection\CollectionInterface|string[] $supportWorkers
- * @var \Cake\Collection\CollectionInterface|string[] $participants
+ * @var array<int,string> $goals
+ * @var array<int,string> $supportWorkers
+ * @var array<int,string> $participants
  * @var \App\Model\Entity\NdisGoal|null $contextGoal
  * @var \App\Model\Entity\Account|null $contextParticipant
  * @var array $backUrl
+ * @var array<int,int[]> $swParticipantsMap    // support worker id => [participant ids...]
+ * @var array<int,int[]> $participantGoalsMap  // participant id  => [goal ids...]
  */
 
 use Cake\I18n\FrozenDate;
@@ -24,7 +26,7 @@ $backSafe = $backUrl
         ? ['controller' => 'NdisGoals', 'action' => 'view', $contextGoal->id]
         : ($contextParticipant
             ? ['controller' => 'Accounts', 'action' => 'view', $contextParticipant->id]
-            : ['controller' => 'Activities', 'action' => 'index']));
+            : ['controller' => 'Activities', 'action' => 'index'])) ;
 
 $this->assign('title', __('Add Activity'));
 
@@ -39,7 +41,7 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 
-// locked participant
+// Locked participant (from context)
 $lockedPid = $contextGoal
     ? (int)$contextGoal->participant_id
     : ($contextParticipant ? (int)$contextParticipant->id : null);
@@ -58,9 +60,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
             $backSafe,
             [
-                'escape'   => false,
-                'class'    => 'rf-back-link',
-                'onclick'  => 'if (window.history.length > 1) { history.back(); return false; }',
+                'escape'     => false,
+                'class'      => 'rf-back-link',
+                'onclick'    => 'if (window.history.length > 1) { history.back(); return false; }',
                 'aria-label' => __('Back')
             ]
         ) ?>
@@ -71,32 +73,33 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     <div class="rf-card">
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'novalidate' => true]) ?>
 
-        <!-- Goal / Participant -->
+        <!-- Support Worker / Participant -->
         <div class="rf-row rf-gap">
+            <!-- Support Worker -->
             <div class="rf-col rf-col-6">
-                <?php if ($contextGoal): ?>
-                    <?= $this->Form->hidden('goal_id', ['value' => (int)$contextGoal->id]) ?>
-                    <label class="rf-label"><?= __('Goal*') ?></label>
-                    <div class="rf-locked">
-                        <strong><?= h($contextGoal->title) ?></strong>
-                        <span class="muted">#<?= (int)$contextGoal->id ?></span>
-                    </div>
-                <?php else: ?>
-                    <?= $this->Form->label('goal_id', __('Goal*'), ['class' => 'rf-label']) ?>
-                    <?= $this->Form->control('goal_id', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $goals,
-                        'empty'   => __('Select goal'),
-                        'class'   => 'rf-input',
-                        'required'=> true,
-                    ]) ?>
+                <?= $this->Form->label('account_id', __('Support Worker*'), ['class' => 'rf-label']) ?>
+                <?php if ($supportWorkerLocked): ?>
+                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id, 'id' => 'accountSelect']) ?>
+                <?php endif; ?>
+                <?= $this->Form->control('account_id', [
+                    'type'     => 'select',
+                    'label'    => false,
+                    'options'  => $supportWorkers,
+                    'empty'    => __('Select support worker'),
+                    'class'    => 'rf-input',
+                    'disabled' => $supportWorkerLocked,
+                    'id'       => 'accountSelect',
+                ]) ?>
+                <small id="swHint" class="muted" style="display:block;margin-top:4px;"></small>
+                <?php if ($supportWorkerLocked): ?>
+                    <small class="muted"><?= __('Locked to your account.') ?></small>
                 <?php endif; ?>
             </div>
 
+            <!-- Participant -->
             <div class="rf-col rf-col-6">
                 <?php if ($lockedPid): ?>
-                    <?= $this->Form->hidden('participant_id', ['value' => $lockedPid]) ?>
+                    <?= $this->Form->hidden('participant_id', ['value' => $lockedPid, 'id' => 'participantSelect']) ?>
                     <label class="rf-label"><?= __('Participant*') ?></label>
                     <div class="rf-locked">
                         <strong><?= h($lockedPname) ?></strong>
@@ -105,25 +108,47 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 <?php else: ?>
                     <?= $this->Form->label('participant_id', __('Participant*'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('participant_id', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $participants,
-                        'empty'   => __('Select participant'),
-                        'class'   => 'rf-input',
-                        'required'=> true,
+                        'type'     => 'select',
+                        'label'    => false,
+                        'options'  => $participants,
+                        'empty'    => __('Select participant'),
+                        'class'    => 'rf-input',
+                        'required' => true,
+                        'id'       => 'participantSelect',
                     ]) ?>
+                    <small id="participantHint" class="muted" style="display:block;margin-top:4px;"></small>
                 <?php endif; ?>
             </div>
         </div>
 
-        <?php $statusOptions = [
-            'scheduled'   => __('Scheduled'),
-            'in_progress' => __('In Progress'),
-            'done'        => __('Done'),
-            'cancelled'   => __('Cancelled'),
-        ]; ?>
-
+        <!-- Goal / Title -->
         <div class="rf-row rf-gap">
+            <!-- Goal -->
+            <div class="rf-col rf-col-6">
+                <?php if ($contextGoal): ?>
+                    <?= $this->Form->hidden('goal_id', ['value' => (int)$contextGoal->id, 'id' => 'goalSelect']) ?>
+                    <label class="rf-label"><?= __('Goal*') ?></label>
+                    <div class="rf-locked">
+                        <strong><?= h($contextGoal->title) ?></strong>
+                        <span class="muted">#<?= (int)$contextGoal->id ?></span>
+                    </div>
+                <?php else: ?>
+                    <?= $this->Form->label('goal_id', __('Goal*'), ['class' => 'rf-label']) ?>
+                    <?= $this->Form->control('goal_id', [
+                        'type'     => 'select',
+                        'label'    => false,
+                        'options'  => $goals,
+                        'empty'    => __('Select goal'),
+                        'class'    => 'rf-input',
+                        'required' => true,
+                        'id'       => 'goalSelect',
+                        'disabled' => empty($activity->participant_id) && !$lockedPid,
+                    ]) ?>
+                    <small id="goalHint" class="muted" style="display:block;margin-top:4px;"></small>
+                <?php endif; ?>
+            </div>
+
+            <!-- Title -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('title', __('Title*'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('title', [
@@ -136,21 +161,30 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 ]) ?>
                 <small class="char-hint" data-for="title"></small>
             </div>
+        </div>
 
+        <?php $statusOptions = [
+            'scheduled'   => __('Scheduled'),
+            'in_progress' => __('In Progress'),
+            'done'        => __('Done'),
+            'cancelled'   => __('Cancelled'),
+        ]; ?>
+
+        <!-- Status / Is Milestone -->
+        <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('status', __('Status*'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('status', [
-                    'type'    => 'select',
-                    'label'   => false,
-                    'options' => $statusOptions,
-                    'empty'   => false,
-                    'class'   => 'rf-input',
-                    'required'=> true,
+                    'type'     => 'select',
+                    'label'    => false,
+                    'options'  => $statusOptions,
+                    'empty'    => false,
+                    'class'    => 'rf-input',
+                    'required' => true,
+                    'value'    => $activity->status ?? 'scheduled',
                 ]) ?>
             </div>
-        </div>
 
-        <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('is_milestone', __('Is Milestone?'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('is_milestone', [
@@ -160,26 +194,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'class'   => 'rf-input',
                 ]) ?>
             </div>
-
-            <div class="rf-col rf-col-6">
-                <?= $this->Form->label('account_id', __('Support Worker'), ['class' => 'rf-label']) ?>
-                <?php if ($supportWorkerLocked): ?>
-                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
-                <?php endif; ?>
-                <?= $this->Form->control('account_id', [
-                    'type'     => 'select',
-                    'label'    => false,
-                    'options'  => $supportWorkers,
-                    'empty'    => __('Assign support worker'),
-                    'class'    => 'rf-input',
-                    'disabled' => $supportWorkerLocked,
-                ]) ?>
-                <?php if ($supportWorkerLocked): ?>
-                    <small class="muted"><?= __('Locked to your account.') ?></small>
-                <?php endif; ?>
-            </div>
         </div>
 
+        <!-- Description -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
                 <?= $this->Form->label('description', __('Description*'), ['class' => 'rf-label']) ?>
@@ -196,6 +213,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             </div>
         </div>
 
+        <!-- Date / Times / Location -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-4">
                 <?= $this->Form->label('location', __('Location'), ['class' => 'rf-label']) ?>
@@ -253,6 +271,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     </div>
 </section>
 
+<!-- Char counter -->
 <script>
     (function(){
         function updateCharHint(el){
@@ -271,5 +290,183 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             );
             updateCharHint(el);
         });
+    })();
+</script>
+
+<!-- Filtering + hints; Support Worker is NEVER filtered -->
+<script>
+    (() => {
+        const swSel   = document.getElementById('accountSelect');     // support worker
+        const partSel = document.getElementById('participantSelect'); // participant (may be hidden+locked)
+        const goalSel = document.getElementById('goalSelect');        // goal (may be hidden+locked)
+
+        const swHint   = document.getElementById('swHint');
+        const partHint = document.getElementById('participantHint');
+        const goalHint = document.getElementById('goalHint');
+
+        if (!swSel || !partSel || !goalSel) return;
+
+        const SW_TO_PARTS   = <?= json_encode($swParticipantsMap   ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
+        const PART_TO_GOALS = <?= json_encode($participantGoalsMap ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
+
+        function optionsToMap(select){
+            const map = {};
+            Array.from(select.options).forEach(opt => {
+                if (opt.value !== '') map[opt.value] = opt.text;
+            });
+            return map;
+        }
+        const ALL_PARTS = optionsToMap(partSel);
+        const ALL_GOALS = optionsToMap(goalSel);
+
+        function subsetMap(fullMap, allowedIds){
+            const out = {};
+            (allowedIds || []).forEach(id => {
+                const k = String(id);
+                if (fullMap[k]) out[k] = fullMap[k];
+            });
+            return out;
+        }
+
+        function setHint(el, msg){ if (el) el.textContent = msg || ''; }
+
+        function rebuildOptions(select, idToLabel, placeholder, emptyTextIfNone){
+            const current = select.value;
+            const frag = document.createDocumentFragment();
+
+            const ph = document.createElement('option');
+            ph.value = '';
+            ph.textContent = placeholder;
+            frag.appendChild(ph);
+
+            const ids = Object.keys(idToLabel);
+            if (ids.length === 0) {
+                const none = document.createElement('option');
+                none.value = '';
+                none.textContent = emptyTextIfNone;
+                none.disabled = true;
+                frag.appendChild(none);
+            } else {
+                ids.forEach(id => {
+                    const o = document.createElement('option');
+                    o.value = id;
+                    o.textContent = idToLabel[id];
+                    frag.appendChild(o);
+                });
+            }
+
+            while (select.firstChild) select.removeChild(select.firstChild);
+            select.appendChild(frag);
+
+            if (current && idToLabel[current]) {
+                select.value = current;
+            } else {
+                select.value = '';
+            }
+        }
+
+        function disableSelect(select){
+            select.disabled = true;
+            select.classList.add('rf-disabled');
+        }
+        function enableSelect(select){
+            select.disabled = false;
+            select.classList.remove('rf-disabled');
+        }
+
+        function disableGoal(reset){
+            disableSelect(goalSel);
+            if (reset) {
+                rebuildOptions(
+                    goalSel,
+                    {},
+                    '<?= addslashes(__('Select goal')) ?>',
+                    '<?= addslashes(__('Select a participant first')) ?>'
+                );
+            }
+            setHint(goalHint, '');
+        }
+
+        // A) Support worker change → filter participants; if current participant no longer valid, clear it with a hint; goals reset/disable.
+        function onSupportWorkerChange(){
+            const swId = swSel.value;
+
+            if (!swId) {
+                // No SW selected: restore full participants and disable goal
+                rebuildOptions(
+                    partSel,
+                    ALL_PARTS,
+                    '<?= addslashes(__('Select participant')) ?>',
+                    '<?= addslashes(__('No participants available')) ?>'
+                );
+                setHint(partHint, '');
+                disableGoal(true);
+                return;
+            }
+
+            const allowedPids = SW_TO_PARTS[String(swId)] || [];
+            const partsSubset = subsetMap(ALL_PARTS, allowedPids);
+            const prevPart = partSel.value;
+
+            rebuildOptions(
+                partSel,
+                partsSubset,
+                '<?= addslashes(__('Select participant')) ?>',
+                '<?= addslashes(__('No participants for this support worker')) ?>'
+            );
+
+            if (Object.keys(partsSubset).length === 0) {
+                setHint(partHint, '<?= addslashes(__('No participants are assigned to this support worker.')) ?>');
+            } else if (prevPart && !partsSubset[prevPart]) {
+                setHint(partHint, '<?= addslashes(__('Previous participant isn’t assigned to this support worker and was cleared.')) ?>');
+            } else {
+                setHint(partHint, '');
+            }
+
+            // Goals depend on participant; reset/disable
+            disableGoal(true);
+        }
+
+        // B) Participant change → filter goals only. (Support worker list is NEVER filtered here.)
+        function onParticipantChange(){
+            const pid = partSel.value;
+
+            if (!pid) {
+                disableGoal(true);
+                return;
+            }
+
+            const allowedGoalIds = PART_TO_GOALS[String(pid)] || [];
+            const goalSubset = subsetMap(ALL_GOALS, allowedGoalIds);
+
+            rebuildOptions(
+                goalSel,
+                goalSubset,
+                '<?= addslashes(__('Select goal')) ?>',
+                '<?= addslashes(__('No goals for this participant')) ?>'
+            );
+
+            if (Object.keys(goalSubset).length === 0) {
+                setHint(goalHint, '<?= addslashes(__('This participant has no goals yet — you cannot create an activity until a goal exists.')) ?>');
+            } else {
+                setHint(goalHint, '');
+            }
+            enableSelect(goalSel);
+        }
+
+        // Wire up
+        swSel.addEventListener('change', onSupportWorkerChange);
+        partSel.addEventListener('change', onParticipantChange);
+
+        // Initial state
+        if (swSel.value) {
+            onSupportWorkerChange();
+        }
+        if (partSel.value) {
+            onParticipantChange();
+        }
+        if (!partSel.value) {
+            disableGoal(true);
+        }
     })();
 </script>

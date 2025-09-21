@@ -112,8 +112,27 @@ class ActivitiesTable extends Table
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
 
+        // NEW: Ensure the selected goal actually belongs to the selected participant
+        $rules->add(function ($entity) {
+            $goalId = (int)($entity->goal_id ?? 0);
+            $pid    = (int)($entity->participant_id ?? 0);
+            if (!$goalId || !$pid) {
+                return true; // other validators will complain if required fields are missing
+            }
+            $goal = $this->NdisGoals->find()
+                ->select(['id','participant_id'])
+                ->where(['id' => $goalId])
+                ->first();
+
+            return $goal && (int)$goal->participant_id === $pid;
+        }, 'goalBelongsToParticipant', [
+            'errorField' => 'goal_id',
+            'message'    => __('Selected goal does not belong to the chosen participant.'),
+        ]);
+
         return $rules;
     }
+
 
     public function findRecentForParticipant(\Cake\ORM\Query $q, array $opts)
     {
