@@ -62,6 +62,10 @@ class ActivitiesTable extends Table
                 $q->orderByDesc('Activities.occurred_at');
             }
         });
+        $this->hasOne('ProgressUpdates', [
+            'foreignKey' => 'activity_id',
+            'dependent' => true,
+        ]);
     }
 
     public function validationDefault(Validator $validator): Validator

@@ -54,12 +54,12 @@ $shortPlain = function (?string $t, int $limit = 160): string {
 $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state message
 ?>
 <head>
-    <!-- search icon (same as Accounts/Participants pages) -->
+    <!-- search icon -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
 <section class="container act-shell">
-    <!-- Title + counter on left, tools on right -->
+    <!-- Title + counter -->
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
             <h1 style="margin:0;"><?= $showTable ? __('Activities (Table)') : __('Activities') ?></h1>
@@ -69,7 +69,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-            <!-- Search keeps hidden filters -->
+            <!-- Search form -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -99,7 +99,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
             </div>
             <?= $this->Form->end() ?>
 
-            <!-- Filters popover (participant/goal/date range) -->
+            <!-- Filters -->
             <div class="filters-wrap" style="position:relative;">
                 <button id="filtersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
@@ -173,10 +173,10 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
         </div>
     </header>
 
-    <!-- CONTENT WRAPPER we will live-swap -->
+    <!-- CONTENT WRAPPER -->
     <div id="actContainer" data-activities-container>
         <?php if ($showTable): ?>
-            <!-- TABLE VIEW (styled like Accounts table) -->
+            <!-- TABLE VIEW -->
             <div class="table-wrap card">
                 <table class="acct-table">
                     <thead>
@@ -245,9 +245,18 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php endif; ?>
 
-                                        <!-- New Buttons -->
-                                        <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-                                        <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <!-- Only Add Progress Update -->
+                                        <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                            <?= $this->Html->link(__('Add Shift Note'), [
+                                                'controller' => 'ProgressUpdates',
+                                                'action' => 'add',
+                                                '?' => ['activity_id' => $a->id]
+                                            ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                            <span class="muted menu-item"><?= __('Shift note already added') ?></span>
+                                        <?php else: ?>
+                                            <span class="muted menu-item"><?= __('Shift note available after completion.') ?></span>
+                                        <?php endif; ?>
 
                                         <?php if ($can('delete', $a)) : ?>
                                             <?= $this->Form->postLink(
@@ -339,11 +348,22 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
                                 <?= __('Activity Code: {0}', h($activityCode)) ?>
                             </div>
 
-                            <!-- New Buttons -->
-                            <div style="margin-top:.5rem;display:flex;gap:8px;flex-wrap:wrap;">
-                                <?= $this->Html->link(__('Mark Done'), ['action' => 'markDone', $a->id], ['class' => 'btn rf-btn']) ?>
-                                <?= $this->Html->link(__('Add Progress Update'), ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $a->id]], ['class' => 'btn rf-btn primary']) ?>
-                            </div>
+                            <!-- Only Add Progress Update -->
+                            <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                <?= $this->Html->link(__('Add Shift Note'), [
+                                    'controller' => 'ProgressUpdates',
+                                    'action' => 'add',
+                                    '?' => ['activity_id' => $a->id]
+                                ], ['class' => 'btn rf-btn primary']) ?>
+                            <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                <span class="muted" style="font-size:.85rem;">
+                                <?= __('Shift note already added') ?>
+                                </span>
+                            <?php else: ?>
+                                <span class="muted" style="font-size:.85rem;">
+                                <?= __('Shift note available after completion.') ?>
+                                </span>
+                            <?php endif; ?>
                         </article>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -352,7 +372,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? '')); // for empty state 
     </div>
 
     <?php
-    // Make paginator URLs keep current filters
+    // Keep filters when paginating
     $this->Paginator->options([
         'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
     ]);

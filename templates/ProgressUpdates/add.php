@@ -17,7 +17,7 @@ $role = strtolower((string)($identity?->get('role') ?? ''));
         <div class="progressUpdates form content">
             <?= $this->Form->create($progressUpdate) ?>
             <fieldset>
-                <legend><?= __('Add Progress Update') ?></legend>
+                <legend><?= __('Add Shift Note') ?></legend>
 
                 <?php if ($locked && $activity): ?>
                     <p><strong><?= __('Activity:') ?></strong> <?= h($activity->title ?: 'ACT-' . $activity->id) ?></p>

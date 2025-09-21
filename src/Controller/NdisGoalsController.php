@@ -298,7 +298,6 @@ class NdisGoalsController extends AppController
      */
     public function add(?int $participant_id = null)
     {
-        // Support redirect target + preselected participant
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
         $redirectUrl    = $this->request->getQuery('redirect') ?? $this->referer(['action' => 'index'], true);
 
@@ -310,7 +309,6 @@ class NdisGoalsController extends AppController
             ->groupBy('id');
         $listQuery = $this->Authorization->applyScope($listQuery, 'index');
 
-        // The form wants id=>name for selects
         $participants = $listQuery->all()
             ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
             ->toArray();
@@ -324,17 +322,41 @@ class NdisGoalsController extends AppController
         }
 
         if ($this->request->is('post')) {
+            $identity  = $this->request->getAttribute('identity');
+            $accountId = (int)$identity?->get('id');
+            $role      = strtolower((string)$identity?->get('role'));
+
+            $data = $this->request->getData();
+
+            if (isset($data['title']) && is_array($data['title'])) {
+                $data['title'] = reset($data['title']);
+            }
+
+            if ($role === 'supportworker' && $participant_id) {
+                $goalCount = $this->NdisGoals->find()
+                    ->where(['participant_id' => $participant_id])
+                    ->count();
+
+                if ($goalCount >= 5) {
+                    $this->Flash->error(__('A support worker can only create up to 5 goals for this participant.'));
+                    return $this->redirect(
+                        $redirectUrl ?: ['controller' => 'Participants', 'action' => 'view', $participant_id]
+                    );
+                }
+
+                $data['created_by_id'] = $accountId;
+            }
+
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
-                $this->request->getData(),
-                ['fields' => ['participant_id','title','description','status','target_date','difficulty']]
+                $data,
+                ['fields' => ['participant_id','title','description','status','target_date','difficulty','created_by_id']]
             );
 
             $this->Authorization->authorize($ndisGoal, 'add');
 
             if ($this->NdisGoals->save($ndisGoal)) {
                 $this->Flash->success(__('The goal has been saved.'));
-                // Prefer explicit redirect param, else go to participant page, else index
                 return $this->redirect(
                     $this->request->getData('redirect')
                         ?: $redirectUrl
@@ -346,8 +368,11 @@ class NdisGoalsController extends AppController
         }
 
         $backUrl = ['action' => 'index'];
+
         $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'redirectUrl', 'backUrl'));
     }
+
+
 
     /**
      * Edit

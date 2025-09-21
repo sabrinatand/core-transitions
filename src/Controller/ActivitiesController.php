@@ -41,10 +41,9 @@ class ActivitiesController extends AppController
         $isMilestone = $this->request->getQuery('is_milestone') ?? null;
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
 
-// NEW: search term (title only)
+        // NEW: search term (title only)
         $qRaw = trim((string)($this->request->getQuery('q') ?? ''));
         $q    = $qRaw === '' ? null : $qRaw;
-// escape % and _ so they are literal
         $like = $q ? '%' . addcslashes($q, '%_') . '%' : null;
 
         // Sanitize filter inputs
@@ -79,11 +78,11 @@ class ActivitiesController extends AppController
                 'from' => $from,
                 'to' => $to,
                 'goal_id' => $goalId,
-            ]);
+            ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
 
         } elseif ($role === 'supportworker') {
             $query = $this->Activities->find()
-                ->contain(['NdisGoals', 'Participants', 'SupportWorkers'])
+                ->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates'])
                 ->where(['Activities.account_id' => (int)$identity->get('id')])
                 ->orderByDesc('Activities.activity_date')
                 ->orderByDesc('Activities.created');
@@ -111,14 +110,14 @@ class ActivitiesController extends AppController
                         'from' => $from,
                         'to'   => $to,
                         'goal_id' => $goalId,
-                    ]);
+                    ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
                 } else {
                     $this->Flash->info(__('Selected participant was not found.'));
                     $query = $this->Activities->find()->where(['1 = 0']);
                 }
             } else {
                 $query = $this->Activities->find()
-                    ->contain(['NdisGoals', 'Participants', 'SupportWorkers'])
+                    ->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates'])
                     ->orderByDesc('Activities.activity_date')
                     ->orderByDesc('Activities.created');
 
@@ -137,12 +136,12 @@ class ActivitiesController extends AppController
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
-// Apply "search by title only"
+
+        // Apply "search by title only"
         if ($q) {
             $conn   = $this->Activities->getConnection();
             $driver = $conn->getDriver();
             $query->where(function ($exp) use ($driver, $like) {
-                // Postgres supports ILIKE; fall back to LIKE elsewhere
                 if ($driver instanceof \Cake\Database\Driver\Postgres) {
                     return $exp->ilike('Activities.title', $like);
                 }
@@ -190,6 +189,7 @@ class ActivitiesController extends AppController
         ));
     }
 
+
     /**
      * View method
      */
@@ -200,6 +200,7 @@ class ActivitiesController extends AppController
             'Accounts',
             'Participants',   // Accounts as participants
             'SupportWorkers', // Accounts as support workers
+            'ProgressUpdates' => ['Accounts']
         ]);
         $this->Authorization->authorize($activity, 'view');
         $queryParams = $this->request->getQueryParams();

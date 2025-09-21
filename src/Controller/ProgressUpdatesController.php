@@ -25,7 +25,7 @@ class ProgressUpdatesController extends AppController
         $role = strtolower((string)($identity?->get('role') ?? ''));
         $allowed = ['admin', 'supportworker'];
         if (!$identity || !in_array($role, $allowed, true)) {
-            $this->Flash->error(__('You are not allowed to access Progress Updates.'));
+            $this->Flash->error(__('You are not allowed to access shift note.'));
             return $this->redirect('/');
         }
 
@@ -79,10 +79,21 @@ class ProgressUpdatesController extends AppController
         $activityId = (int)$this->request->getQuery('activity_id');
         $activity = null;
         $locked = false;
+
         if ($activityId) {
             $activity = $this->ProgressUpdates->Activities->get($activityId, [
                 'contain' => ['Participants', 'SupportWorkers']
             ]);
+
+            if (!empty($activity->progress_updates)) {
+                $this->Flash->error(__('This activity already has a shift note. You cannot add another one.'));
+                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
+            }
+
+            if ($activity->status !== 'done') {
+                $this->Flash->error(__('You can only add a shift note after the activity is done.'));
+                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
+            }
 
             $progressUpdate->activity_id    = $activity->id;
             $progressUpdate->participant_id = $activity->participant_id;
@@ -101,16 +112,18 @@ class ProgressUpdatesController extends AppController
                 $data['activity_id']    = $activity->id;
                 $data['participant_id'] = $activity->participant_id;
                 $data['account_id']     = $activity->account_id;
+                $data['start_time']     = $activity->start_time;
+                $data['finish_time']    = $activity->finish_time;
             }
 
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $data);
             $this->Authorization->authorize($progressUpdate, 'add');
 
             if ($this->ProgressUpdates->save($progressUpdate)) {
-                $this->Flash->success(__('The progress update has been saved.'));
+                $this->Flash->success(__('The shift note has been saved.'));
                 return $this->redirect(['controller' => 'Activities', 'action' => 'view', $progressUpdate->activity_id]);
             }
-            $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
+            $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
         if (!$locked) {
@@ -139,6 +152,7 @@ class ProgressUpdatesController extends AppController
         $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities', 'activity', 'locked'));
     }
 
+
     /**
      * Edit method
      *
@@ -155,10 +169,10 @@ class ProgressUpdatesController extends AppController
         if ($this->request->is(['patch', 'post', 'put'])) {
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
             if ($this->ProgressUpdates->save($progressUpdate)) {
-                $this->Flash->success(__('The progress update has been saved.'));
+                $this->Flash->success(__('The shift note has been saved.'));
                 return $this->redirect(['action' => 'index']);
             }
-            $this->Flash->error(__('The progress update could not be saved. Please, try again.'));
+            $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
 
@@ -190,9 +204,9 @@ class ProgressUpdatesController extends AppController
 
 
         if ($this->ProgressUpdates->delete($progressUpdate)) {
-            $this->Flash->success(__('The progress update has been deleted.'));
+            $this->Flash->success(__('The shift note has been deleted.'));
         } else {
-            $this->Flash->error(__('The progress update could not be deleted. Please, try again.'));
+            $this->Flash->error(__('The shift note could not be deleted. Please, try again.'));
         }
         return $this->redirect(['action' => 'index']);
     }

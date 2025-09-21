@@ -115,15 +115,15 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
             // available as array through $request->getData()
             // https://book.cakephp.org/5/en/controllers/middleware.html#body-parser-middleware
             ->add(new BodyParserMiddleware())
-            // Block suspicious input patterns like XSLT injection, eval(), <script>, etc.
-            // Applies to all query parameters and request bodies
-            ->add(new SuspiciousInputBlockerMiddleware())
-
             // Cross Site Request Forgery (CSRF) Protection Middleware
             // https://book.cakephp.org/5/en/security/csrf.html#cross-site-request-forgery-csrf-middleware
             ->add(new CsrfProtectionMiddleware([
                 'httponly' => true,
             ]))
+            // Block suspicious input patterns like XSLT injection, eval(), <script>, etc.
+            // Applies to all query parameters and request bodies
+            ->add(new SuspiciousInputBlockerMiddleware())
+
             ->add(new AuthenticationMiddleware($this))
 
 //            ->add(new InactivityTimeoutMiddleware(1800))
