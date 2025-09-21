@@ -135,6 +135,10 @@ class NdisGoalsTable extends Table
             ->requirePresence('difficulty', 'create')
             ->notEmptyString('difficulty')
             ->inList('difficulty', ['easy','medium','hard'], __('Invalid difficulty.'));
+        $validator
+            ->boolean('show_on_dashboard')
+            ->allowEmptyString('show_on_dashboard');
+
 
         return $validator;
     }
@@ -166,27 +170,35 @@ class NdisGoalsTable extends Table
             if (empty($entity->participant_id) || trim((string)$entity->title) === '') {
                 return true;
             }
+
             $active = ['planned', 'in_progress', 'on_hold'];
             if (!in_array((string)$entity->status, $active, true)) {
                 return true;
             }
+
             $normalizedTitle = preg_replace('/\s+/u', ' ', trim((string)$entity->title));
             $conditions = [
-                'participant_id' => $entity->participant_id,
+                'participant_id' => (int)$entity->participant_id,
                 'status IN'      => $active,
                 'title'          => $normalizedTitle,
             ];
+
             if (!$entity->isNew()) {
-                $conditions['id !='] = $entity->id;
+                $conditions['id !='] = (int)$entity->id;
             }
+
             return !$this->exists($conditions);
         }, 'uniqueActiveTitlePerParticipant', [
             'errorField' => 'title',
-            'message' => __('This participant already has an active goal with the same title.'),
+            'message'    => __('This participant already has an active goal with the same title.'),
         ]);
 
         $rules->add(function ($entity, $options) {
             if (empty($entity->participant_id) || empty($entity->created_by_id)) {
+                return true;
+            }
+
+            if (!$entity->isNew()) {
                 return true;
             }
 
@@ -197,22 +209,15 @@ class NdisGoalsTable extends Table
                 ])
                 ->count();
 
-            if (!$entity->isNew()) {
-                $count = $this->find()
-                    ->where([
-                        'participant_id' => (int)$entity->participant_id,
-                        'created_by_id'  => (int)$entity->created_by_id,
-                        'id !='          => (int)$entity->id,
-                    ])
-                    ->count();
-            }
             return $count < 5;
         }, 'limitFivePerPair', [
             'errorField' => 'participant_id',
             'message'    => __('You have already created the maximum (5) goals for this participant.'),
         ]);
+
         return $rules;
     }
+
 
     // Normalize whitespace & TitleCase the title server-side
     public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
@@ -247,6 +252,7 @@ class NdisGoalsTable extends Table
             'NdisGoals.difficulty',
             'total_milestones'     => $q->func()->count('Activities.id'),
             'completed_milestones' => $completedExpr,
+            'NdisGoals.show_on_dashboard',
         ])
             ->leftJoinWith('Activities')
             ->where([
