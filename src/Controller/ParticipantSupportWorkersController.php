@@ -216,17 +216,23 @@ class ParticipantSupportWorkersController extends AppController
         $like = '%' . addcslashes($q, '%_') . '%';
 
         $rows = $Accounts->find()
-            ->select(['id','first_name','last_name','email'])
-            ->where(['role' => 'supportworker'])
+            ->select([
+                'id'         => 'Accounts.id',
+                'first_name' => 'Accounts.first_name',
+                'last_name'  => 'Accounts.last_name',
+                'email'      => 'Accounts.email',
+            ])
+            ->where(['Accounts.role' => 'supportworker'])
             ->andWhere([
                 'OR' => [
-                    'first_name LIKE' => $like,
-                    'last_name LIKE'  => $like,
-                    'email LIKE'      => $like,
-                    "CONCAT(first_name,' ',last_name) LIKE" => $like,
+                    'Accounts.first_name LIKE' => $like,
+                    'Accounts.last_name LIKE'  => $like,
+                    'Accounts.email LIKE'      => $like,
+                    "CONCAT(Accounts.first_name,' ',Accounts.last_name) LIKE" => $like,
                 ]
             ])
-            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
+            ->distinct(['Accounts.id'])               // <— important: no duplicates
+            ->orderBy(['Accounts.first_name' => 'ASC', 'Accounts.last_name' => 'ASC'])
             ->limit(20)
             ->enableHydration(false)
             ->all()
@@ -235,12 +241,23 @@ class ParticipantSupportWorkersController extends AppController
         $items = array_map(function($r){
             $name  = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
             $label = $name !== '' ? $name : (string)$r['email'];
-            return ['id'=>(int)$r['id'], 'label'=>$label . ' — ' . (string)$r['email'], 'email'=>(string)$r['email']];
+            return [
+                'id'    => (int)$r['id'],
+                'label' => $label . ' — ' . (string)($r['email'] ?? ''),
+                'email' => (string)($r['email'] ?? ''),
+            ];
         }, $rows);
+
+        // belt-and-braces: de-dupe by id
+        $items = array_values(array_reduce($items, function($acc, $it){
+            $acc[$it['id']] = $it; return $acc;
+        }, []));
 
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['items'=>$items]));
     }
+
+
 
     /**
      * Option endpoints kept (used elsewhere)

@@ -145,21 +145,30 @@ echo $this->Html->css('participant-view');
             <?php endif; ?>
         </div>
 
-        <!-- Support workers (unchanged) -->
+        <!-- Support workers (UPDATED to mirror guardian logic) -->
         <div class="pvm-field">
             <div class="pvm-field-label"><?= __('Support Workers') ?></div>
 
             <?php if (empty($supportRows)): ?>
                 <div class="pvm-note muted"><?= __('No support worker connected') ?></div>
-                <?= $this->Html->link(
-                    __('Connect support worker'),
-                    ['controller'=>'ParticipantSupportWorkers','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                    ['class'=>'btn rf-btn pvm-connect-btn']
-                ) ?>
+
+                <!-- Button that triggers the (global) SW element modal -->
+                <button
+                    type="button"
+                    class="btn rf-btn pvm-connect-btn js-open-assign-sw"
+                    data-participant-id="<?= (int)$participant->id ?>"
+                    data-participant-name="<?= h($fullName) ?>"
+                >
+                    <?= __('Connect support worker') ?>
+                </button>
+
+                <!-- Provide empty UL so the element JS can find #swlist-<pid> -->
+                <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>"></ul>
+
             <?php else: ?>
-                <ul class="pvm-people">
+                <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>">
                     <?php foreach ($supportRows as $s): ?>
-                        <li>
+                        <li class="sw-item" data-swid="<?= (int)$s['id'] ?>">
                             <a class="pvm-person"
                                href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$s['id']]) ?>">
                                 <span class="pvm-person-name"><?= h($s['name'] ?: $s['email']) ?></span>
@@ -170,8 +179,19 @@ echo $this->Html->css('participant-view');
                         </li>
                     <?php endforeach; ?>
                 </ul>
+
+                <button
+                    type="button"
+                    class="btn rf-btn pvm-connect-btn js-open-assign-sw"
+                    data-participant-id="<?= (int)$participant->id ?>"
+                    data-participant-name="<?= h($fullName) ?>"
+                    style="margin-top:8px;"
+                >
+                    <?= __('Connect another support worker') ?>
+                </button>
             <?php endif; ?>
         </div>
+
     </aside>
 
     <main class="pvm-right">
@@ -259,7 +279,6 @@ echo $this->Html->css('participant-view');
             }
         }
 
-
         document.addEventListener('click', (e)=>{
             const btn = e.target.closest('.js-open-assign-guardian');
             if (!btn) return;
@@ -269,3 +288,48 @@ echo $this->Html->css('participant-view');
         });
     })();
 </script>
+
+<script>
+    /**
+     * Bridge: open the already-loaded SW element modal when “Connect support worker” is clicked.
+     * Requires the assign_support_worker_modal element to be included once on the host page.
+     */
+    (function(){
+        const $ = (sel, root=document)=>root.querySelector(sel);
+
+        function openSWAssign(pid, pname){
+            // Ensure the modal is present (must be included once on the host page)
+            const m = document.getElementById('assignSWModal');
+            if (!m) {
+                console.warn('[assign_support_worker_modal] Not found on page. Include the element on participants index.');
+                return;
+            }
+            if (m.parentElement !== document.body) document.body.appendChild(m);
+
+            // Fill fields
+            const pidInput = document.getElementById('psw_participant_id');
+            const label    = document.getElementById('psw_participant_label');
+            if (pidInput) pidInput.value = String(pid || '');
+            if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' +
+                (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
+
+            // Reset & open initial list, then show the modal
+            if (window.SWCombo && typeof window.SWCombo.resetForParticipant === 'function') {
+                window.SWCombo.resetForParticipant(String(pid || ''));
+            }
+            m.style.display = 'flex';
+            if (window.SWCombo && typeof window.SWCombo.openInitialListForParticipant === 'function') {
+                window.SWCombo.openInitialListForParticipant(String(pid || ''));
+            }
+        }
+
+        document.addEventListener('click', (e)=>{
+            const btn = e.target.closest('.js-open-assign-sw');
+            if (!btn) return;
+            const pid   = btn.getAttribute('data-participant-id');
+            const pname = btn.getAttribute('data-participant-name') || '';
+            openSWAssign(pid, pname);
+        });
+    })();
+</script>
+

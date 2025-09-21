@@ -62,10 +62,10 @@ class ParticipantsController extends AppController
 
             $query->where([
                 'OR' => [
-                    "$first LIKE"                    => $like,
-                    "$last LIKE"                     => $like,
-                    "$full LIKE"                     => $like,
-                    $A->aliasField('email') . ' LIKE' => $like,
+                    "$first LIKE"                      => $like,
+                    "$last LIKE"                       => $like,
+                    "$full LIKE"                       => $like,
+                    $A->aliasField('email') . ' LIKE'  => $like,
                 ]
             ]);
         }
@@ -119,7 +119,27 @@ class ParticipantsController extends AppController
         }
         // ----------------------------------------------------------------------------------------------
 
-        $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt', 'allGuardians'));
+        // -------- Preload support workers for assign_support_worker_modal (mirror guardians preload) ---
+        $swQ = $A->find()
+            ->select(['id','first_name','last_name','email'])
+            ->where([$A->aliasField('role') => 'supportworker'])
+            ->orderAsc($A->aliasField('first_name'))
+            ->orderAsc($A->aliasField('last_name'))
+            ->limit(500);
+
+        $allSupportWorkers = [];
+        foreach ($swQ as $sw) {
+            $name  = trim(($sw->first_name ?? '') . ' ' . ($sw->last_name ?? ''));
+            $label = $name !== '' ? $name : (string)$sw->email;
+            $allSupportWorkers[] = [
+                'id'    => (int)$sw->id,
+                'label' => $label . ' — ' . (string)($sw->email ?? ''),
+                'email' => (string)($sw->email ?? ''),
+            ];
+        }
+        // ----------------------------------------------------------------------------------------------
+
+        $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt', 'allGuardians', 'allSupportWorkers'));
     }
 
 
