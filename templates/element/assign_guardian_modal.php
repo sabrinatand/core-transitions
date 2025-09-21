@@ -1,6 +1,6 @@
 <?php
 /**
- * Element: Assign Guardian Modal (UPDATED)
+ * Element: Assign Guardian Modal
  *
  * Expects:
  * - array<int,array{id:int,label:string, email?:string}> $allGuardians
@@ -93,6 +93,7 @@ $csrf = $csrf ?? '';
         const T_REMOVE_LINK_Q = <?= json_encode(__('Remove this link?')) ?>;
         const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
         const T_NONE_YET = <?= json_encode(__('No guardians yet.')) ?>;
+        const T_CONNECT_ANOTHER = <?= json_encode(__('Connect another guardian')) ?>;
 
         const $ = (sel, root=document)=>root.querySelector(sel);
         const $$ = (sel, root=document)=>Array.from(root.querySelectorAll(sel));
@@ -309,7 +310,7 @@ $csrf = $csrf ?? '';
             openModal('#assignModal');
         });
 
-        // Add Link (robust, with CSRF/meta fallback and better errors)
+        // Add Link
         $('#am_submit')?.addEventListener('click', async ()=>{
             const pid = $('#am_participant_id').value;
             const gid = $('#am_account_id').value; // guardian id
@@ -333,16 +334,16 @@ $csrf = $csrf ?? '';
                 });
 
                 raw = await res.text();
-                let payload = {};
-                try { payload = JSON.parse(raw); } catch {}
+                let payload = {}; try { payload = JSON.parse(raw); } catch {}
 
                 if (res.ok && payload && payload.ok === true) {
                     const ul = $('#list-' + pid);
                     if (ul) {
+                        // remove a basic placeholder if present
                         ul.querySelector('.muted')?.remove();
 
-                        // Chosen text (e.g., "Jane Doe (#123)")
-                        const chosenText = $('#gcombo_input').value;
+                        // Build the <li> we will insert
+                        const chosenText = $('#gcombo_input').value;     // "Jane Doe (#123)"
                         const nameOnly   = chosenText.replace(/\s*\(#\d+\)\s*$/, '');
 
                         const li = document.createElement('li');
@@ -350,7 +351,7 @@ $csrf = $csrf ?? '';
                         li.setAttribute('data-gid', gid);
 
                         if (ul.classList.contains('gp-list')) {
-                            // Guardian⇆Participant index: View/Remove actions
+                            // Guardian⇆Participant index: keep View/Remove actions
                             li.innerHTML =
                                 '<div class="gp-left"><strong>'+escapeHtml(nameOnly)+'</strong>' +
                                 (rel ? ' <span class="chip">'+escapeHtml(rel)+'</span>' : '') +
@@ -360,17 +361,33 @@ $csrf = $csrf ?? '';
                                 '<button class="link danger js-remove" data-account-id="'+gid+'" data-participant-id="'+pid+'" type="button"><?= __('Remove') ?></button>' +
                                 '</div>';
                         } else {
-                            // Participant modal: name + email (no relationship)
-                            const gidNum   = Number(gid);
-                            const selected = (window.ALL_GUARDIANS || []).find(x => x.id === gidNum) || { label: nameOnly, email: '' };
-                            const displayName = selected.label || selected.email || ('#' + gid);
-                            const email       = selected.email || '';
+                            // Participant modal: name + optional email (NO relationship or remove)
+                            const gidNum     = Number(gid);
+                            const selected   = (window.ALL_GUARDIANS || []).find(x => x.id === gidNum) || { label: nameOnly, email: '' };
+                            const displayName= selected.label || selected.email || ('#' + gid);
+                            const email      = selected.email || '';
 
                             li.innerHTML =
                                 '<a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view']) ?>/'+gid+'">' +
                                 '<span class="pvm-person-name">'+escapeHtml(displayName)+'</span>' +
                                 (email ? '<span class="pvm-person-email">'+escapeHtml(email)+'</span>' : '') +
                                 '</a>';
+
+                            // ---- ONLY IN PARTICIPANT MODAL: tidy empty state & button placement/text ----
+                            const field = ul.closest('.pvm-field');
+                            // remove "No guardian connected" message if present
+                            field?.querySelector('.pvm-note')?.remove();
+
+                            // ensure the "Connect guardian" button is moved below the list and renamed
+                            const btn = field?.querySelector('.pvm-connect-btn');
+                            if (btn) {
+                                if (ul.nextElementSibling !== btn) {
+                                    field.appendChild(ul);   // keep list before button
+                                    field.appendChild(btn);  // move button after list
+                                }
+                                btn.textContent = T_CONNECT_ANOTHER;
+                                btn.style.marginTop = '8px';
+                            }
                         }
 
                         ul.appendChild(li);
@@ -396,7 +413,7 @@ $csrf = $csrf ?? '';
             const gid=btn.dataset.accountId; const pid=btn.dataset.participantId;
             try{
                 const body=new URLSearchParams({account_id:gid,participant_id:pid});
-                const res=await fetch('<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>',{
+                const res=await fetch('<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>', {
                     method:'POST',
                     credentials:'same-origin',
                     headers:{
