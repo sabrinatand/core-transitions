@@ -56,6 +56,9 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
 
         <h1 class="rf-title">
             <?= h($activity->title ?: $activityCode) ?>
+            <?php if ($activity->is_milestone): ?>
+                <span class="chip chip-blue" style="margin-left:8px;"><?= __('Milestone') ?></span>
+            <?php endif; ?>
         </h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
@@ -225,3 +228,17 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
         ) ?>
     </div>
 </section>
+
+<style>
+    .chip {
+        display:inline-block;
+        padding:2px 8px;
+        border-radius:12px;
+        font-size:0.75rem;
+        line-height:1.2;
+    }
+    .chip-blue {
+        background:#e0f2ff;
+        color:#0366d6;
+    }
+</style>

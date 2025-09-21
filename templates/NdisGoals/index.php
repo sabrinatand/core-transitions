@@ -30,6 +30,9 @@ $inArchived = ($this->request->getParam('action') === 'archived');
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 ?>
 <head>
+    <!--    <meta name="csrfToken" content="--><?php //= $this->request->getAttribute('csrfToken') ?><!--">-->
+    <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
+    <meta name="baseUrl" content="<?= $this->Url->build('/') ?>">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
@@ -197,6 +200,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
                                         <?php if (!empty($g->can_edit)): ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id, '?' => ['modal' => 1]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                            <?= $this->Html->link(
+                                                __('Add Activity'),
+                                                ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
+                                                ['role' => 'menuitem', 'class' => 'menu-item']
+                                            ) ?>
                                             <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
                                                 <?= $this->Form->postLink(__('Archive'), ['action' => 'archive', $g->id], ['class' => 'menu-item', 'role'=>'menuitem', 'confirm'=>__('Archive this goal?')]) ?>
                                             <?php elseif ($inArchived): ?>
@@ -204,7 +212,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                                             <?php endif; ?>
                                         <?php endif; ?>
 
-                                        <?php if ($role === 'admin' && $inArchived): ?>
+                                        <?php if ($role === 'admin'): ?>
                                             <?= $this->Form->postLink(__('Delete'), ['action' => 'delete', $g->id], [
                                                 'class' => 'menu-item danger',
                                                 'role'  => 'menuitem',
@@ -238,6 +246,23 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                                 <?php endif; ?>
                             </div>
                         </div>
+
+                        <?php if (!$inArchived && in_array($role, ['supportworker','admin'], true) && in_array($g->status, ['planned','in_progress','completed'])): ?>
+                            <div class="goal-dashboard-toggle" style="margin-top:8px;">
+                                <label>
+                                    <input type="checkbox"
+                                           class="toggle-dashboard"
+                                           data-url="<?= $this->Url->build([
+                                               'controller' => 'NdisGoals',
+                                               'action' => 'toggleDashboard',
+                                               $g->id
+                                           ]) ?>"
+                                        <?= $g->show_on_dashboard ? 'checked' : '' ?>>
+                                    Show on participant dashboard
+                                </label>
+                            </div>
+                        <?php endif; ?>
+
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -426,7 +451,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             if (!card) return;
             if (e.target.closest('a, button, .menu, .menu-pop, [role="menu"], [role="button"], input, select, textarea, label')) return;
             if (window.getSelection?.().toString().length) return;
-
             const url = card.getAttribute('data-href');
             if (!url) return;
             if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
@@ -439,6 +463,35 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             const url = card.getAttribute('data-href');
             if (url) { e.preventDefault(); window.location.href = url; }
         });
+
+        // ---------- Dashboard toggle ----------
+        document.addEventListener('change', function(e) {
+            if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
+                const url = e.target.dataset.url;
+                const checked = e.target.checked;
+                console.log("Checkbox toggled:", url, checked);
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': document.querySelector('meta[name="csrfToken"]').content
+                    },
+                    body: JSON.stringify({ checked })
+                })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (!data.success) {
+                            alert('Update failed');
+                            e.target.checked = !checked;
+                        }
+                    })
+                    .catch(() => {
+                        alert('Server error');
+                        e.target.checked = !checked;
+                    });
+            }
+        });
     })();
 </script>
 
@@ -450,4 +503,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
     .menu-pop{position:absolute;top:36px;display:none;background:#fff;border:1px solid #e5e7eb;border-radius:10px;min-width:140px;box-shadow:0 8px 24px rgba(0,0,0,.07);z-index:10}
     .menu-pop.open{display:block}
     .menu-list{display:flex;flex-direction:column;padding:6px}
+
+    .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
+    .goal-dashboard-toggle input { margin-right:6px; }
 </style>

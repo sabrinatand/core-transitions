@@ -204,7 +204,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         <!-- Description -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
-                <?= $this->Form->label('description', __('Description*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->label('description', __('Description'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('description', [
                     'type'        => 'textarea',
                     'label'       => false,

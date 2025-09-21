@@ -67,6 +67,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
     {
         // Call parent to load bootstrap from files.
         parent::bootstrap();
+//        Configure::write('DebugKit.ignoreAuthorization', true);
         $this->addPlugin('Authentication');
         $this->addPlugin('Authorization'); // security - authorisation
 
