@@ -3,6 +3,7 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Participant> $participants
  * @var string|null $role
+ * @var array<int,array{id:int,label:string}> $allGuardians   // <- make sure controller sets this
  */
 $this->assign('title', __('Participants'));
 
@@ -189,14 +190,19 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                 class="modal-close ico-btn"
                 data-close-modal="pvModal"
                 aria-label="<?= h(__('Close')) ?>"
-                title="<?= h(__('Close')) ?>"
-            >
-                <?= $this->Html->image('close.png', ['alt' => '']) ?>
-            </button>
+                title="<?= h(__('Close')) ?>"><?= $this->Html->image('close.png', ['alt' => '']) ?></button>
         </header>
         <div id="pvModalBody" class="modal-body is-pv"></div>
     </div>
 </div>
+
+<?php
+// -------------- INCLUDE THE SHARED ASSIGN-GUARDIAN MODAL ONCE --------------
+echo $this->element('assign_guardian_modal', [
+    'csrf'         => (string)($this->request->getAttribute('csrfToken') ?? ''),
+    'allGuardians' => $allGuardians ?? [],
+]);
+?>
 
 <script>
     (() => {
@@ -223,7 +229,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         ensureHidden('goal_filter');
         ensureHidden('sort');
 
-        // ----- Debounced live search (typing updates results) -----
+        // ----- Debounced live search -----
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -237,7 +243,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
             if (!searchForm) return;
 
             const params = new URLSearchParams(window.location.search);
-            const fd = new FormData(searchForm); // q + hidden goal_filter/sort
+            const fd = new FormData(searchForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
             params.set('page', '1');
 
@@ -300,36 +306,29 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // APPLY: update hidden fields, keep popover OPEN, then refresh
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const status = filterForm.querySelector('select[name="goal_filter"]')?.value || 'all';
             const sort   = filterForm.querySelector('select[name="sort"]')?.value || '';
-
             ensureHidden('goal_filter').value = status;
             ensureHidden('sort').value        = sort;
-
-            openPopover();   // ensure it stays open (don’t close on apply)
-            queueSearch(0);  // results update only when Apply (or Clear) is clicked
+            openPopover();
+            queueSearch(0);
         });
 
-        // CLEAR: reset selects, keep popover OPEN, then refresh
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
-
             const selStatus = filterForm.querySelector('select[name="goal_filter"]');
             const selSort   = filterForm.querySelector('select[name="sort"]');
             if (selStatus) selStatus.value = 'all';
             if (selSort)   selSort.value   = '';
-
             ensureHidden('goal_filter').value = 'all';
             ensureHidden('sort').value        = '';
-
-            openPopover();   // stay open
-            queueSearch(0);  // apply cleared filters now
+            openPopover();
+            queueSearch(0);
         });
 
-        // ----- Participant modal (unchanged) -----
+        // ----- Participant modal (load) -----
         function show(id){ const el = document.getElementById(id); if (el) el.style.display = 'flex'; }
         function hide(id){ const el = document.getElementById(id); if (el) el.style.display = 'none'; }
 
@@ -364,5 +363,45 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         document.addEventListener('keydown', function(e){
             if (e.key === 'Escape'){ hide('pvModal'); }
         });
+
+        // ====== BRIDGE: open the global assign-guardian modal from inside participant modal ======
+        (function(){
+            const $ = (sel, root=document)=>root.querySelector(sel);
+
+            // ensure assign modal is at <body> root (not inside pvModal)
+            const assign = $('#assignModal');
+            if (assign && assign.parentElement !== document.body) {
+                document.body.appendChild(assign);
+            }
+
+            document.addEventListener('click', (e)=>{
+                const btn = e.target.closest('.js-open-assign-guardian');
+                if (!btn) return;
+
+                const pid   = String(btn.getAttribute('data-participant-id') || '');
+                const pname = String(btn.getAttribute('data-participant-name') || '');
+
+                const pidInput = document.getElementById('am_participant_id');
+                const label    = document.getElementById('am_participant_label');
+                const relInput = document.getElementById('am_relationship');
+
+                if (pidInput) pidInput.value = pid;
+                if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? pname + ' ' : '') + (pid ? '(#'+pid+')' : '');
+                if (relInput) relInput.value = '';
+
+                if (window.GuardianCombo && typeof window.GuardianCombo.resetForParticipant === 'function') {
+                    window.GuardianCombo.resetForParticipant(pid);
+                }
+                if (window.GuardianCombo && typeof window.GuardianCombo.openInitialListForParticipant === 'function') {
+                    // show the full dropdown immediately (filtered to exclude already-linked)
+                    window.GuardianCombo.openInitialListForParticipant(pid);
+                }
+
+                const m = document.getElementById('assignModal');
+                if (m) m.style.display = 'flex';
+
+            });
+        })();
+        // =========================================================================================
     })();
 </script>
