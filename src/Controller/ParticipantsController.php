@@ -150,27 +150,30 @@ class ParticipantsController extends AppController
      * @return \Cake\Http\Response|null|void
      * @throws \Cake\Datasource\Exception\RecordNotFoundException
      */
+
     public function view($id = null)
     {
-        $A = $this->fetchTable('Accounts');
+        // We treat $id as Accounts.id for a participant account
+        $A   = $this->fetchTable('Accounts');
+        $PSW = $this->fetchTable('ParticipantSupportWorkers');
 
-        // Keep the role guard from ui_v2 AND merge extra contains from sql_change
+        // Load the participant account (role-guarded), plus the usual related bits
         $participant = $A->find()
             ->where([
                 $A->aliasField('id')   => $id,
-                $A->aliasField('role') => 'participant'
+                $A->aliasField('role') => 'participant',
             ])
             ->contain([
-                // ui_v2 contains
+                // keep your existing contains that hang off the participant account
                 'Activities',
                 'Messages',
                 'NdisGoals' => function ($q) {
                     return $q->where(['NdisGoals.is_archived' => false]);
                 },
                 'ParticipantRewards',
-                'ParticipantSupportWorkers',
                 'ProgressUpdates',
-                // sql_change contains (lightweight selects + ordering)
+
+                // guardians (lightweight)
                 'Guardians' => function ($q) {
                     return $q->select([
                         'Guardians.id','Guardians.first_name','Guardians.last_name','Guardians.email'
@@ -178,29 +181,69 @@ class ParticipantsController extends AppController
                         ->orderByAsc('Guardians.first_name')
                         ->orderByAsc('Guardians.last_name');
                 },
-                'SupportWorkers' => function ($q) {
-                    return $q->select([
-                        'SupportWorkers.id','SupportWorkers.first_name','SupportWorkers.last_name','SupportWorkers.email'
-                    ])
-                        ->orderByAsc('SupportWorkers.first_name')
-                        ->orderByAsc('SupportWorkers.last_name');
-                },
+                // relationship text if you show it
                 'GuardiansParticipants' => function ($q) {
                     return $q->select(['account_id','participant_id','relationship']);
                 },
             ])
             ->firstOrFail();
 
-        // Entity authorization
+        // Auth on the participant *account* entity
         $this->Authorization->authorize($participant, 'view');
+
+        // Pull support workers via the join table, joining to Accounts as SW
+        $links = $PSW->find()
+            ->select([
+                'id'             => 'ParticipantSupportWorkers.id',
+                'participant_id' => 'ParticipantSupportWorkers.participant_id',
+                'account_id'     => 'ParticipantSupportWorkers.account_id',
+                'start_date'     => 'ParticipantSupportWorkers.start_date',
+                'end_date'       => 'ParticipantSupportWorkers.end_date',
+                'sw_first_name'  => 'SW.first_name',
+                'sw_last_name'   => 'SW.last_name',
+                'sw_email'       => 'SW.email',
+            ])
+            ->join([
+                'SW' => [
+                    'table' => 'accounts',
+                    'type'  => 'INNER',
+                    'conditions' => [
+                        'SW.id = ParticipantSupportWorkers.account_id',
+                        'SW.role' => 'supportworker',
+                    ]
+                ],
+            ])
+            // IMPORTANT: in your schema, participant_id points to the participant *account* id
+            ->where(['ParticipantSupportWorkers.participant_id' => (int)$participant->id])
+            ->orderBy(['SW.first_name' => 'ASC', 'SW.last_name' => 'ASC'])
+            ->enableHydration(false)
+            ->all()
+            ->toList();
+
+        // Provide both shapes the modal knows how to read:
+        // 1) $participant->support_workers (array of Accounts-like rows)
+        // 2) $participant->participant_support_workers (raw links with dates)
+        $supportWorkers = [];
+        foreach ($links as $r) {
+            $supportWorkers[] = (object)[
+                'id'         => (int)$r['account_id'],
+                'first_name' => (string)($r['sw_first_name'] ?? ''),
+                'last_name'  => (string)($r['sw_last_name'] ?? ''),
+                'email'      => (string)($r['sw_email'] ?? ''),
+            ];
+        }
+        $participant->set('support_workers', $supportWorkers, ['guard' => false]);
+        $participant->set('participant_support_workers', $links, ['guard' => false]);
 
         $this->set(compact('participant'));
 
+        // Modal render path
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
             return $this->render('/element/participant_modal');
         }
     }
+
 
     /**
      * Add method
