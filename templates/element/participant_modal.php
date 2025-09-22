@@ -1,22 +1,10 @@
 <?php
 /**
- * View: participants_modal
- *
- * Renders the participant detail (for the modal) and integrates the
- * /templates/element/assign_guardian_modal.php popup so clicking
- * “Connect guardian” opens that element-bound modal.
- *
- * Expects (from controller action that renders the modal):
- * - \App\Model\Entity\Participant $participant
- * - array<int,array{id:int,label:string}> $allGuardians  (for the combobox)
- *
- * NOTE: Do NOT include the assign_guardian_modal element here.
- *       It must be included once on the host page (participants index)
- *       to avoid double-binding/const re-declare issues.
+ * View: participants_modal (merged ui_v2 + main logic)
  */
 
 $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
-$allGuardians = $allGuardians ?? []; // keep empty-safe
+$allGuardians = $allGuardians ?? [];
 
 $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
 $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd/MM/yyyy') : '—';
@@ -32,7 +20,7 @@ $statusClass = function($s){
     };
 };
 
-// helpers to normalize related lists
+// ----- normalize related people -----
 $normalizePeople = function(array $items): array {
     $out = [];
     foreach ($items as $it) {
@@ -78,34 +66,39 @@ if (!empty($participant->support_workers)) {
 
 $initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1));
 
+// Keep your shared CSS bundle (includes ui_v2 styles)
 echo $this->Html->css('support');
 ?>
 
 <div class="pvm-shell">
-
-    <aside class="pvm-side" role="tablist">
+    <!-- LEFT: tabs -->
+    <aside class="pvm-side" role="tablist" aria-label="<?= h(__('Participant sections')) ?>">
         <button id="tab-overview"    type="button" class="pvm-tab is-active"
-                data-tab="overview"   aria-controls="pv-overview"    aria-selected="true">Overview</button>
+                data-tab="overview"   aria-controls="pv-overview"    aria-selected="true">
+            <?= __('Overview') ?>
+        </button>
 
         <button id="tab-goals"       type="button" class="pvm-tab"
-                data-tab="goals"      aria-controls="pv-goals"       aria-selected="false">Goals</button>
+                data-tab="goals"      aria-controls="pv-goals"       aria-selected="false">
+            <?= __('Goals') ?>
+        </button>
 
         <button id="tab-connections" type="button" class="pvm-tab"
-                data-tab="connections" aria-controls="pv-connections" aria-selected="false">Connections</button>
+                data-tab="connections" aria-controls="pv-connections" aria-selected="false">
+            <?= __('Connections') ?>
+        </button>
     </aside>
 
-
-
+    <!-- RIGHT: panels -->
     <main class="pvm-main">
-        <section id="pv-overview"    class="pvm-panel">
+        <!-- Overview -->
+        <section id="pv-overview" class="pvm-panel" role="tabpanel" aria-labelledby="tab-overview">
             <?php
             $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
             $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—';
             ?>
             <header class="pv-head">
-                <div class="pv-avatar" aria-hidden="true">
-                    <?= strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1)) ?>
-                </div>
+                <div class="pv-avatar" aria-hidden="true"><?= h($initial) ?></div>
                 <div>
                     <h2 class="pv-title"><?= h($fullName ?: __('Participant')) ?></h2>
                     <div class="pv-sub"><?= __('Date of Birth') ?>: <?= h($dobText) ?></div>
@@ -126,7 +119,7 @@ echo $this->Html->css('support');
         </section>
 
         <!-- Goals -->
-        <section id="pv-goals"       class="pvm-panel" hidden>
+        <section id="pv-goals" class="pvm-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
             <div class="pvm-right-head">
                 <h3 class="pvm-sec"><?= __('Goals') ?></h3>
                 <?= $this->Html->link(
@@ -136,10 +129,10 @@ echo $this->Html->css('support');
                 ) ?>
             </div>
 
-            <?php if (empty($participant->ndis_goals)): ?>
+            <?php if (empty($goals)): ?>
                 <div class="empty muted"><?= __('No goals yet.') ?></div>
             <?php else: ?>
-                <?php foreach ($participant->ndis_goals as $g):
+                <?php foreach ($goals as $g):
                     $total = (int)($g->total_milestones ?? 0);
                     $done  = (int)($g->completed_milestones ?? 0);
                     $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
@@ -161,7 +154,9 @@ echo $this->Html->css('support');
             <?php endif; ?>
         </section>
 
-        <section id="pv-connections" class="pvm-panel" hidden>
+        <!-- Connections (Guardians + Support Workers, mirrored logic) -->
+        <section id="pv-connections" class="pvm-panel" role="tabpanel" aria-labelledby="tab-connections" hidden>
+            <!-- Guardians -->
             <h3 class="pvm-conn-title"><?= __('Guardian') ?></h3>
 
             <?php if (empty($guardianRows)): ?>
@@ -195,17 +190,21 @@ echo $this->Html->css('support');
                 </button>
             <?php endif; ?>
 
+            <!-- Support Workers -->
             <h3 class="pvm-conn-title" style="margin-top:16px;"><?= __('Support Worker') ?></h3>
 
             <?php if (empty($supportRows)): ?>
                 <div class="pvm-note muted"><?= __('No support worker connected') ?></div>
-                <?= $this->Html->link(
-                    __('Connect support worker'),
-                    ['controller'=>'ParticipantSupportWorkers','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                    ['class'=>'btn rf-btn pvm-connect-btn']
-                ) ?>
+                <button
+                    type="button"
+                    class="btn rf-btn pvm-connect-btn js-open-assign-sw"
+                    data-participant-id="<?= (int)$participant->id ?>"
+                    data-participant-name="<?= h($fullName) ?>">
+                    <?= __('Connect support worker') ?>
+                </button>
+                <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>"></ul>
             <?php else: ?>
-                <ul class="pvm-people">
+                <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>">
                     <?php foreach ($supportRows as $s): ?>
                         <li>
                             <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$s['id']]) ?>">
@@ -215,47 +214,18 @@ echo $this->Html->css('support');
                         </li>
                     <?php endforeach; ?>
                 </ul>
+                <button
+                    type="button"
+                    class="btn rf-btn pvm-connect-btn js-open-assign-sw"
+                    data-participant-id="<?= (int)$participant->id ?>"
+                    data-participant-name="<?= h($fullName) ?>"
+                    style="margin-top:8px;">
+                    <?= __('Connect another support worker') ?>
+                </button>
             <?php endif; ?>
         </section>
     </main>
 </div>
-<style>
-    .pvm-panel[hidden]{ display: none; }
-</style>
-<script>
-    (function () {
-        function keyFrom(btn){
-            return btn.dataset.tab || (btn.getAttribute('aria-controls') || '').replace(/^pv-/, '');
-        }
 
-        function activate(shell, key) {
-            const panels = shell.querySelectorAll('.pvm-panel');
-            const tabs   = shell.querySelectorAll('.pvm-tab');
-            const targetId = 'pv-' + key;
-
-
-            tabs.forEach(t => {
-                const on = (t.dataset.tab === key) ||
-                    ((t.getAttribute('aria-controls')||'').replace(/^pv-/, '') === key);
-                t.classList.toggle('is-active', on);
-                t.setAttribute('aria-selected', on ? 'true' : 'false');
-            });
-
-            panels.forEach(p => { p.hidden = (p.id !== targetId); });
-        }
-
-
-
-        document.addEventListener('click', (e) => {
-            const btn = e.target.closest('.pvm-tab');
-            if (!btn) return;
-            const shell = btn.closest('.pvm-shell');
-            if (!shell) return;
-            e.preventDefault();
-            activate(shell, keyFrom(btn));
-        });
-
-        // initial state
-        document.querySelectorAll('.pvm-shell').forEach(shell => activate(shell, 'overview'));
-    })();
-</script>
+<!-- minimal safety so hidden panels don’t flash -->
+<style>.pvm-panel[hidden]{display:none}</style>
