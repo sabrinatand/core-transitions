@@ -33,8 +33,8 @@ class AccountsTable extends Table
             'className'        => 'Accounts',
             'through'          => 'GuardiansParticipants',
             'joinTable'        => 'guardians_participants',
-            'foreignKey'       => 'account_id',
-            'targetForeignKey' => 'participant_id',
+            'foreignKey'       => 'account_id',      // guardian id
+            'targetForeignKey' => 'participant_id',  // participant id
             'conditions'       => ['Participants.role' => 'participant'],
             'propertyName'     => 'participants',
             'sort'             => ['Participants.first_name' => 'ASC', 'Participants.last_name' => 'ASC'],
@@ -44,16 +44,40 @@ class AccountsTable extends Table
             'className'        => 'Accounts',
             'through'          => 'GuardiansParticipants',
             'joinTable'        => 'guardians_participants',
-            'foreignKey'       => 'participant_id',
-            'targetForeignKey' => 'account_id',
+            'foreignKey'       => 'participant_id',  // participant id
+            'targetForeignKey' => 'account_id',      // guardian id
             'conditions'       => ['Guardians.role' => 'guardian'],
         ]);
 
-        // ⚠️ Removed:
-        // - belongsToMany('SupportWorkers') (can’t map accounts.id ↔ participant_support_workers.participant_id)
-        // - belongsToMany('AssignedParticipants') (same reason)
-        // Keep the rest of your associations below.
+        // ---- Participant ⇆ Support Worker links (via participant_support_workers) ----
 
+        // For PARTICIPANT accounts: list their SUPPORT WORKERS
+        $this->belongsToMany('SupportWorkers', [
+            'className'        => 'Accounts',
+            'through'          => 'ParticipantSupportWorkers',
+            'joinTable'        => 'participant_support_workers',
+            'foreignKey'       => 'participant_id',   // points to THIS account (participant)
+            'targetForeignKey' => 'account_id',       // points to the worker's account
+            'conditions'       => ['SupportWorkers.role' => 'supportworker'],
+            'propertyName'     => 'support_workers',
+            'sort'             => ['SupportWorkers.first_name' => 'ASC', 'SupportWorkers.last_name' => 'ASC'],
+        ]);
+
+        // For SUPPORT WORKER accounts: list their ASSIGNED PARTICIPANTS
+        $this->belongsToMany('AssignedParticipants', [
+            'className'        => 'Accounts',
+            'through'          => 'ParticipantSupportWorkers',
+            'joinTable'        => 'participant_support_workers',
+            'foreignKey'       => 'account_id',       // points to THIS account (support worker)
+            'targetForeignKey' => 'participant_id',   // points to the participant's account
+            'conditions'       => ['AssignedParticipants.role' => 'participant'],
+            'propertyName'     => 'assigned_participants',
+            'sort'             => ['AssignedParticipants.first_name' => 'ASC', 'AssignedParticipants.last_name' => 'ASC'],
+        ]);
+
+        // ------------------------------------------------------------------------------
+
+        // One-to-manys that hang off the participant account_id
         $this->hasMany('NdisGoals', ['className'=>'NdisGoals','foreignKey'=>'participant_id']);
         $this->hasMany('Activities',         ['foreignKey' => 'participant_id', 'dependent' => false]);
         $this->hasMany('Messages',           ['foreignKey' => 'participant_id', 'dependent' => false]);
@@ -61,6 +85,7 @@ class AccountsTable extends Table
         $this->hasMany('ParticipantSupportWorkers', ['foreignKey' => 'participant_id', 'dependent' => false]);
         $this->hasMany('Photos', ['foreignKey' => 'participant_id', 'dependent' => false]);
 
+        // Misc
         $this->hasMany('ProgressUpdates', ['foreignKey' => 'account_id']);
     }
 
