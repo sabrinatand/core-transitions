@@ -857,222 +857,172 @@ select.rf-input::-ms-expand { display: none; }
 .pv-mini li{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .pv-mini a{text-decoration:none}
 
+
 /* Participant view modal*/
-/* Participant view modal*/
+
 .modal-header.center-title{
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    position: relative; display:flex; align-items:center; justify-content:center;
 }
 .modal-header.center-title .modal-close{
-    position:absolute; right:12px; top:8px;
-    z-index:3;
+    position:absolute; right:12px; top:8px; z-index:3;
 }
-
 .modal-close.ico-btn{
-    background:transparent;
-    border:0;
-    box-shadow:none;
-    padding:6px;
-    width:36px;height:36px;border-radius:999px;
-    display:inline-flex;align-items:center;justify-content:center;
+    background:transparent; border:0; box-shadow:none; padding:6px;
+    width:36px; height:36px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center;
     line-height:0; cursor:pointer; appearance:none;
 }
-.modal-close.ico-btn img{
-    display:block; width:20px; height:20px;
-}
+.modal-close.ico-btn img{ display:block; width:20px; height:20px; }
 .modal-close.ico-btn:hover{ opacity:.85; }
-.modal-close.ico-btn:focus-visible{
-    outline:3px solid #cdb898; outline-offset:2px;
-}
+.modal-close.ico-btn:focus-visible{ outline:3px solid #cdb898; outline-offset:2px; }
+
 .modal-content.modal-xl{
-    width: min(1100px, 96vw);
+    width: 1200px;
+    max-width: 96vw;
     max-height: 92vh;
-    overflow: hidden;
-    /* NEW: make the body flex so the content area can scroll */
     display: flex;
     flex-direction: column;
+    overflow: hidden;
 }
 .modal-body.is-pv{
     padding: 0;
-    /* NEW: allow the inner area to scroll within the fixed-height modal */
     flex: 1 1 auto;
     overflow: auto;
 }
 
-.pvm-grid{
-    display:grid;
-    grid-template-columns: 340px 1fr;
-    gap: 0;
-    min-height: 520px;
+.pvm-shell{
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: 560px;
 }
 @media (max-width: 880px){
-    .pvm-grid{ grid-template-columns: 1fr; }
+    .pvm-shell{ grid-template-columns: 1fr; }
 }
 
-.pvm-left{
-    padding: 18px;
+.pvm-side{
+    background: #f7f4ef;
     border-right: 1px solid #eee6d9;
-    background: #f4f4f4;
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+    position: relative; z-index: 2;
 }
-.pvm-avatar{
-    width: 110px; height: 110px; border-radius: 50%;
-    background:#e1dacd; border:1px solid #3b3b3b;
-    display:flex; align-items:center; justify-content:center;
-    font: 800 40px/1 var(--font-heading, "Poppins", system-ui);
-    margin-bottom: 10px;
+.pvm-tab{
+    appearance:none; -webkit-appearance:none;
+    background:none; border:0;
+    display:block; width:100%;
+    padding:12px 14px; border-radius:12px;
+    font-weight:800; color:#3b2e1b; cursor:pointer;
 }
-.pvm-name{ margin: 0 0 2px; font-weight: 800; }
-.pvm-dob{ color:#6B5E52; margin-bottom: 14px; font-size: 14px; font-weight: 300; }
+.pvm-tab.is-active{
+    background: #e9e4dc;
+    box-shadow: inset 0 0 0 2px #d7cbbb;
+}
+.pvm-tab:focus-visible{ outline: 3px solid #cdb898; outline-offset: 2px; }
+
+.pvm-main{
+    padding: 18px; overflow: auto;
+    position: relative; z-index: 1;}
+.pvm-main::before,
+.pvm-main::after{ pointer-events:none; }
+.pvm-panel{ display: block; }
+
+/* Overview header */
+.pv-head{ display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+.pv-avatar{
+    width:60px; height:60px; border-radius:999px;
+    background:#e9e2d6; border:2px solid #fff;
+    display:grid; place-items:center;
+    font:800 24px/1 "Poppins", system-ui; color:#5B4424;
+    box-shadow:0 2px 6px rgba(0,0,0,.06);
+}
+.pv-title{ margin:0; font-weight:800; }
+.pv-sub{ color:#6B5E52; font-size:14px; }
+
+/* Overview fields grid */
+.pv-grid{ display:grid; gap:12px; grid-template-columns:1fr; max-width:760px; }
+
+/* Section label style reused across panels */
 .pvm-sec{
-    font-size: 14px;
-    font-weight: 800;
-    color: #5b4631;
-    letter-spacing: .02em;
-    text-transform: uppercase;
-    margin: 16px 0 6px;
-}
-.pvm-box{
-    background:#fff; border:1px solid #eee6d9; border-radius:10px;
-    padding:10px; min-height:64px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    hyphens: auto;
-    overflow-x: hidden;
-    max-height: 12rem;
-    overflow-y: auto;
-}
-.pvm-guardian{ margin-top: 18px; }
-.pvm-callout{
-    display:flex; align-items:center; gap:10px;
-    margin-bottom:8px; font-weight:500; font-size:14px;
-}
-.pvm-callout--warn{ color: #0e0c0b; }
-
-.pvm-ico{
-    width:26px; height:26px; flex:0 0 26px; border-radius:50%;
-    background:#ffb800;              /* yellow circle */
-    box-shadow: inset 0 -1px 0 rgba(0,0,0,.08);
-    position:relative;
-}
-.pvm-ico::before{
-    content:'!';                      /* the exclamation */
-    position:absolute; inset:0;
-    display:flex; align-items:center; justify-content:center;
-    color:#fff; font-weight:800; font-size:16px;
-    transform: translateY(-1px);      /* tiny optical tweak */
+    font-size:14px; font-weight:800; color:#5b4631;
+    letter-spacing:.02em; text-transform:uppercase;
+    margin:16px 0 6px;
 }
 
-.pvm-right{ padding: 18px; }
+/* “Label / Value” pairs */
+.pv-label,
+.pvm-field-label{
+    font-size:12px; font-weight:800; color:#7b6a56;
+    text-transform:uppercase; letter-spacing:.06em; margin:0 0 4px;
+}
+.pv-value,
+.pvm-field-value{
+    font-size:16px; line-height:1.55; color:#2b2a28; font-weight:500;
+    white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.pvm-field{ margin-top:14px; }
+
+/* Small helper note */
+.pvm-note{ font-size:14px; color:#6B5E52; }
+
+/* Goals header & add button */
 .pvm-right-head{
-    display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;
 }
-.pvm-conn-title{
-    font-size: 13px;
-    font-weight: 800;
-    color: #7b6a56;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    margin: 0 0 8px;
-}
-
 .pvm-add{
-    width: 36px; height: 36px; border-radius: 10px;
-    border: 1px solid #eee6d9; background:#fff;
+    width:36px; height:36px; border-radius:10px;
+    border:1px solid #eee6d9; background:#fff;
     display:inline-flex; align-items:center; justify-content:center;
     text-decoration:none;
 }
 .pvm-add:hover{ box-shadow:0 6px 18px rgba(0,0,0,.06); }
-.pvm-plus{ width: 20px; height: 20px; display:block; }
+.pvm-plus{ width:20px; height:20px; display:block; }
 
+/* Goal card + progress */
 .pvm-goal{
     background:#fff; border:1px solid #e8e0d6; border-radius:12px;
-    padding: 12px; margin-bottom: 12px;
+    padding:12px; margin-bottom:12px;
 }
+.pvm-goal-link{ display:block; text-decoration:none; color:inherit; border-radius:12px; }
+.pvm-goal-link:focus-visible{ outline:3px solid #cdb898; outline-offset:2px; }
 .pvm-goal-top{
-    display:grid; grid-template-columns: 1fr auto auto; align-items:center; gap:10px;
+    display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:10px;
 }
-.pvm-goal-link{
-    display:block;
-    text-decoration:none;
-    color:inherit;
-    border-radius:12px;
-}
-.pvm-goal-link:focus-visible{
-    outline:3px solid #cdb898;
-    outline-offset:2px;
-}
-.pvm-goal .pvm-open{ margin-left:auto; }
 .pvm-goal-title{ font-weight:700; }
-.pvm-open{ text-decoration:none; color:#6B5E52; font-size: 22px; line-height: 1; }
-
-.pvm-progress{ margin-top: 10px; }
-.pvm-bar{
-    height: 12px; border-radius:999px; background:#f2ede6;
-    border:1px solid #e6e0d6; overflow:hidden;
-}
+.pvm-open{ margin-left:auto; text-decoration:none; color:#6B5E52; font-size:22px; line-height:1; }
+.pvm-progress{ margin-top:10px; }
+.pvm-bar{ height:12px; border-radius:999px; background:#f2ede6; border:1px solid #e6e0d6; overflow:hidden; }
 .pvm-bar > span{ display:block; height:100%; background:#6b5125; }
-.pv-loading, .pv-error{ padding: 16px; }
 
-/* ========================= */
-/* NEW: Plain “no box” fields */
-/* ========================= */
-
-.pvm-field{ margin-top: 14px; }
-.pvm-field-label{
-    font-size: 12px;
-    font-weight: 800;
-    color: #877760;          /* subdued label */
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    margin: 0 0 4px;
+/* Connections */
+.pvm-conn-title{
+    font-size:13px; font-weight:800; color:#7b6a56;
+    text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px;
 }
-.pvm-field-value{
-    font-size: 16px;
-    line-height: 1.55;
-    color: #2b2a28;          /* strong readable body */
-    font-weight: 500;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-/* NEW: helper note style (empty state text) */
-.pvm-note{
-    font-size: 14px;
-    color:#6B5E52;
-}
-
 .pvm-people{
-    list-style: none;
-    margin: 6px 0 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    list-style:none; margin:6px 0 0; padding:0;
+    display:flex; flex-direction:column; gap:4px;
 }
 .pvm-person{
-    display: block;
-    padding: 8px 0;
-    border-bottom: 1px dashed #eee6d9;
-    border-radius: 8px;      /* improves focus ring */
-    text-decoration: none;
-    color: inherit;
+    display:block; padding:8px 0; border-bottom:1px dashed #eee6d9; border-radius:8px;
+    text-decoration:none; color:inherit;
 }
-.pvm-person:last-child{ border-bottom: none; }
-.pvm-person-name{
-    display: block;
-    font-size: 15px;
-    font-weight: 700;        /* name stands out */
-    color: #1f2937;
-}
-.pvm-person-email{
-    display: block;
-    font-size: 13px;
-    color: #6B5E52;          /* muted subtext */
-}
-.pvm-person:hover .pvm-person-name{ color: #6b5125; text-decoration: underline; }
-.pvm-person:focus-visible{ outline: 3px solid #cdb898; outline-offset: 2px; }
-
-/* NEW: spacing on “Connect …” buttons shown only when no connections exist */
+.pvm-person:last-child{ border-bottom:none; }
+.pvm-person-name{ display:block; font-size:15px; font-weight:700; color:#1f2937; }
+.pvm-person-email{ display:block; font-size:13px; color:#6B5E52; }
+.pvm-person:hover .pvm-person-name{ color:#6b5125; text-decoration:underline; }
+.pvm-person:focus-visible{ outline:3px solid #cdb898; outline-offset:2px; }
 .pvm-connect-btn{ margin-top:8px; }
+
+/* Optional callout chip (kept from older design; safe to keep) */
+.pvm-callout{ display:flex; align-items:center; gap:10px; margin-bottom:8px; font-weight:500; font-size:14px; }
+.pvm-callout--warn{ color:#0e0c0b; }
+.pvm-ico{
+    width:26px; height:26px; flex:0 0 26px; border-radius:50%;
+    background:#ffb800; box-shadow: inset 0 -1px 0 rgba(0,0,0,.08); position:relative;
+}
+.pvm-ico::before{
+    content:'!'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-weight:800; font-size:16px; transform: translateY(-1px);
+}
+
+/* Loading / error placeholders (optional) */
+.pv-loading, .pv-error{ padding:16px; }

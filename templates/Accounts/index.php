@@ -155,7 +155,6 @@ $roleChip = function (?string $role): string {
                 </div>
             </div>
 
-            <!-- New Account -->
             <?= $this->Html->link(__('New Account'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
         </div>
     </div>
@@ -438,12 +437,10 @@ $roleChip = function (?string $role): string {
     }
     });
 
-        // ---------- Three-dots actions menu ----------
         document.addEventListener('click', function(e){
         const btn = e.target.closest('.menu-btn');
         const openMenus = document.querySelectorAll('.menu-pop.open');
 
-        // click outside: close any open menus
         if(!btn){
         if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
         return;

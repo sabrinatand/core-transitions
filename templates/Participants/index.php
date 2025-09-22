@@ -6,6 +6,8 @@
  * @var array<int,array{id:int,label:string}> $allGuardians   // <- make sure controller sets this
  */
 $this->assign('title', __('Participants'));
+echo $this->Html->script('pvm-tabs', ['block' => true]);
+echo $this->fetch('script');
 
 $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
 $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
