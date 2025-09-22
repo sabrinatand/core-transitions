@@ -15,6 +15,8 @@ class ActivitiesController extends AppController
     public function initialize(): void
     {
         parent::initialize();
+        // Blocks field list tampering / hidden field tricks, etc.
+        $this->loadComponent('FormProtection');
     }
 
     // NEW: helper to decide if a goal is active for creating activities

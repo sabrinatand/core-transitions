@@ -161,8 +161,11 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'label'       => false,
                     'placeholder' => __('e.g., Swimming session with support worker'),
                     'class'       => 'rf-input',
-                    'maxlength'   => 120,
+                    'maxlength'   => 60,
                     'required'    => true,
+                    'pattern'     => '^[^<>]*$',
+                    'title'       => __('Angle brackets are not allowed.'),
+                    'spellcheck'  => 'true',
                 ]) ?>
                 <small class="char-hint" data-for="title"></small>
             </div>
@@ -213,6 +216,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'class'       => 'rf-textarea',
                     'maxlength'   => 400,
                     'required'    => true,
+                    // pattern does NOT apply to textarea; server validation handles XSS safely
                 ]) ?>
                 <small class="char-hint" data-for="description"></small>
             </div>
@@ -227,7 +231,10 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'label'       => false,
                     'placeholder' => __('e.g., Community Pool, Home visit'),
                     'class'       => 'rf-input',
-                    'maxlength'   => 120,
+                    'maxlength'   => 60,
+                    'pattern'     => '^[^<>]*$',
+                    'title'       => __('Angle brackets are not allowed.'),
+                    'spellcheck'  => 'true',
                 ]) ?>
                 <small class="char-hint" data-for="location"></small>
             </div>
@@ -240,6 +247,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'empty'    => false,
                     'class'    => 'rf-input',
                     'required' => true,
+                    'max'      => '9999-12-31', // keeps native input sane
                 ]) ?>
             </div>
 
@@ -473,5 +481,80 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         if (!partSel.value) {
             disableGoal(true);
         }
+    })();
+</script>
+
+<!-- Activity date: clamp year to 4 digits and block extra typing in the year segment -->
+<script>
+    (function(){
+        const ad = document.querySelector('input[name="activity_date"]');
+        if (!ad) return;
+
+        // Safety: ensure max is set (also set in PHP control)
+        ad.setAttribute('max', ad.getAttribute('max') || '9999-12-31');
+
+        function clampYearTo4(el){
+            let v = el.value;
+            if (!v) return;
+
+            // Convert DD/MM/YYYY or DD.MM.YYYY to YYYY-MM-DD and trim year to 4
+            if (/[\/.]/.test(v)) {
+                const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
+                if (m) {
+                    const d  = String(m[1]).padStart(2,'0');
+                    const mo = String(m[2]).padStart(2,'0');
+                    const y  = String(m[3]).slice(0,4);
+                    el.value = `${y}-${mo}-${d}`;
+                    return;
+                }
+                el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
+                return;
+            }
+
+            // Native style YYYY-MM-DD: trim any extra year digits
+            if (v.includes('-')) {
+                el.value = v.replace(
+                    /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
+                    (m, y, mo, d) => `${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+                );
+                return;
+            }
+
+            // Fallback: if just digits, limit first 4
+            el.value = v.replace(/(\d{4})\d+/, '$1');
+        }
+
+        function blockExtraYearDigit(e){
+            // Only care about number keys
+            const isDigit = e.key >= '0' && e.key <= '9';
+            if (!isDigit) return;
+
+            const posStart = ad.selectionStart ?? 0;
+            const posEnd   = ad.selectionEnd ?? 0;
+
+            // If a selection exists, allow typing (replacement)
+            if (posStart !== posEnd) return;
+
+            // Determine how many digits are currently in the year segment
+            const val = ad.value || '';
+            // Year is the prefix before first '-', or all digits if not present yet
+            const yearText = val.split('-')[0] ?? '';
+            const yearDigits = (yearText.match(/\d/g) || []).length;
+
+            // Caret in year segment?
+            const inYear = posStart <= yearText.length;
+
+            if (inYear && yearDigits >= 4) {
+                e.preventDefault();
+            }
+        }
+
+        ad.addEventListener('keydown', blockExtraYearDigit);
+        ad.addEventListener('input',  () => clampYearTo4(ad));
+        ad.addEventListener('blur',   () => clampYearTo4(ad));
+        ad.addEventListener('change', () => clampYearTo4(ad));
+
+        // Initial cleanup
+        clampYearTo4(ad);
     })();
 </script>

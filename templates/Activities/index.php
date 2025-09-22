@@ -90,6 +90,9 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                     aria-label="<?= __('Search activities by title') ?>"
                     autocomplete="off"
                     style="min-width:260px;"
+                    maxlength="60"
+                    pattern="^[^<>]*$"
+                    title="<?= h(__('Angle brackets are not allowed.')) ?>"
                 />
             </div>
             <?= $this->Form->end() ?>
@@ -142,12 +145,14 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                         <div class="form-group">
                             <label class="rf-label" for="fp_from"><?= __('From') ?></label>
                             <input id="fp_from" type="datetime-local" name="from"
-                                   value="<?= h($from ?? '') ?>" class="form-input">
+                                   value="<?= h($from ?? '') ?>" class="form-input"
+                                   max="9999-12-31T23:59">
                         </div>
                         <div class="form-group">
                             <label class="rf-label" for="fp_to"><?= __('To') ?></label>
                             <input id="fp_to" type="datetime-local" name="to"
-                                   value="<?= h($to ?? '') ?>" class="form-input">
+                                   value="<?= h($to ?? '') ?>" class="form-input"
+                                   max="9999-12-31T23:59">
                         </div>
                     </div>
 
@@ -405,7 +410,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         const filterForm  = document.getElementById('act-filter-form');
         const clearBtn    = document.getElementById('actFilterClear');
 
-        // Ensure hidden inputs exist in the SEARCH form (mirrors Participants behavior)
+        // Ensure hidden inputs exist in the SEARCH form
         function ensureHidden(name){
             if (!searchForm) return null;
             let el = searchForm.querySelector(`[name="${name}"]`);
@@ -419,7 +424,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         }
         ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
 
-        // ---------- Debounced live search (same as Accounts/Participants) ----------
+        // ---------- Debounced live search ----------
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -433,7 +438,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             if (!searchForm) return;
 
             const params = new URLSearchParams(window.location.search);
-            const fd = new FormData(searchForm); // q + hidden filters
+            const fd = new FormData(searchForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
             params.set('page', '1');
 
@@ -448,17 +453,14 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
 
-                    // Swap content wrapper
                     const newWrap = doc.querySelector('[data-activities-container]');
                     const curWrap = document.querySelector('[data-activities-container]');
                     if (newWrap && curWrap) curWrap.replaceWith(newWrap);
 
-                    // Swap paginator
                     const newPager = doc.querySelector('.paginator');
                     const curPager = document.querySelector('.paginator');
                     if (newPager && curPager) curPager.replaceWith(newPager);
 
-                    // Swap total counter
                     const newCounter = doc.querySelector('[data-activities-counter]');
                     const curCounter = document.querySelector('[data-activities-counter]');
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
@@ -511,12 +513,18 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         // Apply from popover
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
+            // Validate From ≤ To (if both present)
+            const from = filterForm.querySelector('#fp_from');
+            const to   = filterForm.querySelector('#fp_to');
+            if (from?.value && to?.value && from.value > to.value) {
+                // Friendly message (client-only; server still filters safely)
+                alert('<?= addslashes(__('“From” must be earlier than or equal to “To”.')) ?>');
+                return;
+            }
             setHiddenFromFilter();
             openPopover();   // stay open on Apply
             queueSearch(0);
         });
-
-        // REMOVE instant apply on change — results only change on Apply or Clear.
 
         function setHiddenFromFilter(){
             const pid   = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
@@ -552,7 +560,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             queueSearch(0);
         });
 
-        // ---------- Three-dots actions menu (same as Accounts) ----------
+        // ---------- Three-dots actions menu ----------
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -572,7 +580,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             }
         });
 
-        // ---------- Row-as-link: click / Enter / Space ----------
+        // ---------- Row-as-link & Card-as-link ----------
+        function openUrl(url, newTab){
+            if (newTab) window.open(url, '_blank', 'noopener');
+            else window.location.href = url;
+        }
+
         document.addEventListener('click', function (e) {
             const row = e.target.closest('.acct-table tbody tr.row-link');
             if (!row) return;
@@ -580,41 +593,53 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             if (window.getSelection?.().toString().length) return;
             const url = row.getAttribute('data-href');
             if (!url) return;
-            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
-            else window.location.href = url;
+            openUrl(url, e.metaKey || e.ctrlKey);
         });
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             const row = e.target.closest('.acct-table tbody tr.row-link');
             if (!row) return;
             const url = row.getAttribute('data-href');
-            if (url) { e.preventDefault(); window.location.href = url; }
+            if (url) { e.preventDefault(); openUrl(url, false); }
         });
 
-        // ---------- Card-as-link: click / Enter / Space ----------
         document.addEventListener('click', function (e) {
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             if (e.target.closest('a, button, select, input, textarea, label, [role="button"]')) return;
             if (window.getSelection?.().toString().length) return;
-
             const url = card.getAttribute('data-href');
             if (!url) return;
-            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
-            else window.location.href = url;
+            openUrl(url, e.metaKey || e.ctrlKey);
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;   // keep the correct keys
+            if (e.key !== 'Enter' && e.key !== ' ') return;
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             const url = card.getAttribute('data-href');
-            if (url) { e.preventDefault(); window.location.href = url; }
+            if (url) { e.preventDefault(); openUrl(url, false); }
+        });
+
+        // ---------- Clamp datetime-local year to 4 digits (From/To) ----------
+        function clampYear4(el){
+            const v = el.value;
+            if (!v) return;
+            el.value = v.replace(
+                /^(\d{4,})-(\d{1,2})-(\d{1,2})T(\d{2}):(\d{2})$/,
+                (m,y,mo,d,hh,mm)=>`${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}T${hh}:${mm}`
+            ).replace(/^(\d{4})\d+/, '$1'); // extra safety for partial input
+        }
+        ['fp_from','fp_to'].forEach(id=>{
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('input', () => clampYear4(el));
+            el.addEventListener('blur',  () => clampYear4(el));
+            el.addEventListener('change',() => clampYear4(el));
         });
     })();
 </script>
 
 <style>
-    /* Tiny cues; these match what you used elsewhere */
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }

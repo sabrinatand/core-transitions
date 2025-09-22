@@ -70,42 +70,105 @@ class ActivitiesTable extends Table
 
     public function validationDefault(Validator $validator): Validator
     {
-        $validator->notEmptyString('goal_id');
-        $validator->allowEmptyString('account_id');
-        $validator->notEmptyString('participant_id');
+        // Shared closures
+        $notWhitespaceOnly = fn($v) => $v === '' || trim((string)$v) !== '';
+        $noTags            = fn($v) => $v === null || $v === '' || strip_tags((string)$v) === (string)$v;
+        $noControlChars    = fn($v) => $v === null || $v === '' || !preg_match('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u', (string)$v);
 
-        $validator->scalar('title')
-            ->maxLength('title', 120)
-            ->notEmptyString('title');
+        // Foreign keys
+        $validator->integer('goal_id')->notEmptyString('goal_id', __('Goal is required.'));
+        $validator->integer('participant_id')->notEmptyString('participant_id', __('Participant is required.'));
+        $validator->integer('account_id')->allowEmptyString('account_id');
 
-        $validator->scalar('description')
-            ->maxLength('description', 400)
-            ->allowEmptyString('description');
+        // Title (UI uses maxlength=60)
+        $validator
+            ->scalar('title')
+            ->maxLength('title', 60, __('Title cannot exceed 60 characters.'))
+            ->requirePresence('title', 'create')
+            ->notEmptyString('title', __('Title is required.'))
+            ->add('title', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Title is required.'), 'last' => true])
+            ->add('title', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in title.')])
+            ->add('title', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Title contains invalid characters.')]);
 
-        $validator->scalar('location')
-            ->maxLength('location', 120)
-            ->allowEmptyString('location');
+        // Description (UI sets required)
+        $validator
+            ->scalar('description')
+            ->requirePresence('description', 'create')
+            ->notEmptyString('description', __('Description is required.'))
+            ->maxLength('description', 400, __('Description must be 400 characters or fewer.'))
+            ->add('description', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Description cannot be only spaces.'), 'last' => true])
+            ->add('description', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in description.')])
+            ->add('description', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Description contains invalid characters.')]);
 
-        $validator->date('activity_date')
+        // Location (UI uses maxlength=60)
+        $validator
+            ->scalar('location')
+            ->allowEmptyString('location')
+            ->maxLength('location', 60, __('Location must be 60 characters or fewer.'))
+            ->add('location', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Location cannot be only spaces.'), 'last' => true])
+            ->add('location', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in location.')])
+            ->add('location', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Location contains invalid characters.')]);
+
+        // Dates / times / status
+        $validator
+            ->date('activity_date')
             ->requirePresence('activity_date', 'create')
-            ->notEmptyDate('activity_date');
-
-        // KEEP your activity statuses exactly
-        $validator->scalar('status')->inList(
-            'status',
-            ['scheduled','in_progress','done','cancelled'],
-            'Invalid status.'
-        )->notEmptyString('status');
-
-        $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
+            ->notEmptyDate('activity_date', __('Activity date is required.'));
 
         $validator->time('start_time')->allowEmptyTime('start_time');
         $validator->time('finish_time')->allowEmptyTime('finish_time');
 
+        // finish_time must be after start_time when both provided
+        $validator->add('finish_time', 'afterStart', [
+            'rule' => function ($finish, $context) {
+                $data = $context['data'] ?? [];
+                if (empty($data['start_time']) || empty($finish)) {
+                    return true; // Only validate order when both are present
+                }
+                try {
+                    $s = is_string($data['start_time']) ? new \DateTime($data['start_time']) : $data['start_time'];
+                    $f = is_string($finish) ? new \DateTime($finish) : $finish;
+                    return $f > $s;
+                } catch (\Throwable $e) {
+                    return true; // let native time validators handle format issues
+                }
+            },
+            'message' => __('Finish time must be after start time.'),
+        ]);
+
+        // Keep your statuses
+        $validator->scalar('status')->inList(
+            'status',
+            ['scheduled','in_progress','done','cancelled'],
+            __('Invalid status.')
+        )->notEmptyString('status', __('Status is required.'));
+
+        $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
         $validator->boolean('is_milestone')->allowEmptyString('is_milestone');
 
         return $validator;
     }
+
+// Keep your existing beforeMarshal/beforeSave normalizers (or add these if you don’t have them yet):
+    public function beforeMarshal(\Cake\Event\EventInterface $event, \ArrayObject $data, \ArrayObject $options): void
+    {
+        foreach (['title','description','location'] as $f) {
+            if (isset($data[$f]) && is_string($data[$f])) {
+                $data[$f] = preg_replace('/\s+/u', ' ', trim((string)$data[$f]));
+            }
+        }
+    }
+
+    public function beforeSave(\Cake\Event\EventInterface $event, \Cake\Datasource\EntityInterface $entity, \ArrayObject $options): void
+    {
+        foreach (['title','description','location'] as $f) {
+            if ($entity->isDirty($f) && $entity->get($f) !== null) {
+                $entity->set($f, preg_replace('/\s+/u', ' ', trim((string)$entity->get($f))));
+            }
+        }
+    }
+
+
 
     public function buildRules(RulesChecker $rules): RulesChecker
     {
