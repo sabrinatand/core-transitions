@@ -94,7 +94,7 @@ class ParticipantSupportWorkersController extends AppController
             }
         }
 
-        // Preload list for combobox
+        // Preload list for combobox (useful if you want an initial pool)
         $allSupportWorkers = $Accounts->find()
             ->select(['id','first_name','last_name','email'])
             ->where(['role' => 'supportworker'])
@@ -204,41 +204,63 @@ class ParticipantSupportWorkersController extends AppController
      */
     public function typeaheadSupportWorkers()
     {
+        $this->Authorization->skipAuthorization();
         $this->request->allowMethod(['get']);
 
-        $q = trim((string)$this->request->getQuery('q', ''));
-        if ($q === '') {
-            return $this->response->withType('application/json')
-                ->withStringBody(json_encode(['items' => []]));
-        }
+        // Optional: participant_id so we can hide already-linked SWs in results
+        $participantId = (int)$this->request->getQuery('participant_id', 0);
+        $q             = trim((string)$this->request->getQuery('q', ''));
+        $limit         = max(1, min(50, (int)$this->request->getQuery('limit', 25)));
 
         $Accounts = $this->fetchTable('Accounts');
-        $like = '%' . addcslashes($q, '%_') . '%';
 
-        $rows = $Accounts->find()
+        $query = $Accounts->find()
             ->select([
                 'id'         => 'Accounts.id',
                 'first_name' => 'Accounts.first_name',
                 'last_name'  => 'Accounts.last_name',
                 'email'      => 'Accounts.email',
             ])
-            ->where(['Accounts.role' => 'supportworker'])
-            ->andWhere([
+            ->where(['Accounts.role' => 'supportworker']);
+
+        // Filter only when q is provided; otherwise return a default page
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $query->andWhere([
                 'OR' => [
                     'Accounts.first_name LIKE' => $like,
                     'Accounts.last_name LIKE'  => $like,
                     'Accounts.email LIKE'      => $like,
                     "CONCAT(Accounts.first_name,' ',Accounts.last_name) LIKE" => $like,
                 ]
-            ])
-            ->distinct(['Accounts.id'])               // <— important: no duplicates
+            ]);
+        }
+
+        // Exclude already-linked workers if participant_id was supplied
+        if ($participantId > 0) {
+            $PSW = $this->fetchTable('ParticipantSupportWorkers');
+            $alreadyLinked = $PSW->find()
+                ->select(['account_id'])
+                ->where(['participant_id' => $participantId])
+                ->enableHydration(false)
+                ->all()
+                ->extract('account_id')
+                ->toList();
+
+            if (!empty($alreadyLinked)) {
+                $query->andWhere(['Accounts.id NOT IN' => $alreadyLinked]);
+            }
+        }
+
+        $rows = $query
+            ->distinct(['Accounts.id'])
             ->orderBy(['Accounts.first_name' => 'ASC', 'Accounts.last_name' => 'ASC'])
-            ->limit(20)
+            ->limit($limit)
             ->enableHydration(false)
             ->all()
             ->toList();
 
-        $items = array_map(function($r){
+        $items = array_map(function ($r) {
             $name  = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
             $label = $name !== '' ? $name : (string)$r['email'];
             return [
@@ -248,16 +270,14 @@ class ParticipantSupportWorkersController extends AppController
             ];
         }, $rows);
 
-        // belt-and-braces: de-dupe by id
-        $items = array_values(array_reduce($items, function($acc, $it){
+        // De-dupe by id just in case
+        $items = array_values(array_reduce($items, function ($acc, $it) {
             $acc[$it['id']] = $it; return $acc;
         }, []));
 
         return $this->response->withType('application/json')
-            ->withStringBody(json_encode(['items'=>$items]));
+            ->withStringBody(json_encode(['items' => $items]));
     }
-
-
 
     /**
      * Option endpoints kept (used elsewhere)

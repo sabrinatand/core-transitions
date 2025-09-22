@@ -7,6 +7,7 @@
  */
 $this->assign('title', __('Assign Support Workers'));
 $today = new \DateTimeImmutable('today');
+$csrf = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 ?>
 
 <section class="gp container">
@@ -112,16 +113,19 @@ $today = new \DateTimeImmutable('today');
 
 <script>
     (function(){
-        const CSRF = '<?= h($csrf ?? '') ?>' || (document.querySelector('meta[name="csrfToken"]')?.content || '');
-        const T_NONE_YET = <?= json_encode(__('No support workers yet.')) ?>;
-        const T_ASSIGN = <?= json_encode(__('Assign support worker')) ?>;
-        const T_ASSIGN_ANOTHER = <?= json_encode(__('Assign another support worker')) ?>;
-        const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
-        const T_REMOVE_Q = <?= json_encode(__('Remove this link?')) ?>;
+        // JSON-safe injection (fixes the SyntaxError you saw)
+        const CSRF = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
 
+        const T_NONE_YET       = <?= json_encode(__('No support workers yet.')) ?>;
+        const T_ASSIGN         = <?= json_encode(__('Assign support worker')) ?>;
+        const T_ASSIGN_ANOTHER = <?= json_encode(__('Assign another support worker')) ?>;
+        const T_FAILED_REMOVE  = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_REMOVE_Q       = <?= json_encode(__('Remove this link?')) ?>;
+
+        const DEBUG_SW = true;
         const $ = (s,r=document)=>r.querySelector(s);
 
-        // Open modal with participant context
+        // Open modal with participant context (robust + logs)
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-psw-add');
             if(!btn) return;
@@ -129,17 +133,48 @@ $today = new \DateTimeImmutable('today');
             const pid   = btn.dataset.participantId;
             const pname = btn.dataset.participantName;
 
-            $('#psw_participant_id').value = pid;
-            $('#psw_participant_label').textContent = '<?= __('Participant:') ?> ' + pname + ' (#' + pid + ')';
+            if (DEBUG_SW) console.group('[SW] OPEN clicked');
+            if (DEBUG_SW) console.log('button dataset', {pid, pname});
 
-            // reset form + render full list
-            window.SWCombo.resetForParticipant(pid);
-            $('#psw_start').value = '';
-            $('#psw_end').value   = '';
+            // set context labels/fields
+            const pidEl   = document.getElementById('psw_participant_id');
+            const labelEl = document.getElementById('psw_participant_label');
+            if (pidEl)   pidEl.value = pid || '';
+            if (labelEl) labelEl.textContent = '<?= __('Participant:') ?> ' + (pname || '') + ' (#' + (pid || '') + ')';
+            if (DEBUG_SW) console.log('hidden pid set?', pidEl?.value);
 
+            // reset dates
+            const sEl = document.getElementById('psw_start');
+            const eEl = document.getElementById('psw_end');
+            if (sEl) sEl.value = '';
+            if (eEl) eEl.value = '';
+
+            // open modal immediately
             const modal = document.getElementById('assignSWModal');
-            if (modal) modal.style.display = 'flex';
-            setTimeout(() => { window.SWCombo.openInitialListForParticipant(pid); }, 0);
+            if (modal) { modal.style.display = 'flex'; if (DEBUG_SW) console.log('modal displayed'); }
+
+            // try to reset & open the combobox if available; retry briefly if not yet wired
+            const tryWire = (attempt=1)=>{
+                if (window.SWCombo
+                    && typeof window.SWCombo.resetForParticipant === 'function'
+                    && typeof window.SWCombo.openInitialListForParticipant === 'function') {
+
+                    if (DEBUG_SW) console.log('SWCombo ready, calling reset + openInitialList', {attempt});
+                    window.SWCombo.resetForParticipant(pid);
+                    requestAnimationFrame(()=>{
+                        window.SWCombo.openInitialListForParticipant(pid);
+                    });
+                    if (DEBUG_SW) console.groupEnd();
+                    return;
+                }
+                if (attempt < 10) {
+                    if (DEBUG_SW) console.log('SWCombo NOT ready, retrying...', {attempt});
+                    setTimeout(()=>tryWire(attempt+1), 50);
+                    return;
+                }
+                if (DEBUG_SW) { console.warn('SWCombo never became ready'); console.groupEnd(); }
+            };
+            tryWire();
         });
 
         // Remove link by link id
@@ -157,7 +192,7 @@ $today = new \DateTimeImmutable('today');
 
             try{
                 const body = new URLSearchParams({ id: linkId });
-                const res = await fetch('<?= $this->Url->build(['action'=>'unlink']) ?>', {
+                const res = await fetch('<?= $this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'unlink']) ?>', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: {
