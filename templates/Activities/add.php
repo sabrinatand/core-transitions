@@ -199,8 +199,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'type'    => 'select',
                     'label'   => false,
                     'options' => [0 => __('No'), 1 => __('Yes')],
-                    'empty'   => false,                 // <-- no blank
-                    'value'   => $activity->is_milestone ?? 0, // <-- default No
+                    'empty'   => false,
+                    'value'   => $activity->is_milestone ?? 0,
                     'class'   => 'rf-input',
                 ]) ?>
             </div>
@@ -218,7 +218,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'class'       => 'rf-textarea',
                     'maxlength'   => 400,
                     'required'    => true,
-                    // pattern does NOT apply to textarea; server validation handles XSS safely
                 ]) ?>
                 <small class="char-hint" data-for="description"></small>
             </div>
@@ -402,12 +401,13 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             setHint(goalHint, '');
         }
 
-        // A) Support worker change → filter participants; if current participant no longer valid, clear it with a hint; goals reset/disable.
+        // A) Support worker change → filter participants; ONLY reset/disable goal if participant actually changed/cleared.
         function onSupportWorkerChange(){
             const swId = swSel.value;
+            const prevPart = partSel.value; // remember before we rebuild
 
             if (!swId) {
-                // No SW selected: restore full participants and disable goal
+                // No SW selected: restore full participants
                 rebuildOptions(
                     partSel,
                     ALL_PARTS,
@@ -415,13 +415,19 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     '<?= addslashes(__('No participants available')) ?>'
                 );
                 setHint(partHint, '');
-                disableGoal(true);
+
+                // If participant was cleared by this action, then reset/disable goal
+                if (!partSel.value) {
+                    disableGoal(true);
+                } else {
+                    // Participant remained the same → do NOT wipe goal; just ensure it’s enabled/filtered by participant
+                    onParticipantChange();
+                }
                 return;
             }
 
             const allowedPids = SW_TO_PARTS[String(swId)] || [];
             const partsSubset = subsetMap(ALL_PARTS, allowedPids);
-            const prevPart = partSel.value;
 
             rebuildOptions(
                 partSel,
@@ -438,8 +444,12 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 setHint(partHint, '');
             }
 
-            // Goals depend on participant; reset/disable
-            disableGoal(true);
+            // If the participant changed or was cleared, reset/disable goal; otherwise keep the current goal
+            if (!partSel.value || partSel.value !== prevPart) {
+                disableGoal(true);
+            } else {
+                onParticipantChange(); // refresh the goal list but keep selection if still valid
+            }
         }
 
         // B) Participant change → filter goals only. (Support worker list is NEVER filtered here.)
@@ -473,20 +483,14 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         swSel.addEventListener('change', onSupportWorkerChange);
         partSel.addEventListener('change', onParticipantChange);
 
-        // Initial state
-        if (swSel.value) {
-            onSupportWorkerChange();
-        }
-        if (partSel.value) {
-            onParticipantChange();
-        }
-        if (!partSel.value) {
-            disableGoal(true);
-        }
+        // Initial state on page load / after validation errors:
+        if (partSel.value) onParticipantChange();    // keep/restore goal if still valid
+        if (swSel.value) onSupportWorkerChange();    // apply SW→participant filter without wiping goal unnecessarily
+        if (!partSel.value) disableGoal(true);       // still no participant → goal disabled
     })();
 </script>
 
-<!-- Activity date: clamp year to 4 digits and block extra typing in the year segment -->
+<!-- Activity date: safer normalization (no blocking while typing) -->
 <script>
     (function(){
         const ad = document.querySelector('input[name="activity_date"]');
@@ -495,6 +499,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         // Safety: ensure max is set (also set in PHP control)
         ad.setAttribute('max', ad.getAttribute('max') || '9999-12-31');
 
+        // Normalize only when the user finishes editing (blur/change), not on every keystroke.
         function clampYearTo4(el){
             let v = el.value;
             if (!v) return;
@@ -507,56 +512,20 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     const mo = String(m[2]).padStart(2,'0');
                     const y  = String(m[3]).slice(0,4);
                     el.value = `${y}-${mo}-${d}`;
-                    return;
                 }
-                el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
-                return;
+                return; // don't rewrite partial inputs with slashes/dots
             }
 
-            // Native style YYYY-MM-DD: trim any extra year digits
+            // Native style YYYY-MM-DD: trim extra year digits only if a complete pattern is present
             if (v.includes('-')) {
                 el.value = v.replace(
                     /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
                     (m, y, mo, d) => `${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`
                 );
-                return;
-            }
-
-            // Fallback: if just digits, limit first 4
-            el.value = v.replace(/(\d{4})\d+/, '$1');
-        }
-
-        function blockExtraYearDigit(e){
-            // Only care about number keys
-            const isDigit = e.key >= '0' && e.key <= '9';
-            if (!isDigit) return;
-
-            const posStart = ad.selectionStart ?? 0;
-            const posEnd   = ad.selectionEnd ?? 0;
-
-            // If a selection exists, allow typing (replacement)
-            if (posStart !== posEnd) return;
-
-            // Determine how many digits are currently in the year segment
-            const val = ad.value || '';
-            // Year is the prefix before first '-', or all digits if not present yet
-            const yearText = val.split('-')[0] ?? '';
-            const yearDigits = (yearText.match(/\d/g) || []).length;
-
-            // Caret in year segment?
-            const inYear = posStart <= yearText.length;
-
-            if (inYear && yearDigits >= 4) {
-                e.preventDefault();
             }
         }
 
-        ad.addEventListener('keydown', blockExtraYearDigit);
-        ad.addEventListener('input',  () => clampYearTo4(ad));
         ad.addEventListener('blur',   () => clampYearTo4(ad));
         ad.addEventListener('change', () => clampYearTo4(ad));
-
-        // Initial cleanup
-        clampYearTo4(ad);
     })();
 </script>

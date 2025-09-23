@@ -4,8 +4,11 @@
  * @var \App\Model\Entity\Activity $activity
  * @var array<int,string> $goals          // active goals + current inactive (labeled) if applicable
  * @var array<int,string> $participants   // used for locked participant label
- * @var array|string|null $backUrl
+ * @var array<string,mixed>|string|null $backUrl
  * @var bool $currentGoalInactive
+ * @var bool $isAdmin
+ * @var array<int,string> $assignedSw     // ONLY SWs assigned to this participant (for Admin select)
+ * @var string $currentSupportWorkerName  // Display name of currently assigned SW
  */
 
 $this->assign('title', __('Edit Activity'));
@@ -21,7 +24,6 @@ $can = function (string $ability, $resource) use ($authz, $identity): bool {
 
 $role    = strtolower((string)($identity?->get('role') ?? ''));
 $isSW    = $role === 'supportworker';
-$isAdmin = $role === 'admin';
 
 $back = $backUrl ?? ['action' => 'index'];
 
@@ -47,6 +49,12 @@ $participantLabel = '';
 if (!empty($activity->participant_id) && is_array($participants) && isset($participants[$activity->participant_id])) {
     $participantLabel = (string)$participants[$activity->participant_id];
 }
+
+// Resolve goal label for read-only display (prefer the provided $goals list which already includes "(inactive)" when applicable)
+$goalLabel = '';
+if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->goal_id])) {
+    $goalLabel = (string)$goals[$activity->goal_id];
+}
 ?>
 <section class="rf-shell container">
     <header class="rf-header">
@@ -65,9 +73,11 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
         <?php
         // goal_id can be dynamically restricted; ensure FormProtection allows it
         $this->Form->unlockField('goal_id');
+        // account_id is conditionally locked/unlocked; unlock to avoid FormProtection false positives
+        $this->Form->unlockField('account_id');
         ?>
 
-        <!-- Recorded by (locked to current account for clarity) -->
+        <!-- Recorded by (for audit clarity) -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
                 <div class="rf-locked">
@@ -114,7 +124,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
             </div>
         </div>
 
-        <!-- Participant (locked) + Support Worker (locked display) -->
+        <!-- Participant (locked) + Support Worker (locked for SW; selectable for Admin) -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
@@ -125,28 +135,37 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
             </div>
 
             <div class="rf-col rf-col-6">
-                <label class="rf-label"><?= __('Support Worker') ?></label>
-                <div class="rf-locked">
-                    <strong><?= h(trim(($identity?->get('first_name') ?? '') . ' ' . ($identity?->get('last_name') ?? ''))) ?></strong>
-                    <span class="muted"><?= __('Locked to your account') ?></span>
-                </div>
+                <?= $this->Form->label('account_id', __('Support Worker')) ?>
+                <?php if (!empty($isAdmin)) : ?>
+                    <div class="rf-select-wrapper">
+                        <?= $this->Form->control('account_id', [
+                            'type'     => 'select',
+                            'label'    => false,
+                            'options'  => $assignedSw ?? [],
+                            'empty'    => empty($assignedSw) ? __('No assigned support workers') : false,
+                            'value'    => $activity->account_id,
+                            'class'    => 'rf-input',
+                            'required' => true,
+                        ]) ?>
+                        <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                    </div>
+                    <small class="muted"><?= __('Only support workers assigned to this participant are available.') ?></small>
+                <?php else: ?>
+                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
+                    <div class="rf-locked">
+                        <strong><?= h($currentSupportWorkerName ?: ('#' . (int)$activity->account_id)) ?></strong>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
 
-        <!-- Goal (editable; list already constrained server-side) -->
+        <!-- Goal (locked; show the goal NAME only) + Milestone -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('goal_id', __('Goal*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('goal_id', [
-                        'type'     => 'select',
-                        'label'    => false,
-                        'options'  => $goals,
-                        'empty'    => false,
-                        'class'    => 'rf-input',
-                        'required' => true,
-                    ]) ?>
-                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                <?= $this->Form->hidden('goal_id', ['value' => (int)$activity->goal_id]) ?>
+                <label class="rf-label"><?= __('Goal*') ?></label>
+                <div class="rf-locked">
+                    <strong><?= h($goalLabel ?: __('(unknown goal)')) ?></strong>
                 </div>
                 <?php if (!empty($currentGoalInactive)) : ?>
                     <small class="muted">
@@ -162,8 +181,8 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                         'type'    => 'select',
                         'label'   => false,
                         'options' => [0 => __('No'), 1 => __('Yes')],
-                        'empty'   => false,                 // <-- no blank
-                        'value'   => $activity->is_milestone ?? 0, // <-- default No if null
+                        'empty'   => false,                         // no blank
+                        'value'   => $activity->is_milestone ?? 0,  // default No
                         'class'   => 'rf-input',
                     ]) ?>
                     <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
@@ -250,7 +269,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
             <div class="rf-actions" style="margin-top:1rem">
                 <?= $this->Form->postLink(
                     __('Delete'),
-                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams()],
+                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams() ],
                     ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
                 ) ?>
             </div>
