@@ -90,50 +90,9 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
             </div>
         </div>
 
-        <!-- Title / Status -->
+        <!-- Support Worker / Participant (order aligned with Add) -->
         <div class="rf-row rf-gap">
-            <div class="rf-col rf-col-6">
-                <?= $this->Form->label('title', __('Title*')) ?>
-                <?= $this->Form->control('title', [
-                    'type'        => 'text',
-                    'label'       => false,
-                    'placeholder' => __('e.g., Swimming session with support worker'),
-                    'class'       => 'rf-input',
-                    'maxlength'   => 60,
-                    'required'    => true,
-                    'pattern'     => '^[^<>]*$',
-                    'title'       => __('Angle brackets are not allowed.'),
-                    'spellcheck'  => 'true',
-                ]) ?>
-                <small class="char-hint" data-for="title"></small>
-            </div>
-
-            <div class="rf-col rf-col-6">
-                <?= $this->Form->label('status', __('Status*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('status', [
-                        'type'     => 'select',
-                        'label'    => false,
-                        'options'  => $statusOptions,
-                        'empty'    => false,
-                        'class'    => 'rf-input',
-                        'required' => true,
-                    ]) ?>
-                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
-                </div>
-            </div>
-        </div>
-
-        <!-- Participant (locked) + Support Worker (locked for SW; selectable for Admin) -->
-        <div class="rf-row rf-gap">
-            <div class="rf-col rf-col-6">
-                <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
-                <label class="rf-label"><?= __('Participant*') ?></label>
-                <div class="rf-locked">
-                    <strong><?= h($participantLabel ?: ('#' . (int)$activity->participant_id)) ?></strong>
-                </div>
-            </div>
-
+            <!-- Support Worker -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('account_id', __('Support Worker')) ?>
                 <?php if (!empty($isAdmin)) : ?>
@@ -154,12 +113,22 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                     <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
                     <div class="rf-locked">
                         <strong><?= h($currentSupportWorkerName ?: ('#' . (int)$activity->account_id)) ?></strong>
+                        <span class="muted"><?= __('Locked to the assigned support worker') ?></span>
                     </div>
                 <?php endif; ?>
             </div>
+
+            <!-- Participant (locked) -->
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
+                <label class="rf-label"><?= __('Participant*') ?></label>
+                <div class="rf-locked">
+                    <strong><?= h($participantLabel ?: ('#' . (int)$activity->participant_id)) ?></strong>
+                </div>
+            </div>
         </div>
 
-        <!-- Goal (locked; show the goal NAME only) + Milestone -->
+        <!-- Goal (locked; name only) / Title -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->hidden('goal_id', ['value' => (int)$activity->goal_id]) ?>
@@ -175,6 +144,40 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
             </div>
 
             <div class="rf-col rf-col-6">
+                <?= $this->Form->label('title', __('Title*')) ?>
+                <?= $this->Form->control('title', [
+                    'type'        => 'text',
+                    'label'       => false,
+                    'placeholder' => __('e.g., Swimming session with support worker'),
+                    'class'       => 'rf-input',
+                    'maxlength'   => 60,
+                    'required'    => true,
+                    'pattern'     => '^[^<>]*$',
+                    'title'       => __('Angle brackets are not allowed.'),
+                    'spellcheck'  => 'true',
+                ]) ?>
+                <small class="char-hint" data-for="title"></small>
+            </div>
+        </div>
+
+        <!-- Status / Is Milestone -->
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->label('status', __('Status*')) ?>
+                <div class="rf-select-wrapper">
+                    <?= $this->Form->control('status', [
+                        'type'     => 'select',
+                        'label'    => false,
+                        'options'  => $statusOptions,
+                        'empty'    => false,
+                        'class'    => 'rf-input',
+                        'required' => true,
+                    ]) ?>
+                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                </div>
+            </div>
+
+            <div class="rf-col rf-col-6">
                 <?= $this->Form->label('is_milestone', __('Is Milestone?')) ?>
                 <div class="rf-select-wrapper">
                     <?= $this->Form->control('is_milestone', [
@@ -187,6 +190,22 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                     ]) ?>
                     <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
                 </div>
+            </div>
+        </div>
+
+        <!-- Description -->
+        <div class="rf-row">
+            <div class="rf-col rf-col-12">
+                <?= $this->Form->label('description', __('Description')) ?>
+                <?= $this->Form->control('description', [
+                    'type'        => 'textarea',
+                    'label'       => false,
+                    'rows'        => 4,
+                    'maxlength'   => 400,
+                    'placeholder' => __('What happened? What was worked on?'),
+                    'class'       => 'rf-textarea',
+                ]) ?>
+                <small class="char-hint" data-for="description"></small>
             </div>
         </div>
 
@@ -235,22 +254,6 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                     'spellcheck'  => 'true',
                 ]) ?>
                 <small class="char-hint" data-for="location"></small>
-            </div>
-        </div>
-
-        <!-- Description -->
-        <div class="rf-row">
-            <div class="rf-col rf-col-12">
-                <?= $this->Form->label('description', __('Description')) ?>
-                <?= $this->Form->control('description', [
-                    'type'        => 'textarea',
-                    'label'       => false,
-                    'rows'        => 4,
-                    'maxlength'   => 400,
-                    'placeholder' => __('What happened? What was worked on?'),
-                    'class'       => 'rf-textarea',
-                ]) ?>
-                <small class="char-hint" data-for="description"></small>
             </div>
         </div>
 
