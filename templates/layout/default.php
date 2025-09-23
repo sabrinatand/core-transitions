@@ -108,12 +108,21 @@ if (isset($roleCssMap[$role])) {
 <a class="skip-link" href="#main">Skip to content</a>
 
 <?php if (!$isLogin): ?>
+    <button
+        class="sidebar__launcher js-sidebar-toggle"
+        aria-controls="sidebar-nav"
+        aria-expanded="false"
+        aria-label="Open menu">
+        <i class="fa-solid fa-bars" aria-hidden="true"></i>
+    </button>
+
     <?= $this->element('navbar', [
         'brand' => 'CORE Transitions',
         'links' => $links,
         'authLinks' => $authLinks,
     ]) ?>
 <?php endif; ?>
+
 
 <main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
     <div id="toast-stack" aria-live="polite" aria-atomic="true">

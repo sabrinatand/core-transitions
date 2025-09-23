@@ -1,9 +1,19 @@
 <?php
+/**
+ * Sidebar / Navbar element
+ *
+ * Expects:
+ * - string $brand
+ * - array<int, array{label:string,url:mixed,match:array{0:string,1:?string},icon?:string}> $links
+ * - array<int, array{label:string,url:mixed,method?:string,confirm?:string,icon?:string}> $authLinks
+ */
+
 $identity = $this->getRequest()->getAttribute('identity');
 [$currentController, $currentAction] = [
     $this->getRequest()->getParam('controller'),
     $this->getRequest()->getParam('action')
 ];
+
 $links     = $links ?? [];
 $authLinks = $authLinks ?? [];
 $brand     = $brand ?? 'App';
@@ -22,23 +32,35 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
     return $defaultIcon;
 };
 ?>
-<nav class="sidebar" aria-label="Main navigation">
+
+<!-- Off-canvas sidebar (mobile) / static rail (desktop) -->
+<nav class="sidebar" data-open="false" aria-label="Main navigation">
     <div class="sidebar__header">
         <span class="sidebar__brand"><?= h($brand) ?></span>
-        <button class="sidebar__toggle" aria-controls="<?= $menuId ?>" aria-expanded="false" aria-label="Toggle menu">☰</button>
+
+
+        <button class="sidebar__toggle js-sidebar-toggle"
+                aria-controls="<?= h($menuId) ?>"
+                aria-expanded="false"
+                aria-label="Toggle menu">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
     </div>
 
-    <div class="sidebar__menu" id="<?= $menuId ?>">
+    <div class="sidebar__menu" id="<?= h($menuId) ?>">
         <ul class="sidebar__list">
             <?php foreach ($links as $link):
                 [$matchController, $matchAction] = $link['match'];
-    $isActive = ($currentController === $matchController) && ($matchAction === null || $currentAction === $matchAction);
-    $iconPath = $resolveIcon($link);
-    $iconHtml = $this->Html->image($iconPath, [
-        'class' => 'sidebar__icon',
-        'alt'   => ''
-    ]);
+                $isActive = ($currentController === $matchController)
+                    && ($matchAction === null || $currentAction === $matchAction);
+
+                $iconPath = $resolveIcon($link);
+                $iconHtml = $this->Html->image($iconPath, [
+                    'class' => 'sidebar__icon',
+                    'alt'   => ''
+                ]);
                 $labelHtml = '<span class="sidebar__text">'.h($link['label']).'</span>';
+
                 echo '<li>'.
                     $this->Html->link(
                         $iconHtml.$labelHtml,

@@ -46,7 +46,6 @@ $roleChip = function (?string $role): string {
         </div>
     </header>
 
-    <!-- Tabs + tools on the right -->
     <div class="acct-toolbar">
         <nav class="tabs-nav" role="tablist" aria-label="<?= __('Account filters') ?>">
             <?php
