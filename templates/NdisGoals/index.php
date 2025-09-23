@@ -28,9 +28,11 @@ $short = function (?string $t, int $limit = 110): string {
 
 $inArchived = ($this->request->getParam('action') === 'archived');
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
+$goalsCount = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
+$noGoals = ($goalsCount === 0);
+
 ?>
 <head>
-    <!--    <meta name="csrfToken" content="--><?php //= $this->request->getAttribute('csrfToken') ?><!--">-->
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
     <meta name="baseUrl" content="<?= $this->Url->build('/') ?>">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
@@ -161,11 +163,15 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         <?php endif; ?>
     </nav>
 
-    <?php if (empty($ndisGoals)): ?>
+    <?php if ($noGoals): ?>
         <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>');">
             <div class="empty-illustration" aria-hidden="true"></div>
             <h3 class="empty-title">
-                <?= $qVal !== '' ? __('No matching search results :(') : __('No goals yet.') ?>
+                <?php if ($qVal !== ''): ?>
+                    <?= __('No matching search results :(') ?>
+                <?php else: ?>
+                    <?= $inArchived ? __('No archived goals.') : __('No active goals found.') ?>
+                <?php endif; ?>
             </h3>
             <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
         </div>
@@ -469,7 +475,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
                 const checked = e.target.checked;
-                console.log("Checkbox toggled:", url, checked);
 
                 fetch(url, {
                     method: 'POST',
