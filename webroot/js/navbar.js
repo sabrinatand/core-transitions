@@ -3,10 +3,12 @@
     const toggles = Array.from(document.querySelectorAll('.js-sidebar-toggle'));
     if (!sidebar || !toggles.length) return;
 
-    let scrim = null;
+    // viewport helper
+    const mq = window.matchMedia('(max-width: 768px)');
 
+    let scrim = null;
     const ensureScrim = () => {
-        if (scrim) return;
+        if (scrim || !mq.matches) return;           // scrim only on mobile
         scrim = document.createElement('button');
         scrim.type = 'button';
         scrim.className = 'sidebar__scrim';
@@ -14,50 +16,80 @@
         document.body.appendChild(scrim);
         scrim.addEventListener('click', () => setOpen(false));
     };
+    const removeScrim = () => { if (scrim) { scrim.remove(); scrim = null; } };
 
-    const removeScrim = () => {
-        if (scrim) { scrim.remove(); scrim = null; }
-    };
-
-    const setIcon = (open) => {
+    const setIcons = (openOrExpanded) => {
         toggles.forEach(btn => {
-            btn.setAttribute('aria-expanded', String(open));
+            btn.setAttribute('aria-expanded', String(openOrExpanded));
             const i = btn.querySelector('i.fa-solid');
             if (!i) return;
-            i.classList.toggle('fa-bars', !open);
-            i.classList.toggle('fa-xmark', open);
+            i.classList.toggle('fa-bars', !openOrExpanded);
+            i.classList.toggle('fa-xmark', openOrExpanded);
         });
     };
 
-    const setOpen = (open) => {
-        sidebar.dataset.open = open ? 'true' : 'false';
-        document.body.classList.toggle('sidebar-open', open);
-        setIcon(open);
-        if (open) ensureScrim(); else removeScrim();
+    // Desktop = collapsed/expanded; Mobile = closed/open
+    const setOpen = (on) => {
+        if (mq.matches) {
+            // mobile: off-canvas
+            sidebar.dataset.open = on ? 'true' : 'false';
+            document.body.classList.toggle('sidebar-open', on);
+            setIcons(on);
+            if (on) ensureScrim(); else removeScrim();
+        } else {
+            // desktop: switch body class between mini and expanded
+            document.body.classList.toggle('sidebar-expanded', on);
+            document.body.classList.toggle('sidebar-collapsed', !on);
+            setIcons(on);
+            // keep scrim off on desktop
+            removeScrim();
+            sidebar.dataset.open = 'false'; // not used on desktop
+        }
     };
 
-    // Start closed
-    setOpen(false);
+    // initial state
+    const init = () => {
+        if (mq.matches) {
+            // mobile: closed
+            document.body.classList.remove('sidebar-expanded', 'sidebar-collapsed');
+            setOpen(false);
+        } else {
+            // desktop: mini rail by default
+            document.body.classList.add('sidebar-collapsed');
+            document.body.classList.remove('sidebar-expanded');
+            setIcons(false);
+        }
+    };
 
-    // Click toggles
+    init();
+
+    // toggle click
     toggles.forEach(btn => btn.addEventListener('click', () => {
-        const isOpen = sidebar.dataset.open === 'true';
-        setOpen(!isOpen);
+        if (mq.matches) {
+            const isOpen = sidebar.dataset.open === 'true';
+            setOpen(!isOpen);
+        } else {
+            const isExpanded = document.body.classList.contains('sidebar-expanded');
+            setOpen(!isExpanded);
+        }
     }));
 
-    // Click-away
+    // click-away closes on mobile
     document.addEventListener('click', (e) => {
+        if (!mq.matches) return;
         const t = e.target;
         if (sidebar.contains(t)) return;
         if (toggles.some(btn => btn.contains(t))) return;
         setOpen(false);
     });
 
-    // ESC closes
+    // ESC closes (mobile) or collapses (desktop)
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') setOpen(false);
+        if (e.key !== 'Escape') return;
+        if (mq.matches) setOpen(false);
+        else setOpen(false); // collapse to mini
     });
 
-    // Keep closed after resizes
-    window.addEventListener('resize', () => setOpen(false));
+    // re-init on resize breakpoint changes
+    mq.addEventListener('change', init);
 })();
