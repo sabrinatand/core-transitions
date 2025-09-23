@@ -162,6 +162,8 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                         'type'    => 'select',
                         'label'   => false,
                         'options' => [0 => __('No'), 1 => __('Yes')],
+                        'empty'   => false,                 // <-- no blank
+                        'value'   => $activity->is_milestone ?? 0, // <-- default No if null
                         'class'   => 'rf-input',
                     ]) ?>
                     <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />

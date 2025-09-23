@@ -199,6 +199,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'type'    => 'select',
                     'label'   => false,
                     'options' => [0 => __('No'), 1 => __('Yes')],
+                    'empty'   => false,                 // <-- no blank
+                    'value'   => $activity->is_milestone ?? 0, // <-- default No
                     'class'   => 'rf-input',
                 ]) ?>
             </div>

@@ -152,12 +152,23 @@ class ActivitiesTable extends Table
 // Keep your existing beforeMarshal/beforeSave normalizers (or add these if you don’t have them yet):
     public function beforeMarshal(\Cake\Event\EventInterface $event, \ArrayObject $data, \ArrayObject $options): void
     {
+        // Normalize common text fields (keep your existing behaviour)
         foreach (['title','description','location'] as $f) {
             if (isset($data[$f]) && is_string($data[$f])) {
                 $data[$f] = preg_replace('/\s+/u', ' ', trim((string)$data[$f]));
             }
         }
+
+        // Ensure is_milestone is always 0 or 1; default to 0 when omitted/blank
+        if (!array_key_exists('is_milestone', $data) || $data['is_milestone'] === '' || $data['is_milestone'] === null) {
+            $data['is_milestone'] = 0;
+        } else {
+            // Accept common truthy/falsey inputs and coerce to int 0/1
+            $val = $data['is_milestone'];
+            $data['is_milestone'] = (int)!!(is_string($val) ? (trim($val) === '1' || strcasecmp($val, 'yes') === 0 || strcasecmp($val, 'true') === 0) : (bool)$val);
+        }
     }
+
 
     public function beforeSave(\Cake\Event\EventInterface $event, \Cake\Datasource\EntityInterface $entity, \ArrayObject $options): void
     {
