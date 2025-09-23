@@ -288,4 +288,49 @@ class ActivitiesTable extends Table
 
         return $q;
     }
+    public function findAssignedTo(\Cake\ORM\Query $q, array $opts)
+    {
+        $accountId = (int)($opts['account_id'] ?? 0);
+        if (!$accountId) {
+            return $q->where(['1 = 0']);
+        }
+
+        $from = $opts['from'] ?? null; // 'Y-m-d'
+        $to   = $opts['to']   ?? null; // 'Y-m-d'
+
+        $q->where(['Activities.account_id' => $accountId])
+            ->contain([
+                'Participants' => fn($q2) => $q2->select(['id','first_name','last_name'])
+            ])
+            ->orderByAsc('Activities.activity_date')
+            ->orderByAsc('Activities.start_time');
+
+        if ($from) $q->where(['Activities.activity_date >=' => $from]);
+        if ($to)   $q->where(['Activities.activity_date <=' => $to]);
+        return $q;
+    }
+
+    public function findCalendarFeed(\Cake\ORM\Query $q, array $opts)
+    {
+        return $this->find('assignedTo', $opts)
+            ->select(['id','activity_date','start_time','finish_time','title','participant_id'])
+            ->formatResults(function ($results) {
+                return $results->map(function ($row) {
+                    $name = '';
+                    if ($row->participant ?? null) {
+                        $fn = $row->participant->first_name ?? '';
+                        $ln = $row->participant->last_name ?? '';
+                        $name = trim("$fn $ln");
+                    }
+                    return [
+                        'id'          => (int)$row->id,
+                        'date'        => $row->activity_date?->format('Y-m-d'),
+                        'start_time'  => $row->start_time ? (string)$row->start_time : null,
+                        'finish_time' => $row->finish_time ? (string)$row->finish_time : null,
+                        'title'       => (string)($row->title ?? ''),
+                        'participant' => $name,
+                    ];
+                });
+            });
+    }
 }

@@ -50,6 +50,15 @@ $shortPlain = function (?string $t, int $limit = 160): string {
 };
 
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
+
+use Cake\I18n\FrozenDate;
+$today      = new FrozenDate('today');
+$currParam  = $this->request->getQuery('date') ?: $today->format('Y-m-d');
+$currentDay = new FrozenDate($currParam);
+$hasDate = (bool)$this->request->getQuery('date');
+$currentMonthVal = $currentDay->format('Y-m'); // YYYY-MM
+$curYear = (int)$currentDay->format('Y');
+$years = range($curYear - 5, $curYear + 5);
 ?>
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
@@ -65,6 +74,37 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+
+
+            <div class="date-quick" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:6px;">
+                    <span class="muted"><?= __('Date') ?></span>
+                    <input type="date" id="jumpDate"
+                           value="<?= $hasDate ? h($currentDay->format('Y-m-d')) : '' ?>"
+                    style="padding:.35rem .5rem;">
+                </label>
+
+                <label style="display:flex;align-items:center;gap:6px;">
+                    <span class="muted"><?= __('Year') ?></span>
+                    <select id="Year" style="padding:.35rem .5rem;">
+                        <option value="" <?= $hasDate ? '' : 'selected' ?>><?= __('All') ?></option>
+                        <?php foreach ($years as $y): ?>
+                            <option value="<?= (int)$y ?>" <?= ($hasDate && $y === $curYear) ? 'selected' : '' ?>>
+                                <?= (int)$y ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+
+                <?php
+                $qpAll = (array)$this->request->getQueryParams();
+                unset($qpAll['date'], $qpAll['from'], $qpAll['to'], $qpAll['page']);
+                ?>
+                <a class="btn" href="<?= $this->Url->build(['action' => 'index', '?' => $qpAll]) ?>"><?= __('View All') ?></a>
+            </div>
+
+
+            <!-- Search form -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -386,17 +426,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 </section>
 
 <style>
-    .chip {
-        display:inline-block;
-        padding:2px 8px;
-        border-radius:12px;
-        font-size:0.75rem;
-        line-height:1.2;
-    }
-    .chip-blue {
-        background:#e0f2ff;
-        color:#0366d6;
-    }
+    .chip { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.75rem; line-height:1.2; }
+    .chip-blue { background:#e0f2ff; color:#0366d6; }
+    .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
+    .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+    .act-card.row-link:active { transform: translateY(1px); }
 </style>
 
 <script>
@@ -409,6 +443,10 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         const popover     = document.getElementById('filterPopover');
         const filterForm  = document.getElementById('act-filter-form');
         const clearBtn    = document.getElementById('actFilterClear');
+
+        const jumpDate  = document.getElementById('jumpDate');
+        const jumpMonth = document.getElementById('jumpMonth');
+        const jumpYear  = document.getElementById('jumpYear');
 
         // Ensure hidden inputs exist in the SEARCH form
         function ensureHidden(name){
@@ -423,6 +461,40 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             return el;
         }
         ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
+        // 如果 URL 自带 ?date=，才添加 hidden date，以便搜索/筛选保留它
+        const urlNow = new URL(window.location.href);
+        if (urlNow.searchParams.has('date')) ensureHidden('date').value = urlNow.searchParams.get('date');
+
+        // ---------- Quick date/month/year jump ----------
+        function goWithDate(newDateYmd){
+            const url = new URL(window.location.href);
+            if (newDateYmd) url.searchParams.set('date', newDateYmd);
+            else url.searchParams.delete('date');
+            url.searchParams.delete('page'); // 改日期时重置分页
+            window.location.href = url.toString();
+        }
+
+        jumpDate?.addEventListener('change', (e) => {
+            const v = e.target.value; // YYYY-MM-DD
+            if (!v) return;
+            goWithDate(v);
+        });
+
+        jumpMonth?.addEventListener('change', (e) => {
+            const ym = e.target.value; // YYYY-MM
+            if (!ym) return;
+            goWithDate(ym + '-01');
+        });
+
+        jumpYear?.addEventListener('change', (e) => {
+            const y = e.target.value; // YYYY
+            if (!y) return;
+            // 取当前 date 的月；若没有，就用当前系统月
+            const url = new URL(window.location.href);
+            const curDate = url.searchParams.get('date') || '<?= h($currentDay->format('Y-m-d')) ?>';
+            const curMonth = (curDate && curDate.length >= 7) ? curDate.substring(5,7) : (new Date().toISOString().substring(5,7));
+            goWithDate(`${y}-${curMonth}-01`);
+        });
 
         // ---------- Debounced live search ----------
         let debounceTimer = null;
@@ -517,7 +589,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             const from = filterForm.querySelector('#fp_from');
             const to   = filterForm.querySelector('#fp_to');
             if (from?.value && to?.value && from.value > to.value) {
-                // Friendly message (client-only; server still filters safely)
                 alert('<?= addslashes(__('“From” must be earlier than or equal to “To”.')) ?>');
                 return;
             }
@@ -535,6 +606,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             ensureHidden('goal_id').value        = gid;
             ensureHidden('from').value           = from;
             ensureHidden('to').value             = to;
+
+            // 若 URL 已有 ?date=，同步保留
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('date')) {
+                ensureHidden('date').value = url.searchParams.get('date');
+            }
         }
 
         // CLEAR: reset controls, keep popover OPEN, refresh results
@@ -580,7 +657,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             }
         });
 
-        // ---------- Row-as-link & Card-as-link ----------
+        // ---------- Row/Card as link ----------
         function openUrl(url, newTab){
             if (newTab) window.open(url, '_blank', 'noopener');
             else window.location.href = url;
@@ -627,7 +704,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             el.value = v.replace(
                 /^(\d{4,})-(\d{1,2})-(\d{1,2})T(\d{2}):(\d{2})$/,
                 (m,y,mo,d,hh,mm)=>`${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}T${hh}:${mm}`
-            ).replace(/^(\d{4})\d+/, '$1'); // extra safety for partial input
+            ).replace(/^(\d{4})\d+/, '$1');
         }
         ['fp_from','fp_to'].forEach(id=>{
             const el = document.getElementById(id);
@@ -638,7 +715,6 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         });
     })();
 </script>
-
 <style>
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
