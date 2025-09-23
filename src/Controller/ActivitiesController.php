@@ -16,11 +16,10 @@ class ActivitiesController extends AppController
     public function initialize(): void
     {
         parent::initialize();
-        // 防表单字段篡改
+
         $this->loadComponent('FormProtection');
     }
 
-    // Helper：目标是否可添加活动（未归档 + 状态非 completed）
     private function isGoalActive(object $goal = null): bool
     {
         if (!$goal) return false;
@@ -29,12 +28,6 @@ class ActivitiesController extends AppController
         return in_array($st, ['planned','in_progress','on_hold'], true);
     }
 
-    /**
-     * 根据 mode/anchor 计算 [from,to]（字符串：Y-m-dTH:i）
-     * - day: 当天 00:00 ~ 23:59
-     * - week: 以周一为起始，7 天
-     * - month: 当月 1 号 ~ 当月最后一天
-     */
     private function computeRange(string $mode, FrozenDate $anchorDate): array
     {
         $mode = in_array($mode, ['day','week','month'], true) ? $mode : 'month';
@@ -43,7 +36,7 @@ class ActivitiesController extends AppController
             $fromDate = $anchorDate;
             $toDate   = $anchorDate;
         } elseif ($mode === 'week') {
-            // 周一为起点
+
             $dow = (int)$anchorDate->format('N'); // 1..7
             $fromDate = $anchorDate->subDays($dow - 1);
             $toDate   = $fromDate->addDays(6);
@@ -73,14 +66,13 @@ class ActivitiesController extends AppController
         $participant = null;
 
         // ----- Filters -----
-        $from   = $this->request->getQuery('from') ?: null;          // expects YYYY-MM-DDTHH:MM
-        $to     = $this->request->getQuery('to')   ?: null;          // expects YYYY-MM-DDTHH:MM
-        $goalId = $this->request->getQuery('goal_id') ?: null;
+        $from        = $this->request->getQuery('from') ?: null; // expects YYYY-MM-DDTHH:MM
+        $to          = $this->request->getQuery('to')   ?: null; // expects YYYY-MM-DDTHH:MM
+        $goalId      = $this->request->getQuery('goal_id') ?: null;
         $isMilestone = $this->request->getQuery('is_milestone') ?? null;
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
+        $status      = trim((string)($this->request->getQuery('status') ?? ''));
 
-        // ---- NEW: accept ?date=YYYY | YYYY-MM | YYYY-MM-DD (from Calendar "Go to Activities") ----
-        // Only when from/to are both empty, normalize ?date into from/to
         $quickDate = trim((string)($this->request->getQuery('date') ?? ''));
         if (!$from && !$to && $quickDate !== '') {
             try {
@@ -102,21 +94,25 @@ class ActivitiesController extends AppController
                     $to    = $last->format('Y-m-d')  . 'T23:59';
                 }
             } catch (\Throwable $e) {
-                // ignore invalid input; keep from/to as null
+                // ignore invalid input
             }
         }
 
-        // Search (title only)
+
         $qRaw = trim((string)($this->request->getQuery('q') ?? ''));
         $q = $qRaw === '' ? null : $qRaw;
-        $like = $q ? '%' . addcslashes($q, '%_') . '%' : null;
 
-        // Sanitize datetime-local
+
+        $likeLower = null;
+        if ($q) {
+            $escaped = addcslashes(mb_strtolower($q), '%_');
+            $likeLower = '%' . $escaped . '%';
+        }
+
+
         $sanitizeDt = function (?string $s): ?string {
             if (!$s) return null;
-            if (!preg_match('/^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}$/', $s, $m)) {
-                return null;
-            }
+            if (!preg_match('/^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}$/', $s, $m)) return null;
             $y = (int)$m[1];
             if ($y < 1000 || $y > 9999) return null;
             return $s;
@@ -124,7 +120,7 @@ class ActivitiesController extends AppController
         $from = $sanitizeDt($from);
         $to   = $sanitizeDt($to);
 
-        // When comparing against a DATE column (activity_date), use only the date part
+        // 当与 DATE 列（activity_date）比较时，仅取日期部分
         $fromDate = $from ? substr($from, 0, 10) : null; // YYYY-MM-DD
         $toDate   = $to   ? substr($to,   0, 10) : null; // YYYY-MM-DD
 
@@ -154,9 +150,9 @@ class ActivitiesController extends AppController
                 ->orderByDesc('Activities.activity_date')
                 ->orderByDesc('Activities.created');
 
-            if ($goalId) $query->where(['Activities.goal_id' => (int)$goalId]);
-            if ($fromDate) $query->where(['Activities.activity_date >=' => $fromDate]);
-            if ($toDate)   $query->where(['Activities.activity_date <=' => $toDate]);
+            if ($goalId)  { $query->where(['Activities.goal_id' => (int)$goalId]); }
+            if ($fromDate){ $query->where(['Activities.activity_date >=' => $fromDate]); }
+            if ($toDate)  { $query->where(['Activities.activity_date <=' => $toDate]); }
 
         } else { // admin
             if ($participantIdQuery) {
@@ -182,33 +178,35 @@ class ActivitiesController extends AppController
                     ->orderByDesc('Activities.activity_date')
                     ->orderByDesc('Activities.created');
 
-                if ($goalId)  $query->where(['Activities.goal_id' => (int)$goalId]);
-                if ($fromDate) $query->where(['Activities.activity_date >=' => $fromDate]);
-                if ($toDate)   $query->where(['Activities.activity_date <=' => $toDate]);
+                if ($goalId)  { $query->where(['Activities.goal_id' => (int)$goalId]); }
+                if ($fromDate){ $query->where(['Activities.activity_date >=' => $fromDate]); }
+                if ($toDate)  { $query->where(['Activities.activity_date <=' => $toDate]); }
             }
         }
 
-        // Milestone filter
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
+        if ($status !== '') {
+            $query->where(['Activities.status' => $status]);
+        }
 
-        // Title search (LIKE / ILIKE)
-        if ($q) {
-            $conn   = $this->Activities->getConnection();
-            $driver = $conn->getDriver();
-            $query->where(function ($exp) use ($driver, $like) {
-                if ($driver instanceof \Cake\Database\Driver\Postgres) {
-                    return $exp->ilike('Activities.title', $like);
-                }
-                return $exp->like('Activities.title', $like);
-            });
+        if ($likeLower !== null) {
+            $query->leftJoinWith('Participants');
+
+            $query->where([
+                'OR' => [
+                    'LOWER(Activities.title) LIKE'       => $likeLower,
+                    'LOWER(Activities.description) LIKE' => $likeLower,
+                    'LOWER(Participants.first_name) LIKE' => $likeLower,
+                    'LOWER(Participants.last_name) LIKE'  => $likeLower,
+                ]
+            ]);
         }
 
         $query = $this->Authorization->applyScope($query, 'index');
         $activities = $this->paginate($query, ['limit' => 20]);
 
-        // Goals
         if ($participant) {
             $goalOptions = $this->Activities->NdisGoals->find()
                 ->select(['id', 'title', 'participant_id'])
@@ -241,10 +239,10 @@ class ActivitiesController extends AppController
             'goalId',
             'participantOptions',
             'viewMode',
-            'isMilestone'
+            'isMilestone',
+            'status'
         ));
     }
-
 
 
     public function calendar()

@@ -117,6 +117,7 @@ $years = range($curYear - 5, $curYear + 5);
             <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
             <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
             <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
+            <?= $this->Form->hidden('status', ['value' => $this->request->getQuery('status')]) ?>
 
             <div class="search">
                 <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -179,6 +180,17 @@ $years = range($curYear - 5, $curYear + 5);
                                         <?= h($g->title) ?>
                                     </option>
                                 <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="rf-label" for="fp_status"><?= __('Status') ?></label>
+                            <select id="fp_status" name="status" class="form-select">
+                                <?php $curStatus = (string)($this->request->getQuery('status') ?? ''); ?>
+                                <option value=""><?= __('All statuses') ?></option>
+                                <option value="scheduled"   <?= $curStatus==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
                             </select>
                         </div>
 
@@ -460,8 +472,7 @@ $years = range($curYear - 5, $curYear + 5);
             }
             return el;
         }
-        ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
-        // 如果 URL 自带 ?date=，才添加 hidden date，以便搜索/筛选保留它
+        ['view','participant_id','goal_id','from','to','q','status'].forEach(ensureHidden);
         const urlNow = new URL(window.location.href);
         if (urlNow.searchParams.has('date')) ensureHidden('date').value = urlNow.searchParams.get('date');
 
@@ -470,7 +481,7 @@ $years = range($curYear - 5, $curYear + 5);
             const url = new URL(window.location.href);
             if (newDateYmd) url.searchParams.set('date', newDateYmd);
             else url.searchParams.delete('date');
-            url.searchParams.delete('page'); // 改日期时重置分页
+            url.searchParams.delete('page');
             window.location.href = url.toString();
         }
 
@@ -489,7 +500,6 @@ $years = range($curYear - 5, $curYear + 5);
         jumpYear?.addEventListener('change', (e) => {
             const y = e.target.value; // YYYY
             if (!y) return;
-            // 取当前 date 的月；若没有，就用当前系统月
             const url = new URL(window.location.href);
             const curDate = url.searchParams.get('date') || '<?= h($currentDay->format('Y-m-d')) ?>';
             const curMonth = (curDate && curDate.length >= 7) ? curDate.substring(5,7) : (new Date().toISOString().substring(5,7));
@@ -602,12 +612,13 @@ $years = range($curYear - 5, $curYear + 5);
             const gid   = filterForm.querySelector('[name="goal_id"]')?.value ?? '';
             const from  = filterForm.querySelector('[name="from"]')?.value ?? '';
             const to    = filterForm.querySelector('[name="to"]')?.value ?? '';
+            const status= filterForm.querySelector('[name="status"]')?.value ?? '';
             ensureHidden('participant_id').value = pid;
             ensureHidden('goal_id').value        = gid;
             ensureHidden('from').value           = from;
             ensureHidden('to').value             = to;
+            ensureHidden('status').value         = status;
 
-            // 若 URL 已有 ?date=，同步保留
             const url = new URL(window.location.href);
             if (url.searchParams.has('date')) {
                 ensureHidden('date').value = url.searchParams.get('date');
@@ -620,16 +631,19 @@ $years = range($curYear - 5, $curYear + 5);
 
             const selPid = filterForm.querySelector('[name="participant_id"]');
             const selGid = filterForm.querySelector('[name="goal_id"]');
+            const selSta = filterForm.querySelector('[name="status"]');
             const inpFrom= filterForm.querySelector('[name="from"]');
             const inpTo  = filterForm.querySelector('[name="to"]');
 
             if (selPid) selPid.value = '';
             if (selGid) selGid.value = '';
+            if (selSta) selSta.value = '';
             if (inpFrom) inpFrom.value = '';
             if (inpTo)   inpTo.value   = '';
 
             ensureHidden('participant_id').value = '';
             ensureHidden('goal_id').value        = '';
+            ensureHidden('status').value         = '';
             ensureHidden('from').value           = '';
             ensureHidden('to').value             = '';
 
