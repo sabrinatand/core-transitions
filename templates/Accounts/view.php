@@ -48,15 +48,18 @@ $roleChipClass = match ($account->role) {
                     ['action' => 'edit', $account->id],
                     ['class' => 'btn act-btn', 'escape' => false]
                 ) ?>
-                <?= $this->Form->postLink(
-                    '<span class="material-symbols-outlined" aria-hidden="true">delete</span><span>' . h(__('Delete')) . '</span>',
-                    ['action' => 'delete', $account->id],
-                    [
-                        'class'   => 'btn danger-btn',
-                        'escape'  => false,
-                        'confirm' => __('Are you sure you want to delete # {0}?', $account->id),
-                    ]
-                ) ?>
+
+                <?php if (empty($account->is_super_admin)): // Hide delete if viewing a super admin ?>
+                    <?= $this->Form->postLink(
+                        '<span class="material-symbols-outlined" aria-hidden="true">delete</span><span>' . h(__('Delete')) . '</span>',
+                        ['action' => 'delete', $account->id],
+                        [
+                            'class'   => 'btn danger-btn',
+                            'escape'  => false,
+                            'confirm' => __('Are you sure you want to delete # {0}?', $account->id),
+                        ]
+                    ) ?>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </header>
@@ -142,5 +145,5 @@ $roleChipClass = match ($account->role) {
 </section>
 
 <style>
-
+    /* your styles */
 </style>

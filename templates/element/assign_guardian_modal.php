@@ -88,12 +88,20 @@ $csrf = $csrf ?? '';
         // Prefer server-injected token, fallback to <meta name="csrfToken">
         const CSRF = '<?= h($csrf) ?>' || (document.querySelector('meta[name="csrfToken"]')?.content || '');
 
-        const T_PLEASE_CHOOSE = <?= json_encode(__('Please choose a guardian from the dropdown.')) ?>;
-        const T_COULD_NOT_CREATE = <?= json_encode(__('Could not create link.')) ?>;
-        const T_REMOVE_LINK_Q = <?= json_encode(__('Remove this link?')) ?>;
-        const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
-        const T_NONE_YET = <?= json_encode(__('No guardians yet.')) ?>;
+        const T_PLEASE_CHOOSE   = <?= json_encode(__('Please choose a guardian from the dropdown.')) ?>;
+        const T_COULD_NOT_CREATE= <?= json_encode(__('Could not create link.')) ?>;
+        const T_REMOVE_LINK_Q   = <?= json_encode(__('Remove this link?')) ?>;
+        const T_FAILED_REMOVE   = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_NONE_YET        = <?= json_encode(__('No guardians yet.')) ?>;
         const T_CONNECT_ANOTHER = <?= json_encode(__('Connect another guardian')) ?>;
+
+        // NEW: Context-aware texts
+        const T_HINT_TYPE       = <?= json_encode(__('Type to search. ↑/↓ to navigate, Enter to select.')) ?>;
+        const T_HINT_SHOWING    = <?= json_encode(__('Showing all available guardians. Type to filter.')) ?>;
+        const T_HINT_NONE_AVAIL = <?= json_encode(__('No available guardians to connect for this participant.')) ?>;
+
+        const T_EMPTY_NO_MATCH  = <?= json_encode(__('No matches. Try another search.')) ?>;
+        const T_EMPTY_NONE_AVAIL= <?= json_encode(__('No available guardians to connect.')) ?>;
 
         const $ = (sel, root=document)=>root.querySelector(sel);
         const $$ = (sel, root=document)=>Array.from(root.querySelectorAll(sel));
@@ -110,10 +118,12 @@ $csrf = $csrf ?? '';
             const hidden  = $('#am_account_id');     // guardian account_id
             const submit  = $('#am_submit');
             const clear   = $('#gcombo_clear');
+            const hint    = $('#gcombo_hint');
 
             // Preloaded pool if present; otherwise we can bootstrap remotely
             let preload = window.ALL_GUARDIANS || [];
-            let baseItems = []; // items for current participant (filtered against already-linked)
+            let baseItems = [];   // items for current participant (filtered against already-linked)
+            let baseCount = 0;    // count of available (unlinked) guardians at bootstrap time
             let items = [];
             let active = -1;
             let lastQuery = '';
@@ -132,10 +142,14 @@ $csrf = $csrf ?? '';
                 $$('#gcombo_list li').forEach((li,i)=>li.classList.toggle('is-active', i===active));
                 const el = $('#gcombo_list li.is-active'); el && el.scrollIntoView({block:'nearest'});
             }
+
             function render(q){
                 list.innerHTML = '';
                 if (!items.length) {
-                    list.innerHTML = '<li class="combo-empty" aria-disabled="true"><?= __('No matches') ?></li>';
+                    // Choose empty message based on whether there are any available guardians for this participant
+                    const isFiltering = (q && q.trim().length > 0);
+                    const msg = (baseCount === 0 && !isFiltering) ? T_EMPTY_NONE_AVAIL : T_EMPTY_NO_MATCH;
+                    list.innerHTML = `<li class="combo-empty" aria-disabled="true">${escapeHtml(msg)}</li>`;
                     list.hidden = false;
                     return;
                 }
@@ -165,12 +179,22 @@ $csrf = $csrf ?? '';
                 const res = await fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With':'XMLHttpRequest' } });
                 const data = parseJsonSafe(await res.text());
                 const arr = Array.isArray(data.items) ? data.items : [];
-                // accept optional email from backend (won't break if absent)
                 return arr.map(x => ({
                     id: Number(x.id||0),
                     label: String(x.label||''),
                     email: String(x.email||'')
                 }));
+            }
+
+            function setHintForState(){
+                // Update the helper text under the input based on availability
+                if (baseCount === 0) {
+                    hint.textContent = T_HINT_NONE_AVAIL;
+                } else if ((lastQuery||'').trim().length === 0) {
+                    hint.textContent = T_HINT_SHOWING;
+                } else {
+                    hint.textContent = T_HINT_TYPE;
+                }
             }
 
             function filterLocal(q){
@@ -179,6 +203,8 @@ $csrf = $csrf ?? '';
                     g.label.toLowerCase().includes(q) || String(g.id).includes(q)
                 ).slice(0,50);
                 active = items.length ? 0 : -1;
+                lastQuery = q;
+                setHintForState();
                 render(q);
                 openList();
             }
@@ -187,8 +213,14 @@ $csrf = $csrf ?? '';
                 const pid = String($('#am_participant_id')?.value || '');
                 const linked = linkedIdsFor(pid);
                 const results = await remoteSearch(q);
+                // When q is empty, this also becomes our "base" for availability
+                if (!q) {
+                    baseCount = results.filter(g => linked.indexOf(g.id) === -1).length;
+                }
                 items = results.filter(g => linked.indexOf(g.id) === -1).slice(0,50);
                 active = items.length ? 0 : -1;
+                lastQuery = (q||'').trim().toLowerCase();
+                setHintForState();
                 render(q);
                 openList();
             }
@@ -198,11 +230,15 @@ $csrf = $csrf ?? '';
                 if (preload && preload.length){
                     baseItems = buildGuardianOptions(pid);
                     items = baseItems.slice(0,50);
+                    baseCount = baseItems.length;
                     active = items.length ? 0 : -1;
+                    lastQuery = '';
+                    setHintForState();
                     render('');
                     openList();
                 } else {
-                    await filterRemote(''); // remote first page with empty query
+                    // remote first page with empty query, will set baseCount internally
+                    await filterRemote('');
                 }
             }
 
@@ -237,13 +273,17 @@ $csrf = $csrf ?? '';
                     if (preload && preload.length){
                         baseItems = buildGuardianOptions(pidStr);
                         items = baseItems.slice(0,50);
+                        baseCount = baseItems.length;
                     } else {
                         baseItems = [];
                         items = [];
+                        baseCount = 0;
                     }
                     active = items.length ? 0 : -1;
                     hidden.value = '';
                     input.value = '';
+                    lastQuery = '';
+                    setHintForState();
                     submit?.setAttribute('disabled','disabled');
                     showClear(false);
                 },
@@ -264,12 +304,11 @@ $csrf = $csrf ?? '';
                     showClear(false);
                 }
                 const q = input.value || '';
-                lastQuery = q;
                 if (preload && preload.length){
                     filterLocal(q);
                 } else {
                     if (remoteTimer) clearTimeout(remoteTimer);
-                    remoteTimer = setTimeout(()=>{ if (q === lastQuery) filterRemote(q); }, 150);
+                    remoteTimer = setTimeout(()=>{ if (q === input.value) filterRemote(q); }, 150);
                 }
             });
 
