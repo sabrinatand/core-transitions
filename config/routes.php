@@ -114,7 +114,10 @@ return function (RouteBuilder $routes): void {
             '/guardians-participants/unlink',
             ['controller' => 'GuardiansParticipants', 'action' => 'unlink']
         )->setMethods(['POST', 'DELETE']);
-
+        $builder->connect(
+            '/guardian/recent-updates',
+            ['controller' => 'Pages', 'action' => 'recentUpdates']
+        );
 
 
         /*

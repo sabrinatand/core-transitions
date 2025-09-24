@@ -1,13 +1,17 @@
 <?php
 /**
- * View: participants_modal (merged ui_v2 + main logic)
+ * View: participants_modal — ui_v2 layout + main’s logic/bridges
+ *
+ * Keeps:
+ *  - ui_v2 styling/structure (pvm-shell, tabs, classes, support.css)
+ *  - main functionality: people normalizer, IDs, bridge JS for assign modals
  */
 
 $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
-$allGuardians = $allGuardians ?? [];
+$allGuardians = $allGuardians ?? []; // keep empty-safe
 
 $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
-$dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd/MM/yyyy') : '—';
+$dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
 
 $statusClass = function($s){
@@ -20,7 +24,7 @@ $statusClass = function($s){
     };
 };
 
-// ----- normalize related people -----
+/** ---- normalize related people (from main) ---- */
 $normalizePeople = function(array $items): array {
     $out = [];
     foreach ($items as $it) {
@@ -66,10 +70,13 @@ if (!empty($participant->support_workers)) {
 
 $initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1));
 
+/** Keep ui_v2 look; include main’s CSS too if you want (second line optional) */
 echo $this->Html->css('support');
+// echo $this->Html->css('participant-view');
 ?>
 
 <div class="pvm-shell">
+    <!-- LEFT: tabs (ui_v2) -->
     <aside class="pvm-side" role="tablist" aria-label="<?= h(__('Participant sections')) ?>">
         <button id="tab-overview"    type="button" class="pvm-tab is-active"
                 data-tab="overview"   aria-controls="pv-overview"    aria-selected="true">
@@ -87,17 +94,15 @@ echo $this->Html->css('support');
         </button>
     </aside>
 
+    <!-- RIGHT: panels -->
     <main class="pvm-main">
+        <!-- Overview -->
         <section id="pv-overview" class="pvm-panel" role="tabpanel" aria-labelledby="tab-overview">
-            <?php
-            $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
-            $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—';
-            ?>
             <header class="pv-head">
                 <div class="pv-avatar" aria-hidden="true"><?= h($initial) ?></div>
                 <div>
                     <h2 class="pv-title"><?= h($fullName ?: __('Participant')) ?></h2>
-                    <div class="pv-sub"><?= __('Date of Birth') ?>: <?= h($dobText) ?></div>
+                    <div class="pv-sub"><strong><?= __('Date of Birth') ?>:</strong> <?= h($dobText) ?></div>
                 </div>
             </header>
 
@@ -114,6 +119,7 @@ echo $this->Html->css('support');
             </div>
         </section>
 
+        <!-- Goals -->
         <section id="pv-goals" class="pvm-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
             <div class="pvm-right-head">
                 <h3 class="pvm-sec"><?= __('Goals') ?></h3>
@@ -149,7 +155,7 @@ echo $this->Html->css('support');
             <?php endif; ?>
         </section>
 
-        <!-- Connections (Guardians + Support Workers, mirrored logic) -->
+        <!-- Connections -->
         <section id="pv-connections" class="pvm-panel" role="tabpanel" aria-labelledby="tab-connections" hidden>
             <!-- Guardians -->
             <h3 class="pvm-conn-title"><?= __('Guardian') ?></h3>
@@ -167,7 +173,7 @@ echo $this->Html->css('support');
             <?php else: ?>
                 <ul class="pvm-people" id="list-<?= (int)$participant->id ?>">
                     <?php foreach ($guardianRows as $g): ?>
-                        <li>
+                        <li class="gp-item" data-gid="<?= (int)$g['id'] ?>">
                             <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$g['id']]) ?>">
                                 <span class="pvm-person-name"><?= h($g['name'] ?: $g['email']) ?></span>
                                 <?php if (!empty($g['email'])): ?><span class="pvm-person-email"><?= h($g['email']) ?></span><?php endif; ?>
@@ -201,7 +207,7 @@ echo $this->Html->css('support');
             <?php else: ?>
                 <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>">
                     <?php foreach ($supportRows as $s): ?>
-                        <li>
+                        <li class="sw-item" data-swid="<?= (int)$s['id'] ?>">
                             <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$s['id']]) ?>">
                                 <span class="pvm-person-name"><?= h($s['name'] ?: $s['email']) ?></span>
                                 <?php if (!empty($s['email'])): ?><span class="pvm-person-email"><?= h($s['email']) ?></span><?php endif; ?>
@@ -222,5 +228,95 @@ echo $this->Html->css('support');
     </main>
 </div>
 
-<!-- minimal safety so hidden panels don’t flash -->
+<!-- Prevent hidden panels flashing -->
 <style>.pvm-panel[hidden]{display:none}</style>
+
+<script>
+    /** Simple tab switcher for ui_v2 layout */
+    (function(){
+        const tabs = document.querySelectorAll('.pvm-tab');
+        const panels = document.querySelectorAll('.pvm-panel');
+        tabs.forEach(btn=>{
+            btn.addEventListener('click', ()=>{
+                const target = btn.getAttribute('data-tab');
+                tabs.forEach(b=>{ b.classList.toggle('is-active', b===btn); b.setAttribute('aria-selected', b===btn ? 'true':'false'); });
+                panels.forEach(p=>{
+                    const show = p.id === 'pv-'+target;
+                    if (show) p.removeAttribute('hidden'); else p.setAttribute('hidden','');
+                });
+            });
+        });
+    })();
+</script>
+
+<script>
+    /**
+     * Bridge: open the already-loaded element modal when “Connect guardian” is clicked.
+     * Requires the assign_guardian_modal element to be included once on the host page.
+     */
+    (function(){
+        function openAssign(pid, pname){
+            const m = document.getElementById('assignModal');
+            if (!m) { console.warn('[assign_guardian_modal] Not found on page. Include the element on participants index.'); return; }
+            if (m.parentElement !== document.body) document.body.appendChild(m);
+
+            const pidInput = document.getElementById('am_participant_id');
+            const label    = document.getElementById('am_participant_label');
+            const relInput = document.getElementById('am_relationship');
+
+            if (pidInput) pidInput.value = String(pid || '');
+            if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' +
+                (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
+            if (relInput) relInput.value = '';
+
+            // Show modal, then prep combo
+            m.style.display = 'flex';
+            if (window.GuardianCombo && typeof window.GuardianCombo.resetForParticipant === 'function') {
+                window.GuardianCombo.resetForParticipant(String(pid || ''));
+            }
+            if (window.GuardianCombo && typeof window.GuardianCombo.openInitialListForParticipant === 'function') {
+                window.GuardianCombo.openInitialListForParticipant(String(pid || ''));
+            }
+        }
+
+        document.addEventListener('click', (e)=>{
+            const btn = e.target.closest('.js-open-assign-guardian');
+            if (!btn) return;
+            openAssign(btn.getAttribute('data-participant-id'), btn.getAttribute('data-participant-name') || '');
+        });
+    })();
+</script>
+
+<script>
+    /**
+     * Bridge: open the already-loaded SW element modal when “Connect support worker” is clicked.
+     * Requires the assign_support_worker_modal element to be included once on the host page.
+     */
+    (function(){
+        function openSWAssign(pid, pname){
+            const m = document.getElementById('assignSWModal');
+            if (!m) { console.warn('[assign_support_worker_modal] Not found on page. Include the element on participants index.'); return; }
+            if (m.parentElement !== document.body) document.body.appendChild(m);
+
+            const pidInput = document.getElementById('psw_participant_id');
+            const label    = document.getElementById('psw_participant_label');
+            if (pidInput) pidInput.value = String(pid || '');
+            if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' +
+                (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
+
+            if (window.SWCombo && typeof window.SWCombo.resetForParticipant === 'function') {
+                window.SWCombo.resetForParticipant(String(pid || ''));
+            }
+            m.style.display = 'flex';
+            if (window.SWCombo && typeof window.SWCombo.openInitialListForParticipant === 'function') {
+                window.SWCombo.openInitialListForParticipant(String(pid || ''));
+            }
+        }
+
+        document.addEventListener('click', (e)=>{
+            const btn = e.target.closest('.js-open-assign-sw');
+            if (!btn) return;
+            openSWAssign(btn.getAttribute('data-participant-id'), btn.getAttribute('data-participant-name') || '');
+        });
+    })();
+</script>

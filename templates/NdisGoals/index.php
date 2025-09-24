@@ -21,10 +21,10 @@ $short = function (?string $t, int $limit = 140): string {
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
 
-$inArchived = ($this->request->getParam('action') === 'archived');
-$qVal = trim((string)($this->request->getQuery('q') ?? ''));
-$goalsCount = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
-$noGoals = ($goalsCount === 0);
+$inArchived  = ($this->request->getParam('action') === 'archived');
+$qVal        = trim((string)($this->request->getQuery('q') ?? ''));
+$goalsCount  = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
+$noGoals     = ($goalsCount === 0);
 ?>
 <head>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
@@ -33,7 +33,6 @@ $noGoals = ($goalsCount === 0);
 </head>
 
 <section class="goals-shell container">
-    <!-- Title + tools -->
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
             <h1 class="goals-title" style="margin:0;"><?= __('NDIS Goals') ?></h1>
@@ -43,7 +42,6 @@ $noGoals = ($goalsCount === 0);
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-            <!-- Search (debounced; keeps hidden filters) -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -71,7 +69,6 @@ $noGoals = ($goalsCount === 0);
             </div>
             <?= $this->Form->end() ?>
 
-            <!-- Filters popover -->
             <div class="filters-wrap" style="position:relative;">
                 <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
@@ -140,7 +137,6 @@ $noGoals = ($goalsCount === 0);
         </div>
     </header>
 
-    <!-- Tabs row under title -->
     <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
         <?php $isActiveTab = !$inArchived; ?>
         <?= $this->Html->link(
@@ -161,11 +157,7 @@ $noGoals = ($goalsCount === 0);
         <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>');">
             <div class="empty-illustration" aria-hidden="true"></div>
             <h3 class="empty-title">
-                <?php if ($qVal !== ''): ?>
-                    <?= __('No matching search results :(') ?>
-                <?php else: ?>
-                    <?= $inArchived ? __('No archived goals.') : __('No active goals found.') ?>
-                <?php endif; ?>
+                <?= $qVal !== '' ? __('No matching search results :(') : ($inArchived ? __('No archived goals.') : __('No active goals found.')) ?>
             </h3>
             <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
         </div>
@@ -173,39 +165,46 @@ $noGoals = ($goalsCount === 0);
         <div class="goals-grid">
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                $p = $g->participant ?? null;
-                $pName = trim((($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?: __('Participant');
+                $p       = $g->participant ?? null;
+                $pName   = trim((($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?: __('Participant');
                 $initials = mb_strtoupper(mb_substr($p->first_name ?? '',0,1) . mb_substr($p->last_name ?? '',0,1)) ?: 'P';
 
-                $totalActs = (int)($g->total_activities ?? ($g->total_milestones ?? 0));
-                $doneActs  = (int)($g->completed_activities ?? ($g->completed_milestones ?? 0));
-                $pct = ($totalActs > 0) ? max(0,min(100,(int)round($doneActs*100/$totalActs))) : (($g->status==='completed')?100:0);
-                $status = $chipForStatus((string)$g->status);
+                // progress: prefer activities like main; fall back to precomputed counts
+                $acts   = is_iterable($g->activities ?? null) ? $g->activities : [];
+                $totalA = 0; $doneA = 0;
+                foreach ($acts as $a) { $totalA++; if (($a->status ?? null) === 'done') $doneA++; }
+                if ($totalA > 0) {
+                    $pct = (int)round($doneA * 100 / $totalA);
+                    $doneActs = $doneA; $totalActs = $totalA;
+                } else {
+                    $totalActs = (int)($g->total_activities ?? ($g->total_milestones ?? 0));
+                    $doneActs  = (int)($g->completed_activities ?? ($g->completed_milestones ?? 0));
+                    $pct = ($totalActs > 0) ? max(0,min(100,(int)round($doneActs*100/$totalActs))) : (($g->status==='completed')?100:0);
+                }
 
-                $actsUrl = $this->Url->build(
-                    ['controller' => 'Activities', 'action' => 'listForGoal', $g->id, '?' => ['limit' => 20]],
-                    ['fullBase' => true]
-                );
-?>
+                // description: descriptor first, then description; tidy & trim
+                $descSrc = (string)($g->descriptor ?? $g->description ?? '');
+                $desc    = trim(preg_replace('/\s+/u', ' ', $descSrc));
+                if ($desc !== '') $desc = mb_strwidth($desc) > 110 ? rtrim(mb_strimwidth($desc, 0, 110, '…')) : $desc;
+
+                $status  = $chipForStatus((string)$g->status);
+                $actsUrl = $this->Url->build(['controller'=>'Activities','action'=>'listForGoal',$g->id,'?' => ['limit'=>20]]);
                 ?>
-                <article class="goal-card"
-                         data-goal-id="<?= (int)$g->id ?>"
-                         data-activities-url="<?= h($actsUrl) ?>">
+                <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
                     <div class="goal-main">
-                        <!-- Header: title + kebab -->
                         <div class="goal-head">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
 
                             <div class="head-right">
-    <span class="pill <?= h($status) ?>">
-      <?= h(match($status){
-          'planned'     => __('Not Started'),
-          'in_progress' => __('In Progress'),
-          'on_hold'     => __('On Hold'),
-          'completed'   => __('Completed'),
-          default       => ucfirst($status)
-      }) ?>
-    </span>
+                                <span class="pill <?= h($status) ?>">
+                                    <?= h(match($status){
+                                        'planned'     => __('Not Started'),
+                                        'in_progress' => __('In Progress'),
+                                        'on_hold'     => __('On Hold'),
+                                        'completed'   => __('Completed'),
+                                        default       => ucfirst($status)
+                                    }) ?>
+                                </span>
 
                                 <div class="menu">
                                     <button class="menu-btn" aria-haspopup="true" aria-expanded="false" title="<?= __('Actions') ?>">•••</button>
@@ -230,20 +229,21 @@ $noGoals = ($goalsCount === 0);
                             </div>
                         </div>
 
-
-                        <!-- Description -->
-                        <?php if ($g->description): ?>
-                            <p class="goal-desc"><?= h($short($g->description)) ?></p>
+                        <?php if ($desc !== ''): ?>
+                            <p class="goal-desc"><?= h($desc) ?></p>
                         <?php endif; ?>
 
-                        <!-- Participant + (right) pill + toggle -->
                         <div class="meta-row">
                             <div class="meta-left">
                                 <span class="avatar" aria-hidden="true"><?= h($initials) ?></span>
                                 <?= $this->Html->link($pName, ['controller'=>'Participants','action'=>'view', $g->participant_id]) ?>
                             </div>
                             <div class="meta-right">
-                                <?php if (in_array($role, ['supportworker','admin'], true) && !$inArchived): ?>
+                                <?php if (
+                                    !$inArchived
+                                    && in_array($role, ['supportworker','admin'], true)
+                                    && in_array((string)$g->status, ['planned','in_progress','completed'], true)
+                                ): ?>
                                     <label class="pd-toggle">
                                         <input type="checkbox"
                                                class="toggle-dashboard"
@@ -255,23 +255,22 @@ $noGoals = ($goalsCount === 0);
                             </div>
                         </div>
 
-
-                        <!-- Progress: full width -->
                         <div class="progress" aria-label="<?= __('Progress') ?>">
-                            <span style="width:<?= $pct ?>%"></span>
-                            <div class="progress-label"><?= h("{$doneActs}/{$totalActs} ".__('activities')) ?></div>
+                            <span style="width:<?= (int)$pct ?>%"></span>
+                            <?php if (isset($totalActs)): ?>
+                                <div class="progress-label"><?= h("{$doneActs}/{$totalActs} ".__('activities')) ?></div>
+                            <?php else: ?>
+                                <div class="progress-label"><?= (int)$pct ?>%</div>
+                            <?php endif; ?>
                         </div>
                     </div>
 
-                    <!-- Expander -->
                     <div class="card-foot">
                         <button class="expander" type="button" aria-expanded="false" aria-controls="details-<?= (int)$g->id ?>"></button>
                     </div>
 
-                    <!-- Details (activities list loads here) -->
                     <section id="details-<?= (int)$g->id ?>" class="details" aria-hidden="true">
-                        <div class="details-body" data-activities>
-                        </div>
+                        <div class="details-body" data-activities></div>
                     </section>
                 </article>
             <?php endforeach; ?>
@@ -296,10 +295,8 @@ $noGoals = ($goalsCount === 0);
 
 <script>
     (() => {
-        // ---------- Elements ----------
         const searchForm  = document.getElementById('goals-search-form');
         const searchInput = document.getElementById('goalsSearchInput');
-
         const filtersBtn  = document.getElementById('goalsFiltersBtn');
         const popover     = document.getElementById('goalsFilterPopover');
         const filterForm  = document.getElementById('goals-filter-form');
@@ -318,19 +315,14 @@ $noGoals = ($goalsCount === 0);
         }
         ['participant_id','status','difficulty','q'].forEach(ensureHidden);
 
-        // ---------- Debounced live search ----------
-        let debounceTimer = null;
-        let composing = false;
-        let inFlight = null;
+        let debounceTimer = null, composing = false, inFlight = null;
 
         function queueSearch(delay){
             if (debounceTimer) clearTimeout(debounceTimer);
             debounceTimer = setTimeout(runSearch, delay);
         }
-
         function runSearch(){
             if (!searchForm) return;
-
             const params = new URLSearchParams(window.location.search);
             const fd = new FormData(searchForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
@@ -346,7 +338,6 @@ $noGoals = ($goalsCount === 0);
                 .then(r => r.text())
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-
                     const newGrid = doc.querySelector('.goals-grid') || doc.querySelector('.pl-empty');
                     const curGrid = document.querySelector('.goals-grid') || document.querySelector('.pl-empty');
                     if (newGrid && curGrid) curGrid.replaceWith(newGrid);
@@ -373,7 +364,6 @@ $noGoals = ($goalsCount === 0);
             });
         }
 
-        // ---------- Filters popover ----------
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -398,7 +388,6 @@ $noGoals = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // APPLY
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const pid = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
@@ -411,7 +400,6 @@ $noGoals = ($goalsCount === 0);
             queueSearch(0);
         });
 
-        // CLEAR
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
             ['participant_id','status','difficulty'].forEach(n => {
@@ -423,7 +411,6 @@ $noGoals = ($goalsCount === 0);
             queueSearch(0);
         });
 
-        // ---------- Kebab menus ----------
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -434,17 +421,12 @@ $noGoals = ($goalsCount === 0);
         });
         document.addEventListener('keydown', e => { if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open')); });
 
-        // ---------- Expanders + lazy load ----------
+        // Expander + lazy load with safe URL resolution
+        const baseUrl = (document.querySelector('meta[name="baseUrl"]')?.content || '/');
         document.querySelectorAll('.goal-card').forEach(card => {
             const expander = card.querySelector('.expander');
             const details  = card.querySelector('.details');
             const body     = card.querySelector('[data-activities]');
-            const raw = card.dataset.activitiesUrl || '';
-            const url  = raw.startsWith('http')
-                ? raw
-                : raw.startsWith('/')
-                    ? raw
-                    : '/' + raw.replace(/^\/+/, '');
             let loaded = !!body?.children?.length;
 
             expander?.addEventListener('click', () => {
@@ -453,17 +435,16 @@ $noGoals = ($goalsCount === 0);
                 details.classList.toggle('open', !open);
                 details.setAttribute('aria-hidden', String(open));
                 if (!loaded && body){
-                    const url = card.dataset.activitiesUrl;
-                    if (!url) { loaded = true; return; }
-                    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                        .then(r => r.text())
+                    const raw = card.dataset.activitiesUrl || '';
+                    const url = new URL(raw, baseUrl).toString();
+                    fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} })
+                        .then(r=>r.text())
                         .then(html => { body.innerHTML = html; loaded = true; })
-                        .catch(() => { body.innerHTML = '<?= h(__('Could not load activities.')) ?>'; });
+                        .catch(()=>{ body.innerHTML = '<?= h(__('Could not load activities.')) ?>'; loaded = true; });
                 }
             });
         });
 
-        // ---------- Dashboard toggle ----------
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
@@ -504,5 +485,3 @@ $noGoals = ($goalsCount === 0);
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
 </style>
-
-}

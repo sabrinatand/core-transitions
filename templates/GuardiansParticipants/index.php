@@ -117,3 +117,108 @@ echo $this->element('assign_guardian_modal', [
     'csrf'         => $csrf,
     'allGuardians' => $allGuardians,
 ]);
+?>
+
+<script>
+    (() => {
+        // Prevent double-wiring
+        if (window.__GP_REMOVE_WIRED_CAPTURE__) return;
+        window.__GP_REMOVE_WIRED_CAPTURE__ = true;
+
+        const CSRF       = '<?= h($csrf ?? '') ?>' || (document.querySelector('meta[name="csrfToken"]')?.content || '');
+        const UNLINK_URL = '<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>';
+
+        const T_REMOVE_Q      = <?= json_encode(__('Remove this link?')) ?>;
+        const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_NONE_YET      = <?= json_encode(__('No guardians yet.')) ?>;
+
+        // Use your confirm modal ONLY (no fallback to native confirm)
+        function confirmModal(message){
+            return new Promise(resolve => {
+                const modal = document.getElementById('appConfirmModal');
+                const txt   = document.getElementById('appConfirmText');
+                const okBtn = document.getElementById('appConfirmOk');
+
+                if (!modal || !txt || !okBtn) {
+                    console.warn('[gp unlink] #appConfirmModal not found on page.');
+                    resolve(false);
+                    return;
+                }
+
+                if (modal.parentElement !== document.body) document.body.appendChild(modal);
+
+                txt.textContent = message;
+                modal.style.display = 'flex';
+
+                const onOk    = () => { cleanup(); resolve(true);  };
+                const onClose = () => { cleanup(); resolve(false); };
+                const onKey   = (e) => { if (e.key === 'Escape') onClose(); };
+
+                okBtn.addEventListener('click', onOk, { once:true });
+                modal.querySelectorAll('[data-close-modal="appConfirmModal"]')
+                    .forEach(btn => btn.addEventListener('click', onClose, { once:true }));
+                document.addEventListener('keydown', onKey);
+
+                // optional: close on backdrop click
+                const onBackdrop = (ev) => { if (ev.target === modal) onClose(); };
+                modal.addEventListener('click', onBackdrop, { once:true });
+
+                setTimeout(() => okBtn.focus(), 0);
+
+                function cleanup(){
+                    modal.style.display = 'none';
+                    document.removeEventListener('keydown', onKey);
+                    modal.removeEventListener('click', onBackdrop);
+                }
+            });
+        }
+
+        // KEY: capture = true so we intercept before any other handler
+        document.addEventListener('click', async (e) => {
+            const btn = e.target.closest('.js-remove');
+            if (!btn) return;
+
+            // Block other handlers (including the one that calls window.confirm)
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+
+            const ok = await confirmModal(T_REMOVE_Q);
+            if (!ok) return;
+
+            const gid = btn.getAttribute('data-account-id');
+            const pid = btn.getAttribute('data-participant-id');
+            const li  = btn.closest('.gp-item');
+            const ul  = li?.closest('.gp-list');
+
+            try {
+                const res = await fetch(UNLINK_URL, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-CSRF-Token': CSRF,
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: new URLSearchParams({ account_id: gid, participant_id: pid }).toString()
+                });
+
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) { alert(T_FAILED_REMOVE); return; }
+
+                li?.remove();
+                if (ul && !ul.querySelector('.gp-item')) {
+                    const pl = document.createElement('li');
+                    pl.className = 'muted';
+                    pl.textContent = T_NONE_YET;
+                    ul.appendChild(pl);
+                }
+            } catch (err) {
+                console.error('[gp unlink] error', err);
+                alert(T_FAILED_REMOVE);
+            }
+        }, true); // <-- capture phase
+    })();
+</script>
+

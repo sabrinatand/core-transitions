@@ -496,23 +496,62 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
         }
+        // --- FORCE FILTER SW LIST WHEN CONTEXT IS LOCKED (Goal or Participant) ---
+        if (($contextGoal || $contextParticipant) && $role !== 'supportworker') {
+            $pidToRestrict = $contextGoal
+                ? (int)$contextGoal->participant_id
+                : (int)$contextParticipant->id;
+
+            $PSW = $this->fetchTable('ParticipantSupportWorkers');
+            $assignedSwIds = $PSW->find()
+                ->select(['account_id'])
+                ->where(['participant_id' => $pidToRestrict])
+                ->enableHydration(false)
+                ->all()
+                ->extract('account_id')
+                ->toList();
+
+            if (!empty($assignedSwIds)) {
+                $supportWorkers = $this->fetchTable('Accounts')->find('list', [
+                    'keyField'   => 'id',
+                    'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
+                ])
+                    ->where([
+                        'Accounts.role' => 'supportworker',
+                        'Accounts.id IN' => $assignedSwIds,
+                    ])
+                    ->orderByAsc('first_name')
+                    ->toArray();
+            } else {
+                $supportWorkers = []; // none assigned
+            }
+        }
+
 
 
         $swParticipantsMap = [];
         try {
             $PSW = $this->fetchTable('ParticipantSupportWorkers');
             $rows = $PSW->find()->select(['participant_id','account_id'])->all();
+
+            $lockedPid = $contextGoal
+                ? (int)$contextGoal->participant_id
+                : ($contextParticipant ? (int)$contextParticipant->id : 0);
+
             foreach ($rows as $r) {
                 $swId = (int)$r->account_id;
                 $pid  = (int)$r->participant_id;
-                if (!array_key_exists($pid, $participants)) continue;
+
+                if (!$lockedPid && !array_key_exists($pid, $participants)) {
+                    continue;
+                }
+
                 $swParticipantsMap[$swId] ??= [];
                 $swParticipantsMap[$swId][] = $pid;
             }
         } catch (\Throwable $e) {
             $swParticipantsMap = [];
         }
-
 
         $participantGoalsMap = [];
         $goalRows = $this->Activities->NdisGoals->find()
