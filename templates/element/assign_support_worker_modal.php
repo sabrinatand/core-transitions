@@ -207,33 +207,33 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         }
 
         //fix drop down
-        // async function bootstrapList(pid){
-        //     if (preload && preload.length){
-        //         baseItems = buildOptionsFor(pid);
-        //         items     = baseItems.slice(0,50);
-        //         baseCount = baseItems.length;
-        //         active    = items.length ? 0 : -1;
-        //         lastQuery = '';
-        //         setHint(); render('');
-        //     } else {
-        //         await filterRemote('');
-        //     }
-        // }
         async function bootstrapList(pid){
-            // Prepare internal state but do NOT render yet; wait for typing
             if (preload && preload.length){
                 baseItems = buildOptionsFor(pid);
+                items     = baseItems.slice(0,50);
                 baseCount = baseItems.length;
+                active    = items.length ? 0 : -1;
+                lastQuery = '';
+                setHint(); render('');
             } else {
-                // Optionally probe availability without pulling items:
-                baseCount = 0; // or leave unknown
+                await filterRemote('');
             }
-            items = [];
-            active = -1;
-            lastQuery = '';
-            setHint();   // shows “Type to search…”
-            closeList(); // keep list hidden
         }
+        // async function bootstrapList(pid){
+        //     // Prepare internal state but do NOT render yet; wait for typing
+        //     if (preload && preload.length){
+        //         baseItems = buildOptionsFor(pid);
+        //         baseCount = baseItems.length;
+        //     } else {
+        //         // Optionally probe availability without pulling items:
+        //         baseCount = 0; // or leave unknown
+        //     }
+        //     items = [];
+        //     active = -1;
+        //     lastQuery = '';
+        //     setHint();   // shows “Type to search…”
+        //     closeList(); // keep list hidden
+        // }
         function showClear(show){
             clear.hidden = !show;
             input.classList.toggle('has-value', !!show);
@@ -283,46 +283,46 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         };
 
         //fix drop down
-        // // Show suggestions on focus even before typing
-        // input.addEventListener('focus', () => {
-        //     if (list.hidden || !list.children.length) {
-        //         const pid = String($('#psw_participant_id', modal)?.value || '');
-        //         bootstrapList(pid);
-        //     }
-        // });
+        // Show suggestions on focus even before typing
+        input.addEventListener('focus', () => {
+            if (list.hidden || !list.children.length) {
+                const pid = String($('#psw_participant_id', modal)?.value || '');
+                bootstrapList(pid);
+            }
+        });
 
         //fix drop down
-        // // Typing
-        // input.addEventListener('input', ()=>{
-        //     if (hidden.value) { hidden.value=''; submit?.setAttribute('disabled','disabled'); showClear(false); }
-        //     const q = input.value || '';
-        //     if (preload && preload.length){
-        //         filterLocal(q);
-        //     } else {
-        //         if (remoteTimer) clearTimeout(remoteTimer);
-        //         remoteTimer = setTimeout(()=>{ if (q === input.value) filterRemote(q); }, 150);
-        //     }
-        //     if (list.hidden) openList();
-        // });
-        const MIN_CHARS = 1;
-
-        input.addEventListener('input', () => {
+        // Typing
+        input.addEventListener('input', ()=>{
             if (hidden.value) { hidden.value=''; submit?.setAttribute('disabled','disabled'); showClear(false); }
-            const q = (input.value || '').trim();
-
-            if (q.length < MIN_CHARS) {
-                closeList();
-                // keep hint as “Type to search…”
-                return;
-            }
-            if (preload && preload.length) {
+            const q = input.value || '';
+            if (preload && preload.length){
                 filterLocal(q);
             } else {
                 if (remoteTimer) clearTimeout(remoteTimer);
-                remoteTimer = setTimeout(() => { if (q === input.value.trim()) filterRemote(q); }, 150);
+                remoteTimer = setTimeout(()=>{ if (q === input.value) filterRemote(q); }, 150);
             }
             if (list.hidden) openList();
         });
+        // const MIN_CHARS = 1;
+        //
+        // input.addEventListener('input', () => {
+        //     if (hidden.value) { hidden.value=''; submit?.setAttribute('disabled','disabled'); showClear(false); }
+        //     const q = (input.value || '').trim();
+        //
+        //     if (q.length < MIN_CHARS) {
+        //         closeList();
+        //         // keep hint as “Type to search…”
+        //         return;
+        //     }
+        //     if (preload && preload.length) {
+        //         filterLocal(q);
+        //     } else {
+        //         if (remoteTimer) clearTimeout(remoteTimer);
+        //         remoteTimer = setTimeout(() => { if (q === input.value.trim()) filterRemote(q); }, 150);
+        //     }
+        //     if (list.hidden) openList();
+        // });
 
 
         // Arrows/enter/escape
