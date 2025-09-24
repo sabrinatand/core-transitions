@@ -13,6 +13,7 @@ use Cake\Http\Cookie\Cookie;
 use Cake\Cache\Cache;
 use Cake\Datasource\Exception\RecordNotFoundException;
 use App\Model\Table\AccountsTable;
+use Authorization\Exception\ForbiddenException;
 
 class AccountsController extends AppController
 {
@@ -119,11 +120,30 @@ class AccountsController extends AppController
     }
 
     /** View account */
+    /** View account */
     public function view($id = null)
     {
-        $account = $this->Accounts->get($id, contain: ['Participants', 'ProgressUpdates']);
+        // Load the account with the relations you already show
+        $account = $this->Accounts->find()
+            ->where([$this->Accounts->aliasField('id') => $id])
+            ->contain(['Participants', 'ProgressUpdates'])
+            ->first();
+
+        if (!$account) {
+            // No 404s in this app — match your redirect UX
+            $this->Flash->error(__('Account not found.'));
+            return $this->redirect('/');
+        }
+
+        // Row-level guard:
+        // - admin → allowed
+        // - supportworker → only participant accounts they are assigned to (today)
+        // - others → ACL shouldn’t reach here; still deny to be safe
+        $this->enforceCanViewAccount($account);
+
         $this->set(compact('account'));
     }
+
 
     /** Login */
     public function login()
@@ -421,4 +441,46 @@ class AccountsController extends AppController
     {
         return strtolower(trim((string)$email));
     }
+
+
+    /**
+     * Row-level guard for AccountsController::view
+     * - Admin: full access
+     * - Support worker: ONLY participant accounts they are actively assigned to today
+     * - Everyone else: deny (ACL should have already blocked)
+     *
+     * Throws ForbiddenException (no args) so AuthorizationRedirectMiddleware redirects to "/".
+     */
+    private function enforceCanViewAccount(object $account): void
+    {
+        $u    = $this->request->getAttribute('identity');
+        $role = strtolower((string)($u?->get('role') ?? ''));
+
+        if ($role === 'admin') {
+            return;
+        }
+
+        if ($role === 'supportworker') {
+            // Only participant accounts are visible to SWs
+            if (strtolower((string)($account->role ?? '')) !== 'participant') {
+                throw new ForbiddenException();
+            }
+
+            // Actively assigned today? (by viewer's account_id to participant account_id)
+            /** @var \App\Service\Access\AssignmentAccess $aa */
+            $aa = new \App\Service\Access\AssignmentAccess();
+            $viewerAccountId = (int)($u?->get('id') ?? 0);
+            $targetParticipantAccountId = (int)($account->id ?? 0);
+
+            if ($aa->isAssignedTodayByAccount($viewerAccountId, $targetParticipantAccountId)) {
+                return;
+            }
+
+            throw new ForbiddenException();
+        }
+
+        // Any other role that slipped past ACL → deny
+        throw new ForbiddenException();
+    }
+
 }
