@@ -20,17 +20,13 @@ $chipForDifficulty = fn (?string $d) => match (strtolower((string)$d)) {
     'hard'   => 'chip chip-red',
     default  => 'chip',
 };
-$short = function (?string $t, int $limit = 110): string {
-    $t = trim((string)$t);
-    if ($t === '') return '—';
-    return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
-};
 
 $inArchived = ($this->request->getParam('action') === 'archived');
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
+
+// 列表计数（兼容 Collection/Array）
 $goalsCount = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
 $noGoals = ($goalsCount === 0);
-
 ?>
 <head>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
@@ -177,13 +173,39 @@ $noGoals = ($goalsCount === 0);
         </div>
     <?php else: ?>
         <div class="goals-grid">
-
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                $total = (int)($g->total_milestones ?? 0);
-                $done  = (int)($g->completed_milestones ?? 0);
-                $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
-                    : (($g->status === 'completed') ? 100 : 0);
+                // ====== 进度逻辑（与 view 相同）：仅基于 activities 的 done/total ======
+                $acts   = is_iterable($g->activities ?? null) ? $g->activities : [];
+                $totalA = 0;
+                $doneA  = 0;
+                foreach ($acts as $a) {
+                    $totalA++;
+                    if (($a->status ?? null) === 'done') $doneA++;
+                }
+                $pct = $totalA > 0 ? (int)round($doneA * 100 / $totalA) : 0;
+
+                // 描述（descriptor 优先，其次 description）
+                $descSrc = (string)($g->descriptor ?? $g->description ?? '');
+                $desc    = trim($descSrc);
+                if ($desc !== '') {
+                    $desc = preg_replace('/\s+/u', ' ', $desc);
+                    if (mb_strwidth($desc) > 110) {
+                        $desc = rtrim(mb_strimwidth($desc, 0, 110, '…'));
+                    }
+                } else {
+                    $desc = '—';
+                }
+
+                // 进度条颜色依据状态（可自行调整）
+                $barClass = match ((string)$g->status) {
+                    'in_progress' => 'gp-fill--blue',
+                    'planned'     => 'gp-fill--gray',
+                    'on_hold'     => 'gp-fill--orange',
+                    'completed'   => 'gp-fill--green',
+                    default       => 'gp-fill--gray',
+                };
+
                 $viewUrl = $this->Url->build(['action' => 'view', $g->id]);
                 ?>
                 <article class="goal-card card row-link"
@@ -192,18 +214,16 @@ $noGoals = ($goalsCount === 0);
                          tabindex="0"
                          aria-label="<?= h(__('View goal: {0}', $g->title)) ?>">
                     <div class="goal-main">
-                        <div class="goal-row">
-                            <h3 class="goal-title"><?= h($g->title) ?></h3>
+                        <div class="goal-row" style="display:flex;justify-content:space-between;gap:8px;align-items:start;">
+                            <h3 class="goal-title" style="margin:0;font-weight:700;"><?= h($g->title) ?></h3>
 
                             <div class="menu">
-                                <button class="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-<?= (int)$g->id ?>" title="<?= __('Actions') ?>">
+                                <button class="menu-btn" aria-haspopup="true" aria-expanded="false" title="<?= __('Actions') ?>">
                                     <?= $this->Html->image('dots.png', ['alt' => '', 'class' => 'menu-icon']) ?>
                                 </button>
-
-                                <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
+                                <div class="menu-pop" role="menu" tabindex="-1">
                                     <div class="menu-list">
                                         <?= $this->Html->link(__('View'), ['action' => 'view', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-
                                         <?php if (!empty($g->can_edit)): ?>
                                             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id, '?' => ['modal' => 1]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                             <?= $this->Html->link(
@@ -211,13 +231,7 @@ $noGoals = ($goalsCount === 0);
                                                 ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
                                                 ['role' => 'menuitem', 'class' => 'menu-item']
                                             ) ?>
-                                            <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
-                                                <?= $this->Form->postLink(__('Archive'), ['action' => 'archive', $g->id], ['class' => 'menu-item', 'role'=>'menuitem', 'confirm'=>__('Archive this goal?')]) ?>
-                                            <?php elseif ($inArchived): ?>
-                                                <?= $this->Form->postLink(__('Unarchive'), ['action' => 'unarchive', $g->id], ['class' => 'menu-item', 'role'=>'menuitem', 'confirm'=>__('Restore this goal to Active list?')]) ?>
-                                            <?php endif; ?>
                                         <?php endif; ?>
-
                                         <?php if ($role === 'admin'): ?>
                                             <?= $this->Form->postLink(__('Delete'), ['action' => 'delete', $g->id], [
                                                 'class' => 'menu-item danger',
@@ -230,30 +244,30 @@ $noGoals = ($goalsCount === 0);
                             </div>
                         </div>
 
-                        <p class="goal-desc"><?= h($short($g->description ?? null)) ?></p>
+                        <!-- 短描述 -->
+                        <p class="goal-desc" style="margin:.4rem 0 .6rem;"><?= h($desc) ?></p>
 
-                        <div class="goal-tags">
-                            <span class="<?= $chipForStatus($g->status) ?>">
-                                <?= h($g->status_label ?? match($g->status){'planned'=>__('Not Started'),'in_progress'=>__('In Progress'),'on_hold'=>__('On Hold'),'completed'=>__('Completed'),default=>ucfirst((string)$g->status)}) ?>
-                            </span>
-                            <?php if (!empty($g->difficulty)): ?>
-                                <span class="<?= $chipForDifficulty($g->difficulty) ?>">
-                                    <?= h(ucfirst((string)$g->difficulty)) ?>
-                                </span>
-                            <?php endif; ?>
-                        </div>
-
+                        <!-- 进度条 + 百分比（与 view 同步） -->
                         <div class="goal-progress">
-                            <div class="gp-bar"><span style="width: <?= $pct ?>%"></span></div>
+                            <div class="gp-bar" aria-label="<?= h(__('Progress')) ?>" role="img">
+                                <span class="gp-fill <?= $barClass ?>" style="width: <?= (int)$pct ?>%;"></span>
+                            </div>
                             <div class="gp-meta">
-                                <strong><?= $pct ?>%</strong>
-                                <?php if ($total > 0): ?>
-                                    <span><?= __('Milestones: {0}/{1}', $done, $total) ?></span>
+                                <strong><?= (int)$pct ?>%</strong>
+                                <?php if ($totalA > 0): ?>
+                                    <span><?= __('Activities: {0}/{1} done', (int)$doneA, (int)$totalA) ?></span>
+                                <?php else: ?>
+                                    <span class="muted"><?= __('No activities yet') ?></span>
                                 <?php endif; ?>
                             </div>
                         </div>
 
-                        <?php if (!$inArchived && in_array($role, ['supportworker','admin'], true) && in_array($g->status, ['planned','in_progress','completed'])): ?>
+                        <!-- 显示到 Dashboard 的开关（仅 Active 页 & 有权限 & 允许的状态） -->
+                        <?php if (
+                            !$inArchived
+                            && in_array($role, ['supportworker','admin'], true)
+                            && in_array((string)$g->status, ['planned','in_progress','completed'], true)
+                        ): ?>
                             <div class="goal-dashboard-toggle" style="margin-top:8px;">
                                 <label>
                                     <input type="checkbox"
@@ -264,11 +278,10 @@ $noGoals = ($goalsCount === 0);
                                                $g->id
                                            ]) ?>"
                                         <?= $g->show_on_dashboard ? 'checked' : '' ?>>
-                                    Show on participant dashboard
+                                    <?= __('Show on participant dashboard') ?>
                                 </label>
                             </div>
                         <?php endif; ?>
-
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -293,7 +306,6 @@ $noGoals = ($goalsCount === 0);
 
 <script>
     (() => {
-        // ---------- Elements ----------
         const searchForm  = document.getElementById('goals-search-form');
         const searchInput = document.getElementById('goalsSearchInput');
 
@@ -315,7 +327,7 @@ $noGoals = ($goalsCount === 0);
         }
         ['participant_id','status','difficulty','q'].forEach(ensureHidden);
 
-        // ---------- Debounced live search ----------
+        // Debounced live search
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -324,10 +336,8 @@ $noGoals = ($goalsCount === 0);
             if (debounceTimer) clearTimeout(debounceTimer);
             debounceTimer = setTimeout(runSearch, delay);
         }
-
         function runSearch(){
             if (!searchForm) return;
-
             const params = new URLSearchParams(window.location.search);
             const fd = new FormData(searchForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
@@ -370,7 +380,7 @@ $noGoals = ($goalsCount === 0);
             });
         }
 
-        // ---------- Filters popover ----------
+        // Filters popover
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -396,43 +406,36 @@ $noGoals = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // APPLY: update hidden filters + run search, BUT KEEP POPOVER OPEN
+        // APPLY (keep open)
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
-
             const pid = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
             const st  = filterForm.querySelector('[name="status"]')?.value ?? '';
             const df  = filterForm.querySelector('[name="difficulty"]')?.value ?? '';
-
             ensureHidden('participant_id').value = pid;
             ensureHidden('status').value         = st;
             ensureHidden('difficulty').value     = df;
-
-            // keep it open (do NOT closePopover)
-            openPopover(); // ensure state is open & focus is inside
+            openPopover();
             queueSearch(0);
         });
 
-        // CLEAR: reset selects, keep popover OPEN, and refresh
+        // CLEAR (keep open)
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
-
             const selPid = filterForm.querySelector('[name="participant_id"]');
             const selSt  = filterForm.querySelector('[name="status"]');
             const selDf  = filterForm.querySelector('[name="difficulty"]');
             if (selPid) selPid.value = '';
             if (selSt)  selSt.value  = '';
             if (selDf)  selDf.value  = '';
-
             ensureHidden('participant_id').value = '';
             ensureHidden('status').value         = '';
             ensureHidden('difficulty').value     = '';
-
-            openPopover(); // keep open
+            openPopover();
             queueSearch(0);
         });
 
-        // ---------- Menus ----------
+        // Menus
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -451,7 +454,7 @@ $noGoals = ($goalsCount === 0);
             }
         });
 
-        // ---------- Card-as-link ----------
+        // Card-as-link
         document.addEventListener('click', function (e) {
             const card = e.target.closest('.goal-card.row-link');
             if (!card) return;
@@ -470,12 +473,11 @@ $noGoals = ($goalsCount === 0);
             if (url) { e.preventDefault(); window.location.href = url; }
         });
 
-        // ---------- Dashboard toggle ----------
+        // Dashboard toggle
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
                 const checked = e.target.checked;
-
                 fetch(url, {
                     method: 'POST',
                     headers: {
@@ -511,4 +513,14 @@ $noGoals = ($goalsCount === 0);
 
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
+
+    .goal-progress{margin-top:.25rem}
+    .gp-bar{position:relative;height:8px;background:#f1f5f9;border-radius:999px;overflow:hidden}
+    .gp-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
+    .gp-fill--blue{background:#3b82f6}
+    .gp-fill--green{background:#10b981}
+    .gp-fill--orange{background:#f59e0b}
+    .gp-fill--gray{background:#cbd5e1}
+    .gp-meta{display:flex;gap:.5rem;align-items:center;margin-top:.4rem;font-size:.92rem;color:#374151}
 </style>
+

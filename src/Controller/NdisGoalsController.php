@@ -189,7 +189,16 @@ class NdisGoalsController extends AppController
                 ->guardianParticipantIdsByAccount((int)$identity->get('id'));
         }
 
-        $query     = $this->buildGoalsQuery('active', $guardianIds);
+        $query     = $this->buildGoalsQuery('active', $guardianIds)
+            ->contain([
+                'Activities' => function (\Cake\ORM\Query $q) {
+                    return $q->select([
+                        'Activities.id',
+                        'Activities.goal_id',
+                        'Activities.status'
+                    ]);
+                }
+            ]);
         $ndisGoals = $this->paginate($query, ['limit' => 20]);
 
         // Participants dropdown for filters (array of entities; matches index view)
