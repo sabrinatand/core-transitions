@@ -104,7 +104,7 @@ class PagesController extends AppController
                     'NdisGoals.created' => 'ASC',
                     'NdisGoals.id'      => 'ASC',
                 ])
-                ->limit(3)
+                ->limit(5)
                 ->all();
 
             // ---- Derive milestone progress from Activities (is_milestone = 1) ----
@@ -164,7 +164,7 @@ class PagesController extends AppController
             return $this->render('home_support_workers');
         }
 
-        // ============ Guardian Dashboard ============
+// ============ Guardian Dashboard ============
         if ($page === 'home_guardians') {
             $identity = $this->request->getAttribute('identity');
             if (!$identity || strtolower((string)$identity->get('role')) !== 'guardian') {
@@ -176,7 +176,9 @@ class PagesController extends AppController
             $access = new \App\Service\Access\AssignmentAccess();
             $guardianPids = $access->guardianParticipantIdsByAccount($accountId);
 
-            $Accounts = $this->fetchTable('Accounts');
+            $Accounts   = $this->fetchTable('Accounts');
+            $Activities = $this->fetchTable('Activities');
+
             $participants = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
                 ->where([
@@ -191,18 +193,44 @@ class PagesController extends AppController
                 ->orderByAsc('first_name')
                 ->all();
 
-            $Activities = $this->fetchTable('Activities');
             foreach ($participants as $p) {
                 foreach ((array)$p->ndis_goals as $g) {
-                    $total = $Activities->find()
+                    $totalMilestones = $Activities->find()
                         ->where(['goal_id' => $g->id, 'is_milestone' => 1])
                         ->count();
-                    $done = $Activities->find()
-                        ->where(['goal_id' => $g->id, 'is_milestone' => 1, 'status' => 'completed'])
+
+                    $doneMilestones = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'is_milestone' => 1, 'status IN' => ['done', 'completed']])
                         ->count();
 
-                    $g->set('total_milestones', $total);
-                    $g->set('completed_milestones', $done);
+                    $totalActs = $Activities->find()
+                        ->where(['goal_id' => $g->id])
+                        ->count();
+
+                    $doneActs = $Activities->find()
+                        ->where(['goal_id' => $g->id, 'status IN' => ['done', 'completed']])
+                        ->count();
+
+                    $pct   = 0;
+                    $basis = 'status';
+
+                    if ($totalMilestones > 0) {
+                        $pct   = (int)round($doneMilestones * 100 / $totalMilestones);
+                        $basis = 'milestones';
+                    } elseif ($totalActs > 0) {
+                        $pct   = (int)round($doneActs * 100 / $totalActs);
+                        $basis = 'activities';
+                    } elseif ((string)$g->status === 'completed') {
+                        $pct   = 100;
+                        $basis = 'status';
+                    }
+
+                    $g->set('total_milestones',     (int)$totalMilestones);
+                    $g->set('completed_milestones', (int)$doneMilestones);
+                    $g->set('total_activities',     (int)$totalActs);
+                    $g->set('completed_activities', (int)$doneActs);
+                    $g->set('progress_pct',         max(0, min(100, (int)$pct)));
+                    $g->set('progress_basis',       $basis);
                 }
             }
 
@@ -238,27 +266,36 @@ class PagesController extends AppController
                 }
             }
 
-            $goalProgress = ['pct' => 0, 'done' => 0, 'total' => 0];
+            $goalProgress = ['pct' => 0, 'done' => 0, 'total' => 0, 'basis' => null];
             if ($primaryGoal) {
-                $done = (int)($primaryGoal->completed_milestones ?? 0);
-                $total = (int)($primaryGoal->total_milestones ?? 0);
-                $pct = $total > 0 ? (int)round($done * 100 / $total) : 0;
-                if ($primaryGoal->status === 'completed') {
-                    $pct = 100;
+                $pct   = (int)($primaryGoal->progress_pct ?? 0);
+                $basis = (string)($primaryGoal->progress_basis ?? 'status');
+
+                if (($primaryGoal->total_milestones ?? 0) > 0) {
+                    $done  = (int)$primaryGoal->completed_milestones;
+                    $total = (int)$primaryGoal->total_milestones;
+                } else {
+                    $done  = (int)($primaryGoal->completed_activities ?? 0);
+                    $total = (int)($primaryGoal->total_activities ?? 0);
                 }
-                $goalProgress = ['pct' => $pct, 'done' => $done, 'total' => $total];
+
+                if ((string)$primaryGoal->status === 'completed') {
+                    $pct  = 100;
+                    $basis = 'status';
+                }
+
+                $goalProgress = ['pct' => $pct, 'done' => $done, 'total' => $total, 'basis' => $basis];
             }
 
             $photoAlbum = [];
             $q = trim((string)($this->request->getQuery('q') ?? ''));
-
             if ($selectedParticipant) {
                 $Photos = $this->fetchTable('Photos');
                 $photoQ = $Photos->find()
                     ->select(['id', 'participant_id', 'caption', 'created'])
                     ->where([
                         'participant_id' => $selectedParticipant->id,
-                        'is_visible' => 1
+                        'is_visible'     => 1
                     ])
                     ->orderByDesc('created');
 
@@ -271,6 +308,56 @@ class PagesController extends AppController
                 }
             }
 
+            $recentUpdates = [];
+            $hasNextUpdates = false;
+            if (!empty($guardianPids)) {
+                $A = $Activities->getAlias();
+                $firstPage = 10;
+
+                $notePredicateSql = implode(' OR ', [
+                    "TRIM(COALESCE(ProgressUpdates.support_provided, '')) <> ''",
+                    "TRIM(COALESCE(ProgressUpdates.overall_wellbeing, '')) <> ''",
+                    "TRIM(COALESCE(ProgressUpdates.progress_toward_goals, '')) <> ''",
+                    "TRIM(COALESCE(ProgressUpdates.concerns, '')) <> ''",
+                    "TRIM(COALESCE(ProgressUpdates.action_taken, '')) <> ''",
+                    "TRIM(COALESCE(ProgressUpdates.next_steps, '')) <> ''",
+                ]);
+                $notePredicate = $Activities->query()->newExpr()->add("({$notePredicateSql})");
+
+                $updatesQ = $Activities->find()
+                    ->where([
+                        $A . '.participant_id IN' => $guardianPids,
+                        $A . '.status IN'         => ['completed', 'done'],
+                    ])
+                    ->innerJoinWith('ProgressUpdates', function ($q2) use ($notePredicate) {
+                        return $q2->where($notePredicate);
+                    })
+                    ->contain([
+                        'Participants' => fn($q2) => $q2->select(['id','first_name','last_name']),
+                        'NdisGoals'    => fn($q2) => $q2->select(['id','title']),
+                        'ProgressUpdates' => fn($q2) => $q2->select([
+                            'id','activity_id','title',
+                            'support_provided','overall_wellbeing','progress_toward_goals',
+                            'concerns','action_taken','next_steps',
+                            'created'
+                        ])
+                    ])
+                    ->orderBy([
+                        $A . '.finish_time'   => 'DESC',
+                        $A . '.start_time'    => 'DESC',
+                        $A . '.activity_date' => 'DESC',
+                        $A . '.created'       => 'DESC',
+                    ])
+                    ->limit($firstPage + 1);
+
+                $tmp = $updatesQ->all()->toList();
+                if (count($tmp) > $firstPage) {
+                    $hasNextUpdates = true;
+                    array_pop($tmp);
+                }
+                $recentUpdates = $tmp;
+            }
+
             $this->set(compact(
                 'participants',
                 'participantOptions',
@@ -279,10 +366,13 @@ class PagesController extends AppController
                 'primaryGoal',
                 'goalProgress',
                 'photoAlbum',
-                'q'
+                'q',
+                'recentUpdates',
+                'hasNextUpdates'
             ));
             return $this->render('home_guardians');
         }
+
         try {
             return $this->render(implode('/', $path));
         } catch (MissingTemplateException $exception) {
@@ -316,5 +406,77 @@ class PagesController extends AppController
 
         $template = $map[$role] ?? 'home';
         return $this->display($template);
+    }
+
+
+    public function recentUpdates()
+    {
+        $identity = $this->request->getAttribute('identity');
+        if (!$identity || strtolower((string)$identity->get('role')) !== 'guardian') {
+            $this->Flash->error(__('You are not allowed to view that page.'));
+            return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
+        }
+
+        $page    = max(1, (int)($this->request->getQuery('page') ?? 1));
+        $perPage = 10;
+        $offset  = ($page - 1) * $perPage;
+
+        $access       = new \App\Service\Access\AssignmentAccess();
+        $guardianPids = $access->guardianParticipantIdsByAccount((int)$identity->get('id'));
+
+        $Activities = $this->fetchTable('Activities');
+        $A = $Activities->getAlias(); // 'Activities'
+
+        $notePredicateSql = implode(' OR ', [
+            "TRIM(COALESCE(ProgressUpdates.support_provided, '')) <> ''",
+            "TRIM(COALESCE(ProgressUpdates.overall_wellbeing, '')) <> ''",
+            "TRIM(COALESCE(ProgressUpdates.progress_toward_goals, '')) <> ''",
+            "TRIM(COALESCE(ProgressUpdates.concerns, '')) <> ''",
+            "TRIM(COALESCE(ProgressUpdates.action_taken, '')) <> ''",
+            "TRIM(COALESCE(ProgressUpdates.next_steps, '')) <> ''",
+        ]);
+        $notePredicate = $Activities->query()->newExpr()->add("({$notePredicateSql})");
+
+        $ids = !empty($guardianPids) ? $guardianPids : [0];
+
+        $q = $Activities->find()
+            ->where([
+                $A . '.participant_id IN' => $ids,
+                $A . '.status IN'         => ['completed', 'done'],
+            ])
+            ->innerJoinWith('ProgressUpdates', function ($q2) use ($notePredicate) {
+                return $q2->where($notePredicate);
+            })
+            ->contain([
+                'Participants' => fn($q2) => $q2->select(['id','first_name','last_name']),
+                'NdisGoals'    => fn($q2) => $q2->select(['id','title']),
+                'ProgressUpdates' => fn($q2) => $q2->select([
+                    'id','activity_id','title',
+                    'support_provided','overall_wellbeing','progress_toward_goals',
+                    'concerns','action_taken','next_steps',
+                    'created'
+                ])
+            ])
+            ->order([
+                $A . '.finish_time'   => 'DESC',
+                $A . '.start_time'    => 'DESC',
+                $A . '.activity_date' => 'DESC',
+                $A . '.created'       => 'DESC',
+            ])
+            ->limit($perPage + 1)
+            ->offset($offset);
+
+        $rows = $q->all()->toList();
+        $hasNextPage = false;
+        if (count($rows) > $perPage) {
+            $hasNextPage = true;
+            array_pop($rows);
+        }
+
+        $updates = $rows;
+
+        $this->set(compact('updates', 'hasNextPage', 'page'));
+        $this->viewBuilder()->setTemplatePath('Pages')->setTemplate('recent_updates');
+        return $this->render();
     }
 }
