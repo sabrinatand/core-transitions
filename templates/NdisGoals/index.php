@@ -8,21 +8,16 @@
 $this->assign('title', __('NDIS Goals'));
 
 $chipForStatus = fn (?string $s) => match ($s) {
-    'planned'     => 'chip chip-red',
-    'in_progress' => 'chip chip-blue',
-    'on_hold'     => 'chip chip-grey',
-    'completed'   => 'chip chip-green',
-    default       => 'chip',
+    'planned'     => 'planned',
+    'in_progress' => 'in_progress',
+    'on_hold'     => 'on_hold',
+    'completed'   => 'completed',
+    default       => 'in_progress',
 };
-$chipForDifficulty = fn (?string $d) => match (strtolower((string)$d)) {
-    'easy'   => 'chip chip-green',
-    'medium' => 'chip chip-orange',
-    'hard'   => 'chip chip-red',
-    default  => 'chip',
-};
-$short = function (?string $t, int $limit = 110): string {
+
+$short = function (?string $t, int $limit = 140): string {
     $t = trim((string)$t);
-    if ($t === '') return '—';
+    if ($t === '') return '';
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
 
@@ -30,7 +25,6 @@ $inArchived = ($this->request->getParam('action') === 'archived');
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 $goalsCount = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
 $noGoals = ($goalsCount === 0);
-
 ?>
 <head>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
@@ -177,99 +171,108 @@ $noGoals = ($goalsCount === 0);
         </div>
     <?php else: ?>
         <div class="goals-grid">
-
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                $total = (int)($g->total_milestones ?? 0);
-                $done  = (int)($g->completed_milestones ?? 0);
-                $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
-                    : (($g->status === 'completed') ? 100 : 0);
-                $viewUrl = $this->Url->build(['action' => 'view', $g->id]);
+                $p = $g->participant ?? null;
+                $pName = trim((($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?: __('Participant');
+                $initials = mb_strtoupper(mb_substr($p->first_name ?? '',0,1) . mb_substr($p->last_name ?? '',0,1)) ?: 'P';
+
+                $totalActs = (int)($g->total_activities ?? ($g->total_milestones ?? 0));
+                $doneActs  = (int)($g->completed_activities ?? ($g->completed_milestones ?? 0));
+                $pct = ($totalActs > 0) ? max(0,min(100,(int)round($doneActs*100/$totalActs))) : (($g->status==='completed')?100:0);
+                $status = $chipForStatus((string)$g->status);
+
+                $actsUrl = $this->Url->build(
+                    ['controller' => 'Activities', 'action' => 'listForGoal', $g->id, '?' => ['limit' => 20]],
+                    ['fullBase' => true]
+                );
+?>
                 ?>
-                <article class="goal-card card row-link"
-                         data-href="<?= $viewUrl ?>"
-                         role="link"
-                         tabindex="0"
-                         aria-label="<?= h(__('View goal: {0}', $g->title)) ?>">
+                <article class="goal-card"
+                         data-goal-id="<?= (int)$g->id ?>"
+                         data-activities-url="<?= h($actsUrl) ?>">
                     <div class="goal-main">
-                        <div class="goal-row">
+                        <!-- Header: title + kebab -->
+                        <div class="goal-head">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
 
-                            <div class="menu">
-                                <button class="menu-btn" aria-haspopup="true" aria-expanded="false" aria-controls="menu-<?= (int)$g->id ?>" title="<?= __('Actions') ?>">
-                                    <?= $this->Html->image('dots.png', ['alt' => '', 'class' => 'menu-icon']) ?>
-                                </button>
+                            <div class="head-right">
+    <span class="pill <?= h($status) ?>">
+      <?= h(match($status){
+          'planned'     => __('Not Started'),
+          'in_progress' => __('In Progress'),
+          'on_hold'     => __('On Hold'),
+          'completed'   => __('Completed'),
+          default       => ucfirst($status)
+      }) ?>
+    </span>
 
-                                <div class="menu-pop" id="menu-<?= (int)$g->id ?>" role="menu" tabindex="-1">
-                                    <div class="menu-list">
-                                        <?= $this->Html->link(__('View'), ['action' => 'view', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-
-                                        <?php if (!empty($g->can_edit)): ?>
-                                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id, '?' => ['modal' => 1]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-                                            <?= $this->Html->link(
-                                                __('Add Activity'),
-                                                ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
-                                                ['role' => 'menuitem', 'class' => 'menu-item']
-                                            ) ?>
-                                            <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
-                                                <?= $this->Form->postLink(__('Archive'), ['action' => 'archive', $g->id], ['class' => 'menu-item', 'role'=>'menuitem', 'confirm'=>__('Archive this goal?')]) ?>
-                                            <?php elseif ($inArchived): ?>
-                                                <?= $this->Form->postLink(__('Unarchive'), ['action' => 'unarchive', $g->id], ['class' => 'menu-item', 'role'=>'menuitem', 'confirm'=>__('Restore this goal to Active list?')]) ?>
+                                <div class="menu">
+                                    <button class="menu-btn" aria-haspopup="true" aria-expanded="false" title="<?= __('Actions') ?>">•••</button>
+                                    <div class="menu-pop" role="menu" tabindex="-1">
+                                        <div class="menu-list">
+                                            <?= $this->Html->link(__('Open'), ['action'=>'view',$g->id], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                            <?php if (!empty($g->can_edit)): ?>
+                                                <?= $this->Html->link(__('Edit'), ['action'=>'edit',$g->id,'?'=>['modal'=>1]], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                                <?= $this->Html->link(__('Add Activity'), ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                                <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
+                                                    <?= $this->Form->postLink(__('Archive'), ['action'=>'archive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]) ?>
+                                                <?php elseif ($inArchived): ?>
+                                                    <?= $this->Form->postLink(__('Unarchive'), ['action'=>'unarchive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]) ?>
+                                                <?php endif; ?>
                                             <?php endif; ?>
-                                        <?php endif; ?>
-
-                                        <?php if ($role === 'admin'): ?>
-                                            <?= $this->Form->postLink(__('Delete'), ['action' => 'delete', $g->id], [
-                                                'class' => 'menu-item danger',
-                                                'role'  => 'menuitem',
-                                                'confirm' => __('Delete goal "{0}"?', h($g->title))
-                                            ]) ?>
-                                        <?php endif; ?>
+                                            <?php if ($role === 'admin'): ?>
+                                                <?= $this->Form->postLink(__('Delete'), ['action'=>'delete',$g->id], ['class'=>'menu-item danger','role'=>'menuitem','confirm'=>__('Delete goal "{0}"?', (string)$g->title)]) ?>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <p class="goal-desc"><?= h($short($g->description ?? null)) ?></p>
 
-                        <div class="goal-tags">
-                            <span class="<?= $chipForStatus($g->status) ?>">
-                                <?= h($g->status_label ?? match($g->status){'planned'=>__('Not Started'),'in_progress'=>__('In Progress'),'on_hold'=>__('On Hold'),'completed'=>__('Completed'),default=>ucfirst((string)$g->status)}) ?>
-                            </span>
-                            <?php if (!empty($g->difficulty)): ?>
-                                <span class="<?= $chipForDifficulty($g->difficulty) ?>">
-                                    <?= h(ucfirst((string)$g->difficulty)) ?>
-                                </span>
-                            <?php endif; ?>
-                        </div>
+                        <!-- Description -->
+                        <?php if ($g->description): ?>
+                            <p class="goal-desc"><?= h($short($g->description)) ?></p>
+                        <?php endif; ?>
 
-                        <div class="goal-progress">
-                            <div class="gp-bar"><span style="width: <?= $pct ?>%"></span></div>
-                            <div class="gp-meta">
-                                <strong><?= $pct ?>%</strong>
-                                <?php if ($total > 0): ?>
-                                    <span><?= __('Milestones: {0}/{1}', $done, $total) ?></span>
+                        <!-- Participant + (right) pill + toggle -->
+                        <div class="meta-row">
+                            <div class="meta-left">
+                                <span class="avatar" aria-hidden="true"><?= h($initials) ?></span>
+                                <?= $this->Html->link($pName, ['controller'=>'Participants','action'=>'view', $g->participant_id]) ?>
+                            </div>
+                            <div class="meta-right">
+                                <?php if (in_array($role, ['supportworker','admin'], true) && !$inArchived): ?>
+                                    <label class="pd-toggle">
+                                        <input type="checkbox"
+                                               class="toggle-dashboard"
+                                               data-url="<?= $this->Url->build(['action'=>'toggleDashboard',$g->id]) ?>"
+                                            <?= $g->show_on_dashboard ? 'checked' : '' ?>>
+                                        <?= __('Show on participant dashboard') ?>
+                                    </label>
                                 <?php endif; ?>
                             </div>
                         </div>
 
-                        <?php if (!$inArchived && in_array($role, ['supportworker','admin'], true) && in_array($g->status, ['planned','in_progress','completed'])): ?>
-                            <div class="goal-dashboard-toggle" style="margin-top:8px;">
-                                <label>
-                                    <input type="checkbox"
-                                           class="toggle-dashboard"
-                                           data-url="<?= $this->Url->build([
-                                               'controller' => 'NdisGoals',
-                                               'action' => 'toggleDashboard',
-                                               $g->id
-                                           ]) ?>"
-                                        <?= $g->show_on_dashboard ? 'checked' : '' ?>>
-                                    Show on participant dashboard
-                                </label>
-                            </div>
-                        <?php endif; ?>
 
+                        <!-- Progress: full width -->
+                        <div class="progress" aria-label="<?= __('Progress') ?>">
+                            <span style="width:<?= $pct ?>%"></span>
+                            <div class="progress-label"><?= h("{$doneActs}/{$totalActs} ".__('activities')) ?></div>
+                        </div>
                     </div>
+
+                    <!-- Expander -->
+                    <div class="card-foot">
+                        <button class="expander" type="button" aria-expanded="false" aria-controls="details-<?= (int)$g->id ?>"></button>
+                    </div>
+
+                    <!-- Details (activities list loads here) -->
+                    <section id="details-<?= (int)$g->id ?>" class="details" aria-hidden="true">
+                        <div class="details-body" data-activities>
+                        </div>
+                    </section>
                 </article>
             <?php endforeach; ?>
         </div>
@@ -382,7 +385,6 @@ $noGoals = ($goalsCount === 0);
             popover.style.display = 'none';
             filtersBtn?.setAttribute('aria-expanded', 'false');
         }
-
         filtersBtn?.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -396,78 +398,69 @@ $noGoals = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // APPLY: update hidden filters + run search, BUT KEEP POPOVER OPEN
+        // APPLY
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
-
             const pid = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
             const st  = filterForm.querySelector('[name="status"]')?.value ?? '';
             const df  = filterForm.querySelector('[name="difficulty"]')?.value ?? '';
-
             ensureHidden('participant_id').value = pid;
             ensureHidden('status').value         = st;
             ensureHidden('difficulty').value     = df;
-
-            // keep it open (do NOT closePopover)
-            openPopover(); // ensure state is open & focus is inside
+            openPopover();
             queueSearch(0);
         });
 
-        // CLEAR: reset selects, keep popover OPEN, and refresh
+        // CLEAR
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
-
-            const selPid = filterForm.querySelector('[name="participant_id"]');
-            const selSt  = filterForm.querySelector('[name="status"]');
-            const selDf  = filterForm.querySelector('[name="difficulty"]');
-            if (selPid) selPid.value = '';
-            if (selSt)  selSt.value  = '';
-            if (selDf)  selDf.value  = '';
-
-            ensureHidden('participant_id').value = '';
-            ensureHidden('status').value         = '';
-            ensureHidden('difficulty').value     = '';
-
-            openPopover(); // keep open
+            ['participant_id','status','difficulty'].forEach(n => {
+                const el = filterForm.querySelector(`[name="${n}"]`);
+                if (el) el.value = '';
+                ensureHidden(n).value = '';
+            });
+            openPopover();
             queueSearch(0);
         });
 
-        // ---------- Menus ----------
-        document.addEventListener('click', function(e){
+        // ---------- Kebab menus ----------
+        document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
-            if(!btn){
-                if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
-                return;
-            }
+            if (!btn){ if (!e.target.closest('.menu-pop')) openMenus.forEach(m=>m.classList.remove('open')); return; }
             e.stopPropagation();
-            openMenus.forEach(m => m.classList.remove('open'));
-            const pop = btn.parentElement?.querySelector('.menu-pop');
-            if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); }
+            openMenus.forEach(m=>m.classList.remove('open'));
+            btn.nextElementSibling?.classList.add('open');
         });
-        document.addEventListener('keydown', e => {
-            if(e.key === 'Escape'){
-                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
-            }
-        });
+        document.addEventListener('keydown', e => { if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open')); });
 
-        // ---------- Card-as-link ----------
-        document.addEventListener('click', function (e) {
-            const card = e.target.closest('.goal-card.row-link');
-            if (!card) return;
-            if (e.target.closest('a, button, .menu, .menu-pop, [role="menu"], [role="button"], input, select, textarea, label')) return;
-            if (window.getSelection?.().toString().length) return;
-            const url = card.getAttribute('data-href');
-            if (!url) return;
-            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
-            else window.location.href = url;
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            const card = e.target.closest('.goal-card.row-link');
-            if (!card) return;
-            const url = card.getAttribute('data-href');
-            if (url) { e.preventDefault(); window.location.href = url; }
+        // ---------- Expanders + lazy load ----------
+        document.querySelectorAll('.goal-card').forEach(card => {
+            const expander = card.querySelector('.expander');
+            const details  = card.querySelector('.details');
+            const body     = card.querySelector('[data-activities]');
+            const raw = card.dataset.activitiesUrl || '';
+            const url  = raw.startsWith('http')
+                ? raw
+                : raw.startsWith('/')
+                    ? raw
+                    : '/' + raw.replace(/^\/+/, '');
+            let loaded = !!body?.children?.length;
+
+            expander?.addEventListener('click', () => {
+                const open = expander.getAttribute('aria-expanded') === 'true';
+                expander.setAttribute('aria-expanded', String(!open));
+                details.classList.toggle('open', !open);
+                details.setAttribute('aria-hidden', String(open));
+                if (!loaded && body){
+                    const url = card.dataset.activitiesUrl;
+                    if (!url) { loaded = true; return; }
+                    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                        .then(r => r.text())
+                        .then(html => { body.innerHTML = html; loaded = true; })
+                        .catch(() => { body.innerHTML = '<?= h(__('Could not load activities.')) ?>'; });
+                }
+            });
         });
 
         // ---------- Dashboard toggle ----------
@@ -475,7 +468,6 @@ $noGoals = ($goalsCount === 0);
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
                 const checked = e.target.checked;
-
                 fetch(url, {
                     method: 'POST',
                     headers: {
@@ -512,3 +504,5 @@ $noGoals = ($goalsCount === 0);
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
 </style>
+
+}

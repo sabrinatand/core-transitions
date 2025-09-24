@@ -30,11 +30,11 @@ $menus = [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
         ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
+        ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
+        ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],
         ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],
         ['label' => 'Assign Guardian',    'url' => ['controller' => 'GuardiansParticipants', 'action' => 'index'],                 'match' => ['GuardiansParticipants', null]],
-        ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],
 //        ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
-        ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
 //        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
     ],
     'guardian' => [

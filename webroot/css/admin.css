@@ -684,9 +684,10 @@
 .tabs-nav{ display:flex; gap:28px; align-items:flex-end; flex-wrap:wrap; }
 .tab-link{
     position:relative; display:inline-block;
-    padding:10px 0 var(--tab-pad-bottom);
-    font-weight:700; font-size:1.1rem;
+    padding:10px 3px var(--tab-pad-bottom);
+    font-weight:700; font-size:1.5rem;
     color:#5b5f73; text-decoration:none; line-height:1;
+    margin-bottom: 10px;
 }
 .tab-link:hover{ color:#4b4f63; }
 .tab-link.is-active{ color:var(--brand); }

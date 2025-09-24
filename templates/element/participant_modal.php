@@ -66,12 +66,10 @@ if (!empty($participant->support_workers)) {
 
 $initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1));
 
-// Keep your shared CSS bundle (includes ui_v2 styles)
 echo $this->Html->css('support');
 ?>
 
 <div class="pvm-shell">
-    <!-- LEFT: tabs -->
     <aside class="pvm-side" role="tablist" aria-label="<?= h(__('Participant sections')) ?>">
         <button id="tab-overview"    type="button" class="pvm-tab is-active"
                 data-tab="overview"   aria-controls="pv-overview"    aria-selected="true">
@@ -89,9 +87,7 @@ echo $this->Html->css('support');
         </button>
     </aside>
 
-    <!-- RIGHT: panels -->
     <main class="pvm-main">
-        <!-- Overview -->
         <section id="pv-overview" class="pvm-panel" role="tabpanel" aria-labelledby="tab-overview">
             <?php
             $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
@@ -118,12 +114,11 @@ echo $this->Html->css('support');
             </div>
         </section>
 
-        <!-- Goals -->
         <section id="pv-goals" class="pvm-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
             <div class="pvm-right-head">
                 <h3 class="pvm-sec"><?= __('Goals') ?></h3>
                 <?= $this->Html->link(
-                    $this->Html->image('plus.png', ['alt'=>'', 'class'=>'pvm-plus']),
+                    $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']),
                     ['controller'=>'NdisGoals','action'=>'add','?' => ['participant_id'=>$participant->id]],
                     ['escape'=>false, 'class'=>'pvm-add', 'title'=>__('Add Goal'), 'aria-label'=>__('Add Goal')]
                 ) ?>

@@ -18,18 +18,15 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 </head>
 
 <section class="pl-shell container">
-    <!-- Title -->
     <header class="pl-head">
         <div class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
             <h1 class="pl-title" style="margin:0;"><?= __('Participants') ?></h1>
         </div>
 
-        <!-- Toolbar -->
         <div class="acct-toolbar" style="margin-bottom:14px;">
             <nav class="tabs-nav" aria-hidden="true"></nav>
 
             <div class="tools-right">
-                <!-- SEARCH (debounced; keeps hidden filters) -->
                 <?= $this->Form->create(null, [
                     'type' => 'get',
                     'class' => 'search-form',
@@ -54,7 +51,6 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                 </div>
                 <?= $this->Form->end() ?>
 
-                <!-- FILTERS POPOVER -->
                 <div class="filters-wrap">
                     <button id="plFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
@@ -105,7 +101,6 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                     </div>
                 </div>
 
-                <!-- ADD participant (admin only) -->
                 <?php if ($role === 'admin'): ?>
                     <?= $this->Html->link(
                         __('Add participant'),
