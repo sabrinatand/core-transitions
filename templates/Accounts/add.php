@@ -4,7 +4,7 @@
  * @var \App\Model\Entity\Account $account
  * @var bool $fromParticipants
  */
-$this->assign('title', __('Add Account'));
+$this->assign('title', $fromParticipants ? __('Add Participant') : __('Add Account'));
 $fromParticipants = $fromParticipants ?? false;
 $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 ?>
@@ -73,18 +73,14 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'class' => 'rf-input'
         ]) ?>
 
-
         <?php if ($fromParticipants): ?>
-            <?= $this->Form->hidden('role', ['value' => 'participant']) ?>
+            <!-- LOCKED ROLE (Participant) when coming from Participants index -->
+            <?= $this->Form->hidden('role', ['value' => 'participant', 'id' => 'roleHidden']) ?>
             <div class="rf-field">
-                <label><?= __('Role') ?></label>
-                <input
-                    type="text"
-                    value="<?= __('Participant') ?>"
-                    class="rf-input rf-readonly"
-                    disabled
-                    aria-disabled="true"
-                />
+                <label class="rf-label"><?= __('Role *') ?></label>
+                <div class="rf-locked" aria-live="polite">
+                    <strong><?= __('Participant') ?></strong>
+                </div>
             </div>
         <?php else: ?>
             <?= $this->Form->control('role', [
@@ -123,6 +119,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 'id' => 'participantDob'
             ]) ?>
             <small id="dobError" class="rf-error" style="display:none;color:#b91c1c;"></small>
+
             <?= $this->Form->control('diagnosis', [
                 'type' => 'textarea',
                 'label' => __('Diagnosis'),
@@ -155,6 +152,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 
         <?= $this->Form->end() ?>
 
+        <!-- Confirm modal (unchanged) -->
         <div id="confirmModal" class="modal-overlay" style="display:none;">
             <div class="modal-content modal-sm">
                 <header class="modal-header">
@@ -175,18 +173,21 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 
 <script>
     (() => {
-        const sel = document.getElementById('roleSelect');
+        const roleSel = document.getElementById('roleSelect');
         const participantBlock = document.getElementById('block-participant');
+        const fromParticipants = <?= $fromParticipants ? 'true' : 'false' ?>;
 
         function showRole(role){
-            if (participantBlock) {
-                participantBlock.style.display = (role === 'participant') ? 'block' : 'none';
-            }
+            if (!participantBlock) return;
+            participantBlock.style.display = (role === 'participant') ? 'block' : 'none';
         }
 
-        if (sel){
-            showRole((sel.value||'').toLowerCase());
-            sel.addEventListener('change', e => showRole(e.target.value.toLowerCase()));
+        // If adding from Participants page, force participant block visible even without a select
+        if (fromParticipants) {
+            showRole('participant');
+        } else if (roleSel) {
+            showRole((roleSel.value||'').toLowerCase());
+            roleSel.addEventListener('change', e => showRole(e.target.value.toLowerCase()));
         }
 
         // Char counter
@@ -196,14 +197,12 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             if (!max || !hint) return;
             const update = () => {
                 if (el.value.length > max) el.value = el.value.slice(0, max);
-                hint.textContent = `${max - el.value.length} characters remaining`;
+                hint.textContent = `${max - el.value.length} <?= addslashes(__('characters remaining')) ?>`;
             };
             ['input','change','paste'].forEach(ev => el.addEventListener(ev, () => setTimeout(update,0)));
             update();
         }
         document.querySelectorAll('.rf-form textarea[maxlength]').forEach(bindCounter);
-
-
 
         // Clean in-UI confirm + DOB check
         const form = document.getElementById('accountForm');
@@ -215,12 +214,18 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         let pendingSubmit = false;
 
         function validateDob(){
-            if (!dobEl || !dobEl.value) { dobErr.style.display='none'; return true; }
+            if (!dobEl || !dobEl.value) { if (dobErr) dobErr.style.display='none'; return true; }
             const today = new Date(); today.setHours(0,0,0,0);
             const picked = new Date(dobEl.value + 'T00:00:00');
             const ok = picked <= today;
-            if (!ok){ dobErr.textContent = '<?= __('Date of birth must be today or earlier.') ?>'; dobErr.style.display='inline'; }
-            else { dobErr.style.display='none'; }
+            if (!ok){
+                if (dobErr){
+                    dobErr.textContent = '<?= addslashes(__('Date of birth must be today or earlier.')) ?>';
+                    dobErr.style.display='inline';
+                }
+            } else if (dobErr) {
+                dobErr.style.display='none';
+            }
             return ok;
         }
         dobEl?.addEventListener('change', validateDob);
@@ -234,18 +239,21 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
         form?.addEventListener('submit', function(e){
-            if (pendingSubmit) return; // let the second pass go through
+            if (pendingSubmit) return;
             e.preventDefault();
             if (!validateDob()) return;
+
             const email = (form.querySelector('input[name="email"]')?.value || '').trim();
-            const roleText = (() => {
-                const sel = document.getElementById('roleSelect');
-                if (!sel) return '<?= __('Account') ?>';
-                return (sel.options[sel.selectedIndex]?.text || '<?= __('Account') ?>').trim();
-            })();
+            const roleText = fromParticipants
+                ? '<?= addslashes(__('Participant')) ?>'
+                : (() => {
+                    const sel = document.getElementById('roleSelect');
+                    if (!sel) return '<?= addslashes(__('Account')) ?>';
+                    return (sel.options[sel.selectedIndex]?.text || '<?= addslashes(__('Account')) ?>').trim();
+                })();
             const msg = email
-                ? `<?= __('Create account for') ?> "${email}" <?= __('as') ?> ${roleText}?`
-                : `<?= __('Create this account now?') ?>`;
+                ? `<?= addslashes(__('Create account for')) ?> "${email}" <?= addslashes(__('as')) ?> ${roleText}?`
+                : `<?= addslashes(__('Create this account now?')) ?>`;
             openModal(msg);
         });
         document.getElementById('confirmCreateBtn')?.addEventListener('click', function(){
@@ -275,8 +283,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
     .modal-close{background:transparent;border:0;font-size:20px;line-height:1;cursor:pointer;}
     .modal-footer{margin-top:12px;}
 
-
-    /* Make display-only inputs look disabled/grey */
+    /* Display-only/locked look */
     .rf-input[disabled],
     .rf-input[readonly],
     .rf-input.rf-readonly {
@@ -285,4 +292,10 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         border-color: #e5e7eb;
         cursor: not-allowed;
     }
+    .rf-locked{
+        display:flex; align-items:center; gap:8px;
+        background:#f3f4f6; border:1px solid #e5e7eb; border-radius:10px;
+        padding:8px 12px; color:#374151;
+    }
+    .rf-locked .muted{ color:#6b7280; font-size:.95rem; }
 </style>

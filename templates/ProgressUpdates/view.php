@@ -8,7 +8,7 @@
     <header class="pul-head">
         <h1 class="pul-title"><?= h($progressUpdate->title ?: __('Shift Note')) ?></h1>
         <div class="pul-actions">
-            <?= $this->Html->link(__('Back to Activities'), ['controller' => 'Activities', 'action' => 'view', $progressUpdate->activity_id], ['class' => 'btn rf-btn']) ?>
+            <?= $this->Html->link(__('Back'), $redirect, ['class' => 'btn rf-btn']) ?>
             <?= $this->Html->link(__('Edit'), ['action' => 'edit', $progressUpdate->id], ['class' => 'btn rf-btn primary']) ?>
         </div>
     </header>

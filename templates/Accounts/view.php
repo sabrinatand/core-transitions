@@ -144,6 +144,4 @@ $roleChipClass = match ($account->role) {
     </article>
 </section>
 
-<style>
-    /* your styles */
-</style>
+

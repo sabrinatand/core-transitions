@@ -73,30 +73,11 @@ $noGoals     = ($goalsCount === 0);
             </div>
             <?= $this->Form->end() ?>
 
-            <?php if (!empty($participants) && $role !== 'participant'): ?>
-                <!-- Participant filter (searchable combobox) from MAIN -->
-                <div class="combo" id="pfcombo" style="min-width:260px;">
-                    <input
-                        class="rf-input"
-                        id="pfcombo_input"
-                        type="text"
-                        placeholder="<?= h(__('Filter: participant')) ?>"
-                        autocomplete="off"
-                        role="combobox"
-                        aria-autocomplete="list"
-                        aria-expanded="false"
-                        aria-owns="pfcombo_list"
-                    />
-                    <button type="button" class="combo-clear" id="pfcombo_clear"
-                            aria-label="<?= h(__('Clear participant filter')) ?>" hidden>×</button>
-                    <ul class="combo-list" id="pfcombo_list" role="listbox" hidden></ul>
-                </div>
-            <?php endif; ?>
-
             <div class="filters-wrap" style="position:relative;">
                 <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
-                <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:300px;z-index:20;">
+                <!-- Popover from MAIN (kept as the source of truth for filtering UI/logic) -->
+                <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:420px;z-index:20;">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
                         'class' => 'filter-form',
@@ -105,21 +86,30 @@ $noGoals     = ($goalsCount === 0);
                     ]) ?>
                     <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
 
-                    <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
+                    <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:12px;">
                         <?php if (!empty($participants) && $role !== 'participant'): ?>
                             <div class="form-group">
-                                <label class="rf-label" for="gf_participant_id"><?= __('Participant') ?></label>
-                                <select id="gf_participant_id" name="participant_id" class="form-select">
-                                    <?php $currentPid = (string)($this->request->getQuery('participant_id') ?? ''); ?>
-                                    <option value=""><?= __('All participants') ?></option>
-                                    <?php foreach ($participants as $p):
-                                        $pid  = (string)$p->id;
-                                        $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid); ?>
-                                        <option value="<?= h($pid) ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
-                                            <?= h($name) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <label class="rf-label" for="pfcombo_input"><?= __('Participant') ?></label>
+
+                                <!-- Combobox lives INSIDE popover; a hidden field actually submits -->
+                                <div class="combo" id="pfcombo">
+                                    <input
+                                        class="rf-input"
+                                        id="pfcombo_input"
+                                        type="text"
+                                        placeholder="<?= __('Type a name or email…') ?>"
+                                        autocomplete="off"
+                                        role="combobox"
+                                        aria-autocomplete="list"
+                                        aria-expanded="false"
+                                        aria-owns="pfcombo_list"
+                                    />
+                                    <button type="button" class="combo-clear" id="pfcombo_clear" aria-label="<?= __('Clear') ?>" hidden>×</button>
+
+                                    <input type="hidden" id="gf_participant_id" name="participant_id" value="<?= h((string)($this->request->getQuery('participant_id') ?? '')) ?>"/>
+
+                                    <ul class="combo-list" id="pfcombo_list" role="listbox" hidden></ul>
+                                </div>
                             </div>
                         <?php endif; ?>
 
@@ -193,7 +183,7 @@ $noGoals     = ($goalsCount === 0);
                 $pName   = trim((($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?: __('Participant');
                 $initials = mb_strtoupper(mb_substr($p->first_name ?? '',0,1) . mb_substr($p->last_name ?? '',0,1)) ?: 'P';
 
-                // Prefer live activities; fall back to counts
+                // Prefer live activities; fall back to precomputed counts
                 $acts   = is_iterable($g->activities ?? null) ? $g->activities : [];
                 $totalA = 0; $doneA = 0;
                 foreach ($acts as $a) { $totalA++; if (($a->status ?? null) === 'done') $doneA++; }
@@ -323,7 +313,7 @@ $noGoals     = ($goalsCount === 0);
         </ul>
     </div>
 
-    <!-- Unified modal from UI_V2 -->
+    <!-- Modal (from ui_v2) -->
     <div id="goalEditModal" class="rf-modal" aria-hidden="true">
         <div class="rf-modal__backdrop" data-close-modal="goalEditModal"></div>
         <div class="rf-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="goalEditModalTitle">
@@ -358,114 +348,8 @@ $noGoals     = ($goalsCount === 0);
         }
         ['participant_id','status','difficulty','q'].forEach(ensureHidden);
 
-        /* === Participant combobox (from MAIN) === */
-        const hidPid = ensureHidden('participant_id');
-        <?php if (!empty($participants) && $role !== 'participant'): ?>
-        const PF_PARTICIPANTS = <?php
-            $opts = [];
-            foreach ($participants ?? [] as $p) {
-                $name  = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
-                $label = $name !== '' ? $name : (string)($p->email ?? ('#' . (int)$p->id));
-                $opts[] = ['id' => (int)$p->id, 'label' => $label, 'email' => (string)($p->email ?? '')];
-            }
-            echo json_encode($opts, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
-            ?>;
-        const pfWrap  = document.getElementById('pfcombo');
-        const pfInput = document.getElementById('pfcombo_input');
-        const pfList  = document.getElementById('pfcombo_list');
-        const pfClear = document.getElementById('pfcombo_clear');
-
-        if (pfWrap && pfInput && pfList && pfClear) {
-            let items = PF_PARTICIPANTS.slice(0, 2000);
-            let view  = items.slice(0, 50);
-            let active = -1;
-
-            function escapeHtml(s){return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
-            function openList(){ pfList.hidden = false; pfInput.setAttribute('aria-expanded','true'); }
-            function closeList(){ pfList.hidden = true; pfInput.setAttribute('aria-expanded','false'); }
-            function highlight(){
-                [...pfList.querySelectorAll('li')].forEach((li,i)=>li.classList.toggle('is-active', i===active));
-                pfList.querySelector('.is-active')?.scrollIntoView({ block:'nearest' });
-            }
-            function render(){
-                if (!view.length) {
-                    pfList.innerHTML = `<li class="combo-empty" aria-disabled="true"><?= h(__('No matches')) ?></li>`;
-                    return;
-                }
-                pfList.innerHTML = view.map((it,i)=>(
-                    `<li role="option" data-i="${i}" class="${i===active?'is-active':''}">
-                    <span>${escapeHtml(it.label)}</span>
-                    <span class="id">#${it.id}</span>
-                 </li>`
-                )).join('');
-                [...pfList.querySelectorAll('li')].forEach(li=>{
-                    li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
-                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
-                });
-            }
-            function filter(q){
-                q = (q||'').trim().toLowerCase();
-                if (!q) { view = items.slice(0,50); }
-                else {
-                    view = items.filter(it =>
-                        it.label.toLowerCase().includes(q) ||
-                        (it.email && it.email.toLowerCase().includes(q)) ||
-                        String(it.id).includes(q)
-                    ).slice(0,50);
-                }
-                active = view.length ? 0 : -1;
-                render();
-            }
-            function pick(i){
-                if (i<0 || !view[i]) return;
-                const it = view[i];
-                pfInput.value = `${it.label} (#${it.id})`;
-                pfInput.classList.add('has-value');
-                pfClear.hidden = false;
-                hidPid.value = String(it.id);
-                queueSearch(0);
-                closeList();
-            }
-            function clearSel(){
-                pfInput.value = '';
-                pfInput.classList.remove('has-value');
-                pfClear.hidden = true;
-                hidPid.value = '';
-                queueSearch(0);
-                filter('');
-                pfInput.focus();
-            }
-
-            // events
-            pfInput.addEventListener('focus', ()=>{ filter(pfInput.value); openList(); });
-            pfInput.addEventListener('input', ()=>{ filter(pfInput.value); openList(); });
-            pfInput.addEventListener('keydown', (e)=>{
-                if (pfList.hidden && (e.key==='ArrowDown' || e.key==='ArrowUp')) openList();
-                if (e.key==='ArrowDown'){ e.preventDefault(); if(view.length){ active=Math.min(view.length-1, active+1); highlight(); } }
-                if (e.key==='ArrowUp'){   e.preventDefault(); if(view.length){ active=Math.max(0, active-1); highlight(); } }
-                if (e.key==='Enter'){     e.preventDefault(); pick(active>=0?active:0); }
-                if (e.key==='Escape'){    closeList(); }
-            });
-            pfClear.addEventListener('click', clearSel);
-            document.addEventListener('click', (e)=>{ if(!pfWrap.contains(e.target)) closeList(); });
-
-            // reflect current selection
-            const currentPid = (new URLSearchParams(window.location.search)).get('participant_id') || (hidPid?.value || '');
-            if (currentPid) {
-                const found = items.find(x => String(x.id) === String(currentPid));
-                if (found) {
-                    pfInput.value = `${found.label} (#${found.id})`;
-                    pfInput.classList.add('has-value');
-                    pfClear.hidden = false;
-                }
-            }
-            filter('');
-        }
-        <?php endif; ?>
-
-        // Search debounce + fetch replace
+        // Debounced search + xhr replace (ui_v2 with history.update)
         let debounceTimer = null, composing = false, inFlight = null;
-
         function queueSearch(delay){
             if (debounceTimer) clearTimeout(debounceTimer);
             debounceTimer = setTimeout(runSearch, delay);
@@ -503,7 +387,6 @@ $noGoals     = ($goalsCount === 0);
                 })
                 .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
         }
-
         if (searchInput) {
             searchInput.addEventListener('compositionstart', () => { composing = true; });
             searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
@@ -513,20 +396,16 @@ $noGoals     = ($goalsCount === 0);
             });
         }
 
+        // Popover open/close
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
             filtersBtn?.setAttribute('aria-expanded', 'true');
-            (popover.querySelector('select, input, button') || popover).focus();
+            (popover.querySelector('input, select, button') || popover).focus();
         }
-        function closePopover(){
-            if (!popover) return;
-            popover.style.display = 'none';
-            filtersBtn?.setAttribute('aria-expanded', 'false');
-        }
+        function closePopover(){ if (!popover) return; popover.style.display = 'none'; filtersBtn?.setAttribute('aria-expanded', 'false'); }
         filtersBtn?.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
+            e.preventDefault(); e.stopPropagation();
             const open = popover && popover.style.display !== 'none';
             if (open) closePopover(); else openPopover();
         });
@@ -537,6 +416,7 @@ $noGoals     = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
+        // Apply/Clear (from MAIN)
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const pid = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
@@ -548,7 +428,6 @@ $noGoals     = ($goalsCount === 0);
             openPopover();
             queueSearch(0);
         });
-
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
             ['participant_id','status','difficulty'].forEach(n => {
@@ -556,11 +435,127 @@ $noGoals     = ($goalsCount === 0);
                 if (el) el.value = '';
                 ensureHidden(n).value = '';
             });
+            // reset combobox UI
+            const pfInput = document.getElementById('pfcombo_input');
+            const pfClear = document.getElementById('pfcombo_clear');
+            const list = document.getElementById('pfcombo_list');
+            if (pfInput){ pfInput.value = ''; pfInput.classList.remove('has-value'); }
+            if (pfClear){ pfClear.hidden = true; }
+            if (list){ list.innerHTML = ''; list.hidden = true; }
             openPopover();
             queueSearch(0);
         });
 
-        // Kebab menu open/close
+        // Participant combobox (MAIN implementation)
+        const PF_PARTICIPANTS = <?php
+            $opts = [];
+            foreach ($participants ?? [] as $p) {
+                $name = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+                $label = $name !== '' ? $name : (string)($p->email ?? ('#' . (int)$p->id));
+                $opts[] = ['id' => (int)$p->id, 'label' => $label, 'email' => (string)($p->email ?? '')];
+            }
+            echo json_encode($opts, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+            ?>;
+        (function(){
+            const wrap   = document.getElementById('pfcombo');
+            if (!wrap) return;
+
+            const input  = document.getElementById('pfcombo_input');
+            const clear  = document.getElementById('pfcombo_clear');
+            const list   = document.getElementById('pfcombo_list');
+            const hidden = document.getElementById('gf_participant_id');
+
+            let items = PF_PARTICIPANTS.slice(0, 4000);
+            let view  = items.slice(0, 80);
+            let active = -1;
+
+            function esc(s){return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+            function hi(text, q){
+                if(!q) return esc(text);
+                const re = new RegExp('('+q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+')','ig');
+                return esc(text).replace(re,'<mark>$1</mark>');
+            }
+            function openList(){ list.hidden = false; input.setAttribute('aria-expanded','true'); }
+            function closeList(){ list.hidden = true; input.setAttribute('aria-expanded','false'); }
+            function highlight(){
+                [...list.querySelectorAll('li')].forEach((li,i)=>li.classList.toggle('is-active', i===active));
+                list.querySelector('.is-active')?.scrollIntoView({ block:'nearest' });
+            }
+            function render(q){
+                if (!view.length){
+                    list.innerHTML = `<li class="combo-empty" aria-disabled="true"><?= h(__('No matches')) ?></li>`;
+                    list.hidden = false;
+                    return;
+                }
+                list.innerHTML = view.map((it,i)=>
+                    `<li role="option" data-i="${i}" class="${i===active?'is-active':''}">
+                    <span>${hi(it.label,q)}</span>
+                    <span class="id">#${it.id}</span>
+                 </li>`).join('');
+                [...list.querySelectorAll('li')].forEach(li=>{
+                    li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
+                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
+                });
+            }
+            function filter(q){
+                const qq = (q||'').trim().toLowerCase();
+                if (!qq) view = items.slice(0, 80);
+                else {
+                    view = items.filter(it =>
+                        it.label.toLowerCase().includes(qq) ||
+                        (it.email && it.email.toLowerCase().includes(qq)) ||
+                        String(it.id).includes(qq)
+                    ).slice(0, 120);
+                }
+                active = view.length ? 0 : -1;
+                render(qq);
+            }
+            function showClear(show){
+                clear.hidden = !show;
+                input.classList.toggle('has-value', !!show);
+            }
+            function pick(i){
+                if (i<0 || !view[i]) return;
+                const it = view[i];
+                input.value = `${it.label} (#${it.id})`;
+                hidden.value = String(it.id);
+                showClear(true);
+                closeList();
+            }
+            function clearSel(){
+                input.value = '';
+                hidden.value = '';
+                showClear(false);
+                filter('');
+                input.focus();
+            }
+
+            input.addEventListener('focus', ()=>{ filter(input.value); openList(); });
+            input.addEventListener('input', ()=>{ hidden.value=''; showClear(false); filter(input.value); openList(); });
+            input.addEventListener('keydown', (e)=>{
+                if (list.hidden && (e.key==='ArrowDown' || e.key==='ArrowUp')) openList();
+                if (e.key==='ArrowDown'){ e.preventDefault(); if(view.length){ active=Math.min(view.length-1, active+1); highlight(); } }
+                if (e.key==='ArrowUp'){   e.preventDefault(); if(view.length){ active=Math.max(0, active-1); highlight(); } }
+                if (e.key==='Enter'){     e.preventDefault(); pick(active>=0?active:0); }
+                if (e.key==='Escape'){    closeList(); }
+            });
+            clear.addEventListener('click', clearSel);
+            document.addEventListener('click', (e)=>{ if(!wrap.contains(e.target)) closeList(); });
+
+            // Reflect current selection
+            const currentPid = hidden.value || (new URLSearchParams(window.location.search)).get('participant_id') || '';
+            if (currentPid) {
+                const found = items.find(x => String(x.id) === String(currentPid));
+                if (found) {
+                    input.value = `${found.label} (#${found.id})`;
+                    showClear(true);
+                }
+            }
+            filter('');
+            closeList();
+        })();
+
+        // Kebab menu open/close (ui_v2)
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -576,7 +571,7 @@ $noGoals     = ($goalsCount === 0);
             if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open'));
         });
 
-        // Expander + lazy-load activities
+        // Expander + lazy-load activities (ui_v2)
         const baseUrl = (document.querySelector('meta[name="baseUrl"]')?.content || '/');
         document.querySelectorAll('.goal-card').forEach(card => {
             const expander = card.querySelector('.expander');
@@ -600,7 +595,7 @@ $noGoals     = ($goalsCount === 0);
             });
         });
 
-        // FROM MAIN: dashboard toggle with CSRF
+        // Dashboard toggle with CSRF (from MAIN)
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
@@ -628,7 +623,7 @@ $noGoals     = ($goalsCount === 0);
         });
     })(); // end IIFE
 
-    // ---- Goal Edit Modal (open, close, load) ---- (from UI_V2)
+    // Modal helpers (ui_v2)
     function openGoalEditModal(){ document.getElementById('goalEditModal')?.classList.add('open'); }
     function closeGoalEditModal(){
         const m = document.getElementById('goalEditModal');
@@ -670,7 +665,7 @@ $noGoals     = ($goalsCount === 0);
         }
     }
 
-    // Open modal when clicking “Edit” in kebab menu
+    // Load edit form into modal (ui_v2)
     document.addEventListener('click', async (e) => {
         const a = e.target.closest('.js-goal-edit');
         if (!a) return;
@@ -694,7 +689,7 @@ $noGoals     = ($goalsCount === 0);
         }
     });
 
-    // Close modal on backdrop / close button
+    // Close modal
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-close-modal="goalEditModal"]');
         if (btn) closeGoalEditModal();
@@ -713,56 +708,43 @@ $noGoals     = ($goalsCount === 0);
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
 
-    /* UI_V2 modal shell (kept) */
+    /* Modal (ui_v2) */
     .rf-modal{position:fixed; inset:0; display:none; z-index:1000;}
     .rf-modal.open{display:block;}
     .rf-modal__backdrop{position:absolute; inset:0; background:rgba(0,0,0,.35);}
     .rf-modal__dialog{
-        max-height: 92vh;
-        display: flex;
-        flex-direction: column;
+        max-height: 92vh; display:flex; flex-direction:column;
         position:relative; margin:2vh auto; max-width:680px; width:92%;
         background:#fff; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.2); overflow:hidden;
     }
     .rf-modal__head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee6d9;}
-    .rf-modal__title{
-        font-size: 1.6rem;
-        line-height: 1.25;
-        margin: 0;
-    }
+    .rf-modal__title{ font-size:1.6rem; line-height:1.25; margin:0; }
     .rf-modal__close{
-        appearance: none;
-        border: 0;
-        background: transparent;
-        color: #374151;
-        font-size: 22px;
-        line-height: 1;
-        width: 32px;
-        height: 32px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 8px;
-        cursor: pointer;
+        appearance:none; border:0; background:transparent; color:#374151;
+        font-size:22px; line-height:1; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center;
+        border-radius:8px; cursor:pointer;
     }
-    .rf-modal__close:hover{ color:#111827; background:transparent; }
+    .rf-modal__close:hover{ color:#111827; }
     .rf-modal__close:active{ transform: translateY(0.5px); }
-    .rf-modal__close:focus-visible{
-        outline: 2px solid rgba(17,24,39,.35);
-        outline-offset: 2px;
-    }
+    .rf-modal__close:focus-visible{ outline:2px solid rgba(17,24,39,.35); outline-offset:2px; }
     .rf-modal__body{ overflow:auto; padding-right:12px; }
 
-    /* Combobox styles (from MAIN) */
-    .combo { position:relative; }
-    .combo-list{ position:absolute; left:0; right:0; top:calc(100% + 6px);
-        list-style:none; margin:0; padding:6px 0; max-height:260px; overflow:auto;
-        background:#fff; border:1px solid #e5e7eb; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.06); z-index:1010; }
+    /* Combobox styling (MAIN) */
+    .combo { position: relative; }
+    .combo-list{
+        position:absolute; left:0; right:0; top:calc(100% + 6px);
+        list-style:none; margin:0; padding:6px 0;
+        max-height:360px; overflow:auto; background:#fff; border:1px solid #e5e7eb; border-radius:10px;
+        box-shadow:0 10px 28px rgba(0,0,0,.10); z-index:1010;
+    }
     .combo-list li{ padding:8px 10px; cursor:pointer; display:flex; gap:8px; align-items:center; }
     .combo-list li .id{ margin-left:auto; opacity:.6; font-size:.85em; }
     .combo-list li.is-active, .combo-list li:hover{ background:#f3f4f6; }
-    .combo-clear{ position:absolute; right:8px; top:50%; transform:translateY(-50%);
+    .combo-empty{ padding:8px 10px; color:#6b7280; }
+    .combo-clear{
+        position:absolute; right:8px; top:50%; transform:translateY(-50%);
         width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af;
-        font-size:18px; line-height:1; cursor:pointer; }
+        font-size:18px; line-height:1; cursor:pointer;
+    }
     .rf-input.has-value{ padding-right:36px; }
 </style>
