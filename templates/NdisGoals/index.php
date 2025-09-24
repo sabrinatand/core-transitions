@@ -8,25 +8,23 @@
 $this->assign('title', __('NDIS Goals'));
 
 $chipForStatus = fn (?string $s) => match ($s) {
-    'planned'     => 'chip chip-red',
-    'in_progress' => 'chip chip-blue',
-    'on_hold'     => 'chip chip-grey',
-    'completed'   => 'chip chip-green',
-    default       => 'chip',
-};
-$chipForDifficulty = fn (?string $d) => match (strtolower((string)$d)) {
-    'easy'   => 'chip chip-green',
-    'medium' => 'chip chip-orange',
-    'hard'   => 'chip chip-red',
-    default  => 'chip',
+    'planned'     => 'planned',
+    'in_progress' => 'in_progress',
+    'on_hold'     => 'on_hold',
+    'completed'   => 'completed',
+    default       => 'in_progress',
 };
 
-$inArchived = ($this->request->getParam('action') === 'archived');
-$qVal = trim((string)($this->request->getQuery('q') ?? ''));
+$short = function (?string $t, int $limit = 140): string {
+    $t = trim((string)$t);
+    if ($t === '') return '';
+    return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
+};
 
-// 列表计数（兼容 Collection/Array）
-$goalsCount = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
-$noGoals = ($goalsCount === 0);
+$inArchived  = ($this->request->getParam('action') === 'archived');
+$qVal        = trim((string)($this->request->getQuery('q') ?? ''));
+$goalsCount  = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
+$noGoals     = ($goalsCount === 0);
 ?>
 <head>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
@@ -35,7 +33,6 @@ $noGoals = ($goalsCount === 0);
 </head>
 
 <section class="goals-shell container">
-    <!-- Title + tools -->
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
             <h1 class="goals-title" style="margin:0;"><?= __('NDIS Goals') ?></h1>
@@ -45,7 +42,6 @@ $noGoals = ($goalsCount === 0);
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-            <!-- Search (debounced; keeps hidden filters) -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -73,7 +69,26 @@ $noGoals = ($goalsCount === 0);
             </div>
             <?= $this->Form->end() ?>
 
-            <!-- Filters popover -->
+            <?php if (!empty($participants) && $role !== 'participant'): ?>
+                <!-- Participant filter (searchable combobox) -->
+                <div class="combo" id="pfcombo" style="min-width:260px;">
+                    <input
+                        class="rf-input"
+                        id="pfcombo_input"
+                        type="text"
+                        placeholder="<?= h(__('Filter: participant')) ?>"
+                        autocomplete="off"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-owns="pfcombo_list"
+                    />
+                    <button type="button" class="combo-clear" id="pfcombo_clear"
+                            aria-label="<?= h(__('Clear participant filter')) ?>" hidden>×</button>
+                    <ul class="combo-list" id="pfcombo_list" role="listbox" hidden></ul>
+                </div>
+            <?php endif; ?>
+
             <div class="filters-wrap" style="position:relative;">
                 <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
@@ -142,7 +157,6 @@ $noGoals = ($goalsCount === 0);
         </div>
     </header>
 
-    <!-- Tabs row under title -->
     <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
         <?php $isActiveTab = !$inArchived; ?>
         <?= $this->Html->link(
@@ -163,11 +177,7 @@ $noGoals = ($goalsCount === 0);
         <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>');">
             <div class="empty-illustration" aria-hidden="true"></div>
             <h3 class="empty-title">
-                <?php if ($qVal !== ''): ?>
-                    <?= __('No matching search results :(') ?>
-                <?php else: ?>
-                    <?= $inArchived ? __('No archived goals.') : __('No active goals found.') ?>
-                <?php endif; ?>
+                <?= $qVal !== '' ? __('No matching search results :(') : ($inArchived ? __('No archived goals.') : __('No active goals found.')) ?>
             </h3>
             <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
         </div>
@@ -175,114 +185,113 @@ $noGoals = ($goalsCount === 0);
         <div class="goals-grid">
             <?php foreach ($ndisGoals as $g): ?>
                 <?php
-                // ====== 进度逻辑（与 view 相同）：仅基于 activities 的 done/total ======
+                $p       = $g->participant ?? null;
+                $pName   = trim((($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?: __('Participant');
+                $initials = mb_strtoupper(mb_substr($p->first_name ?? '',0,1) . mb_substr($p->last_name ?? '',0,1)) ?: 'P';
+
+                // progress: prefer activities like main; fall back to precomputed counts
                 $acts   = is_iterable($g->activities ?? null) ? $g->activities : [];
-                $totalA = 0;
-                $doneA  = 0;
-                foreach ($acts as $a) {
-                    $totalA++;
-                    if (($a->status ?? null) === 'done') $doneA++;
-                }
-                $pct = $totalA > 0 ? (int)round($doneA * 100 / $totalA) : 0;
-
-                // 描述（descriptor 优先，其次 description）
-                $descSrc = (string)($g->descriptor ?? $g->description ?? '');
-                $desc    = trim($descSrc);
-                if ($desc !== '') {
-                    $desc = preg_replace('/\s+/u', ' ', $desc);
-                    if (mb_strwidth($desc) > 110) {
-                        $desc = rtrim(mb_strimwidth($desc, 0, 110, '…'));
-                    }
+                $totalA = 0; $doneA = 0;
+                foreach ($acts as $a) { $totalA++; if (($a->status ?? null) === 'done') $doneA++; }
+                if ($totalA > 0) {
+                    $pct = (int)round($doneA * 100 / $totalA);
+                    $doneActs = $doneA; $totalActs = $totalA;
                 } else {
-                    $desc = '—';
+                    $totalActs = (int)($g->total_activities ?? ($g->total_milestones ?? 0));
+                    $doneActs  = (int)($g->completed_activities ?? ($g->completed_milestones ?? 0));
+                    $pct = ($totalActs > 0) ? max(0,min(100,(int)round($doneActs*100/$totalActs))) : (($g->status==='completed')?100:0);
                 }
 
-                // 进度条颜色依据状态（可自行调整）
-                $barClass = match ((string)$g->status) {
-                    'in_progress' => 'gp-fill--blue',
-                    'planned'     => 'gp-fill--gray',
-                    'on_hold'     => 'gp-fill--orange',
-                    'completed'   => 'gp-fill--green',
-                    default       => 'gp-fill--gray',
-                };
+                // description: descriptor first, then description; tidy & trim
+                $descSrc = (string)($g->descriptor ?? $g->description ?? '');
+                $desc    = trim(preg_replace('/\s+/u', ' ', $descSrc));
+                if ($desc !== '') $desc = mb_strwidth($desc) > 110 ? rtrim(mb_strimwidth($desc, 0, 110, '…')) : $desc;
 
-                $viewUrl = $this->Url->build(['action' => 'view', $g->id]);
+                $status  = $chipForStatus((string)$g->status);
+                $actsUrl = $this->Url->build(['controller'=>'Activities','action'=>'listForGoal',$g->id,'?' => ['limit'=>20]]);
                 ?>
-                <article class="goal-card card row-link"
-                         data-href="<?= $viewUrl ?>"
-                         role="link"
-                         tabindex="0"
-                         aria-label="<?= h(__('View goal: {0}', $g->title)) ?>">
+                <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
                     <div class="goal-main">
-                        <div class="goal-row" style="display:flex;justify-content:space-between;gap:8px;align-items:start;">
-                            <h3 class="goal-title" style="margin:0;font-weight:700;"><?= h($g->title) ?></h3>
+                        <div class="goal-head">
+                            <h3 class="goal-title"><?= h($g->title) ?></h3>
 
-                            <div class="menu">
-                                <button class="menu-btn" aria-haspopup="true" aria-expanded="false" title="<?= __('Actions') ?>">
-                                    <?= $this->Html->image('dots.png', ['alt' => '', 'class' => 'menu-icon']) ?>
-                                </button>
-                                <div class="menu-pop" role="menu" tabindex="-1">
-                                    <div class="menu-list">
-                                        <?= $this->Html->link(__('View'), ['action' => 'view', $g->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-                                        <?php if (!empty($g->can_edit)): ?>
-                                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $g->id, '?' => ['modal' => 1]], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-                                            <?= $this->Html->link(
-                                                __('Add Activity'),
-                                                ['controller' => 'Activities', 'action' => 'add', '?' => ['goal_id' => $g->id]],
-                                                ['role' => 'menuitem', 'class' => 'menu-item']
-                                            ) ?>
-                                        <?php endif; ?>
-                                        <?php if ($role === 'admin'): ?>
-                                            <?= $this->Form->postLink(__('Delete'), ['action' => 'delete', $g->id], [
-                                                'class' => 'menu-item danger',
-                                                'role'  => 'menuitem',
-                                                'confirm' => __('Delete goal "{0}"?', h($g->title))
-                                            ]) ?>
-                                        <?php endif; ?>
+                            <div class="head-right">
+                                <span class="pill <?= h($status) ?>">
+                                    <?= h(match($status){
+                                        'planned'     => __('Not Started'),
+                                        'in_progress' => __('In Progress'),
+                                        'on_hold'     => __('On Hold'),
+                                        'completed'   => __('Completed'),
+                                        default       => ucfirst($status)
+                                    }) ?>
+                                </span>
+
+                                <div class="menu">
+                                    <button class="menu-btn" aria-haspopup="true" aria-expanded="false" title="<?= __('Actions') ?>">•••</button>
+                                    <div class="menu-pop" role="menu" tabindex="-1">
+                                        <div class="menu-list">
+                                            <?= $this->Html->link(__('Open'), ['action'=>'view',$g->id], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                            <?php if (!empty($g->can_edit)): ?>
+                                                <?= $this->Html->link(__('Edit'), ['action'=>'edit',$g->id,'?'=>['modal'=>1]], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                                <?= $this->Html->link(__('Add Activity'), ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                                <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
+                                                    <?= $this->Form->postLink(__('Archive'), ['action'=>'archive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]) ?>
+                                                <?php elseif ($inArchived): ?>
+                                                    <?= $this->Form->postLink(__('Unarchive'), ['action'=>'unarchive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]) ?>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
+                                            <?php if ($role === 'admin'): ?>
+                                                <?= $this->Form->postLink(__('Delete'), ['action'=>'delete',$g->id], ['class'=>'menu-item danger','role'=>'menuitem','confirm'=>__('Delete goal "{0}"?', (string)$g->title)]) ?>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- 短描述 -->
-                        <p class="goal-desc" style="margin:.4rem 0 .6rem;"><?= h($desc) ?></p>
+                        <?php if ($desc !== ''): ?>
+                            <p class="goal-desc"><?= h($desc) ?></p>
+                        <?php endif; ?>
 
-                        <!-- 进度条 + 百分比（与 view 同步） -->
-                        <div class="goal-progress">
-                            <div class="gp-bar" aria-label="<?= h(__('Progress')) ?>" role="img">
-                                <span class="gp-fill <?= $barClass ?>" style="width: <?= (int)$pct ?>%;"></span>
+                        <div class="meta-row">
+                            <div class="meta-left">
+                                <span class="avatar" aria-hidden="true"><?= h($initials) ?></span>
+                                <?= $this->Html->link($pName, ['controller'=>'Participants','action'=>'view', $g->participant_id]) ?>
                             </div>
-                            <div class="gp-meta">
-                                <strong><?= (int)$pct ?>%</strong>
-                                <?php if ($totalA > 0): ?>
-                                    <span><?= __('Activities: {0}/{1} done', (int)$doneA, (int)$totalA) ?></span>
-                                <?php else: ?>
-                                    <span class="muted"><?= __('No activities yet') ?></span>
+                            <div class="meta-right">
+                                <?php if (
+                                    !$inArchived
+                                    && in_array($role, ['supportworker','admin'], true)
+                                    && in_array((string)$g->status, ['planned','in_progress','completed'], true)
+                                ): ?>
+                                    <label class="pd-toggle">
+                                        <input type="checkbox"
+                                               class="toggle-dashboard"
+                                               data-url="<?= $this->Url->build(['action'=>'toggleDashboard',$g->id]) ?>"
+                                            <?= $g->show_on_dashboard ? 'checked' : '' ?>>
+                                        <?= __('Show on participant dashboard') ?>
+                                    </label>
                                 <?php endif; ?>
                             </div>
                         </div>
 
-                        <!-- 显示到 Dashboard 的开关（仅 Active 页 & 有权限 & 允许的状态） -->
-                        <?php if (
-                            !$inArchived
-                            && in_array($role, ['supportworker','admin'], true)
-                            && in_array((string)$g->status, ['planned','in_progress','completed'], true)
-                        ): ?>
-                            <div class="goal-dashboard-toggle" style="margin-top:8px;">
-                                <label>
-                                    <input type="checkbox"
-                                           class="toggle-dashboard"
-                                           data-url="<?= $this->Url->build([
-                                               'controller' => 'NdisGoals',
-                                               'action' => 'toggleDashboard',
-                                               $g->id
-                                           ]) ?>"
-                                        <?= $g->show_on_dashboard ? 'checked' : '' ?>>
-                                    <?= __('Show on participant dashboard') ?>
-                                </label>
-                            </div>
-                        <?php endif; ?>
+                        <div class="progress" aria-label="<?= __('Progress') ?>">
+                            <span style="width:<?= (int)$pct ?>%"></span>
+                            <?php if (isset($totalActs)): ?>
+                                <div class="progress-label"><?= h("{$doneActs}/{$totalActs} ".__('activities')) ?></div>
+                            <?php else: ?>
+                                <div class="progress-label"><?= (int)$pct ?>%</div>
+                            <?php endif; ?>
+                        </div>
                     </div>
+
+                    <div class="card-foot">
+                        <button class="expander" type="button" aria-expanded="false" aria-controls="details-<?= (int)$g->id ?>"></button>
+                    </div>
+
+                    <section id="details-<?= (int)$g->id ?>" class="details" aria-hidden="true">
+                        <div class="details-body" data-activities></div>
+                    </section>
                 </article>
             <?php endforeach; ?>
         </div>
@@ -308,7 +317,6 @@ $noGoals = ($goalsCount === 0);
     (() => {
         const searchForm  = document.getElementById('goals-search-form');
         const searchInput = document.getElementById('goalsSearchInput');
-
         const filtersBtn  = document.getElementById('goalsFiltersBtn');
         const popover     = document.getElementById('goalsFilterPopover');
         const filterForm  = document.getElementById('goals-filter-form');
@@ -327,10 +335,130 @@ $noGoals = ($goalsCount === 0);
         }
         ['participant_id','status','difficulty','q'].forEach(ensureHidden);
 
-        // Debounced live search
-        let debounceTimer = null;
-        let composing = false;
-        let inFlight = null;
+        // Ensure the hidden field exists (your code already does, but safe to call)
+        const hidPid = ensureHidden('participant_id');
+
+        // Prepare participant list for the combobox
+        const PF_PARTICIPANTS = <?php
+            // build [{id,label,email}] where label="First Last" or email fallback
+            $opts = [];
+            foreach ($participants ?? [] as $p) {
+                $name = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+                $label = $name !== '' ? $name : (string)($p->email ?? ('#' . (int)$p->id));
+                $opts[] = ['id' => (int)$p->id, 'label' => $label, 'email' => (string)($p->email ?? '')];
+            }
+            echo json_encode($opts, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+            ?>;
+
+        const pfWrap  = document.getElementById('pfcombo');
+        const pfInput = document.getElementById('pfcombo_input');
+        const pfList  = document.getElementById('pfcombo_list');
+        const pfClear = document.getElementById('pfcombo_clear');
+
+        if (pfWrap && pfInput && pfList && pfClear) {
+            let items = PF_PARTICIPANTS.slice(0, 2000); // safety cap
+            let view  = items.slice(0, 50);
+            let active = -1;
+
+            function escapeHtml(s){return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+            function openList(){ pfList.hidden = false; pfInput.setAttribute('aria-expanded','true'); }
+            function closeList(){ pfList.hidden = true; pfInput.setAttribute('aria-expanded','false'); }
+            function highlight(){
+                [...pfList.querySelectorAll('li')].forEach((li,i)=>li.classList.toggle('is-active', i===active));
+                pfList.querySelector('.is-active')?.scrollIntoView({ block:'nearest' });
+            }
+            function render(q){
+                if (!view.length) {
+                    pfList.innerHTML = `<li class="combo-empty" aria-disabled="true"><?= h(__('No matches')) ?></li>`;
+                    // NOTE: don't open here; caller decides when to open
+                    return;
+                }
+                pfList.innerHTML = view.map((it,i)=>(
+                    `<li role="option" data-i="${i}" class="${i===active?'is-active':''}">
+       <span>${escapeHtml(it.label)}</span>
+       <span class="id">#${it.id}</span>
+     </li>`
+                )).join('');
+                [...pfList.querySelectorAll('li')].forEach(li=>{
+                    li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
+                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
+                });
+                // don't call openList() here
+            }
+
+            function filter(q){
+                q = (q||'').trim().toLowerCase();
+                if (!q) { view = items.slice(0,50); }
+                else {
+                    view = items.filter(it =>
+                        it.label.toLowerCase().includes(q) ||
+                        (it.email && it.email.toLowerCase().includes(q)) ||
+                        String(it.id).includes(q)
+                    ).slice(0,50);
+                }
+                active = view.length ? 0 : -1;
+                render(q);
+                // don't open here automatically
+            }
+
+            function pick(i){
+                if (i<0 || !view[i]) return;
+                const it = view[i];
+                pfInput.value = `${it.label} (#${it.id})`;
+                pfInput.classList.add('has-value');
+                pfClear.hidden = false;
+                hidPid.value = String(it.id);
+                queueSearch(0);
+                closeList();
+            }
+
+            function clearSel(){
+                pfInput.value = '';
+                pfInput.classList.remove('has-value');
+                pfClear.hidden = true;
+                hidPid.value = '';
+                queueSearch(0);
+                filter('');          // re-render options but keep list closed
+                // no openList() here
+                pfInput.focus();
+            }
+
+// Wire events
+            pfInput.addEventListener('focus', ()=>{
+                filter(pfInput.value);
+                openList();          // open when user focuses
+            });
+
+            pfInput.addEventListener('input', ()=>{
+                filter(pfInput.value);
+                openList();          // open when user starts typing
+            });
+
+            pfInput.addEventListener('keydown', (e)=>{
+                if (pfList.hidden && (e.key==='ArrowDown' || e.key==='ArrowUp')) openList();
+                if (e.key==='ArrowDown'){ e.preventDefault(); if(view.length){ active=Math.min(view.length-1, active+1); highlight(); } }
+                if (e.key==='ArrowUp'){   e.preventDefault(); if(view.length){ active=Math.max(0, active-1); highlight(); } }
+                if (e.key==='Enter'){     e.preventDefault(); pick(active>=0?active:0); }
+                if (e.key==='Escape'){    closeList(); }
+            });
+
+            pfClear.addEventListener('click', clearSel);
+            document.addEventListener('click', (e)=>{ if(!pfWrap.contains(e.target)) closeList(); });
+
+// On load: reflect current ?participant_id=... but keep list closed
+            const currentPid = (new URLSearchParams(window.location.search)).get('participant_id') || (hidPid?.value || '');
+            if (currentPid) {
+                const found = items.find(x => String(x.id) === String(currentPid));
+                if (found) {
+                    pfInput.value = `${found.label} (#${found.id})`;
+                    pfInput.classList.add('has-value');
+                    pfClear.hidden = false;
+                }
+            }
+            filter(''); // build the list once, do NOT open it
+        }
+
+        let debounceTimer = null, composing = false, inFlight = null;
 
         function queueSearch(delay){
             if (debounceTimer) clearTimeout(debounceTimer);
@@ -353,7 +481,6 @@ $noGoals = ($goalsCount === 0);
                 .then(r => r.text())
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-
                     const newGrid = doc.querySelector('.goals-grid') || doc.querySelector('.pl-empty');
                     const curGrid = document.querySelector('.goals-grid') || document.querySelector('.pl-empty');
                     if (newGrid && curGrid) curGrid.replaceWith(newGrid);
@@ -380,7 +507,6 @@ $noGoals = ($goalsCount === 0);
             });
         }
 
-        // Filters popover
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -392,7 +518,6 @@ $noGoals = ($goalsCount === 0);
             popover.style.display = 'none';
             filtersBtn?.setAttribute('aria-expanded', 'false');
         }
-
         filtersBtn?.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -406,7 +531,6 @@ $noGoals = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // APPLY (keep open)
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const pid = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
@@ -419,61 +543,51 @@ $noGoals = ($goalsCount === 0);
             queueSearch(0);
         });
 
-        // CLEAR (keep open)
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
-            const selPid = filterForm.querySelector('[name="participant_id"]');
-            const selSt  = filterForm.querySelector('[name="status"]');
-            const selDf  = filterForm.querySelector('[name="difficulty"]');
-            if (selPid) selPid.value = '';
-            if (selSt)  selSt.value  = '';
-            if (selDf)  selDf.value  = '';
-            ensureHidden('participant_id').value = '';
-            ensureHidden('status').value         = '';
-            ensureHidden('difficulty').value     = '';
+            ['participant_id','status','difficulty'].forEach(n => {
+                const el = filterForm.querySelector(`[name="${n}"]`);
+                if (el) el.value = '';
+                ensureHidden(n).value = '';
+            });
             openPopover();
             queueSearch(0);
         });
 
-        // Menus
-        document.addEventListener('click', function(e){
+        document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
-            if(!btn){
-                if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
-                return;
-            }
+            if (!btn){ if (!e.target.closest('.menu-pop')) openMenus.forEach(m=>m.classList.remove('open')); return; }
             e.stopPropagation();
-            openMenus.forEach(m => m.classList.remove('open'));
-            const pop = btn.parentElement?.querySelector('.menu-pop');
-            if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); }
+            openMenus.forEach(m=>m.classList.remove('open'));
+            btn.nextElementSibling?.classList.add('open');
         });
-        document.addEventListener('keydown', e => {
-            if(e.key === 'Escape'){
-                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
-            }
+        document.addEventListener('keydown', e => { if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open')); });
+
+        // Expander + lazy load with safe URL resolution
+        const baseUrl = (document.querySelector('meta[name="baseUrl"]')?.content || '/');
+        document.querySelectorAll('.goal-card').forEach(card => {
+            const expander = card.querySelector('.expander');
+            const details  = card.querySelector('.details');
+            const body     = card.querySelector('[data-activities]');
+            let loaded = !!body?.children?.length;
+
+            expander?.addEventListener('click', () => {
+                const open = expander.getAttribute('aria-expanded') === 'true';
+                expander.setAttribute('aria-expanded', String(!open));
+                details.classList.toggle('open', !open);
+                details.setAttribute('aria-hidden', String(open));
+                if (!loaded && body){
+                    const raw = card.dataset.activitiesUrl || '';
+                    const url = new URL(raw, baseUrl).toString();
+                    fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} })
+                        .then(r=>r.text())
+                        .then(html => { body.innerHTML = html; loaded = true; })
+                        .catch(()=>{ body.innerHTML = '<?= h(__('Could not load activities.')) ?>'; loaded = true; });
+                }
+            });
         });
 
-        // Card-as-link
-        document.addEventListener('click', function (e) {
-            const card = e.target.closest('.goal-card.row-link');
-            if (!card) return;
-            if (e.target.closest('a, button, .menu, .menu-pop, [role="menu"], [role="button"], input, select, textarea, label')) return;
-            if (window.getSelection?.().toString().length) return;
-            const url = card.getAttribute('data-href');
-            if (!url) return;
-            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
-            else window.location.href = url;
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            const card = e.target.closest('.goal-card.row-link');
-            if (!card) return;
-            const url = card.getAttribute('data-href');
-            if (url) { e.preventDefault(); window.location.href = url; }
-        });
-
-        // Dashboard toggle
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
@@ -514,13 +628,16 @@ $noGoals = ($goalsCount === 0);
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
 
-    .goal-progress{margin-top:.25rem}
-    .gp-bar{position:relative;height:8px;background:#f1f5f9;border-radius:999px;overflow:hidden}
-    .gp-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
-    .gp-fill--blue{background:#3b82f6}
-    .gp-fill--green{background:#10b981}
-    .gp-fill--orange{background:#f59e0b}
-    .gp-fill--gray{background:#cbd5e1}
-    .gp-meta{display:flex;gap:.5rem;align-items:center;margin-top:.4rem;font-size:.92rem;color:#374151}
+    /* minimal styles (reuse your existing ones if present) */
+    .combo { position:relative; }
+    .combo-list{ position:absolute; left:0; right:0; top:calc(100% + 6px);
+        list-style:none; margin:0; padding:6px 0; max-height:260px; overflow:auto;
+        background:#fff; border:1px solid #e5e7eb; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.06); z-index:1010; }
+    .combo-list li{ padding:8px 10px; cursor:pointer; display:flex; gap:8px; align-items:center; }
+    .combo-list li .id{ margin-left:auto; opacity:.6; font-size:.85em; }
+    .combo-list li.is-active, .combo-list li:hover{ background:#f3f4f6; }
+    .combo-clear{ position:absolute; right:8px; top:50%; transform:translateY(-50%);
+        width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af;
+        font-size:18px; line-height:1; cursor:pointer; }
+    .rf-input.has-value{ padding-right:36px; }
 </style>
-

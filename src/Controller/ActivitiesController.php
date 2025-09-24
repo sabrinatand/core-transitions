@@ -908,4 +908,20 @@ class ActivitiesController extends AppController
 
         $this->set(compact('items'));
     }
+
+    public function listForGoal(int $goalId)
+    {
+        $this->request->allowMethod(['get']);
+        $this->viewBuilder()->disableAutoLayout();
+        $limit = (int)($this->request->getQuery('limit') ?? 20);
+        $query = $this->Activities->find()
+            ->where(['goal_id' => $goalId])
+            ->contain(['Assignees' => fn($q) => $q->select(['id','first_name','last_name'])])
+            ->order(['Activities.due_date' => 'ASC', 'Activities.id' => 'DESC']);
+        $this->paginate = ['limit' => $limit];
+        $activities = $this->paginate($query);
+        $this->set(compact('activities'));
+    }
+
+
 }
