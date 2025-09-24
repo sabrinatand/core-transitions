@@ -26,16 +26,30 @@ foreach ($goals as $g) {
     if (!$archived) $visibleGoals[] = $g;
 }
 
+/** Keep a copy of all non-archived for stats */
+$allNonArchivedGoals = $visibleGoals;
+
+
 /** Participant + counts */
 $first   = (string)($participant->first_name ?? '');
 $initial = strtoupper(mb_substr($first !== '' ? $first : (string)($participant->last_name ?? 'P'), 0, 1));
 
 $goalsAchieved = 0;
 $milestonesCompleted = 0;
-foreach ($visibleGoals as $g) {
+foreach ($allNonArchivedGoals as $g) {           // <-- use the non-archived copy for stats
     if (($g->status ?? null) === 'completed') $goalsAchieved++;
     $milestonesCompleted += (int)($g->completed_milestones ?? 0);
 }
+
+/** Limit the UI to up to 5 *active* goals (planned/in_progress) */
+$visibleGoals = array_slice(
+    array_values(array_filter(
+        $allNonArchivedGoals,
+        fn($g) => in_array((string)($g->status ?? ''), ['planned','in_progress'], true)
+    )),
+    0,
+    5
+);
 
 /** Support team */
 $supportTeam = [];

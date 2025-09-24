@@ -104,7 +104,7 @@ class PagesController extends AppController
                     'NdisGoals.created' => 'ASC',
                     'NdisGoals.id'      => 'ASC',
                 ])
-                ->limit(3)
+                ->limit(5)
                 ->all();
 
             // ---- Derive milestone progress from Activities (is_milestone = 1) ----
