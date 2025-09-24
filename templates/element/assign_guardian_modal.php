@@ -111,6 +111,42 @@ $csrf = $csrf ?? '';
         function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
         function parseJsonSafe(txt){try{return JSON.parse(txt);}catch{return {};}}
 
+        // --- Reusable confirm helper (uses #appConfirmModal if available) ---
+        function confirmModal(message){
+            return new Promise(resolve => {
+                const modal = document.getElementById('appConfirmModal');
+                const txt   = document.getElementById('appConfirmText');
+                const okBtn = document.getElementById('appConfirmOk');
+
+                // Fallback to native confirm if your modal isn't on the page
+                if (!modal || !txt || !okBtn) { resolve(window.confirm(message)); return; }
+
+                if (modal.parentElement !== document.body) document.body.appendChild(modal);
+
+                txt.textContent = message;
+                modal.style.display = 'flex';
+
+                const onOk    = () => { cleanup(); resolve(true);  };
+                const onClose = () => { cleanup(); resolve(false); };
+                const onKey   = (e) => { if (e.key === 'Escape') onClose(); };
+                const onBack  = (e) => { if (e.target === modal) onClose(); };
+
+                okBtn.addEventListener('click', onOk, { once:true });
+                modal.querySelectorAll('[data-close-modal="appConfirmModal"]')
+                    .forEach(btn => btn.addEventListener('click', onClose, { once:true }));
+                document.addEventListener('keydown', onKey);
+                modal.addEventListener('click', onBack, { once:true });
+                setTimeout(()=>okBtn.focus(), 0);
+
+                function cleanup(){
+                    modal.style.display = 'none';
+                    document.removeEventListener('keydown', onKey);
+                    modal.removeEventListener('click', onBack);
+                }
+            });
+        }
+
+
         // ---------- Guardian Combobox (preload + remote bootstrap) ----------
         (function(){
             const input   = $('#gcombo_input');
@@ -355,6 +391,18 @@ $csrf = $csrf ?? '';
             const gid = $('#am_account_id').value; // guardian id
             const rel = $('#am_relationship').value.trim();
             if(!gid || !pid){ alert(T_PLEASE_CHOOSE); return; }
+
+
+            const chosenText     = ($('#gcombo_input')?.value || '').replace(/\s*\(#\d+\)\s*$/, '');
+            const participantLbl = ($('#am_participant_label')?.textContent || '');
+            const participantTxt = participantLbl.replace(/^\s*[^:]+:\s*/, '');
+            const msg = <?= json_encode(__('Create link: {0} → {1}?')) ?>
+                .replace('{0}', chosenText || ('#' + gid))
+                .replace('{1}', participantTxt || ('#' + pid));
+
+            const ok = await confirmModal(msg);
+            if (!ok) return;
+
 
             const body = new URLSearchParams({account_id:gid,participant_id:pid,relationship:rel});
 
