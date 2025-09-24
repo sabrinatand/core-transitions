@@ -145,7 +145,7 @@ echo $this->Html->css('participant-view');
             <?php endif; ?>
         </div>
 
-        <!-- Support workers (UPDATED to mirror guardian logic) -->
+        <!-- Support workers (mirror guardian behavior) -->
         <div class="pvm-field">
             <div class="pvm-field-label"><?= __('Support Workers') ?></div>
 
@@ -162,7 +162,7 @@ echo $this->Html->css('participant-view');
                     <?= __('Connect support worker') ?>
                 </button>
 
-                <!-- Provide empty UL so the element JS can find #swlist-<pid> -->
+                <!-- Provide empty UL so JS can append first SW above the button -->
                 <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>"></ul>
 
             <?php else: ?>

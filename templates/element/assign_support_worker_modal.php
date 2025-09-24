@@ -6,18 +6,18 @@
  * - array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
  * - string $csrf
  *
- * Include this ONCE on the page showing participant cards (where the
- * “Assign support worker” buttons are).
+ * Include this ONCE on the page that can open the modal (e.g., participants index).
  */
 $allSupportWorkers = $allSupportWorkers ?? [];
-$csrf = $csrf ?? '';
+$csrf = (string)($csrf ?? '');
 $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 ?>
+
 <div class="modal-overlay" id="assignSWModal" style="display:none;">
     <div class="modal-content" style="max-width:560px;">
         <header class="modal-header">
             <h2 class="modal-title"><?= __('Assign Support Worker') ?></h2>
-            <button type="button" class="modal-close" data-close-modal="assignSWModal">×</button>
+            <button type="button" class="modal-close" data-close-modal="assignSWModal" aria-label="<?= h(__('Close')) ?>">×</button>
         </header>
 
         <div class="modal-body">
@@ -25,12 +25,20 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 <input type="hidden" name="participant_id" id="psw_participant_id">
                 <div class="muted" id="psw_participant_label" style="margin-bottom:10px;"></div>
 
-                <!-- Searchable combobox with clear (×) -->
+                <!-- Searchable combobox -->
                 <label class="rf-label" for="swcombo_input"><?= __('Support Worker') ?></label>
                 <div class="combo" id="swcombo">
-                    <input class="rf-input" id="swcombo_input" type="text"
-                           placeholder="<?= __('Type a name or email…') ?>" autocomplete="off"
-                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-owns="swcombo_list" />
+                    <input
+                        class="rf-input"
+                        id="swcombo_input"
+                        type="text"
+                        placeholder="<?= __('Type a name or email…') ?>"
+                        autocomplete="off"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-owns="swcombo_list"
+                    />
                     <button type="button" class="combo-clear" id="swcombo_clear" aria-label="<?= __('Clear selection') ?>" hidden>×</button>
                     <input type="hidden" id="psw_account_id" name="account_id" />
                     <ul class="combo-list" id="swcombo_list" role="listbox" hidden></ul>
@@ -39,6 +47,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                     </div>
                 </div>
 
+                <!-- (Keep dates in the form for business rules, but we DO NOT display them in the participant UI) -->
                 <div class="grid-2" style="margin-top:12px;">
                     <div>
                         <label class="rf-label" for="psw_start"><?= __('Start date') ?></label>
@@ -50,7 +59,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                     </div>
                 </div>
                 <div class="muted" style="margin-top:6px;">
-                    <?= __('Status is derived from dates: Active if no end date or end date ≥ today; else Ended.') ?>
+                    <?= __('Status is derived from dates server-side; dates are not shown on the participant card.') ?>
                 </div>
             </form>
         </div>
@@ -74,6 +83,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
     .rf-input.has-value{ padding-right:36px; }
     .rf-label{ display:block; font-weight:600; margin:6px 0 6px; }
     .muted{ color:#6b7280; }
+    .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 
     .combo{ position:relative; }
     .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
@@ -85,36 +95,33 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
     .combo-empty, .combo-loading{ padding:8px 10px; color:#6b7280; }
     .combo-hint{ margin-top:6px; font-size:.9em; }
     .combo mark{ background:#ffe08a; border-radius:3px; padding:0 2px; }
-
-    .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-    .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:.9rem; background:#f3f4f6; color:#111827; }
-    .chip-green{ background:#dcfce7; } .chip-grey{ background:#e5e7eb; }
 </style>
 
 <script>
     (() => {
-        // Make preloaded SW list available
+        // ----- Server data -----
         const ALL_SW = <?= json_encode($allSupportWorkers, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
         window.ALL_SUPPORT_WORKERS = Array.isArray(ALL_SW) ? ALL_SW : [];
 
-        const CSRF  = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
+        const CSRF  = <?= json_encode($csrf) ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
         const TODAY = new Date('<?= h($todayYmd) ?>T00:00:00');
 
-        const T_TYPE   = <?= json_encode(__('Type to search. ↑/↓ to navigate, Enter to select.')) ?>;
-        const T_SHOW   = <?= json_encode(__('Showing all available support workers. Type to filter.')) ?>;
-        const T_NONE   = <?= json_encode(__('No available support workers to assign.')) ?>;
-        const T_NOMATCH= <?= json_encode(__('No matches. Try another search.')) ?>;
+        // Texts
+        const T_TYPE       = <?= json_encode(__('Type to search. ↑/↓ to navigate, Enter to select.')) ?>;
+        const T_SHOW       = <?= json_encode(__('Showing all available support workers. Type to filter.')) ?>;
+        const T_NONE       = <?= json_encode(__('No available support workers to assign.')) ?>;
+        const T_NOMATCH    = <?= json_encode(__('No matches. Try another search.')) ?>;
+        const T_PLEASE_PICK= <?= json_encode(__('Please choose a support worker from the dropdown.')) ?>;
+        const T_FAILED_SAVE= <?= json_encode(__('Could not create link.')) ?>;
 
-        const T_PLEASE_PICK = <?= json_encode(__('Please choose a support worker from the dropdown.')) ?>;
-        const T_FAILED_SAVE = <?= json_encode(__('Could not create link.')) ?>;
+        const T_BTN_ANOTHER= <?= json_encode(__('Connect another support worker')) ?>;
 
+        // ----- Small helpers -----
         const $  = (s,r=document)=>r.querySelector(s);
         const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
-        const escapeHtml = s=>String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-        function openModal(el){ el && (el.style.display='flex'); }
-        function closeModal(el){ el && (el.style.display='none'); }
+        const escapeHtml = s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
-        // ------- Combobox internals -------
+        // ----- Elements -----
         const modal  = $('#assignSWModal');
         const input  = $('#swcombo_input', modal);
         const list   = $('#swcombo_list', modal);
@@ -134,7 +141,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 
         function hi(text,q){
             if(!q) return escapeHtml(text);
-            const re = new RegExp('('+q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+')','ig');
+            const re = new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');
             return escapeHtml(text).replace(re,'<mark>$1</mark>');
         }
         function openList(){ list.hidden=false; input.setAttribute('aria-expanded','true'); }
@@ -148,6 +155,27 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             else if (!(lastQuery||'').trim())               hint.textContent = T_SHOW;
             else                                            hint.textContent = T_TYPE;
         }
+
+        function linkedIdsFor(pid){
+            // expects <li class="sw-item" data-swid="{account_id}">
+            return $$('#swlist-'+pid+' .sw-item').map(li => parseInt(li.dataset.swid, 10));
+        }
+        function buildOptionsFor(pid){
+            const linked = linkedIdsFor(pid);
+            const pool   = preload && preload.length ? preload : [];
+            return pool.filter(sw => !linked.includes(sw.id));
+        }
+
+        async function remoteSearch(q){
+            const pid = String($('#psw_participant_id', modal)?.value || '');
+            const base = <?= json_encode($this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'typeaheadSupportWorkers'])) ?>;
+            const url  = base + '?participant_id=' + encodeURIComponent(pid) + (q ? ('&q='+encodeURIComponent(q)) : '');
+            const res  = await fetch(url, { headers:{ 'Accept':'application/json', 'X-Requested-With':'XMLHttpRequest' }});
+            let data={}; try{ data = JSON.parse(await res.text()); }catch{}
+            const arr = Array.isArray(data.items) ? data.items : [];
+            return arr.map(x => ({ id:Number(x.id||0), label:String(x.label||''), email:String(x.email||'') }));
+        }
+
         function render(q){
             list.innerHTML = '';
             if (!items.length){
@@ -159,54 +187,16 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             }
             list.innerHTML = items.map((it,i)=>
                 `<li role="option" id="swopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
-                <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
-             </li>`).join('');
+        <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
+      </li>`
+            ).join('');
             $$('#swcombo_list li', modal).forEach(li=>{
                 li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
                 li.addEventListener('mousedown', (e)=>{ e.preventDefault(); const i=parseInt(li.dataset.i,10); if(!isNaN(i)) pick(i); });
             });
             openList();
         }
-        function linkedIdsFor(pid){
-            // expects list items like <li class="sw-item" data-swid="{account_id}">
-            return $$('#swlist-'+pid+' .sw-item').map(li => parseInt(li.dataset.swid, 10));
-        }
-        function buildOptionsFor(pid){
-            const linked = linkedIdsFor(pid);
-            const pool = preload && preload.length ? preload : [];
-            return pool.filter(sw => !linked.includes(sw.id));
-        }
 
-        async function remoteSearch(q){
-            const pid = String($('#psw_participant_id', modal)?.value || '');
-            const base = '<?= $this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'typeaheadSupportWorkers']) ?>';
-            const url  = base + '?participant_id=' + encodeURIComponent(pid) + (q ? ('&q='+encodeURIComponent(q)) : '');
-            const res  = await fetch(url, { headers:{ 'Accept':'application/json', 'X-Requested-With':'XMLHttpRequest' }});
-            let data={}; try{ data = JSON.parse(await res.text()); }catch{}
-            const arr = Array.isArray(data.items) ? data.items : [];
-            return arr.map(x => ({ id:Number(x.id||0), label:String(x.label||''), email:String(x.email||'') }));
-        }
-        function filterLocal(q){
-            q = (q||'').trim().toLowerCase();
-            items = !q ? baseItems.slice(0,50) : baseItems.filter(sw =>
-                sw.label.toLowerCase().includes(q) || String(sw.id).includes(q)
-            ).slice(0,50);
-            active = items.length ? 0 : -1;
-            lastQuery = q;
-            setHint(); render(q);
-        }
-        async function filterRemote(q){
-            const pid = String($('#psw_participant_id', modal)?.value || '');
-            const linked = linkedIdsFor(pid);
-            const results = await remoteSearch(q);
-            if (!q) baseCount = results.filter(sw => linked.indexOf(sw.id) === -1).length;
-            items = results.filter(sw => linked.indexOf(sw.id) === -1).slice(0,50);
-            active = items.length ? 0 : -1;
-            lastQuery = (q||'').trim().toLowerCase();
-            setHint(); render(q);
-        }
-
-        //fix drop down
         async function bootstrapList(pid){
             if (preload && preload.length){
                 baseItems = buildOptionsFor(pid);
@@ -216,24 +206,17 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 lastQuery = '';
                 setHint(); render('');
             } else {
-                await filterRemote('');
+                // remote initial
+                const linked = linkedIdsFor(pid);
+                const results = await remoteSearch('');
+                baseCount = results.filter(sw => linked.indexOf(sw.id) === -1).length;
+                items = results.filter(sw => linked.indexOf(sw.id) === -1).slice(0,50);
+                active = items.length ? 0 : -1;
+                lastQuery = '';
+                setHint(); render('');
             }
         }
-        // async function bootstrapList(pid){
-        //     // Prepare internal state but do NOT render yet; wait for typing
-        //     if (preload && preload.length){
-        //         baseItems = buildOptionsFor(pid);
-        //         baseCount = baseItems.length;
-        //     } else {
-        //         // Optionally probe availability without pulling items:
-        //         baseCount = 0; // or leave unknown
-        //     }
-        //     items = [];
-        //     active = -1;
-        //     lastQuery = '';
-        //     setHint();   // shows “Type to search…”
-        //     closeList(); // keep list hidden
-        // }
+
         function showClear(show){
             clear.hidden = !show;
             input.classList.toggle('has-value', !!show);
@@ -257,7 +240,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             input.focus();
         }
 
-        // Public API used by the opener on the page
+        // Public API so the opener can prep the list/focus
         window.SWCombo = {
             resetForParticipant(pid){
                 const pidStr = String(pid || '');
@@ -276,14 +259,13 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 showClear(false);
             },
             openInitialListForParticipant: async (pid)=>{
-                suppressOutsideCloseOnce = true; // consume initial open click
+                suppressOutsideCloseOnce = true; // consume opening click
                 await bootstrapList(String(pid || ''));
                 setTimeout(()=> input.focus(), 0);
             }
         };
 
-        //fix drop down
-        // Show suggestions on focus even before typing
+        // Show suggestions on focus
         input.addEventListener('focus', () => {
             if (list.hidden || !list.children.length) {
                 const pid = String($('#psw_participant_id', modal)?.value || '');
@@ -291,39 +273,33 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             }
         });
 
-        //fix drop down
-        // Typing
+        // Typing (local/remote)
         input.addEventListener('input', ()=>{
             if (hidden.value) { hidden.value=''; submit?.setAttribute('disabled','disabled'); showClear(false); }
             const q = input.value || '';
             if (preload && preload.length){
-                filterLocal(q);
+                const qq = (q||'').trim().toLowerCase();
+                items = !qq ? baseItems.slice(0,50) : baseItems.filter(sw =>
+                    sw.label.toLowerCase().includes(qq) || String(sw.id).includes(qq)
+                ).slice(0,50);
+                active = items.length ? 0 : -1;
+                lastQuery = qq;
+                setHint(); render(q);
             } else {
                 if (remoteTimer) clearTimeout(remoteTimer);
-                remoteTimer = setTimeout(()=>{ if (q === input.value) filterRemote(q); }, 150);
+                remoteTimer = setTimeout(async () => {
+                    if (q !== input.value) return;
+                    const pid = String($('#psw_participant_id', modal)?.value || '');
+                    const linked = linkedIdsFor(pid);
+                    const results = await remoteSearch(q);
+                    items = results.filter(sw => linked.indexOf(sw.id) === -1).slice(0,50);
+                    active = items.length ? 0 : -1;
+                    lastQuery = (q||'').trim().toLowerCase();
+                    setHint(); render(q);
+                }, 150);
             }
             if (list.hidden) openList();
         });
-        // const MIN_CHARS = 1;
-        //
-        // input.addEventListener('input', () => {
-        //     if (hidden.value) { hidden.value=''; submit?.setAttribute('disabled','disabled'); showClear(false); }
-        //     const q = (input.value || '').trim();
-        //
-        //     if (q.length < MIN_CHARS) {
-        //         closeList();
-        //         // keep hint as “Type to search…”
-        //         return;
-        //     }
-        //     if (preload && preload.length) {
-        //         filterLocal(q);
-        //     } else {
-        //         if (remoteTimer) clearTimeout(remoteTimer);
-        //         remoteTimer = setTimeout(() => { if (q === input.value.trim()) filterRemote(q); }, 150);
-        //     }
-        //     if (list.hidden) openList();
-        // });
-
 
         // Arrows/enter/escape
         input.addEventListener('keydown', (e)=>{
@@ -334,7 +310,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             if (e.key==='Escape'){    closeList(); }
         });
 
-        // Click-away (ignore the click that opened)
+        // Click-away (ignore the opening click once)
         document.addEventListener('click', (e)=>{
             if (suppressOutsideCloseOnce){ suppressOutsideCloseOnce=false; return; }
             if (!$('#swcombo', modal).contains(e.target)) closeList();
@@ -342,10 +318,10 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 
         clear.addEventListener('click', clearSelection);
 
-        // Submit -> POST addLink then update the participant card list
+        // ---- Submit: POST addLink, then update participant modal like Guardians (name/email only) ----
         $('#psw_submit', modal)?.addEventListener('click', async ()=>{
-            const pid = $('#psw_participant_id', modal)?.value || '';
-            const aid = hidden.value;
+            const pid   = $('#psw_participant_id', modal)?.value || '';
+            const aid   = hidden.value;
             let   start = $('#psw_start', modal)?.value || '';
             const end   = $('#psw_end',   modal)?.value || '';
 
@@ -355,72 +331,71 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             const body = new URLSearchParams({ account_id: aid, participant_id: pid, start_date: start, end_date: end });
 
             let res, raw=''; try{
-                res = await fetch('<?= $this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'addLink']) ?>', {
+                res = await fetch(<?= json_encode($this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'addLink'])) ?>, {
                     method:'POST', credentials:'same-origin',
-                    headers:{ 'X-CSRF-Token': CSRF, 'Content-Type':'application/x-www-form-urlencoded', 'Accept':'application/json', 'X-Requested-With':'XMLHttpRequest' },
+                    headers:{
+                        'X-CSRF-Token': CSRF,
+                        'Content-Type':'application/x-www-form-urlencoded',
+                        'Accept':'application/json',
+                        'X-Requested-With':'XMLHttpRequest'
+                    },
                     body: body.toString()
                 });
                 raw = await res.text(); let payload={}; try{ payload=JSON.parse(raw);}catch{}
-                if (!(res.ok && payload && payload.ok)) { console.error('[SW addLink] status',res.status,'response:',raw); alert((payload&&(payload.message||JSON.stringify(payload.errors)))||T_FAILED_SAVE); return; }
+                if (!(res.ok && payload && payload.ok)) {
+                    console.error('[SW addLink] status',res.status,'response:',raw);
+                    alert((payload && (payload.message || JSON.stringify(payload.errors))) || T_FAILED_SAVE);
+                    return;
+                }
 
-                // Update UI list on the participant card
+                // --- UI update in the participant modal ---
+                const L  = payload.link || {};
                 const ul = document.getElementById('swlist-' + pid);
                 if (ul){
-                    ul.parentElement?.querySelector('.psv-note')?.remove();
-                    const L = payload.link;
-                    const name = (L.first_name||'')+' '+(L.last_name||'');
-                    const displayName = name.trim() || (L.email || ('#'+L.account_id));
-                    const startText = L.start_date ? new Date(L.start_date+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'2-digit'}) : '—';
-                    const endDate   = L.end_date ? new Date(L.end_date+'T00:00:00') : null;
-                    const endText   = endDate ? endDate.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'2-digit'}) : '—';
-                    const isActive  = !endDate || endDate >= TODAY;
-                    const statusClass = isActive ? 'chip chip-green' : 'chip chip-grey';
+                    // Remove empty note
+                    const field = ul.closest('.pvm-field');
+                    field?.querySelector('.pvm-note')?.remove();
+
+                    // Minimal <li> (name/email only)
+                    const fullName = ((L.first_name || '') + ' ' + (L.last_name || '')).trim();
+                    const display  = fullName || L.email || ('#' + L.account_id);
 
                     const li = document.createElement('li');
                     li.className = 'sw-item';
-                    li.setAttribute('data-link-id', String(L.id));
                     li.setAttribute('data-swid', String(L.account_id));
                     li.innerHTML =
-                        '<div class="sw-left">' +
                         '<a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view']) ?>/'+L.account_id+'">' +
-                        '<span class="pvm-person-name">'+escapeHtml(displayName)+'</span>' +
+                        '<span class="pvm-person-name">'+escapeHtml(display)+'</span>' +
                         (L.email ? '<span class="pvm-person-email">'+escapeHtml(L.email)+'</span>' : '') +
-                        '</a>' +
-                        '</div>' +
-                        '<div class="sw-right">' +
-                        '<span class="chip"><?= __('Start:') ?> '+escapeHtml(startText)+'</span>' +
-                        '<span class="chip"><?= __('End:') ?> '+escapeHtml(endText)+'</span>' +
-                        '<span class="'+statusClass+'">'+(isActive ? '<?= __('Active') ?>' : '<?= __('Ended') ?>')+'</span>' +
-                        '<button class="link danger js-psw-remove" type="button" data-link-id="'+L.id+'"><?= __('Remove') ?></button>' +
-                        '</div>';
-                    ul.appendChild(li);
+                        '</a>';
 
-                    // change header btn text to “Assign another…”
-                    const card = ul.closest('.gp-card') || ul.closest('.pvm-field');
-                    const btn  = card?.querySelector('.psv-connect-btn');
-                    if (btn) btn.textContent = <?= json_encode(__('Assign another support worker')) ?>;
+                    ul.appendChild(li); // list remains ABOVE the button
+
+                    // Ensure button is below list and renamed
+                    const btn = field?.querySelector('.pvm-connect-btn.js-open-assign-sw');
+                    if (btn) {
+                        if (ul.nextElementSibling !== btn) {
+                            field.appendChild(ul);
+                            field.appendChild(btn);
+                        }
+                        btn.textContent = T_BTN_ANOTHER;
+                        btn.style.marginTop = '8px';
+                    }
                 }
-                closeModal(modal);
-            }catch(err){ console.error('[SW addLink] error',err,'resp:',raw); alert(<?= json_encode(__('Could not create link.')) ?>); }
+
+                // Close
+                modal.style.display = 'none';
+
+            }catch(err){
+                console.error('[SW addLink] error',err,'resp:',raw);
+                alert(<?= json_encode(__('Could not create link.')) ?>);
+            }
         });
 
-        // Open/close modal (page needs buttons with .js-open-psw-add)
-        document.addEventListener('click', e=>{
-            const btn = e.target.closest('.js-open-psw-add');
-            if(!btn) return;
-            const pid = btn.dataset.participantId || '';
-            const pname = btn.dataset.participantName || '';
-            $('#psw_participant_id', modal).value = pid;
-            $('#psw_participant_label', modal).textContent = '<?= __('Participant:') ?> ' + pname + ' (#' + pid + ')';
-            $('#psw_start', modal).value = '<?= h($todayYmd) ?>';
-            $('#psw_end',   modal).value = '';
-            window.SWCombo.resetForParticipant(pid);
-            window.SWCombo.openInitialListForParticipant(pid);
-            openModal(modal);
-        });
-        document.addEventListener('click', e=>{
-            const closeBtn = e.target.closest('[data-close-modal="assignSWModal"]');
-            if (closeBtn) closeModal(modal);
+        // Close modal buttons
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-close-modal="assignSWModal"]');
+            if (btn) modal.style.display = 'none';
         });
     })();
 </script>
