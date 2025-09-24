@@ -111,24 +111,27 @@ class NdisGoalsTable extends Table
             ->allowEmptyDate('target_date')
             ->add('target_date', 'notPastOnCreate', [
                 'rule' => function ($value, $context) {
-                    if (empty($value)) {
+                    if ($value === null || $value === '') {
                         return true;
                     }
-                    // only enforce for new records to avoid breaking edits of historical goals
+
                     if (!($context['newRecord'] ?? false)) {
                         return true;
                     }
+
                     try {
                         $d = $value instanceof \DateTimeInterface
                             ? FrozenDate::createFromFormat('Y-m-d', $value->format('Y-m-d'))
                             : new FrozenDate((string)$value);
                     } catch (\Throwable $e) {
-                        return 'Invalid date format. Use YYYY-MM-DD.';
+                        return false;
                     }
-                    return $d >= FrozenDate::today();
+
+                    return $d > FrozenDate::today();
                 },
-                'message' => __('Target date cannot be in the past when creating a new goal.')
+                'message' => __('Target date must be in the future if provided when creating a new goal.')
             ]);
+
 
         $validator
             ->scalar('difficulty')

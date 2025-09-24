@@ -50,6 +50,15 @@ $shortPlain = function (?string $t, int $limit = 160): string {
 };
 
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
+
+use Cake\I18n\FrozenDate;
+$today      = new FrozenDate('today');
+$currParam  = $this->request->getQuery('date') ?: $today->format('Y-m-d');
+$currentDay = new FrozenDate($currParam);
+$hasDate = (bool)$this->request->getQuery('date');
+$currentMonthVal = $currentDay->format('Y-m'); // YYYY-MM
+$curYear = (int)$currentDay->format('Y');
+$years = range($curYear - 5, $curYear + 5);
 ?>
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
@@ -65,6 +74,37 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+
+
+            <div class="date-quick" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:6px;">
+                    <span class="muted"><?= __('Date') ?></span>
+                    <input type="date" id="jumpDate"
+                           value="<?= $hasDate ? h($currentDay->format('Y-m-d')) : '' ?>"
+                    style="padding:.35rem .5rem;">
+                </label>
+
+                <label style="display:flex;align-items:center;gap:6px;">
+                    <span class="muted"><?= __('Year') ?></span>
+                    <select id="Year" style="padding:.35rem .5rem;">
+                        <option value="" <?= $hasDate ? '' : 'selected' ?>><?= __('All') ?></option>
+                        <?php foreach ($years as $y): ?>
+                            <option value="<?= (int)$y ?>" <?= ($hasDate && $y === $curYear) ? 'selected' : '' ?>>
+                                <?= (int)$y ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+
+                <?php
+                $qpAll = (array)$this->request->getQueryParams();
+                unset($qpAll['date'], $qpAll['from'], $qpAll['to'], $qpAll['page']);
+                ?>
+                <a class="btn" href="<?= $this->Url->build(['action' => 'index', '?' => $qpAll]) ?>"><?= __('View All') ?></a>
+            </div>
+
+
+            <!-- Search form -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -77,6 +117,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
             <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
             <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
+            <?= $this->Form->hidden('status', ['value' => $this->request->getQuery('status')]) ?>
 
             <div class="search">
                 <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -90,6 +131,9 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                     aria-label="<?= __('Search activities by title') ?>"
                     autocomplete="off"
                     style="min-width:260px;"
+                    maxlength="60"
+                    pattern="^[^<>]*$"
+                    title="<?= h(__('Angle brackets are not allowed.')) ?>"
                 />
             </div>
             <?= $this->Form->end() ?>
@@ -138,16 +182,29 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="form-group">
+                            <label class="rf-label" for="fp_status"><?= __('Status') ?></label>
+                            <select id="fp_status" name="status" class="form-select">
+                                <?php $curStatus = (string)($this->request->getQuery('status') ?? ''); ?>
+                                <option value=""><?= __('All statuses') ?></option>
+                                <option value="scheduled"   <?= $curStatus==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                            </select>
+                        </div>
 
                         <div class="form-group">
                             <label class="rf-label" for="fp_from"><?= __('From') ?></label>
                             <input id="fp_from" type="datetime-local" name="from"
-                                   value="<?= h($from ?? '') ?>" class="form-input">
+                                   value="<?= h($from ?? '') ?>" class="form-input"
+                                   max="9999-12-31T23:59">
                         </div>
                         <div class="form-group">
                             <label class="rf-label" for="fp_to"><?= __('To') ?></label>
                             <input id="fp_to" type="datetime-local" name="to"
-                                   value="<?= h($to ?? '') ?>" class="form-input">
+                                   value="<?= h($to ?? '') ?>" class="form-input"
+                                   max="9999-12-31T23:59">
                         </div>
                     </div>
 
@@ -381,17 +438,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 </section>
 
 <style>
-    .chip {
-        display:inline-block;
-        padding:2px 8px;
-        border-radius:12px;
-        font-size:0.75rem;
-        line-height:1.2;
-    }
-    .chip-blue {
-        background:#e0f2ff;
-        color:#0366d6;
-    }
+    .chip { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.75rem; line-height:1.2; }
+    .chip-blue { background:#e0f2ff; color:#0366d6; }
+    .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
+    .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+    .act-card.row-link:active { transform: translateY(1px); }
 </style>
 
 <script>
@@ -405,7 +456,11 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         const filterForm  = document.getElementById('act-filter-form');
         const clearBtn    = document.getElementById('actFilterClear');
 
-        // Ensure hidden inputs exist in the SEARCH form (mirrors Participants behavior)
+        const jumpDate  = document.getElementById('jumpDate');
+        const jumpMonth = document.getElementById('jumpMonth');
+        const jumpYear  = document.getElementById('jumpYear');
+
+        // Ensure hidden inputs exist in the SEARCH form
         function ensureHidden(name){
             if (!searchForm) return null;
             let el = searchForm.querySelector(`[name="${name}"]`);
@@ -417,9 +472,41 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             }
             return el;
         }
-        ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
+        ['view','participant_id','goal_id','from','to','q','status'].forEach(ensureHidden);
+        const urlNow = new URL(window.location.href);
+        if (urlNow.searchParams.has('date')) ensureHidden('date').value = urlNow.searchParams.get('date');
 
-        // ---------- Debounced live search (same as Accounts/Participants) ----------
+        // ---------- Quick date/month/year jump ----------
+        function goWithDate(newDateYmd){
+            const url = new URL(window.location.href);
+            if (newDateYmd) url.searchParams.set('date', newDateYmd);
+            else url.searchParams.delete('date');
+            url.searchParams.delete('page');
+            window.location.href = url.toString();
+        }
+
+        jumpDate?.addEventListener('change', (e) => {
+            const v = e.target.value; // YYYY-MM-DD
+            if (!v) return;
+            goWithDate(v);
+        });
+
+        jumpMonth?.addEventListener('change', (e) => {
+            const ym = e.target.value; // YYYY-MM
+            if (!ym) return;
+            goWithDate(ym + '-01');
+        });
+
+        jumpYear?.addEventListener('change', (e) => {
+            const y = e.target.value; // YYYY
+            if (!y) return;
+            const url = new URL(window.location.href);
+            const curDate = url.searchParams.get('date') || '<?= h($currentDay->format('Y-m-d')) ?>';
+            const curMonth = (curDate && curDate.length >= 7) ? curDate.substring(5,7) : (new Date().toISOString().substring(5,7));
+            goWithDate(`${y}-${curMonth}-01`);
+        });
+
+        // ---------- Debounced live search ----------
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -433,7 +520,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             if (!searchForm) return;
 
             const params = new URLSearchParams(window.location.search);
-            const fd = new FormData(searchForm); // q + hidden filters
+            const fd = new FormData(searchForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
             params.set('page', '1');
 
@@ -448,17 +535,14 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
 
-                    // Swap content wrapper
                     const newWrap = doc.querySelector('[data-activities-container]');
                     const curWrap = document.querySelector('[data-activities-container]');
                     if (newWrap && curWrap) curWrap.replaceWith(newWrap);
 
-                    // Swap paginator
                     const newPager = doc.querySelector('.paginator');
                     const curPager = document.querySelector('.paginator');
                     if (newPager && curPager) curPager.replaceWith(newPager);
 
-                    // Swap total counter
                     const newCounter = doc.querySelector('[data-activities-counter]');
                     const curCounter = document.querySelector('[data-activities-counter]');
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
@@ -511,22 +595,34 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
         // Apply from popover
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
+            // Validate From ≤ To (if both present)
+            const from = filterForm.querySelector('#fp_from');
+            const to   = filterForm.querySelector('#fp_to');
+            if (from?.value && to?.value && from.value > to.value) {
+                alert('<?= addslashes(__('“From” must be earlier than or equal to “To”.')) ?>');
+                return;
+            }
             setHiddenFromFilter();
             openPopover();   // stay open on Apply
             queueSearch(0);
         });
-
-        // REMOVE instant apply on change — results only change on Apply or Clear.
 
         function setHiddenFromFilter(){
             const pid   = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
             const gid   = filterForm.querySelector('[name="goal_id"]')?.value ?? '';
             const from  = filterForm.querySelector('[name="from"]')?.value ?? '';
             const to    = filterForm.querySelector('[name="to"]')?.value ?? '';
+            const status= filterForm.querySelector('[name="status"]')?.value ?? '';
             ensureHidden('participant_id').value = pid;
             ensureHidden('goal_id').value        = gid;
             ensureHidden('from').value           = from;
             ensureHidden('to').value             = to;
+            ensureHidden('status').value         = status;
+
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('date')) {
+                ensureHidden('date').value = url.searchParams.get('date');
+            }
         }
 
         // CLEAR: reset controls, keep popover OPEN, refresh results
@@ -535,16 +631,19 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
             const selPid = filterForm.querySelector('[name="participant_id"]');
             const selGid = filterForm.querySelector('[name="goal_id"]');
+            const selSta = filterForm.querySelector('[name="status"]');
             const inpFrom= filterForm.querySelector('[name="from"]');
             const inpTo  = filterForm.querySelector('[name="to"]');
 
             if (selPid) selPid.value = '';
             if (selGid) selGid.value = '';
+            if (selSta) selSta.value = '';
             if (inpFrom) inpFrom.value = '';
             if (inpTo)   inpTo.value   = '';
 
             ensureHidden('participant_id').value = '';
             ensureHidden('goal_id').value        = '';
+            ensureHidden('status').value         = '';
             ensureHidden('from').value           = '';
             ensureHidden('to').value             = '';
 
@@ -552,7 +651,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             queueSearch(0);
         });
 
-        // ---------- Three-dots actions menu (same as Accounts) ----------
+        // ---------- Three-dots actions menu ----------
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -572,7 +671,12 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             }
         });
 
-        // ---------- Row-as-link: click / Enter / Space ----------
+        // ---------- Row/Card as link ----------
+        function openUrl(url, newTab){
+            if (newTab) window.open(url, '_blank', 'noopener');
+            else window.location.href = url;
+        }
+
         document.addEventListener('click', function (e) {
             const row = e.target.closest('.acct-table tbody tr.row-link');
             if (!row) return;
@@ -580,41 +684,52 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
             if (window.getSelection?.().toString().length) return;
             const url = row.getAttribute('data-href');
             if (!url) return;
-            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
-            else window.location.href = url;
+            openUrl(url, e.metaKey || e.ctrlKey);
         });
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             const row = e.target.closest('.acct-table tbody tr.row-link');
             if (!row) return;
             const url = row.getAttribute('data-href');
-            if (url) { e.preventDefault(); window.location.href = url; }
+            if (url) { e.preventDefault(); openUrl(url, false); }
         });
 
-        // ---------- Card-as-link: click / Enter / Space ----------
         document.addEventListener('click', function (e) {
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             if (e.target.closest('a, button, select, input, textarea, label, [role="button"]')) return;
             if (window.getSelection?.().toString().length) return;
-
             const url = card.getAttribute('data-href');
             if (!url) return;
-            if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
-            else window.location.href = url;
+            openUrl(url, e.metaKey || e.ctrlKey);
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Enter' && e.key !== ' ') return;   // keep the correct keys
+            if (e.key !== 'Enter' && e.key !== ' ') return;
             const card = e.target.closest('.act-card.row-link');
             if (!card) return;
             const url = card.getAttribute('data-href');
-            if (url) { e.preventDefault(); window.location.href = url; }
+            if (url) { e.preventDefault(); openUrl(url, false); }
+        });
+
+        // ---------- Clamp datetime-local year to 4 digits (From/To) ----------
+        function clampYear4(el){
+            const v = el.value;
+            if (!v) return;
+            el.value = v.replace(
+                /^(\d{4,})-(\d{1,2})-(\d{1,2})T(\d{2}):(\d{2})$/,
+                (m,y,mo,d,hh,mm)=>`${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}T${hh}:${mm}`
+            ).replace(/^(\d{4})\d+/, '$1');
+        }
+        ['fp_from','fp_to'].forEach(id=>{
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('input', () => clampYear4(el));
+            el.addEventListener('blur',  () => clampYear4(el));
+            el.addEventListener('change',() => clampYear4(el));
         });
     })();
 </script>
-
 <style>
-    /* Tiny cues; these match what you used elsewhere */
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }

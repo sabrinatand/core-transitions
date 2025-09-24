@@ -2,10 +2,13 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
- * @var \Cake\Collection\CollectionInterface|array $goals
- * @var \Cake\Collection\CollectionInterface|array $participants
- * @var array|string|null $backUrl
+ * @var array<int,string> $goals          // active goals + current inactive (labeled) if applicable
+ * @var array<int,string> $participants   // used for locked participant label
+ * @var array<string,mixed>|string|null $backUrl
  * @var bool $currentGoalInactive
+ * @var bool $isAdmin
+ * @var array<int,string> $assignedSw     // ONLY SWs assigned to this participant (for Admin select)
+ * @var string $currentSupportWorkerName  // Display name of currently assigned SW
  */
 
 $this->assign('title', __('Edit Activity'));
@@ -13,7 +16,7 @@ $this->assign('title', __('Edit Activity'));
 $identity = $this->request->getAttribute('identity');
 $authz    = $this->request->getAttribute('authorization');
 
-// Inline, helper-free permission check
+// Inline permission check helper
 $can = function (string $ability, $resource) use ($authz, $identity): bool {
     if (!$authz || !$identity || !is_object($resource)) return false;
     return (bool)$authz->can($identity, $ability, $resource);
@@ -21,7 +24,6 @@ $can = function (string $ability, $resource) use ($authz, $identity): bool {
 
 $role    = strtolower((string)($identity?->get('role') ?? ''));
 $isSW    = $role === 'supportworker';
-$isAdmin = $role === 'admin';
 
 $back = $backUrl ?? ['action' => 'index'];
 
@@ -35,7 +37,6 @@ $this->Form->setTemplates([
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
 
-// Status options
 $statusOptions = [
     'scheduled'   => __('Scheduled'),
     'in_progress' => __('In Progress'),
@@ -48,127 +49,168 @@ $participantLabel = '';
 if (!empty($activity->participant_id) && is_array($participants) && isset($participants[$activity->participant_id])) {
     $participantLabel = (string)$participants[$activity->participant_id];
 }
+
+// Resolve goal label for read-only display (prefer the provided $goals list which already includes "(inactive)" when applicable)
+$goalLabel = '';
+if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->goal_id])) {
+    $goalLabel = (string)$goals[$activity->goal_id];
+}
 ?>
 <section class="rf-shell container">
     <header class="rf-header">
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
             $back,
-            ['escape' => false, 'class' => 'rf-back-link']
+            ['escape' => false, 'class' => 'rf-back-link', 'aria-label' => __('Back')]
         ) ?>
         <h1 class="rf-title"><?= __('Edit Activity') ?></h1>
         <button type="submit" form="activityForm" class="btn rf-btn primary"><?= __('Save changes') ?></button>
     </header>
 
     <div class="rf-card">
-        <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form']) ?>
+        <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form', 'novalidate' => true]) ?>
 
         <?php
-        // goal_id may be restricted/augmented dynamically; make sure FormProtection allows it.
+        // goal_id can be dynamically restricted; ensure FormProtection allows it
         $this->Form->unlockField('goal_id');
+        // account_id is conditionally locked/unlocked; unlock to avoid FormProtection false positives
+        $this->Form->unlockField('account_id');
         ?>
 
-        <!-- Author -->
+        <!-- Recorded by (for audit clarity) -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
                 <div class="rf-locked">
                     <strong><?= __('Recorded by:') ?></strong>
                     <span class="muted">
-                        <?= h($identity?->get('first_name') ?: $identity?->get('email') ?: 'You') ?>
+                        <?= h(trim(($identity?->get('first_name') ?? '') . ' ' . ($identity?->get('last_name') ?? '')) ?: ($identity?->get('email') ?? '')) ?>
                         (<?= __('Account #{0}', (int)$identity?->get('id')) ?>)
                     </span>
                 </div>
             </div>
         </div>
 
-        <!-- Title / Status -->
+        <!-- Support Worker / Participant (order aligned with Add) -->
         <div class="rf-row rf-gap">
+            <!-- Support Worker -->
             <div class="rf-col rf-col-6">
-                <?= $this->Form->label('title', __('Title*')) ?>
-                <?= $this->Form->control('title', [
-                    'type'        => 'text',
-                    'label'       => false,
-                    'placeholder' => __('e.g. Swimming session'),
-                    'maxlength'   => 120,
-                    'required'    => true,
-                    'class'       => 'rf-input',
-                ]) ?>
-                <small class="char-hint" data-for="title"></small>
+                <?= $this->Form->label('account_id', __('Support Worker')) ?>
+                <?php if (!empty($isAdmin)) : ?>
+                    <div class="rf-select-wrapper">
+                        <?= $this->Form->control('account_id', [
+                            'type'     => 'select',
+                            'label'    => false,
+                            'options'  => $assignedSw ?? [],
+                            'empty'    => empty($assignedSw) ? __('No assigned support workers') : false,
+                            'value'    => $activity->account_id,
+                            'class'    => 'rf-input',
+                            'required' => true,
+                        ]) ?>
+                        <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                    </div>
+                    <small class="muted"><?= __('Only support workers assigned to this participant are available.') ?></small>
+                <?php else: ?>
+                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
+                    <div class="rf-locked">
+                        <strong><?= h($currentSupportWorkerName ?: ('#' . (int)$activity->account_id)) ?></strong>
+                        <span class="muted"><?= __('Locked to the assigned support worker') ?></span>
+                    </div>
+                <?php endif; ?>
             </div>
 
-            <div class="rf-col rf-col-6">
-                <?= $this->Form->label('status', __('Status*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('status', [
-                        'type'    => 'select',
-                        'label'   => false,
-                        'options' => $statusOptions,
-                        'required'=> true,
-                    ]) ?>
-                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
-                </div>
-            </div>
-        </div>
-
-        <!-- Participant + Goal -->
-        <div class="rf-row rf-gap">
             <!-- Participant (locked) -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
                 <label class="rf-label"><?= __('Participant*') ?></label>
                 <div class="rf-locked">
-                    <strong>
-                        <?= h($participants[$activity->participant_id] ?? ('#' . (int)$activity->participant_id)) ?>
-                    </strong>
+                    <strong><?= h($participantLabel ?: ('#' . (int)$activity->participant_id)) ?></strong>
                 </div>
-            </div>
-
-            <!-- Support worker (locked display) -->
-            <div class="rf-col rf-col-6">
-                <label class="rf-label"><?= __('Support Worker') ?></label>
-                <div class="rf-locked">
-                    <strong><?= h($identity?->get('first_name') . ' ' . $identity?->get('last_name')) ?></strong>
-                    <span class="muted"><?= __('Locked to your account') ?></span>
-                </div>
-            </div>
-
-            <!-- Goal (editable) -->
-            <div class="rf-col rf-col-6">
-                <?= $this->Form->label('goal_id', __('Goal*')) ?>
-                <div class="rf-select-wrapper">
-                    <?= $this->Form->control('goal_id', [
-                        'type'     => 'select',
-                        'label'    => false,
-                        'options'  => $goals, // active goals + current inactive one (if any)
-                        'empty'    => false,
-                        'class'    => 'rf-input',
-                        // No per-option disabling needed because we only ever include one inactive (the current) for display.
-                        // Changing away from it removes it from the list on next load.
-                    ]) ?>
-                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
-                </div>
-                <?php if (!empty($currentGoalInactive)): ?>
-                    <small class="muted">
-                        <?= __('This goal is inactive. You can keep it for history, but you cannot switch to another inactive goal.') ?>
-                    </small>
-                <?php endif; ?>
             </div>
         </div>
 
-        <!-- Is Milestone / Activity date -->
+        <!-- Goal (locked; name only) / Title -->
         <div class="rf-row rf-gap">
-            <div class="rf-col rf-col-4">
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->hidden('goal_id', ['value' => (int)$activity->goal_id]) ?>
+                <label class="rf-label"><?= __('Goal*') ?></label>
+                <div class="rf-locked">
+                    <strong><?= h($goalLabel ?: __('(unknown goal)')) ?></strong>
+                </div>
+                <?php if (!empty($currentGoalInactive)) : ?>
+                    <small class="muted">
+                        <?= __('The currently linked goal is inactive. You may keep it for history, but you can only switch to an active goal.') ?>
+                    </small>
+                <?php endif; ?>
+            </div>
+
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->label('title', __('Title*')) ?>
+                <?= $this->Form->control('title', [
+                    'type'        => 'text',
+                    'label'       => false,
+                    'placeholder' => __('e.g., Swimming session with support worker'),
+                    'class'       => 'rf-input',
+                    'maxlength'   => 60,
+                    'required'    => true,
+                    'pattern'     => '^[^<>]*$',
+                    'title'       => __('Angle brackets are not allowed.'),
+                    'spellcheck'  => 'true',
+                ]) ?>
+                <small class="char-hint" data-for="title"></small>
+            </div>
+        </div>
+
+        <!-- Status / Is Milestone -->
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->label('status', __('Status*')) ?>
+                <div class="rf-select-wrapper">
+                    <?= $this->Form->control('status', [
+                        'type'     => 'select',
+                        'label'    => false,
+                        'options'  => $statusOptions,
+                        'empty'    => false,
+                        'class'    => 'rf-input',
+                        'required' => true,
+                    ]) ?>
+                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                </div>
+            </div>
+
+            <div class="rf-col rf-col-6">
                 <?= $this->Form->label('is_milestone', __('Is Milestone?')) ?>
                 <div class="rf-select-wrapper">
                     <?= $this->Form->control('is_milestone', [
                         'type'    => 'select',
                         'label'   => false,
                         'options' => [0 => __('No'), 1 => __('Yes')],
+                        'empty'   => false,                         // no blank
+                        'value'   => $activity->is_milestone ?? 0,  // default No
+                        'class'   => 'rf-input',
                     ]) ?>
                     <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
+        </div>
 
+        <!-- Description -->
+        <div class="rf-row">
+            <div class="rf-col rf-col-12">
+                <?= $this->Form->label('description', __('Description')) ?>
+                <?= $this->Form->control('description', [
+                    'type'        => 'textarea',
+                    'label'       => false,
+                    'rows'        => 4,
+                    'maxlength'   => 400,
+                    'placeholder' => __('What happened? What was worked on?'),
+                    'class'       => 'rf-textarea',
+                ]) ?>
+                <small class="char-hint" data-for="description"></small>
+            </div>
+        </div>
+
+        <!-- Date / Times / Location -->
+        <div class="rf-row rf-gap">
             <div class="rf-col rf-col-4">
                 <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                 <?= $this->Form->control('activity_date', [
@@ -177,6 +219,7 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                     'label'    => false,
                     'required' => true,
                     'class'    => 'rf-input',
+                    'max'      => '9999-12-31', // keep native date sane across browsers
                 ]) ?>
             </div>
 
@@ -197,36 +240,20 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
                     'class' => 'rf-input',
                 ]) ?>
             </div>
-        </div>
 
-        <!-- Location -->
-        <div class="rf-row rf-gap">
-            <div class="rf-col rf-col-12">
+            <div class="rf-col rf-col-4">
                 <?= $this->Form->label('location', __('Location')) ?>
                 <?= $this->Form->control('location', [
                     'type'        => 'text',
                     'label'       => false,
-                    'placeholder' => __('e.g. Community pool, Library, Home visit'),
-                    'maxlength'   => 120,
+                    'placeholder' => __('e.g., Community Pool, Home visit'),
                     'class'       => 'rf-input',
+                    'maxlength'   => 60,
+                    'pattern'     => '^[^<>]*$',
+                    'title'       => __('Angle brackets are not allowed.'),
+                    'spellcheck'  => 'true',
                 ]) ?>
                 <small class="char-hint" data-for="location"></small>
-            </div>
-        </div>
-
-        <!-- Description -->
-        <div class="rf-row">
-            <div class="rf-col rf-col-12">
-                <?= $this->Form->label('description', __('Description')) ?>
-                <?= $this->Form->control('description', [
-                    'type'        => 'textarea',
-                    'label'       => false,
-                    'rows'        => 4,
-                    'maxlength'   => 400,
-                    'placeholder' => __('Add notes about the activity…'),
-                    'class'       => 'rf-textarea',
-                ]) ?>
-                <small class="char-hint" data-for="description"></small>
             </div>
         </div>
 
@@ -275,23 +302,96 @@ if (!empty($activity->participant_id) && is_array($participants) && isset($parti
     })();
 </script>
 
-<!-- 4-digit year guard -->
+<!-- Activity date: HARD cap year to 4 digits; block extra typing unless deleting or replacing -->
 <script>
     (function(){
-        const input = document.getElementById('activity_date');
-        if (!input) return;
-        function checkYear(){
-            const v = input.value || "";
-            const y = v.split('-')[0] || "";
-            const n = parseInt(y, 10);
-            if (v && (!/^\d{4}$/.test(y) || isNaN(n) || n < 1000 || n > 9999)) {
-                input.setCustomValidity('<?= __('Year must be exactly 4 digits (1000–9999).') ?>');
-            } else {
-                input.setCustomValidity('');
+        const ad = document.getElementById('activity_date');
+        if (!ad) return;
+
+        // Safety: ensure max is set (also set in PHP control)
+        ad.setAttribute('max', ad.getAttribute('max') || '9999-12-31');
+
+        // Normalize and clamp year to 4 digits, accepting DD/MM/YYYY or DD.MM.YYYY pasted values
+        function clampYearTo4(el){
+            let v = el.value;
+            if (!v) return;
+
+            if (/[\/.]/.test(v)) {
+                const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
+                if (m) {
+                    const d  = String(m[1]).padStart(2,'0');
+                    const mo = String(m[2]).padStart(2,'0');
+                    const y  = String(m[3]).slice(0,4);
+                    el.value = `${y}-${mo}-${d}`;
+                    return;
+                }
+                // If someone pasted too many year digits with slashes/dots, trim extras off the end
+                el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
+                return;
             }
+
+            if (v.includes('-')) {
+                el.value = v.replace(
+                    /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
+                    (m, y, mo, d) => `${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+                );
+                return;
+            }
+
+            // Fallback: digits-only typing – cap at 4 for the leading year
+            el.value = v.replace(/(\d{4})\d+/, '$1');
         }
-        input.addEventListener('input', checkYear);
-        input.addEventListener('blur',  checkYear);
-        checkYear();
+
+        function yearInfo() {
+            const val = ad.value || '';
+            const dash = val.indexOf('-');
+            const yearText = dash === -1 ? val : val.slice(0, dash);
+            const yearDigits = (yearText.match(/\d/g) || []).length;
+            return { yearText, yearDigits, dash };
+        }
+
+        function caretInYear() {
+            const pos = ad.selectionStart ?? 0;
+            const { dash } = yearInfo();
+            return dash === -1 ? pos <= 4 : pos <= dash;
+        }
+
+        // Block any insert into the year if there are already 4 digits and no selection
+        ad.addEventListener('beforeinput', (e) => {
+            if (!e.inputType || !e.inputType.startsWith('insert')) return; // allow delete/history etc.
+
+            const selStart = ad.selectionStart ?? 0;
+            const selEnd   = ad.selectionEnd ?? 0;
+            if (selStart !== selEnd) return; // replacing a selection is fine
+
+            const { yearDigits } = yearInfo();
+            if (caretInYear() && yearDigits >= 4) {
+                e.preventDefault();
+            }
+        });
+
+        // Desktop safety: also guard on keydown (printable chars)
+        ad.addEventListener('keydown', (e) => {
+            const allowedNav = ['Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Tab','Escape','Enter'];
+            const meta = e.ctrlKey || e.metaKey || e.altKey;
+            if (allowedNav.includes(e.key) || meta) return;
+
+            const printable = e.key.length === 1;
+            if (!printable) return;
+
+            const selStart = ad.selectionStart ?? 0;
+            const selEnd   = ad.selectionEnd ?? 0;
+            if (selStart !== selEnd) return; // allow replacement typing
+
+            const { yearDigits } = yearInfo();
+            if (caretInYear() && yearDigits >= 4) {
+                e.preventDefault();
+            }
+        });
+
+        ad.addEventListener('input',  () => clampYearTo4(ad));
+        ad.addEventListener('blur',   () => clampYearTo4(ad));
+        ad.addEventListener('change', () => clampYearTo4(ad));
+        clampYearTo4(ad);
     })();
 </script>

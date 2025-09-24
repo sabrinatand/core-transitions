@@ -53,7 +53,8 @@ return function (RouteBuilder $routes): void {
 //        'controller' => 'NdisGoals', 'action' => 'toggleDashboard'
 //    ])->setPass(['id']);
 
-
+    $routes->connect('/activities/calendar', ['controller' => 'Activities', 'action' => 'calendar']);
+    $routes->connect('/activities/sw-feed',  ['controller' => 'Activities', 'action' => 'swFeed', '_ext' => 'json']);
 
     $routes->scope('/', function (RouteBuilder $builder): void {
         /*

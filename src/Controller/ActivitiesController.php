@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Cake\I18n\FrozenDate;
 use Cake\I18n\FrozenTime;
 
 /**
@@ -15,10 +16,10 @@ class ActivitiesController extends AppController
     public function initialize(): void
     {
         parent::initialize();
+
+        $this->loadComponent('FormProtection');
     }
 
-    // NEW: helper to decide if a goal is active for creating activities
-    // Active = not archived AND goal status NOT completed
     private function isGoalActive(object $goal = null): bool
     {
         if (!$goal) return false;
@@ -27,9 +28,29 @@ class ActivitiesController extends AppController
         return in_array($st, ['planned','in_progress','on_hold'], true);
     }
 
-    /**
-     * Index method
-     */
+    private function computeRange(string $mode, FrozenDate $anchorDate): array
+    {
+        $mode = in_array($mode, ['day','week','month'], true) ? $mode : 'month';
+
+        if ($mode === 'day') {
+            $fromDate = $anchorDate;
+            $toDate   = $anchorDate;
+        } elseif ($mode === 'week') {
+
+            $dow = (int)$anchorDate->format('N'); // 1..7
+            $fromDate = $anchorDate->subDays($dow - 1);
+            $toDate   = $fromDate->addDays(6);
+        } else {
+            // month
+            $fromDate = $anchorDate->firstOfMonth();
+            $toDate   = $anchorDate->lastOfMonth();
+        }
+
+        $from = $fromDate->format('Y-m-d') . 'T00:00';
+        $to   = $toDate->format('Y-m-d') . 'T23:59';
+        return [$from, $to];
+    }
+
     public function index()
     {
         $identity = $this->request->getAttribute('identity');
@@ -41,37 +62,69 @@ class ActivitiesController extends AppController
             return $this->redirect('/');
         }
 
-        $Accounts = $this->fetchTable('Accounts');
+        $Accounts    = $this->fetchTable('Accounts');
         $participant = null;
 
         // ----- Filters -----
-        $from = $this->request->getQuery('from') ?: null;
-        $to = $this->request->getQuery('to') ?: null;
-        $goalId = $this->request->getQuery('goal_id') ?: null;
+        $from        = $this->request->getQuery('from') ?: null; // expects YYYY-MM-DDTHH:MM
+        $to          = $this->request->getQuery('to')   ?: null; // expects YYYY-MM-DDTHH:MM
+        $goalId      = $this->request->getQuery('goal_id') ?: null;
         $isMilestone = $this->request->getQuery('is_milestone') ?? null;
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
+        $status      = trim((string)($this->request->getQuery('status') ?? ''));
 
-        // NEW: search term (title only)
+        $quickDate = trim((string)($this->request->getQuery('date') ?? ''));
+        if (!$from && !$to && $quickDate !== '') {
+            try {
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $quickDate)) {
+                    // day
+                    $from = $quickDate . 'T00:00';
+                    $to   = $quickDate . 'T23:59';
+                } elseif (preg_match('/^(\d{4})-(\d{2})$/', $quickDate, $m)) {
+                    // month
+                    $first = new \Cake\I18n\FrozenDate($m[1] . '-' . $m[2] . '-01');
+                    $last  = $first->endOfMonth();
+                    $from  = $first->format('Y-m-d') . 'T00:00';
+                    $to    = $last->format('Y-m-d')  . 'T23:59';
+                } elseif (preg_match('/^\d{4}$/', $quickDate)) {
+                    // year
+                    $first = new \Cake\I18n\FrozenDate($quickDate . '-01-01');
+                    $last  = new \Cake\I18n\FrozenDate($quickDate . '-12-31');
+                    $from  = $first->format('Y-m-d') . 'T00:00';
+                    $to    = $last->format('Y-m-d')  . 'T23:59';
+                }
+            } catch (\Throwable $e) {
+                // ignore invalid input
+            }
+        }
+
+
         $qRaw = trim((string)($this->request->getQuery('q') ?? ''));
         $q = $qRaw === '' ? null : $qRaw;
-        $like = $q ? '%' . addcslashes($q, '%_') . '%' : null;
 
-        // Sanitize filter inputs
+
+        $likeLower = null;
+        if ($q) {
+            $escaped = addcslashes(mb_strtolower($q), '%_');
+            $likeLower = '%' . $escaped . '%';
+        }
+
+
         $sanitizeDt = function (?string $s): ?string {
             if (!$s) return null;
-            if (!preg_match('/^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}$/', $s, $m)) {
-                return null;
-            }
+            if (!preg_match('/^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}$/', $s, $m)) return null;
             $y = (int)$m[1];
-            if ($y < 1000 || $y > 9999) {
-                return null;
-            }
+            if ($y < 1000 || $y > 9999) return null;
             return $s;
         };
         $from = $sanitizeDt($from);
-        $to = $sanitizeDt($to);
+        $to   = $sanitizeDt($to);
 
-        // Who are we viewing?
+        // 当与 DATE 列（activity_date）比较时，仅取日期部分
+        $fromDate = $from ? substr($from, 0, 10) : null; // YYYY-MM-DD
+        $toDate   = $to   ? substr($to,   0, 10) : null; // YYYY-MM-DD
+
+        // ---------- Build query by role ----------
         if ($role === 'participant') {
             $participant = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name'])
@@ -85,8 +138,8 @@ class ActivitiesController extends AppController
 
             $query = $this->Activities->find('recentForParticipant', [
                 'participant_id' => (int)$participant->id,
-                'from' => $from,
-                'to' => $to,
+                'from'    => $from,
+                'to'      => $to,
                 'goal_id' => $goalId,
             ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
 
@@ -97,17 +150,11 @@ class ActivitiesController extends AppController
                 ->orderByDesc('Activities.activity_date')
                 ->orderByDesc('Activities.created');
 
-            if ($goalId) {
-                $query->where(['Activities.goal_id' => (int)$goalId]);
-            }
-            if ($from) {
-                $query->where(['Activities.activity_date >=' => $from]);
-            }
-            if ($to) {
-                $query->where(['Activities.activity_date <=' => $to]);
-            }
+            if ($goalId)  { $query->where(['Activities.goal_id' => (int)$goalId]); }
+            if ($fromDate){ $query->where(['Activities.activity_date >=' => $fromDate]); }
+            if ($toDate)  { $query->where(['Activities.activity_date <=' => $toDate]); }
 
-        } elseif ($role === 'admin') {
+        } else { // admin
             if ($participantIdQuery) {
                 $participant = $Accounts->find()
                     ->select(['id', 'first_name', 'last_name'])
@@ -117,8 +164,8 @@ class ActivitiesController extends AppController
                 if ($participant) {
                     $query = $this->Activities->find('recentForParticipant', [
                         'participant_id' => (int)$participant->id,
-                        'from' => $from,
-                        'to' => $to,
+                        'from'    => $from,
+                        'to'      => $to,
                         'goal_id' => $goalId,
                     ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
                 } else {
@@ -131,38 +178,35 @@ class ActivitiesController extends AppController
                     ->orderByDesc('Activities.activity_date')
                     ->orderByDesc('Activities.created');
 
-                if ($goalId) {
-                    $query->where(['Activities.goal_id' => (int)$goalId]);
-                }
-                if ($from) {
-                    $query->where(['Activities.activity_date >=' => $from]);
-                }
-                if ($to) {
-                    $query->where(['Activities.activity_date <=' => $to]);
-                }
+                if ($goalId)  { $query->where(['Activities.goal_id' => (int)$goalId]); }
+                if ($fromDate){ $query->where(['Activities.activity_date >=' => $fromDate]); }
+                if ($toDate)  { $query->where(['Activities.activity_date <=' => $toDate]); }
             }
         }
 
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
+        if ($status !== '') {
+            $query->where(['Activities.status' => $status]);
+        }
 
-        // Apply "search by title only"
-        if ($q) {
-            $conn = $this->Activities->getConnection();
-            $driver = $conn->getDriver();
-            $query->where(function ($exp) use ($driver, $like) {
-                if ($driver instanceof \Cake\Database\Driver\Postgres) {
-                    return $exp->ilike('Activities.title', $like);
-                }
-                return $exp->like('Activities.title', $like);
-            });
+        if ($likeLower !== null) {
+            $query->leftJoinWith('Participants');
+
+            $query->where([
+                'OR' => [
+                    'LOWER(Activities.title) LIKE'       => $likeLower,
+                    'LOWER(Activities.description) LIKE' => $likeLower,
+                    'LOWER(Participants.first_name) LIKE' => $likeLower,
+                    'LOWER(Participants.last_name) LIKE'  => $likeLower,
+                ]
+            ]);
         }
 
         $query = $this->Authorization->applyScope($query, 'index');
         $activities = $this->paginate($query, ['limit' => 20]);
 
-        // Goals
         if ($participant) {
             $goalOptions = $this->Activities->NdisGoals->find()
                 ->select(['id', 'title', 'participant_id'])
@@ -195,10 +239,72 @@ class ActivitiesController extends AppController
             'goalId',
             'participantOptions',
             'viewMode',
-            'isMilestone'
+            'isMilestone',
+            'status'
         ));
     }
 
+
+    public function calendar()
+    {
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+
+        $allowed = ['participant', 'supportworker', 'admin'];
+        if (!$identity || !in_array($role, $allowed, true)) {
+            $this->Flash->error(__('Only participants, support workers, or admins can view the calendar.'));
+            return $this->redirect('/');
+        }
+
+        $mode   = (string)($this->request->getQuery('mode') ?? 'month');
+        $anchor = (string)($this->request->getQuery('date') ?? (new FrozenDate('today'))->format('Y-m-d'));
+        $anchorDate = new FrozenDate($anchor);
+
+
+        $accountId = null;
+        if ($role === 'supportworker') {
+            $accountId = (int)$identity->get('id');
+        } elseif ($role === 'admin') {
+            $accountId = (int)($this->request->getQuery('account_id') ?? 0) ?: null;
+        }
+
+
+        [$from, $to] = $this->computeRange($mode, $anchorDate);
+
+
+        if ($role === 'participant') {
+
+            $activities = $this->Activities->find()
+                ->contain(['Participants','SupportWorkers'])
+                ->where([
+                    'Activities.participant_id' => (int)$identity->get('id'),
+                    'Activities.activity_date >=' => substr($from, 0, 10),
+                    'Activities.activity_date <=' => substr($to,  0, 10),
+                ])
+                ->orderByAsc('Activities.activity_date')
+                ->orderByAsc('Activities.start_time')
+                ->all();
+        } else {
+
+            if (!$accountId) {
+
+                $activities = $this->Activities->find()->where(['1 = 0'])->all();
+            } else {
+                $activities = $this->Activities->find()
+                    ->contain(['Participants','SupportWorkers'])
+                    ->where([
+                        'Activities.account_id' => (int)$accountId,
+                        'Activities.activity_date >=' => substr($from, 0, 10),
+                        'Activities.activity_date <=' => substr($to,  0, 10),
+                    ])
+                    ->orderByAsc('Activities.activity_date')
+                    ->orderByAsc('Activities.start_time')
+                    ->all();
+            }
+        }
+
+        $this->set(compact('mode', 'anchor', 'anchorDate', 'from', 'to', 'activities', 'accountId'));
+    }
 
     /**
      * View method
@@ -208,15 +314,17 @@ class ActivitiesController extends AppController
         $activity = $this->Activities->get($id, contain: [
             'NdisGoals',
             'Accounts',
-            'Participants',   // Accounts as participants
-            'SupportWorkers', // Accounts as support workers
+            'Participants',
+            'SupportWorkers',
             'ProgressUpdates' => ['Accounts']
         ]);
         $this->Authorization->authorize($activity, 'view');
+
         $queryParams = $this->request->getQueryParams();
         $backUrl = !empty($queryParams)
             ? ['action' => 'index', '?' => $queryParams]
             : $this->referer(['action' => 'index'], true);
+
         $this->set(compact('activity', 'backUrl'));
     }
 
@@ -237,14 +345,12 @@ class ActivitiesController extends AppController
         $contextGoal        = null;
         $contextParticipant = null;
 
-        // Preselect via context (goal takes precedence)
         if ($goalIdQuery) {
             $contextGoal = $this->Activities->NdisGoals->find()
                 ->where(['NdisGoals.id' => $goalIdQuery])
                 ->contain(['Participants'])
                 ->first();
 
-            // NEW: reject inactive goal context
             if ($contextGoal && !$this->isGoalActive($contextGoal)) {
                 $this->Flash->error(__('You cannot add activities to an inactive goal.'));
                 $contextGoal = null;
@@ -266,20 +372,18 @@ class ActivitiesController extends AppController
             }
         }
 
-        // Lock SW for supportworker role
         if ($role === 'supportworker') {
             $activity->account_id = $accountId;
         }
 
-        // Default status on initial GET
         if ($this->request->is('get')) {
-            $activity->status = $activity->status ?: 'scheduled';
+            $activity->status       = $activity->status ?: 'scheduled';
+            $activity->is_milestone = 0;
         }
 
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
-            // Re-enforce context selections
             if ($contextGoal) {
                 $activity->goal_id        = (int)$contextGoal->id;
                 $activity->participant_id = (int)$contextGoal->participant_id;
@@ -288,11 +392,11 @@ class ActivitiesController extends AppController
             }
 
             if ($role === 'supportworker') {
-                // keep locked to current SW
                 $activity->account_id = $accountId;
             }
 
-            // NEW: Guard against tampering: ensure goal_id points to an ACTIVE goal
+            $activity->is_milestone = (int)!!($activity->is_milestone ?? 0);
+
             if (!empty($activity->goal_id)) {
                 $goal = $this->Activities->NdisGoals->find()
                     ->select(['id','participant_id','is_archived','status'])
@@ -304,7 +408,6 @@ class ActivitiesController extends AppController
                     return $this->redirect($this->request->getRequestTarget());
                 }
 
-                // Ensure participant_id matches goal’s participant (if provided)
                 if (!empty($activity->participant_id) && (int)$activity->participant_id !== (int)$goal->participant_id) {
                     $this->Flash->error(__('The selected goal does not belong to the chosen participant.'));
                     return $this->redirect($this->request->getRequestTarget());
@@ -338,9 +441,7 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        // ------- Build dropdown lists -------
         if ($role === 'supportworker') {
-            // Participants only those assigned to this SW
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
@@ -352,7 +453,6 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
-            // Goals only for those participants (NEW: only active goals)
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title',
@@ -365,12 +465,10 @@ class ActivitiesController extends AppController
                 ->orderByAsc('title')
                 ->toArray();
 
-            // SW list locked to self (still render a hidden or disabled select in the view)
             $supportWorkers = [
                 $accountId => trim(($identity->get('first_name') ?? '') . ' ' . ($identity->get('last_name') ?? '')),
             ];
         } else {
-            // Admin (and others): full sets
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
@@ -379,7 +477,6 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
-            // NEW: Goals list only active
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title',
@@ -400,30 +497,23 @@ class ActivitiesController extends AppController
                 ->toArray();
         }
 
-        // ------- Build client-side maps for filtering -------
-        // 1) Support Worker -> Participants they’re assigned to
+
         $swParticipantsMap = [];
         try {
             $PSW = $this->fetchTable('ParticipantSupportWorkers');
-            $rows = $PSW->find()
-                ->select(['participant_id','account_id'])
-                ->all();
+            $rows = $PSW->find()->select(['participant_id','account_id'])->all();
             foreach ($rows as $r) {
-                $swId = (int)$r->account_id;      // SW id
-                $pid  = (int)$r->participant_id;  // participant id
-                // keep only ids present in the current participant list
-                if (!array_key_exists($pid, $participants)) {
-                    continue;
-                }
+                $swId = (int)$r->account_id;
+                $pid  = (int)$r->participant_id;
+                if (!array_key_exists($pid, $participants)) continue;
                 $swParticipantsMap[$swId] ??= [];
                 $swParticipantsMap[$swId][] = $pid;
             }
         } catch (\Throwable $e) {
-            // If the table isn’t available, fail gracefully (JS will just not filter)
             $swParticipantsMap = [];
         }
 
-        // 2) Participant -> Goals (NEW: only active goals)
+
         $participantGoalsMap = [];
         $goalRows = $this->Activities->NdisGoals->find()
             ->select(['id','participant_id'])
@@ -435,10 +525,7 @@ class ActivitiesController extends AppController
         foreach ($goalRows as $g) {
             $pid = (int)$g->participant_id;
             $gid = (int)$g->id;
-            // keep only ids present in the current goal list
-            if (!array_key_exists($gid, $goals)) {
-                continue;
-            }
+            if (!array_key_exists($gid, $goals)) continue;
             $participantGoalsMap[$pid] ??= [];
             $participantGoalsMap[$pid][] = $gid;
         }
@@ -466,12 +553,9 @@ class ActivitiesController extends AppController
     /**
      * Edit method
      */
-    /**
-     * Edit method
-     */
     public function edit($id = null)
     {
-        $activity = $this->Activities->get($id, contain: []); // keep as-is
+        $activity = $this->Activities->get($id, contain: ['SupportWorkers']);
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
         $accountId = (int)($identity?->get('id') ?? 0);
@@ -479,60 +563,10 @@ class ActivitiesController extends AppController
 
         $this->Authorization->authorize($activity, 'edit');
 
-        $originalParticipantId   = (int)$activity->participant_id;
-        $originalSupportWorkerId = (int)$activity->support_worker_id;
+        $originalParticipantId = (int)$activity->participant_id;
+        $originalAccountId     = (int)$activity->account_id;
+        $originalGoalId        = (int)$activity->goal_id;
 
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $activity = $this->Activities->patchEntity($activity, $this->request->getData());
-
-            if ($role === 'supportworker') {
-                $activity->participant_id    = $originalParticipantId;
-                $activity->support_worker_id = $accountId ?: $originalSupportWorkerId;
-            }
-
-            // If goal_id was changed, only allow changing to an ACTIVE goal.
-            // Keeping an existing inactive link is okay for history.
-            if ($activity->isDirty('goal_id') && !empty($activity->goal_id)) {
-                $newGoal = $this->Activities->NdisGoals->find()
-                    ->select(['id','participant_id','is_archived','status'])
-                    ->where(['id' => (int)$activity->goal_id])
-                    ->first();
-
-                // Must belong to the activity's participant AND be active
-                $belongs = $newGoal && (int)$newGoal->participant_id === (int)$activity->participant_id;
-                $isActive = $newGoal && $this->isGoalActive($newGoal);
-
-                if (!$belongs) {
-                    $this->Flash->error(__('The selected goal does not belong to the participant.'));
-                    return $this->redirect($this->request->getRequestTarget());
-                }
-                if (!$isActive) {
-                    $this->Flash->error(__('You can only assign an active goal.'));
-                    return $this->redirect($this->request->getRequestTarget());
-                }
-            }
-
-            if ($this->Activities->save($activity)) {
-                $this->Flash->success(__('The activity has been saved.'));
-
-                $backUrl = $this->request->getQuery('back');
-                if (!empty($backUrl)) {
-                    return $this->redirect($backUrl);
-                }
-
-                $ref = $this->referer(null, true);
-                if (!empty($ref) && $ref !== $this->request->getRequestTarget()) {
-                    return $this->redirect($ref);
-                }
-
-                return $this->redirect(['action' => 'index', '?' => ['view' => $viewMode]]);
-            }
-
-            $this->Flash->error(__('The activity could not be saved. Please, try again.'));
-        }
-
-        // ------- Build dropdown lists for EDIT -------
-        // Participant is locked to the activity's participant.
         $participants = $this->fetchTable('Accounts')->find('list', [
             'keyField'   => 'id',
             'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
@@ -540,8 +574,6 @@ class ActivitiesController extends AppController
             ->where(['id' => (int)$activity->participant_id, 'role' => 'participant'])
             ->toArray();
 
-        // Goals: show all ACTIVE goals for this participant.
-        // If the currently linked goal is INACTIVE, include it as well (for history) and label it.
         $activeGoals = $this->Activities->NdisGoals->find('list', [
             'keyField'   => 'id',
             'valueField' => 'title'
@@ -565,33 +597,88 @@ class ActivitiesController extends AppController
 
             if ($current) {
                 $currentGoalInactive = !$this->isGoalActive($current);
-                // Add the current inactive goal so it stays visible/selected
                 $goals[(int)$current->id] = (string)$current->title . ' ' . __('(inactive)');
             }
         }
 
-        $supportWorkers = $this->fetchTable('Accounts')->find('list', [
-            'keyField'   => 'id',
-            'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
-        ])
-            ->where(['role' => 'supportworker'])
-            ->orderByAsc('first_name')
-            ->toArray();
+        $PSW = $this->fetchTable('ParticipantSupportWorkers');
+        $swIds = $PSW->find()
+            ->select(['account_id'])
+            ->where(['participant_id' => (int)$activity->participant_id])
+            ->enableHydration(false)
+            ->all()
+            ->extract('account_id')
+            ->toList();
+
+        $assignedSw = [];
+        if (!empty($swIds)) {
+            $assignedSw = $this->fetchTable('Accounts')->find('list', [
+                'keyField'   => 'id',
+                'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
+            ])
+                ->where([
+                    'Accounts.role' => 'supportworker',
+                    'Accounts.id IN' => $swIds,
+                ])
+                ->orderByAsc('first_name')
+                ->toArray();
+        }
+
+        if ($this->request->is(['patch', 'post', 'put'])) {
+            $activity = $this->Activities->patchEntity($activity, $this->request->getData());
+
+            if ($role === 'supportworker') {
+                $activity->participant_id = $originalParticipantId;
+                $activity->account_id     = $accountId ?: $originalAccountId;
+            } else {
+                if (!empty($activity->account_id) && !array_key_exists((int)$activity->account_id, $assignedSw)) {
+                    $this->Flash->error(__('Selected support worker is not assigned to this participant.'));
+                    return $this->redirect($this->request->getRequestTarget());
+                }
+            }
+
+            $activity->goal_id = $originalGoalId;
+            $activity->setDirty('goal_id', false);
+
+            $activity->is_milestone = (int)!!($activity->is_milestone ?? 0);
+
+            if ($this->Activities->save($activity)) {
+                $this->Flash->success(__('The activity has been saved.'));
+
+                $backUrl = $this->request->getQuery('back');
+                if (!empty($backUrl)) {
+                    return $this->redirect($backUrl);
+                }
+
+                $ref = $this->referer(null, true);
+                if (!empty($ref) && $ref !== $this->request->getRequestTarget()) {
+                    return $this->redirect($ref);
+                }
+
+                return $this->redirect(['action' => 'index', '?' => ['view' => $viewMode]]);
+            }
+
+            $this->Flash->error(__('The activity could not be saved. Please, try again.'));
+        }
 
         $backUrl = $this->request->getQuery('back') ??
             $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
+
+        $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
+        $isAdmin = ($role === 'admin');
 
         $this->set(compact(
             'activity',
             'backUrl',
             'goals',
-            'supportWorkers',
             'participants',
             'viewMode',
-            'currentGoalInactive'
+            'currentGoalInactive',
+            'assignedSw',
+            'isAdmin',
+            'currentSupportWorkerName'
         ));
     }
-
 
     /**
      * Delete method
@@ -626,7 +713,6 @@ class ActivitiesController extends AppController
         $queryParams = $this->request->getQueryParams();
         return $this->redirect(['action' => 'index', '?' => $queryParams]);
     }
-
 
 
     public function feed()
@@ -664,17 +750,99 @@ class ActivitiesController extends AppController
             ->all()
             ->map(function ($a) {
                 return [
-                    'id'          => (int)$a->id,
-                    'title'       => (string)$a->title,
-                    'description' => (string)($a->description ?? ''),
-                    'status'      => (string)$a->status,
-                    'statusLabel' => (string)($a->status_label ?? $a->status),
-                    'goal'        => $a->ndis_goal ? ['id' => (int)$a->ndis_goal->id, 'title' => (string)$a->ndis_goal->title] : null,
+                    'id'            => (int)$a->id,
+                    'title'         => (string)$a->title,
+                    'description'   => (string)($a->description ?? ''),
+                    'status'        => (string)$a->status,
+                    'statusLabel'   => (string)($a->status_label ?? $a->status),
+                    'goal'          => $a->ndis_goal ? ['id' => (int)$a->ndis_goal->id, 'title' => (string)$a->ndis_goal->title] : null,
                     'activity_date' => $a->activity_date ? $a->activity_date->i18nFormat("yyyy-MM-dd") : null,
-                    'is_milestone'=> (int)$a->is_milestone,
+                    'is_milestone'  => (int)$a->is_milestone,
                 ];
             })
             ->toList();
+
+        $this->set(compact('items'));
+    }
+
+
+    public function swFeed()
+    {
+        $this->request->allowMethod(['get']);
+        $this->viewBuilder()->setOption('serialize', ['items']);
+        $this->Authorization->skipAuthorization();
+
+        $identity = $this->request->getAttribute('identity');
+        if (!$identity) {
+            $this->set('items', []);
+            return;
+        }
+
+        $role = strtolower((string)($identity->get('role') ?? ''));
+        $from = $this->request->getQuery('from') ?: null;
+        $to   = $this->request->getQuery('to')   ?: null;
+
+        // 参与者：返回自己
+        if ($role === 'participant') {
+            $rows = $this->Activities->find()
+                ->contain(['Participants'])
+                ->where([
+                    'Activities.participant_id' => (int)$identity->get('id'),
+                ])
+                ->applyOptions([]);
+
+            if ($from) $rows->where(['Activities.activity_date >=' => substr($from, 0, 10)]);
+            if ($to)   $rows->where(['Activities.activity_date <=' => substr($to, 0, 10)]);
+
+            $items = [];
+            foreach ($rows->all() as $a) {
+                $p = $a->participant ?? null;
+                $name = trim((string)($p->first_name ?? '') . ' ' . (string)($p->last_name ?? ''));
+                $items[] = [
+                    'date'        => $a->activity_date ? $a->activity_date->format('Y-m-d') : null,
+                    'start_time'  => $a->start_time ? (string)$a->start_time : null,
+                    'finish_time' => $a->finish_time ? (string)$a->finish_time : null,
+                    'participant' => $name,
+                    'title'       => (string)($a->title ?? ''),
+                ];
+            }
+            $this->set(compact('items'));
+            return;
+        }
+
+        $accountId = null;
+        if ($role === 'supportworker') {
+            $accountId = (int)$identity->get('id');
+        } elseif ($role === 'admin') {
+            $accountId = (int)($this->request->getQuery('account_id') ?? 0) ?: null;
+        }
+
+        if (!$accountId) {
+            $this->set('items', []);
+            return;
+        }
+
+        $rows = $this->Activities->find()
+            ->contain(['Participants'])
+            ->where(['Activities.account_id' => (int)$accountId]);
+
+        if ($from) $rows->where(['Activities.activity_date >=' => substr($from, 0, 10)]);
+        if ($to)   $rows->where(['Activities.activity_date <=' => substr($to,  0, 10)]);
+
+        $rows->orderByAsc('Activities.activity_date')->orderByAsc('Activities.start_time');
+
+        $items = [];
+        foreach ($rows->all() as $a) {
+            $p = $a->participant ?? null;
+            $name = trim((string)($p->first_name ?? '') . ' ' . (string)($p->last_name ?? ''));
+            $items[] = [
+                'date'        => $a->activity_date ? $a->activity_date->format('Y-m-d') : null,
+                'start_time'  => $a->start_time ? (string)$a->start_time : null,
+                'finish_time' => $a->finish_time ? (string)$a->finish_time : null,
+                'participant' => $name,
+                'title'       => (string)($a->title ?? ''),
+            ];
+        }
 
         $this->set(compact('items'));
     }

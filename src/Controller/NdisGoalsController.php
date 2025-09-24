@@ -293,9 +293,24 @@ class NdisGoalsController extends AppController
 
         $this->Authorization->authorize($ndisGoal, 'view');
 
+        $activities = $ndisGoal->activities ?? [];
+        $totalActivities = count($activities);
+        $completedActivities = count(array_filter($activities, fn($a) => $a->status === 'done'));
+        $progressPercent = $totalActivities > 0
+            ? round(($completedActivities / $totalActivities) * 100)
+            : 0;
+
         $backUrl = $this->referer(['action' => 'index'], true);
-        $this->set(compact('ndisGoal', 'backUrl'));
+
+        $this->set(compact(
+            'ndisGoal',
+            'backUrl',
+            'totalActivities',
+            'completedActivities',
+            'progressPercent'
+        ));
     }
+
 
 
 

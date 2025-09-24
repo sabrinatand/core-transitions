@@ -7,19 +7,6 @@
 
 $this->assign('title', h($ndisGoal->title));
 
-$progressClassFor = fn (?string $s) => match ($s) {
-    'completed'   => 'gp--green',
-    'in_progress' => 'gp--blue',
-    'on_hold'     => 'gp--paused',
-    'planned'     => 'gp--muted',
-    default       => 'gp--muted',
-};
-$difficultyClassFor = fn (?string $d) => match (strtolower((string)$d)) {
-    'easy'   => 'dif--easy',
-    'medium' => 'dif--med',
-    'hard'   => 'dif--hard',
-    default  => 'dif--med',
-};
 $chipForStatus = fn (?string $s) => match ($s) {
     'planned'     => 'chip chip-red',
     'in_progress' => 'chip chip-blue',
@@ -28,20 +15,9 @@ $chipForStatus = fn (?string $s) => match ($s) {
     default       => 'chip',
 };
 
-$total = (int)($ndisGoal->total_milestones ?? 0);
-$done  = (int)($ndisGoal->completed_milestones ?? 0);
-$pct   = $total > 0 ? (int)round($done * 100 / $total)
-    : (($ndisGoal->status ?? null) === 'completed' ? 100 : 0);
-
-$gpClass  = $progressClassFor($ndisGoal->status ?? null);
-$difClass = $difficultyClassFor($ndisGoal->difficulty ?? null);
-
-$history = [];
-$rawLog = trim((string)($ndisGoal->edit_log ?? ''));
-if ($rawLog !== '') {
-    $history = preg_split('/\R+/', $rawLog, -1, PREG_SPLIT_NO_EMPTY);
-    $history = array_reverse($history);
-}
+$totalActivities = count($ndisGoal->activities ?? []);
+$completedActivities = count(array_filter($ndisGoal->activities ?? [], fn($a) => $a->status === 'done'));
+$progressPercent = $totalActivities > 0 ? (int)round($completedActivities * 100 / $totalActivities) : 0;
 
 $identity = $this->request->getAttribute('identity');
 $isAdmin = strtolower((string)($identity?->get('role'))) === 'admin';
@@ -63,16 +39,15 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         <h1 class="rf-title"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
-            <?php if (!$isGuardian): // hide for guardians ?>
-            <?= $this->Html->link(
-                __('Add Activity'),
-                ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
-                ['class' => 'btn rf-btn primary']
-            ) ?>
-
-            <button type="button" class="btn rf-btn primary" onclick="openGoalEditModal()">
-                <?= __('Edit Goal') ?>
-            </button>
+            <?php if (!$isGuardian): ?>
+                <?= $this->Html->link(
+                    __('Add Activity'),
+                    ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
+                    ['class' => 'btn rf-btn primary']
+                ) ?>
+                <button type="button" class="btn rf-btn primary" onclick="openGoalEditModal()">
+                    <?= __('Edit Goal') ?>
+                </button>
             <?php endif; ?>
 
             <?php if ($isAdmin): ?>
@@ -97,10 +72,9 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 <?php endif; ?>
             <?php endif; ?>
         </div>
-
     </header>
 
-    <?php if (!$isGuardian): // also hide the edit modal for guardians ?>
+    <?php if (!$isGuardian): ?>
         <div id="goalEditModal" class="modal-overlay" style="display:none;">
             <div class="modal-content modal-lg">
                 <header class="modal-header">
@@ -113,18 +87,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             </div>
         </div>
     <?php endif; ?>
-
-    <div id="goalEditModal" class="modal-overlay" style="display:none;">
-        <div class="modal-content modal-lg">
-            <header class="modal-header">
-                <h2 style="margin:0;"><?= __('Edit Goal') ?></h2>
-                <button type="button" class="modal-close" data-close-modal="goalEditModal">×</button>
-            </header>
-            <div class="modal-body">
-                <?= $this->element('edit_form', ['ndisGoal' => $ndisGoal]) ?>
-            </div>
-        </div>
-    </div>
 
     <div class="pul-grid">
         <div class="pul-card">
@@ -147,13 +109,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                         <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
                     </span>
                 </p>
-
-                <p><strong><?= __('Difficulty: ') ?></strong>
-                    <span class="dif-pill <?= $difClass ?>">
-                        <span class="dot" aria-hidden="true"></span>
-                        <?= h(ucfirst((string)$ndisGoal->difficulty)) ?>
-                    </span>
-                </p>
             </div>
 
             <div class="pul-info">
@@ -164,16 +119,18 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             </div>
 
             <div class="pul-info">
-                <h4 class="pul-subtitle" style="margin-top:8px;"><?= __('Progress') ?></h4>
-                <div class="gp <?= $gpClass ?>" role="group" aria-label="<?= __('Progress') ?>">
-                    <div class="gp__bar" aria-hidden="true"><span style="--w: <?= $pct ?>%"></span></div>
-                    <div class="gp__legend">
-                        <strong class="gp__pct"><?= $pct ?>%</strong>
-                        <?php if ($total > 0): ?>
-                            <span class="gp__mil"><?= __('{0}/{1} milestones', $done, $total) ?></span>
-                        <?php endif; ?>
+                <h4 class="pul-subtitle" style="margin-top:8px;"><?= __('Activity Progress') ?></h4>
+                <?php if ($totalActivities > 0): ?>
+                    <p><?= __('{0}/{1} activities completed', $completedActivities, $totalActivities) ?></p>
+                    <div class="progress-bar-container" style="background:#eee;border-radius:6px;overflow:hidden;width:100%;max-width:400px;height:20px;">
+                        <div class="progress-bar-fill"
+                             style="background:#4caf50;width:<?= $progressPercent ?>%;height:100%;transition:width .3s;">
+                        </div>
                     </div>
-                </div>
+                    <small><?= $progressPercent ?>%</small>
+                <?php else: ?>
+                    <p class="muted"><?= __('No activities yet') ?></p>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -206,19 +163,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 <p class="muted"><?= __('No activities linked to this goal yet.') ?></p>
             <?php endif; ?>
         </div>
-
-        <div class="pul-card">
-            <h4 class="pul-subtitle"><?= __('Edit History') ?></h4>
-            <?php if (!empty($history)): ?>
-                <ul style="margin:6px 0 0 16px; line-height:1.6;">
-                    <?php foreach ($history as $line): ?>
-                        <li><?= h($line) ?></li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php else: ?>
-                <p class="muted" style="margin:6px 0 0;"><?= __('No edits yet.') ?></p>
-            <?php endif; ?>
-        </div>
     </div>
 
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
@@ -232,8 +176,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
 <script>
     function openGoalEditModal(){ document.getElementById('goalEditModal').style.display = 'flex'; }
-    function closeGoalEditModal(){ document.getElementById('goalEditModal').style.display = 'none'; }
-
     document.addEventListener('click', function(e){
         const closer = e.target.closest('[data-close-modal]');
         if(!closer) return;
@@ -242,17 +184,16 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         const modal = document.getElementById(id);
         if (modal) modal.style.display = 'none';
     });
-
     document.addEventListener('click', function(e){
         if (e.target.classList && e.target.classList.contains('modal-overlay')){
             e.target.style.display = 'none';
         }
     });
-
     document.addEventListener('keydown', function(e){
-        if (e.key === 'Escape'){ closeGoalEditModal(); }
+        if (e.key === 'Escape'){ document.getElementById('goalEditModal').style.display = 'none'; }
     });
 </script>
+
 
 
 <style>
