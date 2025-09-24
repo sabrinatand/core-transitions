@@ -84,7 +84,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('account_id', __('Support Worker*'), ['class' => 'rf-label']) ?>
                 <?php if ($supportWorkerLocked): ?>
-                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id, 'id' => 'accountSelect']) ?>
+                    <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
                 <?php endif; ?>
                 <?= $this->Form->control('account_id', [
                     'type'     => 'select',
@@ -93,8 +93,10 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'empty'    => __('Select support worker'),
                     'class'    => 'rf-input',
                     'disabled' => $supportWorkerLocked,
-                    'id'       => 'accountSelect',
+                    'id'       => 'accountSelect', // id only on the SELECT
                 ]) ?>
+
+
                 <small id="swHint" class="muted" style="display:block;margin-top:4px;"></small>
                 <?php if ($supportWorkerLocked): ?>
                     <small class="muted"><?= __('Locked to your account.') ?></small>
@@ -307,10 +309,10 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     })();
 </script>
 
-<!-- Filtering + hints; Support Worker is NEVER filtered -->
+<!-- Filtering + hints -->
 <script>
     (() => {
-        const swSel   = document.getElementById('accountSelect');     // support worker
+        const swSel   = document.querySelector('select#accountSelect'); // select only
         const partSel = document.getElementById('participantSelect'); // participant (may be hidden+locked)
         const goalSel = document.getElementById('goalSelect');        // goal (may be hidden+locked)
 
@@ -330,8 +332,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             });
             return map;
         }
-        const ALL_PARTS = optionsToMap(partSel);
-        const ALL_GOALS = optionsToMap(goalSel);
+        const ALL_PARTS = partSel ? optionsToMap(partSel) : {};
+        const ALL_GOALS = goalSel ? optionsToMap(goalSel) : {};
+        const ALL_SWS   = swSel   ? optionsToMap(swSel)   : {};
 
         function subsetMap(fullMap, allowedIds){
             const out = {};
@@ -401,13 +404,12 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             setHint(goalHint, '');
         }
 
-        // A) Support worker change → filter participants; ONLY reset/disable goal if participant actually changed/cleared.
+        // --- Support worker change → filter participants; goal reset only if participant actually changes.
         function onSupportWorkerChange(){
             const swId = swSel.value;
-            const prevPart = partSel.value; // remember before we rebuild
+            const prevPart = partSel.value;
 
             if (!swId) {
-                // No SW selected: restore full participants
                 rebuildOptions(
                     partSel,
                     ALL_PARTS,
@@ -416,11 +418,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 );
                 setHint(partHint, '');
 
-                // If participant was cleared by this action, then reset/disable goal
                 if (!partSel.value) {
                     disableGoal(true);
                 } else {
-                    // Participant remained the same → do NOT wipe goal; just ensure it’s enabled/filtered by participant
                     onParticipantChange();
                 }
                 return;
@@ -444,15 +444,14 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 setHint(partHint, '');
             }
 
-            // If the participant changed or was cleared, reset/disable goal; otherwise keep the current goal
             if (!partSel.value || partSel.value !== prevPart) {
                 disableGoal(true);
             } else {
-                onParticipantChange(); // refresh the goal list but keep selection if still valid
+                onParticipantChange();
             }
         }
 
-        // B) Participant change → filter goals only. (Support worker list is NEVER filtered here.)
+        // --- Participant change → filter goals only.
         function onParticipantChange(){
             const pid = partSel.value;
 
@@ -479,11 +478,47 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             enableSelect(goalSel);
         }
 
+        // --- NEW: When participant/goal are locked by context, filter the SW list to ONLY SWs assigned to that participant.
+        function filterSupportWorkersForLockedParticipant(){
+            // Only apply when participant is locked via hidden field and current user is NOT a locked SW already.
+            const participantLocked = !!<?= $lockedPid ? 'true' : 'false' ?>;
+            const swLocked = swSel.disabled; // supportWorkerLocked uses disabled + hidden input
+            if (!participantLocked || swLocked) return;
+
+            const pid = String(<?= $lockedPid ? (int)$lockedPid : 0 ?>);
+            if (!pid || pid === '0') return;
+
+            // Build allowed SW ids by reversing SW_TO_PARTS
+            const allowedSwIds = [];
+            Object.keys(SW_TO_PARTS).forEach(swId => {
+                const pids = SW_TO_PARTS[swId] || [];
+                if (pids.map(String).includes(pid)) allowedSwIds.push(swId);
+            });
+
+            const subset = subsetMap(ALL_SWS, allowedSwIds);
+
+            rebuildOptions(
+                swSel,
+                subset,
+                '<?= addslashes(__('Select support worker')) ?>',
+                '<?= addslashes(__('No support workers assigned to this participant')) ?>'
+            );
+
+            if (Object.keys(subset).length === 0) {
+                setHint(swHint, '<?= addslashes(__('No support workers are assigned to this participant.')) ?>');
+            } else {
+                setHint(swHint, '<?= addslashes(__('Filtered to support workers assigned to this participant.')) ?>');
+            }
+        }
+
         // Wire up
         swSel.addEventListener('change', onSupportWorkerChange);
         partSel.addEventListener('change', onParticipantChange);
 
         // Initial state on page load / after validation errors:
+        // NEW: If participant is locked by context, filter SWs first (admin path only; SW users are already locked).
+        filterSupportWorkersForLockedParticipant();
+
         if (partSel.value) onParticipantChange();    // keep/restore goal if still valid
         if (swSel.value) onSupportWorkerChange();    // apply SW→participant filter without wiping goal unnecessarily
         if (!partSel.value) disableGoal(true);       // still no participant → goal disabled
@@ -496,15 +531,12 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         const ad = document.querySelector('input[name="activity_date"]');
         if (!ad) return;
 
-        // Safety: ensure max is set (also set in PHP control)
         ad.setAttribute('max', ad.getAttribute('max') || '9999-12-31');
 
-        // Normalize only when the user finishes editing (blur/change), not on every keystroke.
         function clampYearTo4(el){
             let v = el.value;
             if (!v) return;
 
-            // Convert DD/MM/YYYY or DD.MM.YYYY to YYYY-MM-DD and trim year to 4
             if (/[\/.]/.test(v)) {
                 const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
                 if (m) {
@@ -513,10 +545,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     const y  = String(m[3]).slice(0,4);
                     el.value = `${y}-${mo}-${d}`;
                 }
-                return; // don't rewrite partial inputs with slashes/dots
+                return;
             }
 
-            // Native style YYYY-MM-DD: trim extra year digits only if a complete pattern is present
             if (v.includes('-')) {
                 el.value = v.replace(
                     /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
