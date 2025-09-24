@@ -65,6 +65,7 @@ class ActivitiesTable extends Table
         $this->hasOne('ProgressUpdates', [
             'foreignKey' => 'activity_id',
             'dependent' => true,
+            'propertyName' => 'progress_update',
         ]);
     }
 
@@ -332,5 +333,29 @@ class ActivitiesTable extends Table
                     ];
                 });
             });
+    }
+    public function findRecentForGuardian(Query $query, array $options)
+    {
+        $pids = (array)($options['participant_ids'] ?? []);
+        if (empty($pids)) {
+            return $query->where(['Activities.id' => 0]);
+        }
+
+        $expr = $query->newExpr()->add(
+            "(COALESCE(Activities.finish_time, Activities.start_time, CONCAT(Activities.activity_date, ' 00:00')))"
+        );
+
+        return $query
+            ->contain([
+                'Participants' => function (Query $q) {
+                    return $q->select(['id','first_name','last_name']);
+                },
+                'ProgressUpdates' => function (Query $q) {
+                    return $q->select(['id','activity_id','notes','created']);
+                },
+            ])
+            ->where(['Activities.participant_id IN' => $pids])
+            ->orderDesc($expr)
+            ->orderDesc('Activities.created');
     }
 }
