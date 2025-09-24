@@ -1,6 +1,6 @@
 <?php
 /**
- * Guardian Dashboard (fixed URLs for subdirectory apps)
+ * Guardian Dashboard (progress aligned with index/view)
  *
  * @var \App\View\AppView $this
  * @var \Cake\Datasource\ResultSetInterface|\App\Model\Entity\Account[]|array|null $participants
@@ -8,7 +8,7 @@
  * @var \App\Model\Entity\Account|null $selectedParticipant
  * @var int|string|null $selectedParticipantId
  * @var \App\Model\Entity\NdisGoal|null $primaryGoal
- * @var array{pct:int,done:int,total:int}|array|null $goalProgress
+ * @var array{pct:int,done:int,total:int,basis?:string}|array|null $goalProgress
  * @var iterable|null $photoAlbum
  * @var string|null $q
  * @var iterable|null $recentUpdates
@@ -19,10 +19,11 @@ $this->assign('title', 'Guardian Dashboard');
 $identity = $this->request->getAttribute('identity');
 $greetName = (string)($identity?->get('first_name') ?? 'Guardian');
 
-$goalProgress = is_array($goalProgress ?? null) ? $goalProgress : ['pct'=>0,'done'=>0,'total'=>0];
+$goalProgress = is_array($goalProgress ?? null) ? $goalProgress : ['pct'=>0,'done'=>0,'total'=>0,'basis'=>null];
 $pct   = (int)($goalProgress['pct']   ?? 0);
 $done  = (int)($goalProgress['done']  ?? 0);
 $total = (int)($goalProgress['total'] ?? 0);
+$basis = (string)($goalProgress['basis'] ?? '');
 
 $participants       = $participants ?? [];
 $participantOptions = $participantOptions ?? [];
@@ -87,7 +88,7 @@ $getProp = function($obj, string $path, $fallback = null) {
         </div>
     </header>
 
-
+    <!-- Search -->
     <form class="gdb-search-wrap" method="get">
         <input type="hidden" name="participant_id" value="<?= (int)($selectedParticipantId ?? 0) ?>">
         <div class="gdb-search">
@@ -103,7 +104,7 @@ $getProp = function($obj, string $path, $fallback = null) {
     </form>
 
     <div class="gdb-grid">
-        <!-- LEFT: Participant + Goal -->
+        <!-- LEFT: Participant + Primary Goal -->
         <section class="card gdb-left">
             <div class="gdb-person">
                 <div class="gdb-person__avatar">
@@ -136,11 +137,20 @@ $getProp = function($obj, string $path, $fallback = null) {
                     ?>
                 </p>
 
+                <?php
+                $basisLabel = $basis === 'milestones'
+                    ? __('Milestones')
+                    : ($basis === 'activities' ? __('Activities') : __('Status'));
+                ?>
                 <div class="gdb-progress">
                     <div class="gdb-progress__bar"><span style="width: <?= max(0,min(100,$pct)) ?>%"></span></div>
                     <div class="gdb-progress__meta">
                         <?= __('Progress {0}%', max(0,min(100,$pct))) ?>
-                        <?php if ($total): ?> • <?= __('Milestones: {0}/{1}', (int)$done, (int)$total) ?><?php endif; ?>
+                        <?php if ($basis === 'milestones' && $total): ?>
+                            • <?= $basisLabel ?>: <?= (int)$done ?>/<?= (int)$total ?>
+                        <?php elseif ($basis === 'activities' && $total): ?>
+                            • <?= $basisLabel ?>: <?= (int)$done ?>/<?= (int)$total ?>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -272,7 +282,7 @@ $getProp = function($obj, string $path, $fallback = null) {
                     $goalTitle = (string)$getProp($a, 'ndis_goal.title', '');
                     $desc   = (string)$getProp($a, 'description', '');
 
-                    // ProgressUpdate（hasOne -> progress_update）
+                    // hasOne ProgressUpdate => property: progress_update
                     $pu       = $getProp($a, 'progress_update', null);
                     $puTitle  = $pu ? (string)$getProp($pu, 'title', '') : '';
                     $parts    = [];
@@ -309,8 +319,8 @@ $getProp = function($obj, string $path, $fallback = null) {
                                 <?php endif; ?>
                             </div>
                             <span class="pill" style="background:#f1f5f9;border-radius:999px;padding:2px 8px;font-size:.85rem;">
-                            <?= h($statusLabel) ?>
-                        </span>
+                                <?= h($statusLabel) ?>
+                            </span>
                         </div>
 
                         <div class="update-sub muted" style="margin-top:.25rem;font-size:.9rem;">
@@ -325,10 +335,7 @@ $getProp = function($obj, string $path, $fallback = null) {
                         <?php if ($notesHtml !== ''): ?>
                             <div class="update-notes" style="margin-top:.5rem;background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:8px;">
                                 <div class="update-notes__title" style="font-weight:600;margin-bottom:4px">
-                                    <?= __('Shift Notes') ?>
-                                    <?php if ($puTitle !== ''): ?>
-                                        — <?= h($puTitle) ?>
-                                    <?php endif; ?>
+                                    <?= __('Shift Notes') ?><?php if ($puTitle !== ''): ?> — <?= h($puTitle) ?><?php endif; ?>
                                 </div>
                                 <div class="update-notes__body"><?= $notesHtml ?></div>
                             </div>
@@ -383,20 +390,31 @@ $getProp = function($obj, string $path, $fallback = null) {
                     </header>
 
                     <?php if (empty($activeGoals)): ?>
-                        <p class="muted" style="margin-top:6px;">
-                            <?= __('No active goals available for this participant.') ?>
-                        </p>
+                        <p class="muted" style="margin-top:6px;"><?= __('No active goals available for this participant.') ?></p>
                     <?php else: ?>
                         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px;">
                             <?php foreach ($activeGoals as $g): ?>
                                 <?php
+                                if (isset($g->progress_pct)) {
+                                    $pp = (int)max(0, min(100, (int)$g->progress_pct));
+                                } else {
+                                    $tm = (int)($g->total_milestones ?? 0);
+                                    $cm = (int)($g->completed_milestones ?? 0);
+                                    $ta = (int)($g->total_activities ?? 0);
+                                    $ca = (int)($g->completed_activities ?? 0);
+                                    if ($tm > 0)       $pp = (int)round($cm * 100 / $tm);
+                                    elseif ($ta > 0)   $pp = (int)round($ca * 100 / $ta);
+                                    else               $pp = ((string)$g->status === 'completed') ? 100 : 0;
+                                }
+
+                                $tMil = (int)($g->total_milestones ?? 0);
+                                $cMil = (int)($g->completed_milestones ?? 0);
+                                $tAct = (int)($g->total_activities ?? 0);
+                                $cAct = (int)($g->completed_activities ?? 0);
+
                                 $gt   = (string)($g->title ?? '(Untitled)');
                                 $gs   = (string)($g->status ?? '');
                                 $desc = (string)($g->description ?? '');
-
-                                $t = (int)($g->total_milestones ?? 0);
-                                $d = (int)($g->completed_milestones ?? 0);
-                                $pp = $t > 0 ? (int)round($d * 100 / $t) : 0;
 
                                 $tdate = $g->target_date ?? null;
                                 $tdateStr = $safeFormatDate($tdate);
@@ -406,6 +424,7 @@ $getProp = function($obj, string $path, $fallback = null) {
                                         <strong><?= h($gt) ?></strong>
                                         <span class="muted"><?= h($label($gs)) ?></span>
                                     </div>
+
                                     <?php if ($desc !== ''): ?>
                                         <p class="muted" style="margin:6px 0 8px;"><?= h($desc) ?></p>
                                     <?php endif; ?>
@@ -416,7 +435,11 @@ $getProp = function($obj, string $path, $fallback = null) {
                                     </div>
 
                                     <div class="progress-meta" style="display:flex;gap:12px;font-size:12px;color:#666;margin-top:6px;">
-                                        <span><?= __('Milestones: {0}/{1}', $d, $t) ?></span>
+                                        <?php if ($tMil > 0): ?>
+                                            <span><?= __('Milestones: {0}/{1}', $cMil, $tMil) ?></span>
+                                        <?php elseif ($tAct > 0): ?>
+                                            <span><?= __('Activities: {0}/{1}', $cAct, $tAct) ?></span>
+                                        <?php endif; ?>
                                         <?php if ($tdateStr !== ''): ?>
                                             <span><?= __('Target: {0}', $tdateStr) ?></span>
                                         <?php endif; ?>
@@ -475,3 +498,4 @@ $getProp = function($obj, string $path, $fallback = null) {
     .progress .percent{font-size:.9rem;color:#374151}
     @media (max-width: 900px){ .gdb-grid{grid-template-columns:1fr} }
 </style>
+
