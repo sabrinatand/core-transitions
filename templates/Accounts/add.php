@@ -30,6 +30,22 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         ]) ?>
 
         <!-- Core account fields -->
+        <?= $this->Form->control('first_name', [
+            'label' => __('First name *'),
+            'maxlength' => 30,
+            'autocomplete' => 'given-name',
+            'class' => 'rf-input',
+            'placeholder' => __('Enter first name')
+        ]) ?>
+
+        <?= $this->Form->control('last_name', [
+            'label' => __('Last name *'),
+            'maxlength' => 30,
+            'autocomplete' => 'family-name',
+            'class' => 'rf-input',
+            'placeholder' => __('Enter last name')
+        ]) ?>
+
         <?= $this->Form->control('email', [
             'label' => __('Email *'),
             'type' => 'email',
@@ -57,21 +73,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'class' => 'rf-input'
         ]) ?>
 
-        <?= $this->Form->control('first_name', [
-            'label' => __('First name *'),
-            'maxlength' => 30,
-            'autocomplete' => 'given-name',
-            'class' => 'rf-input',
-            'placeholder' => __('Enter first name')
-        ]) ?>
 
-        <?= $this->Form->control('last_name', [
-            'label' => __('Last name *'),
-            'maxlength' => 30,
-            'autocomplete' => 'family-name',
-            'class' => 'rf-input',
-            'placeholder' => __('Enter last name')
-        ]) ?>
         <?php if ($fromParticipants): ?>
             <?= $this->Form->hidden('role', ['value' => 'participant']) ?>
             <div class="rf-field">
