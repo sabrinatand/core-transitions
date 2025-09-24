@@ -4,7 +4,7 @@ return [
         'pages' => [
             // NEW: allow the actual Pages::home action (your "/" dashboard)
             'home' => ['public','admin','guardian','participant','supportworker'],
-
+            'recentupdates' => ['guardian'],
             // Keep display-based views too (legacy/links still using /pages/display/...)
             'display' => [
                 'home'                => ['public','admin','guardian','participant','supportworker'],
@@ -12,6 +12,7 @@ return [
                 'home_guardians'      => ['guardian'],
                 'home_participants'   => ['participant'],
                 'home_supportworkers' => ['supportworker'],
+                'recent_updates'      => ['guardian'],
             ],
         ],
 
