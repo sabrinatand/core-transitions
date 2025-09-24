@@ -76,7 +76,13 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             <?= $this->Form->hidden('role', ['value' => 'participant']) ?>
             <div class="rf-field">
                 <label><?= __('Role') ?></label>
-                <input type="text" value="<?= __('Participant') ?>" class="rf-input" readonly />
+                <input
+                    type="text"
+                    value="<?= __('Participant') ?>"
+                    class="rf-input rf-readonly"
+                    disabled
+                    aria-disabled="true"
+                />
             </div>
         <?php else: ?>
             <?= $this->Form->control('role', [
@@ -266,4 +272,15 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
     .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
     .modal-close{background:transparent;border:0;font-size:20px;line-height:1;cursor:pointer;}
     .modal-footer{margin-top:12px;}
+
+
+    /* Make display-only inputs look disabled/grey */
+    .rf-input[disabled],
+    .rf-input[readonly],
+    .rf-input.rf-readonly {
+        background: #f3f4f6; /* gray-100 */
+        color: #6b7280;      /* gray-500 */
+        border-color: #e5e7eb;
+        cursor: not-allowed;
+    }
 </style>
