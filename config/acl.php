@@ -20,7 +20,6 @@ return [
             'login'          => ['public'],
             'logout'         => ['public','admin','guardian','participant','supportworker'],
             'forgotpassword' => ['public'],
-
             'index'        => ['admin'],
             'add'          => ['admin'],
             'edit'         => ['admin'],
