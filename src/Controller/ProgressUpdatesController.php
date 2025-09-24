@@ -55,13 +55,19 @@ class ProgressUpdatesController extends AppController
      */
     public function view($id = null)
     {
-        $progressUpdate = $this->ProgressUpdates->get($id, contain: [
-            'Participants',
-            'Accounts',
-            'Activities' => ['NdisGoals'],
+        $progressUpdate = $this->ProgressUpdates->get($id, [
+            'contain' => [
+                'Participants',
+                'Accounts',
+                'Activities' => ['NdisGoals'],
+            ]
         ]);
         $this->Authorization->authorize($progressUpdate, 'view');
-        $this->set(compact('progressUpdate'));
+        $redirect = $this->request->getQuery('redirect');
+        if (!$redirect) {
+            $redirect = ['controller' => 'Activities', 'action' => 'view', $progressUpdate->activity_id];
+        }
+        $this->set(compact('progressUpdate', 'redirect'));
     }
 
     /**
