@@ -352,7 +352,6 @@ class NdisGoalsController extends AppController
         if ($this->request->is('post')) {
             $identity  = $this->request->getAttribute('identity');
             $accountId = (int)$identity?->get('id');
-            $role      = strtolower((string)$identity?->get('role'));
 
             $data = $this->request->getData();
 
@@ -361,19 +360,19 @@ class NdisGoalsController extends AppController
             }
 
             $pid = (int)($data['participant_id'] ?? $participant_id);
-
             $data['created_by_id'] = $accountId;
 
-            if ($role === 'supportworker' && $pid > 0) {
+            // ✅ 只要新建的 goal 不是 archived，就检查 active goals 数量
+            if ($pid > 0 && (int)($data['is_archived'] ?? 0) === 0) {
                 $goalCount = $this->NdisGoals->find()
                     ->where([
                         'participant_id' => $pid,
-                        'created_by_id'  => $accountId,
+                        'is_archived'    => 0,
                     ])
                     ->count();
 
                 if ($goalCount >= 5) {
-                    $this->Flash->error(__('A support worker can only create up to 5 goals for this participant.'));
+                    $this->Flash->error(__('This participant already has the maximum of 5 active goals.'));
                     return $this->redirect($redirectUrl);
                 }
             }
@@ -381,7 +380,10 @@ class NdisGoalsController extends AppController
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
                 $data,
-                ['fields' => ['participant_id','title','description','status','target_date','difficulty','created_by_id']]
+                ['fields' => [
+                    'participant_id','title','description','status',
+                    'target_date','difficulty','created_by_id','is_archived'
+                ]]
             );
 
             $this->Authorization->authorize($ndisGoal, 'add');
@@ -398,6 +400,8 @@ class NdisGoalsController extends AppController
 
         $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'redirectUrl', 'backUrl'));
     }
+
+
 
     /**
      * Edit
@@ -420,20 +424,39 @@ class NdisGoalsController extends AppController
             ->toArray();
 
         if ($this->request->is(['patch','post','put'])) {
+            $data = $this->request->getData();
+
+            $pid = $ndisGoal->participant_id;
+
+            // 如果编辑后的记录仍然是 active (is_archived=0)，就检查该 participant 是否已经有 5 个 active goals
+            if ((int)($data['is_archived'] ?? $ndisGoal->is_archived) === 0) {
+                $activeCount = $this->NdisGoals->find()
+                    ->where([
+                        'participant_id' => $pid,
+                        'is_archived'    => 0,
+                        'id !='          => $ndisGoal->id
+                    ])
+                    ->count();
+
+                if ($activeCount >= 5) {
+                    $this->Flash->error(__('This participant already has the maximum of 5 active goals.'));
+                    return $this->redirect(['action' => 'index']);
+                }
+            }
+
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
-                $this->request->getData(),
-                ['fields' => ['participant_id','title','description','status','target_date','difficulty']]
+                $data,
+                ['fields' => ['participant_id','title','description','status','target_date','difficulty','is_archived']]
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
-                // Set a nice message + keep AJAX JSON flow
                 $msg = __('The goal "{0}" was updated.', (string)$ndisGoal->title);
                 $this->Flash->success($msg);
 
                 if ($this->request->is('ajax')) {
                     return $this->response
-                        ->withHeader('X-Flash', $msg) // lets client toast immediately
+                        ->withHeader('X-Flash', $msg)
                         ->withType('application/json')
                         ->withStringBody(json_encode([
                             'success' => true,
@@ -469,6 +492,7 @@ class NdisGoalsController extends AppController
         }
     }
 
+
     /**
      * Delete
      */
@@ -500,6 +524,7 @@ class NdisGoalsController extends AppController
         $this->Authorization->authorize($goal, 'archive');
 
         $goal->is_archived = 1;
+        $goal->status = 'archived';
         if ($this->NdisGoals->save($goal)) {
             $this->Flash->success(__('Goal archived.'));
         } else {
