@@ -26,6 +26,10 @@ $qVal        = trim((string)($this->request->getQuery('q') ?? ''));
 $goalsCount  = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
 $noGoals     = ($goalsCount === 0);
 ?>
+
+<?= $this->Html->css('rf-form', ['block' => true]) ?>
+<?= $this->Html->script('goal-edit-form', ['block' => true]) ?>
+
 <head>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
     <meta name="baseUrl" content="<?= $this->Url->build('/') ?>">
@@ -169,7 +173,6 @@ $noGoals     = ($goalsCount === 0);
                 $pName   = trim((($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?: __('Participant');
                 $initials = mb_strtoupper(mb_substr($p->first_name ?? '',0,1) . mb_substr($p->last_name ?? '',0,1)) ?: 'P';
 
-                // progress: prefer activities like main; fall back to precomputed counts
                 $acts   = is_iterable($g->activities ?? null) ? $g->activities : [];
                 $totalA = 0; $doneA = 0;
                 foreach ($acts as $a) { $totalA++; if (($a->status ?? null) === 'done') $doneA++; }
@@ -182,7 +185,6 @@ $noGoals     = ($goalsCount === 0);
                     $pct = ($totalActs > 0) ? max(0,min(100,(int)round($doneActs*100/$totalActs))) : (($g->status==='completed')?100:0);
                 }
 
-                // description: descriptor first, then description; tidy & trim
                 $descSrc = (string)($g->descriptor ?? $g->description ?? '');
                 $desc    = trim(preg_replace('/\s+/u', ' ', $descSrc));
                 if ($desc !== '') $desc = mb_strwidth($desc) > 110 ? rtrim(mb_strimwidth($desc, 0, 110, '…')) : $desc;
@@ -212,7 +214,15 @@ $noGoals     = ($goalsCount === 0);
                                         <div class="menu-list">
                                             <?= $this->Html->link(__('Open'), ['action'=>'view',$g->id], ['class'=>'menu-item','role'=>'menuitem']) ?>
                                             <?php if (!empty($g->can_edit)): ?>
-                                                <?= $this->Html->link(__('Edit'), ['action'=>'edit',$g->id,'?'=>['modal'=>1]], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                                <?= $this->Html->link(
+                                                    __('Edit'),
+                                                    ['action' => 'edit', $g->id, '?' => ['modal' => 1]],
+                                                    [
+                                                        'class' => 'menu-item js-goal-edit',
+                                                        'role'  => 'menuitem',
+                                                        'data-edit-url' => $this->Url->build(['action' => 'edit', $g->id, '?' => ['modal' => 1]])
+                                                    ]
+                                                ) ?>
                                                 <?= $this->Html->link(__('Add Activity'), ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]], ['class'=>'menu-item','role'=>'menuitem']) ?>
                                                 <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
                                                     <?= $this->Form->postLink(__('Archive'), ['action'=>'archive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]) ?>
@@ -291,6 +301,17 @@ $noGoals     = ($goalsCount === 0);
             <?= $this->Paginator->last(__('last') . ' >>') ?>
         </ul>
     </div>
+
+    <div id="goalEditModal" class="rf-modal" aria-hidden="true">
+        <div class="rf-modal__backdrop" data-close-modal="goalEditModal"></div>
+        <div class="rf-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="goalEditModalTitle">
+            <div class="rf-modal__head">
+                <h3 id="goalEditModalTitle" class="rf-modal__title"><?= h(__('Edit Goal')) ?></h3>
+                <button type="button" class="rf-modal__close" title="<?= h(__('Close')) ?>" data-close-modal="goalEditModal">×</button>
+            </div>
+            <div class="rf-modal__body" id="goalEditModalBody"></div>
+        </div>
+    </div>
 </section>
 
 <script>
@@ -349,8 +370,6 @@ $noGoals     = ($goalsCount === 0);
                     const newCounter = doc.querySelector('[data-goals-counter]');
                     const curCounter = document.querySelector('[data-goals-counter]');
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
-
-                    history.replaceState(null, '', url);
                 })
                 .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
         }
@@ -411,17 +430,23 @@ $noGoals     = ($goalsCount === 0);
             queueSearch(0);
         });
 
+        // Kebab menu open/close
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
-            if (!btn){ if (!e.target.closest('.menu-pop')) openMenus.forEach(m=>m.classList.remove('open')); return; }
+            if (!btn){
+                if (!e.target.closest('.menu-pop')) openMenus.forEach(m=>m.classList.remove('open'));
+                return;
+            }
             e.stopPropagation();
             openMenus.forEach(m=>m.classList.remove('open'));
             btn.nextElementSibling?.classList.add('open');
         });
-        document.addEventListener('keydown', e => { if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open')); });
+        document.addEventListener('keydown', e => {
+            if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open'));
+        });
 
-        // Expander + lazy load with safe URL resolution
+        // Expander + lazy-load activities
         const baseUrl = (document.querySelector('meta[name="baseUrl"]')?.content || '/');
         document.querySelectorAll('.goal-card').forEach(card => {
             const expander = card.querySelector('.expander');
@@ -444,33 +469,79 @@ $noGoals     = ($goalsCount === 0);
                 }
             });
         });
-
-        document.addEventListener('change', function(e) {
-            if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
-                const url = e.target.dataset.url;
-                const checked = e.target.checked;
-                fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-Token': document.querySelector('meta[name="csrfToken"]').content
-                    },
-                    body: JSON.stringify({ checked })
-                })
-                    .then(r => r.json())
-                    .then(data => {
-                        if (!data.success) {
-                            alert('Update failed');
-                            e.target.checked = !checked;
-                        }
-                    })
-                    .catch(() => {
-                        alert('Server error');
-                        e.target.checked = !checked;
-                    });
-            }
-        });
     })();
+    //
+    // ---- Goal Edit Modal (open, close, load) ----
+    function openGoalEditModal(){ document.getElementById('goalEditModal')?.classList.add('open'); }
+    function closeGoalEditModal(){
+        const m = document.getElementById('goalEditModal');
+        if (!m) return;
+        m.classList.remove('open');
+        const body = document.getElementById('goalEditModalBody');
+        if (body) body.innerHTML = '';
+    }
+    window.closeGoalEditModal = closeGoalEditModal; // used by edit_form.php
+
+    function refreshGoalsList(){
+        const form = document.getElementById('goals-search-form');
+        if (form) {
+            const params = new URLSearchParams(window.location.search);
+            const fd = new FormData(form);
+            for (const [k, v] of fd.entries()) params.set(k, v);
+            params.set('page', '1');
+            const base = form.getAttribute('action') || window.location.pathname;
+            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
+
+            fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} })
+                .then(r => r.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const newGrid = doc.querySelector('.goals-grid') || doc.querySelector('.pl-empty');
+                    const curGrid = document.querySelector('.goals-grid') || document.querySelector('.pl-empty');
+                    if (newGrid && curGrid) curGrid.replaceWith(newGrid);
+
+                    const newPager = doc.querySelector('.paginator');
+                    const curPager = document.querySelector('.paginator');
+                    if (newPager && curPager) curPager.replaceWith(newPager);
+
+                    const newCounter = doc.querySelector('[data-goals-counter]');
+                    const curCounter = document.querySelector('[data-goals-counter]');
+                    if (newCounter && curCounter) curCounter.replaceWith(newCounter);
+                }).catch(()=>location.reload());
+        } else {
+            location.reload();
+        }
+    }
+
+    // Open modal when clicking “Edit” in kebab menu
+    document.addEventListener('click', async (e) => {
+        const a = e.target.closest('.js-goal-edit');
+        if (!a) return;
+        e.preventDefault();
+
+        const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
+        if (!url) return;
+
+        const body = document.getElementById('goalEditModalBody');
+        if (!body) return;
+        body.innerHTML = '<div style="padding:10px"><?= h(__('Loading…')) ?></div>';
+        openGoalEditModal();
+
+        try {
+            const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            const html = await res.text();
+            body.innerHTML = html;
+            if (window.initGoalEditForm) window.initGoalEditForm(body);
+        } catch {
+            body.innerHTML = '<div style="color:#b91c1c;padding:10px"><?= h(__('Could not load the form.')) ?></div>';
+        }
+    });
+
+    // Close modal on backdrop / close button
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-close-modal="goalEditModal"]');
+        if (btn) closeGoalEditModal();
+    });
 </script>
 
 <style>
@@ -484,4 +555,45 @@ $noGoals     = ($goalsCount === 0);
 
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
+
+    /* Minimal modal shell so it is hidden until opened and doesn’t block clicks */
+    .rf-modal{position:fixed; inset:0; display:none; z-index:1000;}
+    .rf-modal.open{display:block;}
+    .rf-modal__backdrop{position:absolute; inset:0; background:rgba(0,0,0,.35);}
+    .rf-modal__dialog{
+        max-height: 92vh;
+        display: flex;
+        flex-direction: column;
+        position:relative; margin:2vh auto; max-width:680px; width:92%;
+        background:#fff; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.2); overflow:hidden;
+    }
+    .rf-modal__head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee6d9;}
+    .rf-modal__title{
+        font-size: 1.6rem;
+        line-height: 1.25;
+        margin: 0;
+    }
+    .rf-modal__close{
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: #374151;
+        font-size: 22px;
+        line-height: 1;
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    .rf-modal__close:hover{ color:#111827; background:transparent; }
+    .rf-modal__close:active{ transform: translateY(0.5px); }
+    .rf-modal__close:focus-visible{
+        outline: 2px solid rgba(17,24,39,.35);
+        outline-offset: 2px;
+    }
+    .rf-modal__body{overflow: auto;
+        padding-right: 12px;}
 </style>

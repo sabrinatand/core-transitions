@@ -407,18 +407,6 @@ class NdisGoalsController extends AppController
         $ndisGoal = $this->NdisGoals->get($id, contain: ['Participants']);
         $this->Authorization->authorize($ndisGoal, 'edit');
 
-        $Participants = $this->NdisGoals->Participants;
-        $listQuery = $Participants->find('participants')
-            ->select(['id','first_name','last_name'])
-            ->orderByAsc('first_name')
-            ->orderByAsc('last_name')
-            ->groupBy('id');
-        $listQuery = $this->Authorization->applyScope($listQuery, 'index');
-
-        $participants = $listQuery->all()
-            ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
-            ->toArray();
-
         if ($this->request->is(['patch','post','put'])) {
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
@@ -427,32 +415,26 @@ class NdisGoalsController extends AppController
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
-                // Set a nice message + keep AJAX JSON flow
                 $msg = __('The goal "{0}" was updated.', (string)$ndisGoal->title);
                 $this->Flash->success($msg);
 
-                if ($this->request->is('ajax')) {
+                if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
                     return $this->response
-                        ->withHeader('X-Flash', $msg) // lets client toast immediately
+                        ->withHeader('X-Flash', $msg)
                         ->withType('application/json')
-                        ->withStringBody(json_encode([
-                            'success' => true,
-                            'id'      => $ndisGoal->id,
-                            'message' => $msg,
-                        ]));
+                        ->withStringBody(json_encode(['success'=>true,'id'=>$ndisGoal->id,'message'=>$msg]));
                 }
-
                 return $this->redirect(['action' => 'index']);
             }
 
-            if ($this->request->is('ajax')) {
+            if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
                 return $this->response
                     ->withType('application/json')
                     ->withStatus(422)
                     ->withStringBody(json_encode([
-                        'success' => false,
-                        'errors'  => $ndisGoal->getErrors(),
-                        'message' => __('The goal could not be updated. Please, try again.'),
+                        'success'=>false,
+                        'errors'=>$ndisGoal->getErrors(),
+                        'message'=>__('The goal could not be updated. Please, try again.'),
                     ]));
             }
 
@@ -460,14 +442,18 @@ class NdisGoalsController extends AppController
         }
 
         $backUrl = $this->referer(['action' => 'index'], true);
-
-        $this->set(compact('ndisGoal', 'participants', 'backUrl'));
+        $this->set(compact('ndisGoal', 'backUrl'));
 
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
-            return $this->render('edit');
+
+            return $this->render('/element/edit_form');
         }
+
+        return $this->render('edit');
     }
+
+
 
     /**
      * Delete
