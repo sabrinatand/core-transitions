@@ -56,9 +56,10 @@ class ActivitiesController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
 
-        $allowed = ['participant', 'supportworker', 'admin'];
+        // Include guardian here (was: ['participant','supportworker','admin'])
+        $allowed = ['participant', 'supportworker', 'guardian', 'admin'];
         if (!$identity || !in_array($role, $allowed, true)) {
-            $this->Flash->error(__('Only participants, support workers, or admins can view activities.'));
+            $this->Flash->error(__('Only participants, support workers, guardians, or admins can view activities.'));
             return $this->redirect('/');
         }
 
@@ -98,17 +99,14 @@ class ActivitiesController extends AppController
             }
         }
 
-
         $qRaw = trim((string)($this->request->getQuery('q') ?? ''));
         $q = $qRaw === '' ? null : $qRaw;
-
 
         $likeLower = null;
         if ($q) {
             $escaped = addcslashes(mb_strtolower($q), '%_');
             $likeLower = '%' . $escaped . '%';
         }
-
 
         $sanitizeDt = function (?string $s): ?string {
             if (!$s) return null;
@@ -154,6 +152,30 @@ class ActivitiesController extends AppController
             if ($fromDate){ $query->where(['Activities.activity_date >=' => $fromDate]); }
             if ($toDate)  { $query->where(['Activities.activity_date <=' => $toDate]); }
 
+        } elseif ($role === 'guardian') {
+            // NEW: guardians → only their linked participants’ activities
+            $gp = $this->fetchTable('GuardiansParticipants');
+            $pids = $gp->find()
+                ->select(['participant_id'])
+                ->where(['account_id' => (int)$identity->get('id')])
+                ->enableHydration(false)
+                ->all()
+                ->extract('participant_id')
+                ->toList();
+
+            if (empty($pids)) {
+                $query = $this->Activities->find()->where(['1 = 0']);
+            } else {
+                // Use the finder you already have; we’ll layer extra filters below
+                $query = $this->Activities->find('recentForGuardian', [
+                    'participant_ids' => $pids,
+                ]);
+                // Extra filters compatible with guardian
+                if ($goalId)   { $query->where(['Activities.goal_id' => (int)$goalId]); }
+                if ($fromDate) { $query->where(['Activities.activity_date >=' => $fromDate]); }
+                if ($toDate)   { $query->where(['Activities.activity_date <=' => $toDate]); }
+            }
+
         } else { // admin
             if ($participantIdQuery) {
                 $participant = $Accounts->find()
@@ -196,8 +218,8 @@ class ActivitiesController extends AppController
 
             $query->where([
                 'OR' => [
-                    'LOWER(Activities.title) LIKE'       => $likeLower,
-                    'LOWER(Activities.description) LIKE' => $likeLower,
+                    'LOWER(Activities.title) LIKE'        => $likeLower,
+                    'LOWER(Activities.description) LIKE'  => $likeLower,
                     'LOWER(Participants.first_name) LIKE' => $likeLower,
                     'LOWER(Participants.last_name) LIKE'  => $likeLower,
                 ]
@@ -243,6 +265,7 @@ class ActivitiesController extends AppController
             'status'
         ));
     }
+
 
 
     public function calendar()

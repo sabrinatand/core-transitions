@@ -1,10 +1,11 @@
 <?php
 /**
- * View: participants_modal — ui_v2 layout + main’s logic/bridges
+ * View: participants_modal — merged (ui_v2 layout + your context-aware SW opener)
  *
  * Keeps:
- *  - ui_v2 styling/structure (pvm-shell, tabs, classes, support.css)
- *  - main functionality: people normalizer, IDs, bridge JS for assign modals
+ *  - ui_v2 styling/structure (tabs, pvm-shell) from main
+ *  - main functionality: normalizer, bridges
+ *  - your improvement: SW modal opener passes context='profile' to SWCombo.resetForParticipant
  */
 
 $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
@@ -24,7 +25,7 @@ $statusClass = function($s){
     };
 };
 
-/** ---- normalize related people (from main) ---- */
+/** ---- normalize related people ---- */
 $normalizePeople = function(array $items): array {
     $out = [];
     foreach ($items as $it) {
@@ -70,9 +71,8 @@ if (!empty($participant->support_workers)) {
 
 $initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1));
 
-/** Keep ui_v2 look; include main’s CSS too if you want (second line optional) */
+/** Keep ui_v2 look; include main’s CSS */
 echo $this->Html->css('support');
-// echo $this->Html->css('participant-view');
 ?>
 
 <div class="pvm-shell">
@@ -291,6 +291,9 @@ echo $this->Html->css('support');
     /**
      * Bridge: open the already-loaded SW element modal when “Connect support worker” is clicked.
      * Requires the assign_support_worker_modal element to be included once on the host page.
+     *
+     * NOTE (from your branch): pass context='profile' to SWCombo.resetForParticipant so the modal
+     * renders compact list items (no chips/remove) on the participant profile.
      */
     (function(){
         function openSWAssign(pid, pname){
@@ -304,8 +307,9 @@ echo $this->Html->css('support');
             if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' +
                 (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
 
+            // *** merged behavior: pass 'profile' here ***
             if (window.SWCombo && typeof window.SWCombo.resetForParticipant === 'function') {
-                window.SWCombo.resetForParticipant(String(pid || ''));
+                window.SWCombo.resetForParticipant(String(pid || ''), 'profile');
             }
             m.style.display = 'flex';
             if (window.SWCombo && typeof window.SWCombo.openInitialListForParticipant === 'function') {
