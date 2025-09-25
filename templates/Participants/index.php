@@ -26,10 +26,10 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         <div class="acct-toolbar" style="margin-bottom:14px;">
             <nav class="tabs-nav" aria-hidden="true"></nav>
 
-            <div class="tools-right">
+            <div class="pl-toolbar">
                 <?= $this->Form->create(null, [
                     'type' => 'get',
-                    'class' => 'search-form',
+                    'class' => 'search-form pl-search',
                     'role' => 'search',
                     'id' => 'pl-search-form',
                     'autocomplete' => 'off'
@@ -53,7 +53,6 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 
                 <div class="filters-wrap">
                     <button id="plFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
-
                     <div id="plFilterPopover" class="filter-popover" aria-hidden="true">
                         <?= $this->Form->create(null, [
                             'type' => 'get',
@@ -76,7 +75,6 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                                     'class'   => 'form-select'
                                 ]) ?>
                             </div>
-
                             <div class="form-group">
                                 <?= $this->Form->control('sort', [
                                     'label'   => __('Sort By'),
@@ -109,6 +107,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                     ) ?>
                 <?php endif; ?>
             </div>
+
         </div>
     </header>
 
@@ -448,7 +447,7 @@ echo $this->element('assign_support_worker_modal', [
                 }
             });
         })();
-        // =========================================================================================
+
     })();
 </script>
 
