@@ -50,6 +50,32 @@ $shortPlain = function (?string $t, int $limit = 160): string {
 };
 
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
+
+$fmtDate = function ($v): string {
+    if (empty($v)) return '—';
+    try {
+        if (is_object($v) && method_exists($v, 'i18nFormat')) {
+            return $v->i18nFormat('dd MMM yyyy');
+        }
+        $ts = strtotime((string)$v);
+        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy') : (string)$v;
+    } catch (\Throwable $e) {
+        return (string)$v;
+    }
+};
+$fmtDateTime = function ($v): string {
+    if (empty($v)) return '—';
+    try {
+        if (is_object($v) && method_exists($v, 'i18nFormat')) {
+            return $v->i18nFormat('dd MMM yyyy, h:mm a');
+        }
+        $ts = strtotime((string)$v);
+        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy, h:mm a') : (string)$v;
+    } catch (\Throwable $e) {
+        return (string)$v;
+    }
+};
+
 ?>
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
@@ -208,7 +234,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
                                         </div>
                                         <div class="muted small wrap-ellipsis-lg">
                                             <?= __('Code: {0}', h($activityCode)) ?>
-                                            <?php if ($a->activity_date): ?> • <?= h($a->activity_date) ?><?php endif; ?>
+                                            <?php if ($a->activity_date): ?> • <?= h($fmtDate($a->activity_date)) ?><?php endif; ?>
                                             <?php if ($a->start_time || $a->finish_time): ?>
                                                 • <?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>
                                             <?php endif; ?>
@@ -219,7 +245,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
                             <td class="wrap-ellipsis-lg"><?= h($pName) ?: '—' ?></td>
                             <td class="wrap-ellipsis-lg"><?= h($sName) ?: '—' ?></td>
-                            <td class="nowrap muted"><?= h($a->activity_date) ?: '—' ?></td>
+                            <td class="nowrap muted"><?= h($fmtDate($a->activity_date)) ?></td>
                             <td class="nowrap"><?= h($a->start_time) ?: '—' ?></td>
                             <td class="nowrap"><?= h($a->finish_time) ?: '—' ?></td>
                             <td>
@@ -328,7 +354,7 @@ $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
                             <dl class="act-card__meta" style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:.95rem;">
                                 <dt class="muted"><?= __('Date') ?></dt>
-                                <dd><?= h($a->activity_date) ?: '—' ?></dd>
+                                <dd><?= h($fmtDate($a->activity_date)) ?></dd>
 
                                 <dt class="muted"><?= __('Start') ?></dt>
                                 <dd><?= h($a->start_time) ?: '—' ?></dd>

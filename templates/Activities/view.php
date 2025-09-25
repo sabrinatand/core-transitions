@@ -42,6 +42,33 @@ $sName = $activity->support_worker
 
 $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'Activities', 'action' => 'index'];
 $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
+
+// Date format helpers
+$fmtDate = function ($v): string {
+    if (empty($v)) return '—';
+    try {
+        if (is_object($v) && method_exists($v, 'i18nFormat')) {
+            return $v->i18nFormat('dd MMM yyyy'); // e.g., 07 Oct 2025
+        }
+        $ts = strtotime((string)$v);
+        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy') : (string)$v;
+    } catch (\Throwable $e) {
+        return (string)$v;
+    }
+};
+$fmtDateTime = function ($v): string {
+    if (empty($v)) return '—';
+    try {
+        if (is_object($v) && method_exists($v, 'i18nFormat')) {
+            return $v->i18nFormat('dd MMM yyyy, h:mm a'); // e.g., 07 Oct 2025, 3:42 pm
+        }
+        $ts = strtotime((string)$v);
+        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy, h:mm a') : (string)$v;
+    } catch (\Throwable $e) {
+        return (string)$v;
+    }
+};
+
 ?>
 <section class="rf-shell container">
 
@@ -87,7 +114,7 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
                 <p><strong><?= h($update->title ?: __('(No title)')) ?></strong></p>
                 <p class="muted" style="font-size:.9rem;">
                     <?= __('By: ') ?><?= h($update->account?->first_name . ' ' . $update->account?->last_name) ?>
-                    • <?= h($update->created) ?>
+                    • <?= h($fmtDateTime($update->created)) ?><p><strong><?= __('Date: ') ?></strong><?= h($fmtDate($activity->activity_date)) ?></p>
                 </p>
                 <?php if (!empty($update->support_provided)): ?>
                     <p><?= h(mb_strimwidth($update->support_provided, 0, 120, '…')) ?></p>
@@ -193,7 +220,7 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Schedule') ?></h4>
             <div class="pul-info">
-                <p><strong><?= __('Date: ') ?></strong><?= h($activity->activity_date) ?: '—' ?></p>
+                <p><strong><?= __('Date: ') ?></strong><?= h($fmtDate($activity->activity_date)) ?></p>
                 <p><strong><?= __('Start: ') ?></strong><?= h($activity->start_time) ?: '—' ?></p>
                 <p><strong><?= __('Finish: ') ?></strong><?= h($activity->finish_time) ?: '—' ?></p>
                 <p><strong><?= __('Location: ') ?></strong><?= h($activity->location) ?: '—' ?></p>
@@ -214,8 +241,8 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Details & History') ?></h4>
             <div class="pul-info">
-                <p><strong><?= __('Created: ') ?></strong><?= h($activity->created) ?></p>
-                <p><strong><?= __('Modified: ') ?></strong><?= h($activity->modified) ?></p>
+                <p><strong><?= __('Created: ') ?></strong><?= h($fmtDateTime($activity->created)) ?></p>
+                <p><strong><?= __('Modified: ') ?></strong><?= h($fmtDateTime($activity->modified)) ?></p>
             </div>
         </div>
     </div>
