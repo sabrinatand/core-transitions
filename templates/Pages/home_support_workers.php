@@ -90,16 +90,16 @@ $label = function(string $status): string {
                 ['controller' => 'NdisGoals', 'action' => 'add'],
                 ['class' => 'qa-btn success']
             ) ?>
-            <?= $this->Html->link(
-                __('View Calendar'),
-                ['controller' => 'Activities', 'action' => 'calendar', '?' => ['mode' => 'month']],
-                ['class' => 'btn rf-btn primary']
-            ) ?>
-            <?= $this->Html->link(
-                __('Activities'),
-                ['controller' => 'Activities', 'action' => 'index'],
-                ['class' => 'btn rf-btn primary']
-            ) ?>
+<!--            --><?php //= $this->Html->link(
+//                __('View Calendar'),
+//                ['controller' => 'Activities', 'action' => 'calendar', '?' => ['mode' => 'month']],
+//                ['class' => 'btn rf-btn primary']
+//            ) ?>
+<!--            --><?php //= $this->Html->link(
+//                __('Activities'),
+//                ['controller' => 'Activities', 'action' => 'index'],
+//                ['class' => 'btn rf-btn primary']
+//            ) ?>
             <!--            --><?php //= $this->Html->link('⚙️ Manage Settings',
 //                ['controller' => 'Accounts', 'action' => 'settings'],
 //                ['class' => 'qa-btn dark']
