@@ -123,12 +123,21 @@ echo $this->Html->css('support');
         <section id="pv-goals" class="pvm-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
             <div class="pvm-right-head">
                 <h3 class="pvm-sec"><?= __('Goals') ?></h3>
-                <?= $this->Html->link(
-                    $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']),
-                    ['controller'=>'NdisGoals','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                    ['escape'=>false, 'class'=>'pvm-add', 'title'=>__('Add Goal'), 'aria-label'=>__('Add Goal')]
-                ) ?>
+
+                <?php
+                $identity = $this->request->getAttribute('identity');
+                $role = strtolower((string)($identity?->get('role') ?? ''));
+                ?>
+
+                <?php if ($role !== 'guardian'): ?>
+                    <?= $this->Html->link(
+                        $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']),
+                        ['controller'=>'NdisGoals','action'=>'add','?' => ['participant_id'=>$participant->id]],
+                        ['escape'=>false, 'class'=>'pvm-add', 'title'=>__('Add Goal'), 'aria-label'=>__('Add Goal')]
+                    ) ?>
+                <?php endif; ?>
             </div>
+
 
             <?php if (empty($goals)): ?>
                 <div class="empty muted"><?= __('No goals yet.') ?></div>

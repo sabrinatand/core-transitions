@@ -77,58 +77,64 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
         </div>
     </header>
 
-    <!-- Progress Update -->
+    <!-- Shift Note (hasOne) -->
     <div class="pul-card">
         <h4 class="pul-subtitle"><?= __('Shift Note') ?></h4>
 
-        <?php if (!empty($activity->progress_update)): ?>
+        <?php if ($activity->progress_update): ?>
             <?php $update = $activity->progress_update; ?>
-            <div class="pul-list-item" style="margin-bottom:12px;padding:8px;border-bottom:1px solid #eee;">
+            <div style="padding:8px;border-bottom:1px solid #eee;margin-bottom:12px;">
                 <p><strong><?= h($update->title ?: __('(No title)')) ?></strong></p>
                 <p class="muted" style="font-size:.9rem;">
-                    <?= __('By: ') ?><?= h($update->account?->first_name . ' ' . $update->account?->last_name) ?>
-                    • <?= h($update->created) ?>
+                    <?= __('By: ') ?>
+                    <?= $update->account
+                        ? h(($update->account->first_name ?? '') . ' ' . ($update->account->last_name ?? ''))
+                        : __('Unknown Support Worker') ?>
+                    • <?= $update->created?->i18nFormat('yyyy-MM-dd HH:mm') ?>
                 </p>
-                <?php if (!empty($update->support_provided)): ?>
+                <?php if ($update->support_provided): ?>
                     <p><?= h(mb_strimwidth($update->support_provided, 0, 120, '…')) ?></p>
                 <?php endif; ?>
+
                 <div style="margin-top:6px;display:flex;gap:8px;">
                     <?= $this->Html->link(__('View'), [
                         'controller' => 'ProgressUpdates',
                         'action' => 'view',
-                        $update->id
+                        $update->id,
+                        '?' => ['redirect' => $this->request->getRequestTarget()]
                     ], ['class'=>'btn rf-btn small']) ?>
 
-                    <?= $this->Html->link(__('Edit'), [
-                        'controller' => 'ProgressUpdates',
-                        'action' => 'edit',
-                        $update->id
-                    ], ['class'=>'btn rf-btn small']) ?>
+                    <?php if ($can('edit')): ?>
+                        <?= $this->Html->link(__('Edit'), [
+                            'controller' => 'ProgressUpdates',
+                            'action' => 'edit',
+                            $update->id
+                        ], ['class'=>'btn rf-btn small']) ?>
+                    <?php endif; ?>
 
-                    <?= $this->Form->postLink(
-                        __('Delete'),
-                        ['controller' => 'ProgressUpdates', 'action' => 'delete', $update->id],
-                        [
-                            'class' => 'btn rf-btn small danger',
-                            'confirm' => __('Are you sure you want to delete shift note #{0}?', $update->id)
-                        ]
-                    ) ?>
+                    <?php if ($can('delete')): ?>
+                        <?= $this->Form->postLink(
+                            __('Delete'),
+                            ['controller' => 'ProgressUpdates', 'action' => 'delete', $update->id],
+                            [
+                                'class' => 'btn rf-btn small danger',
+                                'confirm' => __('Are you sure you want to delete shift note #{0}?', $update->id)
+                            ]
+                        ) ?>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php else: ?>
             <p class="muted"><?= __('No shift note yet.') ?></p>
-
-            <div style="margin-top:10px;">
-                <?php if ($activity->status === 'done'): ?>
+            <?php if ($activity->status === 'done'): ?>
+                <div style="margin-top:10px;">
                     <?= $this->Html->link(
                         __('Add Shift Note'),
                         ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $activity->id]],
                         ['class'=>'btn rf-btn primary']
                     ) ?>
-                <?php else: ?>
-                    <p class="muted"><?= __('Shift notes can only be added once the activity is completed.') ?></p>
-                <?php endif; ?>
-            </div>
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 
@@ -138,21 +144,17 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
         <!-- Overview -->
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Activity Overview') ?></h4>
-
             <div class="pul-info">
                 <p><strong><?= __('Activity Code: ') ?></strong><?= h($activityCode) ?></p>
-
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($activity->status) ?>">
                         <?= h($statusLabel) ?>
                     </span>
                 </p>
-
                 <p><strong><?= __('Milestone: ') ?></strong>
                     <?= (int)$activity->is_milestone === 1 ? __('Yes') : __('No') ?>
                 </p>
             </div>
-
             <div class="pul-info">
                 <p><strong><?= __('Goal: ') ?></strong>
                     <?php if ($activity->ndis_goal): ?>
@@ -164,7 +166,6 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
                         <?= __('—') ?>
                     <?php endif; ?>
                 </p>
-
                 <p><strong><?= __('Participant: ') ?></strong>
                     <?php if ($activity->participant): ?>
                         <?= $this->Html->link(
@@ -175,7 +176,6 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
                         <?= __('—') ?>
                     <?php endif; ?>
                 </p>
-
                 <p><strong><?= __('Support Worker: ') ?></strong>
                     <?php if ($activity->support_worker): ?>
                         <?= $this->Html->link(
@@ -241,4 +241,13 @@ $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
         background:#e0f2ff;
         color:#0366d6;
     }
+    .chip-green {
+        background:#dcfce7;
+        color:#166534;
+    }
+    .chip-grey {
+        background:#f3f4f6;
+        color:#374151;
+    }
 </style>
+
