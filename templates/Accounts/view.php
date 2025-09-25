@@ -49,7 +49,7 @@ $roleChipClass = match ($account->role) {
                     ['class' => 'btn act-btn', 'escape' => false]
                 ) ?>
 
-                <?php if (empty($account->is_super_admin)): // Hide delete if viewing a super admin ?>
+                <?php if (empty($account->is_super_admin)): ?>
                     <?= $this->Form->postLink(
                         '<span class="material-symbols-outlined" aria-hidden="true">delete</span><span>' . h(__('Delete')) . '</span>',
                         ['action' => 'delete', $account->id],
@@ -144,6 +144,4 @@ $roleChipClass = match ($account->role) {
     </article>
 </section>
 
-<style>
-    /* your styles */
-</style>
+

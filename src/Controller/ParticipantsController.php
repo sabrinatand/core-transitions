@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use Authorization\Exception\ForbiddenException;
+
 /**
  * Participants Controller
  *
@@ -50,7 +52,18 @@ class ParticipantsController extends AppController
             $query->where([$A->aliasField('id') . ' IN' => $ids ?: [0]]);
         }
 
-        // Authorization scope
+        // Support worker: only actively assigned participants (by participant account id)
+        if ($role === 'supportworker') {
+            $ids = $this->assignedParticipantIds(); // from AppController (fixed)
+            $query->where([$A->aliasField('id') . ' IN' => $ids ?: [0]]);
+        }
+
+        // Participant: only themself
+        if ($role === 'participant') {
+            $query->where([$A->aliasField('id') => (int)$identity->get('id')]);
+        }
+
+        // Authorization scope (kept; harmless if no policy bound to Accounts)
         $query = $this->Authorization->applyScope($query, 'index');
 
         // Search by first, last, full name, or email
@@ -148,9 +161,7 @@ class ParticipantsController extends AppController
      *
      * @param string|null $id Participant id.
      * @return \Cake\Http\Response|null|void
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException
      */
-
     public function view($id = null)
     {
         // We treat $id as Accounts.id for a participant account
@@ -186,10 +197,16 @@ class ParticipantsController extends AppController
                     return $q->select(['account_id','participant_id','relationship']);
                 },
             ])
-            ->firstOrFail();
+            ->first();
 
-        // Auth on the participant *account* entity
-        $this->Authorization->authorize($participant, 'view');
+        if (!$participant) {
+            // No 404s — keep UX consistent with your redirect pattern
+            $this->Flash->error(__('Participant not found.'));
+            return $this->redirect('/');
+        }
+
+        // Row-level guard: throw ForbiddenException when the viewer isn't allowed.
+        $this->enforceCanViewParticipantAccount($participant);
 
         // Pull support workers via the join table, joining to Accounts as SW
         $links = $PSW->find()
@@ -213,7 +230,7 @@ class ParticipantsController extends AppController
                     ]
                 ],
             ])
-            // IMPORTANT: in your schema, participant_id points to the participant *account* id
+            // IMPORTANT: participant_id points to the participant *account* id
             ->where(['ParticipantSupportWorkers.participant_id' => (int)$participant->id])
             ->orderBy(['SW.first_name' => 'ASC', 'SW.last_name' => 'ASC'])
             ->enableHydration(false)
@@ -221,8 +238,6 @@ class ParticipantsController extends AppController
             ->toList();
 
         // Provide both shapes the modal knows how to read:
-        // 1) $participant->support_workers (array of Accounts-like rows)
-        // 2) $participant->participant_support_workers (raw links with dates)
         $supportWorkers = [];
         foreach ($links as $r) {
             $supportWorkers[] = (object)[
@@ -284,30 +299,29 @@ class ParticipantsController extends AppController
      *
      * @param string|null $id Participant id.
      * @return \Cake\Http\Response|null|void
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException
      */
-    public function edit($id = null)
+    public function edit(int $id)
     {
-        $A = $this->fetchTable('Accounts');
-        $participant = $A->get($id, contain: []);
+        $participant = $this->findParticipantAccountOrRedirect($id);
+        if ($participant === null) return; // already flashed + redirected
 
-        // Entity authorization
-        $this->Authorization->authorize($participant, 'edit');
+        // Admin-only for edit (your business rule)
+        if (!$this->isAdmin()) {
+            // Throw (no args) → AuthorizationRedirectMiddleware handles redirect+flash
+            throw new ForbiddenException();
+        }
 
         if ($this->request->is(['patch', 'post', 'put'])) {
-            $data = $this->request->getData();
-            $data['role'] = $data['role'] ?? 'participant';
-            $participant  = $A->patchEntity($participant, $data);
+            $participant = $this->Accounts->patchEntity($participant, $this->request->getData());
 
-            if ($A->save($participant)) {
+            if ($this->Accounts->save($participant)) {
                 $this->Flash->success(__('The participant has been saved.'));
-                return $this->redirect(['action' => 'index']);
+                return $this->redirect(['action' => 'view', $participant->id]);
             }
             $this->Flash->error(__('The participant could not be saved. Please, try again.'));
         }
 
-        $accounts = $A->find(type: 'list', limit: 200)->all();
-        $this->set(compact('participant', 'accounts'));
+        $this->set(compact('participant'));
     }
 
     /**
@@ -315,24 +329,100 @@ class ParticipantsController extends AppController
      *
      * @param string|null $id Participant id.
      * @return \Cake\Http\Response|null
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException
      */
-    public function delete($id = null)
+    public function delete(int $id)
     {
         $this->request->allowMethod(['post', 'delete']);
 
-        $A = $this->fetchTable('Accounts');
-        $participant = $A->get($id);
+        $participant = $this->findParticipantAccountOrRedirect($id);
+        if ($participant === null) return $this->redirect('/');
 
-        // Entity authorization
-        $this->Authorization->authorize($participant, 'delete');
+        // Admin-only for delete (your business rule)
+        if (!$this->isAdmin()) {
+            throw new ForbiddenException();
+        }
 
-        if ($A->delete($participant)) {
+        if ($this->Accounts->delete($participant)) {
             $this->Flash->success(__('The participant has been deleted.'));
         } else {
             $this->Flash->error(__('The participant could not be deleted. Please, try again.'));
         }
 
         return $this->redirect(['action' => 'index']);
+    }
+
+    // ---------------------------------------------------------------------
+    // Helpers (keep private; they don’t change your external API)
+    // ---------------------------------------------------------------------
+
+    /**
+     * Row-level guard for viewing a participant *account* record.
+     * Enforces:
+     *  - admin → all
+     *  - participant → only self
+     *  - supportworker → assigned today (by account_id)
+     *  - guardian → linked via GuardiansParticipants
+     *
+     * Throws ForbiddenException (no args) so AuthorizationRedirectMiddleware redirects to "/".
+     */
+    private function enforceCanViewParticipantAccount(object $participantAccount): void
+    {
+        $u    = $this->request->getAttribute('identity');
+        $role = strtolower((string)($u?->get('role') ?? ''));
+
+        if ($role === 'admin') return;
+
+        $viewerId   = (int)($u?->get('id') ?? 0);
+        $targetAcct = (int)($participantAccount->id ?? 0);
+
+        if ($role === 'participant') {
+            if ($viewerId === $targetAcct) return;
+            throw new ForbiddenException();
+        }
+
+        if ($role === 'guardian') {
+            $isGuardian = $this->fetchTable('GuardiansParticipants')->exists([
+                'account_id'     => $viewerId,
+                'participant_id' => $targetAcct,
+            ]);
+            if ($isGuardian) return;
+            throw new ForbiddenException();
+        }
+
+        if ($role === 'supportworker') {
+            // Actively assigned today (by viewer's account_id to participant account_id)
+            /** @var \App\Service\Access\AssignmentAccess $aa */
+            $aa = new \App\Service\Access\AssignmentAccess();
+            if ($aa->isAssignedTodayByAccount($viewerId, $targetAcct)) return;
+            throw new ForbiddenException();
+        }
+
+        // public/unknown roles → deny
+        throw new ForbiddenException();
+    }
+
+    /**
+     * Find a participant account (Accounts.role='participant') or flash+redirect and return null.
+     */
+    private function findParticipantAccountOrRedirect(int $id): ?object
+    {
+        $A = $this->fetchTable('Accounts');
+        $row = $A->find()
+            ->where([$A->aliasField('id') => $id, $A->aliasField('role') => 'participant'])
+            ->first();
+
+        if (!$row) {
+            $this->Flash->error(__('Participant not found.'));
+            $this->redirect('/');
+            return null;
+        }
+        return $row;
+    }
+
+    /** Quick role helpers */
+    private function isAdmin(): bool
+    {
+        $u = $this->request->getAttribute('identity');
+        return strtolower((string)($u?->get('role') ?? '')) === 'admin';
     }
 }

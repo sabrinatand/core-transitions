@@ -111,24 +111,27 @@ class NdisGoalsTable extends Table
             ->allowEmptyDate('target_date')
             ->add('target_date', 'notPastOnCreate', [
                 'rule' => function ($value, $context) {
-                    if (empty($value)) {
+                    if ($value === null || $value === '') {
                         return true;
                     }
-                    // only enforce for new records to avoid breaking edits of historical goals
+
                     if (!($context['newRecord'] ?? false)) {
                         return true;
                     }
+
                     try {
                         $d = $value instanceof \DateTimeInterface
                             ? FrozenDate::createFromFormat('Y-m-d', $value->format('Y-m-d'))
                             : new FrozenDate((string)$value);
                     } catch (\Throwable $e) {
-                        return 'Invalid date format. Use YYYY-MM-DD.';
+                        return false;
                     }
-                    return $d >= FrozenDate::today();
+
+                    return $d > FrozenDate::today();
                 },
-                'message' => __('Target date cannot be in the past when creating a new goal.')
+                'message' => __('Target date must be in the future if provided when creating a new goal.')
             ]);
+
 
         $validator
             ->scalar('difficulty')
@@ -166,20 +169,20 @@ class NdisGoalsTable extends Table
             'errorField' => 'participant_id'
         ]);
 
+        // Rule 1: unique active goal title per participant
         $rules->add(function ($entity, $options) {
             if (empty($entity->participant_id) || trim((string)$entity->title) === '') {
                 return true;
             }
 
-            $active = ['planned', 'in_progress', 'on_hold'];
-            if (!in_array((string)$entity->status, $active, true)) {
-                return true;
+            if ((int)$entity->is_archived !== 0) {
+                return true; // only check active goals
             }
 
             $normalizedTitle = preg_replace('/\s+/u', ' ', trim((string)$entity->title));
             $conditions = [
                 'participant_id' => (int)$entity->participant_id,
-                'status IN'      => $active,
+                'is_archived'    => 0,
                 'title'          => $normalizedTitle,
             ];
 
@@ -190,29 +193,35 @@ class NdisGoalsTable extends Table
             return !$this->exists($conditions);
         }, 'uniqueActiveTitlePerParticipant', [
             'errorField' => 'title',
-            'message'    => __('This participant already has an active goal with the same title.'),
+            'message'    => __('This participant already has another active goal with the same title.'),
         ]);
 
+        // Rule 2: limit max 5 active goals per participant
         $rules->add(function ($entity, $options) {
-            if (empty($entity->participant_id) || empty($entity->created_by_id)) {
+            if (empty($entity->participant_id)) {
                 return true;
             }
 
-            if (!$entity->isNew()) {
-                return true;
+            if ((int)$entity->is_archived !== 0) {
+                return true; // archived goals don’t count
             }
 
-            $count = $this->find()
+            $query = $this->find()
                 ->where([
                     'participant_id' => (int)$entity->participant_id,
-                    'created_by_id'  => (int)$entity->created_by_id,
-                ])
-                ->count();
+                    'is_archived'    => 0,
+                ]);
+
+            if (!$entity->isNew()) {
+                $query->where(['id !=' => (int)$entity->id]);
+            }
+
+            $count = $query->count();
 
             return $count < 5;
-        }, 'limitFivePerPair', [
+        }, 'limitFiveActivePerParticipant', [
             'errorField' => 'participant_id',
-            'message'    => __('You have already created the maximum (5) goals for this participant.'),
+            'message'    => __('This participant already has 5 active goals. Please archive an existing goal before creating a new one.'),
         ]);
 
         return $rules;

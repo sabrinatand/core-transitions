@@ -53,7 +53,8 @@ return function (RouteBuilder $routes): void {
 //        'controller' => 'NdisGoals', 'action' => 'toggleDashboard'
 //    ])->setPass(['id']);
 
-
+    $routes->connect('/activities/calendar', ['controller' => 'Activities', 'action' => 'calendar']);
+    $routes->connect('/activities/sw-feed',  ['controller' => 'Activities', 'action' => 'swFeed', '_ext' => 'json']);
 
     $routes->scope('/', function (RouteBuilder $builder): void {
         /*
@@ -113,7 +114,10 @@ return function (RouteBuilder $routes): void {
             '/guardians-participants/unlink',
             ['controller' => 'GuardiansParticipants', 'action' => 'unlink']
         )->setMethods(['POST', 'DELETE']);
-
+        $builder->connect(
+            '/guardian/recent-updates',
+            ['controller' => 'Pages', 'action' => 'recentUpdates']
+        );
 
 
         /*

@@ -39,8 +39,24 @@ $csrf = $csrf ?? '';
                     </div>
                 </div>
 
+                <!-- UPDATED Relationship (optional) with validation + counter -->
                 <label class="rf-label" for="am_relationship" style="margin-top:12px;"><?= __('Relationship (optional)') ?></label>
-                <input class="rf-input" id="am_relationship" name="relationship" maxlength="32" type="text" placeholder="<?= __('e.g. Dad, Mum, GP') ?>">
+                <div class="rf-field">
+                    <input
+                        class="rf-input"
+                        id="am_relationship"
+                        name="relationship"
+                        type="text"
+                        maxlength="32"
+                        inputmode="text"
+                        pattern="^[^<>]{0,32}$"
+                        title="<?= h(__('Angle brackets are not allowed. Max 32 characters.')) ?>"
+                        aria-describedby="am_rel_hint am_rel_error"
+                        placeholder="<?= __('e.g. Dad, Mum, GP') ?>"
+                    >
+                    <small id="am_rel_hint" class="char-hint" data-for="relationship"></small>
+                    <small id="am_rel_error" class="rf-error" style="display:none;"></small>
+                </div>
             </form>
         </div>
 
@@ -77,6 +93,11 @@ $csrf = $csrf ?? '';
     .combo-empty, .combo-loading{ padding: 8px 10px; color: #6b7280; }
     .combo-hint{ margin-top: 6px; font-size: .9em; }
     .combo mark{ background: #ffe08a; border-radius: 3px; padding: 0 2px; }
+
+    /* NEW: small helpers for validation + counters */
+    .char-hint{ display:block; margin-top:4px; color:#6b7280; }
+    .rf-error{ display:block; margin-top:4px; color:#b91c1c; }
+    .rf-input.is-invalid{ border-color:#ef4444; }
 </style>
 
 <script>
@@ -110,6 +131,78 @@ $csrf = $csrf ?? '';
         function closeModal(id){ const m=$(id); if(m) m.style.display='none'; }
         function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
         function parseJsonSafe(txt){try{return JSON.parse(txt);}catch{return {};}}
+
+        // --- Reusable confirm helper (uses #appConfirmModal if available) ---
+        function confirmModal(message){
+            return new Promise(resolve => {
+                const modal = document.getElementById('appConfirmModal');
+                const txt   = document.getElementById('appConfirmText');
+                const okBtn = document.getElementById('appConfirmOk');
+
+                // Fallback to native confirm if your modal isn't on the page
+                if (!modal || !txt || !okBtn) { resolve(window.confirm(message)); return; }
+
+                if (modal.parentElement !== document.body) document.body.appendChild(modal);
+
+                txt.textContent = message;
+                modal.style.display = 'flex';
+
+                const onOk    = () => { cleanup(); resolve(true);  };
+                const onClose = () => { cleanup(); resolve(false); };
+                const onKey   = (e) => { if (e.key === 'Escape') onClose(); };
+                const onBack  = (e) => { if (e.target === modal) onClose(); };
+
+                okBtn.addEventListener('click', onOk, { once:true });
+                modal.querySelectorAll('[data-close-modal="appConfirmModal"]')
+                    .forEach(btn => btn.addEventListener('click', onClose, { once:true }));
+                document.addEventListener('keydown', onKey);
+                modal.addEventListener('click', onBack, { once:true });
+                setTimeout(()=>okBtn.focus(), 0);
+
+                function cleanup(){
+                    modal.style.display = 'none';
+                    document.removeEventListener('keydown', onKey);
+                    modal.removeEventListener('click', onBack);
+                }
+            });
+        }
+
+        // ------- Relationship field: char counter + validation -------
+        const relInput = $('#am_relationship');
+        const relHint  = $('#am_rel_hint');
+        const relErr   = $('#am_rel_error');
+        const REL_MAX  = 32;
+        // Allow letters/numbers/spaces and basic punctuation . , ; & - ( ) ' /
+        const REL_ALLOWED = /^[\p{L}\p{N}\s\.,;&\-()'\/]{0,32}$/u;
+
+        function updateRelUI(){
+            if (!relInput) return;
+            if (relInput.value.length > REL_MAX) relInput.value = relInput.value.slice(0, REL_MAX);
+
+            if (relHint){
+                const remaining = REL_MAX - relInput.value.length;
+                relHint.textContent = `${remaining} <?= __('characters remaining') ?>`;
+            }
+
+            let msg = '';
+            const v = relInput.value.trim();
+            if (v && !REL_ALLOWED.test(v)){
+                msg = <?= json_encode(__('Use letters, numbers, spaces, and . , ; & - ( ) \' / only.')) ?>;
+            }
+
+            if (relErr){
+                relErr.textContent = msg;
+                relErr.style.display = msg ? 'block' : 'none';
+            }
+            relInput.classList.toggle('is-invalid', !!msg);
+            relInput.setCustomValidity(msg);
+        }
+
+        if (relInput){
+            ['input','paste','change','blur'].forEach(evt => relInput.addEventListener(evt, updateRelUI));
+            updateRelUI();
+        }
+        // ------- /Relationship field -------
 
         // ---------- Guardian Combobox (preload + remote bootstrap) ----------
         (function(){
@@ -146,7 +239,6 @@ $csrf = $csrf ?? '';
             function render(q){
                 list.innerHTML = '';
                 if (!items.length) {
-                    // Choose empty message based on whether there are any available guardians for this participant
                     const isFiltering = (q && q.trim().length > 0);
                     const msg = (baseCount === 0 && !isFiltering) ? T_EMPTY_NONE_AVAIL : T_EMPTY_NO_MATCH;
                     list.innerHTML = `<li class="combo-empty" aria-disabled="true">${escapeHtml(msg)}</li>`;
@@ -187,7 +279,6 @@ $csrf = $csrf ?? '';
             }
 
             function setHintForState(){
-                // Update the helper text under the input based on availability
                 if (baseCount === 0) {
                     hint.textContent = T_HINT_NONE_AVAIL;
                 } else if ((lastQuery||'').trim().length === 0) {
@@ -213,7 +304,6 @@ $csrf = $csrf ?? '';
                 const pid = String($('#am_participant_id')?.value || '');
                 const linked = linkedIdsFor(pid);
                 const results = await remoteSearch(q);
-                // When q is empty, this also becomes our "base" for availability
                 if (!q) {
                     baseCount = results.filter(g => linked.indexOf(g.id) === -1).length;
                 }
@@ -226,7 +316,6 @@ $csrf = $csrf ?? '';
             }
 
             async function bootstrapList(pid){
-                // Called when the modal opens: show an initial list immediately
                 if (preload && preload.length){
                     baseItems = buildGuardianOptions(pid);
                     items = baseItems.slice(0,50);
@@ -237,7 +326,6 @@ $csrf = $csrf ?? '';
                     render('');
                     openList();
                 } else {
-                    // remote first page with empty query, will set baseCount internally
                     await filterRemote('');
                 }
             }
@@ -251,16 +339,15 @@ $csrf = $csrf ?? '';
                 const it = items[i];
                 input.value = `${it.label} (#${it.id})`;
                 hidden.value = it.id;
-                submit?.removeAttribute('disabled');
+                document.getElementById('am_submit')?.removeAttribute('disabled');
                 showClear(true);
                 closeList();
             }
             function clearSelection(){
                 hidden.value = '';
                 input.value = '';
-                submit?.setAttribute('disabled','disabled');
+                document.getElementById('am_submit')?.setAttribute('disabled','disabled');
                 showClear(false);
-                // After clearing, show initial list again
                 const pid = String($('#am_participant_id')?.value || '');
                 bootstrapList(pid);
                 input.focus();
@@ -284,23 +371,21 @@ $csrf = $csrf ?? '';
                     input.value = '';
                     lastQuery = '';
                     setHintForState();
-                    submit?.setAttribute('disabled','disabled');
+                    document.getElementById('am_submit')?.setAttribute('disabled','disabled');
                     showClear(false);
                 },
                 openInitialListForParticipant: async (pid)=>{
-                    // Prevent the “opening click” from immediately closing the list
                     suppressOutsideCloseOnce = true;
-                    await bootstrapList(String(pid || ''));   // builds + render() + openList()
-                    // focus after rendering so arrows/enter work immediately
+                    await bootstrapList(String(pid || ''));
                     setTimeout(()=>{ input.focus(); }, 0);
                 }
             };
 
-            // typing behavior (filters the already-open list)
+            // typing behavior
             input.addEventListener('input', ()=>{
                 if (hidden.value) {
                     hidden.value = '';
-                    submit?.setAttribute('disabled','disabled');
+                    document.getElementById('am_submit')?.setAttribute('disabled','disabled');
                     showClear(false);
                 }
                 const q = input.value || '';
@@ -324,7 +409,7 @@ $csrf = $csrf ?? '';
             // Click away (ignore the click that just opened the modal once)
             document.addEventListener('click', (e)=>{
                 if (suppressOutsideCloseOnce) {
-                    suppressOutsideCloseOnce = false; // consume the suppression
+                    suppressOutsideCloseOnce = false;
                     return;
                 }
                 if (!$('#gcombo').contains(e.target)) closeList();
@@ -345,7 +430,7 @@ $csrf = $csrf ?? '';
             $('#am_participant_label').textContent = '<?= __('Participant:') ?> '+pname+' (#'+pid+')';
             $('#am_relationship').value = '';
             window.GuardianCombo.resetForParticipant(pid);
-            window.GuardianCombo.openInitialListForParticipant(pid); // OPEN immediately here too
+            window.GuardianCombo.openInitialListForParticipant(pid);
             openModal('#assignModal');
         });
 
@@ -355,6 +440,25 @@ $csrf = $csrf ?? '';
             const gid = $('#am_account_id').value; // guardian id
             const rel = $('#am_relationship').value.trim();
             if(!gid || !pid){ alert(T_PLEASE_CHOOSE); return; }
+
+            // NEW: validate relationship before proceeding
+            if (relInput){
+                updateRelUI();
+                if (!relInput.checkValidity()){
+                    relInput.focus();
+                    return;
+                }
+            }
+
+            const chosenText     = ($('#gcombo_input')?.value || '').replace(/\s*\(#\d+\)\s*$/, '');
+            const participantLbl = ($('#am_participant_label')?.textContent || '');
+            const participantTxt = participantLbl.replace(/^\s*[^:]+:\s*/, '');
+            const msg = <?= json_encode(__('Create link: {0} → {1}?')) ?>
+                .replace('{0}', chosenText || ('#' + gid))
+                .replace('{1}', participantTxt || ('#' + pid));
+
+            const ok = await confirmModal(msg);
+            if (!ok) return;
 
             const body = new URLSearchParams({account_id:gid,participant_id:pid,relationship:rel});
 
@@ -378,11 +482,9 @@ $csrf = $csrf ?? '';
                 if (res.ok && payload && payload.ok === true) {
                     const ul = $('#list-' + pid);
                     if (ul) {
-                        // remove a basic placeholder if present
                         ul.querySelector('.muted')?.remove();
 
-                        // Build the <li> we will insert
-                        const chosenText = $('#gcombo_input').value;     // "Jane Doe (#123)"
+                        const chosenText = $('#gcombo_input').value;
                         const nameOnly   = chosenText.replace(/\s*\(#\d+\)\s*$/, '');
 
                         const li = document.createElement('li');
@@ -390,7 +492,6 @@ $csrf = $csrf ?? '';
                         li.setAttribute('data-gid', gid);
 
                         if (ul.classList.contains('gp-list')) {
-                            // Guardian⇆Participant index: keep View/Remove actions
                             li.innerHTML =
                                 '<div class="gp-left"><strong>'+escapeHtml(nameOnly)+'</strong>' +
                                 (rel ? ' <span class="chip">'+escapeHtml(rel)+'</span>' : '') +
@@ -400,7 +501,6 @@ $csrf = $csrf ?? '';
                                 '<button class="link danger js-remove" data-account-id="'+gid+'" data-participant-id="'+pid+'" type="button"><?= __('Remove') ?></button>' +
                                 '</div>';
                         } else {
-                            // Participant modal: name + optional email (NO relationship or remove)
                             const gidNum     = Number(gid);
                             const selected   = (window.ALL_GUARDIANS || []).find(x => x.id === gidNum) || { label: nameOnly, email: '' };
                             const displayName= selected.label || selected.email || ('#' + gid);
@@ -412,17 +512,14 @@ $csrf = $csrf ?? '';
                                 (email ? '<span class="pvm-person-email">'+escapeHtml(email)+'</span>' : '') +
                                 '</a>';
 
-                            // ---- ONLY IN PARTICIPANT MODAL: tidy empty state & button placement/text ----
                             const field = ul.closest('.pvm-field');
-                            // remove "No guardian connected" message if present
                             field?.querySelector('.pvm-note')?.remove();
 
-                            // ensure the "Connect guardian" button is moved below the list and renamed
                             const btn = field?.querySelector('.pvm-connect-btn');
                             if (btn) {
                                 if (ul.nextElementSibling !== btn) {
-                                    field.appendChild(ul);   // keep list before button
-                                    field.appendChild(btn);  // move button after list
+                                    field.appendChild(ul);
+                                    field.appendChild(btn);
                                 }
                                 btn.textContent = T_CONNECT_ANOTHER;
                                 btn.style.marginTop = '8px';

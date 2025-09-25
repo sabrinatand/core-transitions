@@ -51,6 +51,15 @@ $shortPlain = function (?string $t, int $limit = 160): string {
 
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
+use Cake\I18n\FrozenDate;
+$today      = new FrozenDate('today');
+$currParam  = $this->request->getQuery('date') ?: $today->format('Y-m-d');
+$currentDay = new FrozenDate($currParam);
+$hasDate = (bool)$this->request->getQuery('date');
+$currentMonthVal = $currentDay->format('Y-m'); // YYYY-MM
+$curYear = (int)$currentDay->format('Y');
+$years = range($curYear - 5, $curYear + 5);
+
 $fmtDate = function ($v): string {
     if (empty($v)) return '—';
     try {
@@ -91,6 +100,37 @@ $fmtDateTime = function ($v): string {
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+
+
+            <div class="date-quick" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:6px;">
+                    <span class="muted"><?= __('Date') ?></span>
+                    <input type="date" id="jumpDate"
+                           value="<?= $hasDate ? h($currentDay->format('Y-m-d')) : '' ?>"
+                    style="padding:.35rem .5rem;">
+                </label>
+
+                <label style="display:flex;align-items:center;gap:6px;">
+                    <span class="muted"><?= __('Year') ?></span>
+                    <select id="Year" style="padding:.35rem .5rem;">
+                        <option value="" <?= $hasDate ? '' : 'selected' ?>><?= __('All') ?></option>
+                        <?php foreach ($years as $y): ?>
+                            <option value="<?= (int)$y ?>" <?= ($hasDate && $y === $curYear) ? 'selected' : '' ?>>
+                                <?= (int)$y ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+
+                <?php
+                $qpAll = (array)$this->request->getQueryParams();
+                unset($qpAll['date'], $qpAll['from'], $qpAll['to'], $qpAll['page']);
+                ?>
+                <a class="btn" href="<?= $this->Url->build(['action' => 'index', '?' => $qpAll]) ?>"><?= __('View All') ?></a>
+            </div>
+
+
+            <!-- Search form -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -103,6 +143,7 @@ $fmtDateTime = function ($v): string {
             <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
             <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
             <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
+            <?= $this->Form->hidden('status', ['value' => $this->request->getQuery('status')]) ?>
 
             <div class="search">
                 <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -165,6 +206,17 @@ $fmtDateTime = function ($v): string {
                                         <?= h($g->title) ?>
                                     </option>
                                 <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="rf-label" for="fp_status"><?= __('Status') ?></label>
+                            <select id="fp_status" name="status" class="form-select">
+                                <?php $curStatus = (string)($this->request->getQuery('status') ?? ''); ?>
+                                <option value=""><?= __('All statuses') ?></option>
+                                <option value="scheduled"   <?= $curStatus==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
                             </select>
                         </div>
 
@@ -234,7 +286,7 @@ $fmtDateTime = function ($v): string {
                                         </div>
                                         <div class="muted small wrap-ellipsis-lg">
                                             <?= __('Code: {0}', h($activityCode)) ?>
-                                            <?php if ($a->activity_date): ?> • <?= h($fmtDate($a->activity_date)) ?><?php endif; ?>
+                                            <?php if ($a->activity_date): ?> • <?= h($a->activity_date) ?><?php endif; ?>
                                             <?php if ($a->start_time || $a->finish_time): ?>
                                                 • <?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>
                                             <?php endif; ?>
@@ -354,7 +406,7 @@ $fmtDateTime = function ($v): string {
 
                             <dl class="act-card__meta" style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:.95rem;">
                                 <dt class="muted"><?= __('Date') ?></dt>
-                                <dd><?= h($fmtDate($a->activity_date)) ?></dd>
+                                <dd><?= h($a->activity_date) ?: '—' ?></dd>
 
                                 <dt class="muted"><?= __('Start') ?></dt>
                                 <dd><?= h($a->start_time) ?: '—' ?></dd>
@@ -412,17 +464,11 @@ $fmtDateTime = function ($v): string {
 </section>
 
 <style>
-    .chip {
-        display:inline-block;
-        padding:2px 8px;
-        border-radius:12px;
-        font-size:0.75rem;
-        line-height:1.2;
-    }
-    .chip-blue {
-        background:#e0f2ff;
-        color:#0366d6;
-    }
+    .chip { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.75rem; line-height:1.2; }
+    .chip-blue { background:#e0f2ff; color:#0366d6; }
+    .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
+    .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+    .act-card.row-link:active { transform: translateY(1px); }
 </style>
 
 <script>
@@ -436,6 +482,10 @@ $fmtDateTime = function ($v): string {
         const filterForm  = document.getElementById('act-filter-form');
         const clearBtn    = document.getElementById('actFilterClear');
 
+        const jumpDate  = document.getElementById('jumpDate');
+        const jumpMonth = document.getElementById('jumpMonth');
+        const jumpYear  = document.getElementById('jumpYear');
+
         // Ensure hidden inputs exist in the SEARCH form
         function ensureHidden(name){
             if (!searchForm) return null;
@@ -448,7 +498,39 @@ $fmtDateTime = function ($v): string {
             }
             return el;
         }
-        ['view','participant_id','goal_id','from','to','q'].forEach(ensureHidden);
+        ['view','participant_id','goal_id','from','to','q','status'].forEach(ensureHidden);
+        const urlNow = new URL(window.location.href);
+        if (urlNow.searchParams.has('date')) ensureHidden('date').value = urlNow.searchParams.get('date');
+
+        // ---------- Quick date/month/year jump ----------
+        function goWithDate(newDateYmd){
+            const url = new URL(window.location.href);
+            if (newDateYmd) url.searchParams.set('date', newDateYmd);
+            else url.searchParams.delete('date');
+            url.searchParams.delete('page');
+            window.location.href = url.toString();
+        }
+
+        jumpDate?.addEventListener('change', (e) => {
+            const v = e.target.value; // YYYY-MM-DD
+            if (!v) return;
+            goWithDate(v);
+        });
+
+        jumpMonth?.addEventListener('change', (e) => {
+            const ym = e.target.value; // YYYY-MM
+            if (!ym) return;
+            goWithDate(ym + '-01');
+        });
+
+        jumpYear?.addEventListener('change', (e) => {
+            const y = e.target.value; // YYYY
+            if (!y) return;
+            const url = new URL(window.location.href);
+            const curDate = url.searchParams.get('date') || '<?= h($currentDay->format('Y-m-d')) ?>';
+            const curMonth = (curDate && curDate.length >= 7) ? curDate.substring(5,7) : (new Date().toISOString().substring(5,7));
+            goWithDate(`${y}-${curMonth}-01`);
+        });
 
         // ---------- Debounced live search ----------
         let debounceTimer = null;
@@ -557,10 +639,17 @@ $fmtDateTime = function ($v): string {
             const gid   = filterForm.querySelector('[name="goal_id"]')?.value ?? '';
             const from  = filterForm.querySelector('[name="from"]')?.value ?? '';
             const to    = filterForm.querySelector('[name="to"]')?.value ?? '';
+            const status= filterForm.querySelector('[name="status"]')?.value ?? '';
             ensureHidden('participant_id').value = pid;
             ensureHidden('goal_id').value        = gid;
             ensureHidden('from').value           = from;
             ensureHidden('to').value             = to;
+            ensureHidden('status').value         = status;
+
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('date')) {
+                ensureHidden('date').value = url.searchParams.get('date');
+            }
         }
 
         // CLEAR: reset controls, keep popover OPEN, refresh results
@@ -569,16 +658,19 @@ $fmtDateTime = function ($v): string {
 
             const selPid = filterForm.querySelector('[name="participant_id"]');
             const selGid = filterForm.querySelector('[name="goal_id"]');
+            const selSta = filterForm.querySelector('[name="status"]');
             const inpFrom= filterForm.querySelector('[name="from"]');
             const inpTo  = filterForm.querySelector('[name="to"]');
 
             if (selPid) selPid.value = '';
             if (selGid) selGid.value = '';
+            if (selSta) selSta.value = '';
             if (inpFrom) inpFrom.value = '';
             if (inpTo)   inpTo.value   = '';
 
             ensureHidden('participant_id').value = '';
             ensureHidden('goal_id').value        = '';
+            ensureHidden('status').value         = '';
             ensureHidden('from').value           = '';
             ensureHidden('to').value             = '';
 
@@ -606,7 +698,7 @@ $fmtDateTime = function ($v): string {
             }
         });
 
-        // ---------- Row-as-link & Card-as-link ----------
+        // ---------- Row/Card as link ----------
         function openUrl(url, newTab){
             if (newTab) window.open(url, '_blank', 'noopener');
             else window.location.href = url;
@@ -653,7 +745,7 @@ $fmtDateTime = function ($v): string {
             el.value = v.replace(
                 /^(\d{4,})-(\d{1,2})-(\d{1,2})T(\d{2}):(\d{2})$/,
                 (m,y,mo,d,hh,mm)=>`${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}T${hh}:${mm}`
-            ).replace(/^(\d{4})\d+/, '$1'); // extra safety for partial input
+            ).replace(/^(\d{4})\d+/, '$1');
         }
         ['fp_from','fp_to'].forEach(id=>{
             const el = document.getElementById(id);

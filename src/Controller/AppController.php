@@ -122,27 +122,36 @@ class AppController extends Controller
 
     protected function currentSupportWorkerId(): ?int
     {
+        // In this app, Support Workers are stored in the Accounts table.
+        // So the "support worker id" we use in joins is the viewer's *account id*.
         $me = $this->request->getAttribute('identity');
         if (!$me || strtolower((string)$me->get('role')) !== 'supportworker') return null;
 
-        $sw = $this->fetchTable('SupportWorkers')->find()
-            ->select(['id'])->where(['account_id' => $me->get('id')])->first();
-
-        return $sw?->id;
+        // No DB lookup needed; identity->id is the Accounts.id for the SW.
+        return (int)$me->get('id');
     }
     protected function assignedParticipantIds(): array
     {
-        $swId = $this->currentSupportWorkerId();
-        if (!$swId) return [];
+        // Returns an array of participant *account ids* that are actively assigned today
+        // to the current Support Worker (by their Accounts.id).
+        $swAccountId = $this->currentSupportWorkerId();
+        if (!$swAccountId) return [];
 
-        $today = FrozenDate::today();
+        $today = \Cake\I18n\FrozenDate::today();
+
         $rows = $this->fetchTable('ParticipantSupportWorkers')->find()
             ->select(['participant_id'])
             ->where([
-                'support_worker_id' => $swId,
-                'start_date <='     => $today,
-                'OR' => [['end_date IS' => null], ['end_date >=' => $today]],
-            ])->enableHydration(false)->all();
+                // IMPORTANT: your schema uses 'account_id' to reference the SW's Accounts.id
+                'account_id'   => $swAccountId,
+                'start_date <=' => $today,
+                'OR' => [
+                    ['end_date IS' => null],
+                    ['end_date >=' => $today],
+                ],
+            ])
+            ->enableHydration(false)
+            ->all();
 
         return array_column($rows->toArray(), 'participant_id');
     }

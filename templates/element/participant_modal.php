@@ -1,25 +1,18 @@
 <?php
 /**
- * View: participants_modal
+ * View: participants_modal — merged (ui_v2 layout + your context-aware SW opener)
  *
- * Renders the participant detail (for the modal) and integrates the
- * /templates/element/assign_guardian_modal.php popup so clicking
- * “Connect guardian” opens that element-bound modal.
- *
- * Expects (from controller action that renders the modal):
- * - \App\Model\Entity\Participant $participant
- * - array<int,array{id:int,label:string}> $allGuardians  (for the combobox)
- *
- * NOTE: Do NOT include the assign_guardian_modal element here.
- *       It must be included once on the host page (participants index)
- *       to avoid double-binding/const re-declare issues.
+ * Keeps:
+ *  - ui_v2 styling/structure (tabs, pvm-shell) from main
+ *  - main functionality: normalizer, bridges
+ *  - your improvement: SW modal opener passes context='profile' to SWCombo.resetForParticipant
  */
 
 $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
 $allGuardians = $allGuardians ?? []; // keep empty-safe
 
 $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_name ?? ''));
-$dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd/MM/yyyy') : '—';
+$dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
 
 $statusClass = function($s){
@@ -32,7 +25,7 @@ $statusClass = function($s){
     };
 };
 
-// helpers to normalize related lists
+/** ---- normalize related people ---- */
 $normalizePeople = function(array $items): array {
     $out = [];
     foreach ($items as $it) {
@@ -78,158 +71,192 @@ if (!empty($participant->support_workers)) {
 
 $initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1));
 
-// include any page CSS you already use for this view
-echo $this->Html->css('participant-view');
+/** Keep ui_v2 look; include main’s CSS */
+echo $this->Html->css('support');
 ?>
 
-<div class="pvm-grid">
-    <aside class="pvm-left">
-        <div class="pvm-avatar" aria-hidden="true"><?= h($initial) ?></div>
-        <h2 class="pvm-name"><?= h($fullName ?: __('Participant')) ?></h2>
-        <div class="pvm-dob"><strong><?= __('Date of Birth') ?>:</strong> <?= h($dobText) ?></div>
+<div class="pvm-shell">
+    <!-- LEFT: tabs (ui_v2) -->
+    <aside class="pvm-side" role="tablist" aria-label="<?= h(__('Participant sections')) ?>">
+        <button id="tab-overview"    type="button" class="pvm-tab is-active"
+                data-tab="overview"   aria-controls="pv-overview"    aria-selected="true">
+            <?= __('Overview') ?>
+        </button>
 
-        <div class="pvm-field">
-            <div class="pvm-field-label"><?= __('Diagnosis') ?></div>
-            <div class="pvm-field-value"><?= $participant->diagnosis ? nl2br(h($participant->diagnosis)) : '—' ?></div>
-        </div>
+        <button id="tab-goals"       type="button" class="pvm-tab"
+                data-tab="goals"      aria-controls="pv-goals"       aria-selected="false">
+            <?= __('Goals') ?>
+        </button>
 
-        <div class="pvm-field">
-            <div class="pvm-field-label"><?= __('Notes') ?></div>
-            <div class="pvm-field-value"><?= $participant->notes ? nl2br(h($participant->notes)) : '—' ?></div>
-        </div>
+        <button id="tab-connections" type="button" class="pvm-tab"
+                data-tab="connections" aria-controls="pv-connections" aria-selected="false">
+            <?= __('Connections') ?>
+        </button>
+    </aside>
 
-        <!-- Guardians section -->
-        <div class="pvm-field">
-            <div class="pvm-field-label"><?= __('Guardians') ?></div>
+    <!-- RIGHT: panels -->
+    <main class="pvm-main">
+        <!-- Overview -->
+        <section id="pv-overview" class="pvm-panel" role="tabpanel" aria-labelledby="tab-overview">
+            <header class="pv-head">
+                <div class="pv-avatar" aria-hidden="true"><?= h($initial) ?></div>
+                <div>
+                    <h2 class="pv-title"><?= h($fullName ?: __('Participant')) ?></h2>
+                    <div class="pv-sub"><strong><?= __('Date of Birth') ?>:</strong> <?= h($dobText) ?></div>
+                </div>
+            </header>
+
+            <div class="pv-grid">
+                <div class="pv-field">
+                    <div class="pv-label"><?= __('Diagnosis') ?></div>
+                    <div class="pv-value"><?= $participant->diagnosis ? nl2br(h($participant->diagnosis)) : '—' ?></div>
+                </div>
+
+                <div class="pv-field">
+                    <div class="pv-label"><?= __('Notes') ?></div>
+                    <div class="pv-value"><?= $participant->notes ? nl2br(h($participant->notes)) : '—' ?></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Goals -->
+        <section id="pv-goals" class="pvm-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
+            <div class="pvm-right-head">
+                <h3 class="pvm-sec"><?= __('Goals') ?></h3>
+
+                <?php
+                $identity = $this->request->getAttribute('identity');
+                $role = strtolower((string)($identity?->get('role') ?? ''));
+                ?>
+
+                <?php if ($role !== 'guardian'): ?>
+                    <?= $this->Html->link(
+                        $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']),
+                        ['controller'=>'NdisGoals','action'=>'add','?' => ['participant_id'=>$participant->id]],
+                        ['escape'=>false, 'class'=>'pvm-add', 'title'=>__('Add Goal'), 'aria-label'=>__('Add Goal')]
+                    ) ?>
+                <?php endif; ?>
+            </div>
+
+
+            <?php if (empty($goals)): ?>
+                <div class="empty muted"><?= __('No goals yet.') ?></div>
+            <?php else: ?>
+                <?php foreach ($goals as $g):
+                    $total = (int)($g->total_milestones ?? 0);
+                    $done  = (int)($g->completed_milestones ?? 0);
+                    $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
+                        : (($g->status === 'completed') ? 100 : 0);
+                    ?>
+                    <article class="pvm-goal">
+                        <a class="pvm-goal-link" href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'view',$g->id]) ?>">
+                            <div class="pvm-goal-top">
+                                <div class="pvm-goal-title"><?= h($g->title ?: __('Goal')) ?></div>
+                                <span class="<?= $statusClass($g->status) ?>"><?= h($g->status_label ?? ucfirst((string)$g->status)) ?></span>
+                                <span class="pvm-open" aria-hidden="true">›</span>
+                            </div>
+                            <div class="pvm-progress">
+                                <div class="pvm-bar"><span style="width:<?= $pct ?>%"></span></div>
+                            </div>
+                        </a>
+                    </article>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </section>
+
+        <!-- Connections -->
+        <section id="pv-connections" class="pvm-panel" role="tabpanel" aria-labelledby="tab-connections" hidden>
+            <!-- Guardians -->
+            <h3 class="pvm-conn-title"><?= __('Guardian') ?></h3>
 
             <?php if (empty($guardianRows)): ?>
                 <div class="pvm-note muted"><?= __('No guardian connected') ?></div>
-
-                <!-- This button triggers the (global) element modal -->
                 <button
                     type="button"
                     class="btn rf-btn pvm-connect-btn js-open-assign-guardian"
                     data-participant-id="<?= (int)$participant->id ?>"
-                    data-participant-name="<?= h($fullName) ?>"
-                >
+                    data-participant-name="<?= h($fullName) ?>">
                     <?= __('Connect guardian') ?>
                 </button>
-
-                <!-- Provide empty UL so the element JS can find #list-<pid> -->
                 <ul class="pvm-people" id="list-<?= (int)$participant->id ?>"></ul>
-
             <?php else: ?>
                 <ul class="pvm-people" id="list-<?= (int)$participant->id ?>">
                     <?php foreach ($guardianRows as $g): ?>
                         <li class="gp-item" data-gid="<?= (int)$g['id'] ?>">
-                            <a class="pvm-person"
-                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$g['id']]) ?>">
+                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$g['id']]) ?>">
                                 <span class="pvm-person-name"><?= h($g['name'] ?: $g['email']) ?></span>
-                                <?php if (!empty($g['email'])): ?>
-                                    <span class="pvm-person-email"><?= h($g['email']) ?></span>
-                                <?php endif; ?>
+                                <?php if (!empty($g['email'])): ?><span class="pvm-person-email"><?= h($g['email']) ?></span><?php endif; ?>
                             </a>
                         </li>
                     <?php endforeach; ?>
                 </ul>
-
                 <button
                     type="button"
                     class="btn rf-btn pvm-connect-btn js-open-assign-guardian"
                     data-participant-id="<?= (int)$participant->id ?>"
                     data-participant-name="<?= h($fullName) ?>"
-                    style="margin-top:8px;"
-                >
+                    style="margin-top:8px;">
                     <?= __('Connect another guardian') ?>
                 </button>
             <?php endif; ?>
-        </div>
 
-        <!-- Support workers (UPDATED to mirror guardian logic) -->
-        <div class="pvm-field">
-            <div class="pvm-field-label"><?= __('Support Workers') ?></div>
+            <!-- Support Workers -->
+            <h3 class="pvm-conn-title" style="margin-top:16px;"><?= __('Support Worker') ?></h3>
 
             <?php if (empty($supportRows)): ?>
                 <div class="pvm-note muted"><?= __('No support worker connected') ?></div>
-
-                <!-- Button that triggers the (global) SW element modal -->
                 <button
                     type="button"
                     class="btn rf-btn pvm-connect-btn js-open-assign-sw"
                     data-participant-id="<?= (int)$participant->id ?>"
-                    data-participant-name="<?= h($fullName) ?>"
-                >
+                    data-participant-name="<?= h($fullName) ?>">
                     <?= __('Connect support worker') ?>
                 </button>
-
-                <!-- Provide empty UL so the element JS can find #swlist-<pid> -->
                 <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>"></ul>
-
             <?php else: ?>
                 <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>">
                     <?php foreach ($supportRows as $s): ?>
                         <li class="sw-item" data-swid="<?= (int)$s['id'] ?>">
-                            <a class="pvm-person"
-                               href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$s['id']]) ?>">
+                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$s['id']]) ?>">
                                 <span class="pvm-person-name"><?= h($s['name'] ?: $s['email']) ?></span>
-                                <?php if (!empty($s['email'])): ?>
-                                    <span class="pvm-person-email"><?= h($s['email']) ?></span>
-                                <?php endif; ?>
+                                <?php if (!empty($s['email'])): ?><span class="pvm-person-email"><?= h($s['email']) ?></span><?php endif; ?>
                             </a>
                         </li>
                     <?php endforeach; ?>
                 </ul>
-
                 <button
                     type="button"
                     class="btn rf-btn pvm-connect-btn js-open-assign-sw"
                     data-participant-id="<?= (int)$participant->id ?>"
                     data-participant-name="<?= h($fullName) ?>"
-                    style="margin-top:8px;"
-                >
+                    style="margin-top:8px;">
                     <?= __('Connect another support worker') ?>
                 </button>
             <?php endif; ?>
-        </div>
-
-    </aside>
-
-    <main class="pvm-right">
-        <div class="pvm-right-head">
-            <h3 class="pvm-sec"><?= __('Goals') ?></h3>
-            <?= $this->Html->link(
-                $this->Html->image('plus.png', ['alt'=>'', 'class'=>'pvm-plus']),
-                ['controller'=>'NdisGoals','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                ['escape'=>false, 'class'=>'pvm-add', 'title'=>__('Add Goal'), 'aria-label'=>__('Add Goal')]
-            ) ?>
-        </div>
-
-        <?php if (empty($goals)): ?>
-            <div class="empty muted"><?= __('No goals yet.') ?></div>
-        <?php else: ?>
-            <?php foreach ($goals as $g): ?>
-                <?php
-                $total = (int)($g->total_milestones ?? 0);
-                $done  = (int)($g->completed_milestones ?? 0);
-                $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
-                    : (($g->status === 'completed') ? 100 : 0);
-                ?>
-                <article class="pvm-goal">
-                    <a class="pvm-goal-link" href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'view',$g->id]) ?>">
-                        <div class="pvm-goal-top">
-                            <div class="pvm-goal-title"><?= h($g->title ?: __('Goal')) ?></div>
-                            <span class="<?= $statusClass($g->status) ?>"><?= h($g->status_label ?? ucfirst((string)$g->status)) ?></span>
-                            <span class="pvm-open" aria-hidden="true">›</span>
-                        </div>
-                        <div class="pvm-progress">
-                            <div class="pvm-bar"><span style="width:<?= $pct ?>%"></span></div>
-                        </div>
-                    </a>
-                </article>
-            <?php endforeach; ?>
-        <?php endif; ?>
+        </section>
     </main>
 </div>
+
+<!-- Prevent hidden panels flashing -->
+<style>.pvm-panel[hidden]{display:none}</style>
+
+<script>
+    /** Simple tab switcher for ui_v2 layout */
+    (function(){
+        const tabs = document.querySelectorAll('.pvm-tab');
+        const panels = document.querySelectorAll('.pvm-panel');
+        tabs.forEach(btn=>{
+            btn.addEventListener('click', ()=>{
+                const target = btn.getAttribute('data-tab');
+                tabs.forEach(b=>{ b.classList.toggle('is-active', b===btn); b.setAttribute('aria-selected', b===btn ? 'true':'false'); });
+                panels.forEach(p=>{
+                    const show = p.id === 'pv-'+target;
+                    if (show) p.removeAttribute('hidden'); else p.setAttribute('hidden','');
+                });
+            });
+        });
+    })();
+</script>
 
 <script>
     /**
@@ -237,27 +264,11 @@ echo $this->Html->css('participant-view');
      * Requires the assign_guardian_modal element to be included once on the host page.
      */
     (function(){
-        const $ = (sel, root=document)=>root.querySelector(sel);
-
-        function getAssignModal(){ return document.getElementById('assignModal'); }
-
-        function ensureAtBodyRoot(){
-            const m = getAssignModal();
-            if (m && m.parentElement !== document.body) {
-                document.body.appendChild(m);
-            }
-        }
-
         function openAssign(pid, pname){
-            // Ensure the modal is in <body>
             const m = document.getElementById('assignModal');
-            if (m && m.parentElement !== document.body) document.body.appendChild(m);
-            if (!m) {
-                console.warn('[assign_guardian_modal] Not found on page. Include the element on participants index.');
-                return;
-            }
+            if (!m) { console.warn('[assign_guardian_modal] Not found on page. Include the element on participants index.'); return; }
+            if (m.parentElement !== document.body) document.body.appendChild(m);
 
-            // Fill fields
             const pidInput = document.getElementById('am_participant_id');
             const label    = document.getElementById('am_participant_label');
             const relInput = document.getElementById('am_relationship');
@@ -267,10 +278,8 @@ echo $this->Html->css('participant-view');
                 (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
             if (relInput) relInput.value = '';
 
-            // Show modal first
+            // Show modal, then prep combo
             m.style.display = 'flex';
-
-            // Then reset & open the initial list (the element code suppresses the initial outside click)
             if (window.GuardianCombo && typeof window.GuardianCombo.resetForParticipant === 'function') {
                 window.GuardianCombo.resetForParticipant(String(pid || ''));
             }
@@ -282,9 +291,7 @@ echo $this->Html->css('participant-view');
         document.addEventListener('click', (e)=>{
             const btn = e.target.closest('.js-open-assign-guardian');
             if (!btn) return;
-            const pid   = btn.getAttribute('data-participant-id');
-            const pname = btn.getAttribute('data-participant-name') || '';
-            openAssign(pid, pname);
+            openAssign(btn.getAttribute('data-participant-id'), btn.getAttribute('data-participant-name') || '');
         });
     })();
 </script>
@@ -293,29 +300,25 @@ echo $this->Html->css('participant-view');
     /**
      * Bridge: open the already-loaded SW element modal when “Connect support worker” is clicked.
      * Requires the assign_support_worker_modal element to be included once on the host page.
+     *
+     * NOTE (from your branch): pass context='profile' to SWCombo.resetForParticipant so the modal
+     * renders compact list items (no chips/remove) on the participant profile.
      */
     (function(){
-        const $ = (sel, root=document)=>root.querySelector(sel);
-
         function openSWAssign(pid, pname){
-            // Ensure the modal is present (must be included once on the host page)
             const m = document.getElementById('assignSWModal');
-            if (!m) {
-                console.warn('[assign_support_worker_modal] Not found on page. Include the element on participants index.');
-                return;
-            }
+            if (!m) { console.warn('[assign_support_worker_modal] Not found on page. Include the element on participants index.'); return; }
             if (m.parentElement !== document.body) document.body.appendChild(m);
 
-            // Fill fields
             const pidInput = document.getElementById('psw_participant_id');
             const label    = document.getElementById('psw_participant_label');
             if (pidInput) pidInput.value = String(pid || '');
             if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' +
                 (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
 
-            // Reset & open initial list, then show the modal
+            // *** merged behavior: pass 'profile' here ***
             if (window.SWCombo && typeof window.SWCombo.resetForParticipant === 'function') {
-                window.SWCombo.resetForParticipant(String(pid || ''));
+                window.SWCombo.resetForParticipant(String(pid || ''), 'profile');
             }
             m.style.display = 'flex';
             if (window.SWCombo && typeof window.SWCombo.openInitialListForParticipant === 'function') {
@@ -326,10 +329,7 @@ echo $this->Html->css('participant-view');
         document.addEventListener('click', (e)=>{
             const btn = e.target.closest('.js-open-assign-sw');
             if (!btn) return;
-            const pid   = btn.getAttribute('data-participant-id');
-            const pname = btn.getAttribute('data-participant-name') || '';
-            openSWAssign(pid, pname);
+            openSWAssign(btn.getAttribute('data-participant-id'), btn.getAttribute('data-participant-name') || '');
         });
     })();
 </script>
-

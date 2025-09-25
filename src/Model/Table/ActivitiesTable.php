@@ -65,6 +65,7 @@ class ActivitiesTable extends Table
         $this->hasOne('ProgressUpdates', [
             'foreignKey' => 'activity_id',
             'dependent' => true,
+            'propertyName' => 'progress_update',
         ]);
     }
 
@@ -152,12 +153,33 @@ class ActivitiesTable extends Table
 // Keep your existing beforeMarshal/beforeSave normalizers (or add these if you don’t have them yet):
     public function beforeMarshal(\Cake\Event\EventInterface $event, \ArrayObject $data, \ArrayObject $options): void
     {
+        // Normalize common text fields (keep your existing behaviour)
         foreach (['title','description','location'] as $f) {
             if (isset($data[$f]) && is_string($data[$f])) {
                 $data[$f] = preg_replace('/\s+/u', ' ', trim((string)$data[$f]));
             }
         }
+
+        // Ensure is_milestone is always 0 or 1; default to 0 when omitted/blank
+        // NOTE: $data is an ArrayObject; use offsetExists()/isset(), not array_key_exists().
+        $hasMilestone = $data->offsetExists('is_milestone'); // or: isset($data['is_milestone'])
+
+        if (!$hasMilestone || $data['is_milestone'] === '' || $data['is_milestone'] === null) {
+            $data['is_milestone'] = 0;
+        } else {
+            // Accept common truthy/falsey inputs and coerce to int 0/1
+            $val = $data['is_milestone'];
+            $data['is_milestone'] = (int) !!(
+            is_string($val)
+                ? (trim($val) === '1'
+                || strcasecmp($val, 'yes') === 0
+                || strcasecmp($val, 'true') === 0)
+                : (bool)$val
+            );
+        }
     }
+
+
 
     public function beforeSave(\Cake\Event\EventInterface $event, \Cake\Datasource\EntityInterface $entity, \ArrayObject $options): void
     {
@@ -176,26 +198,22 @@ class ActivitiesTable extends Table
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
 
-        // NEW: Ensure the selected goal actually belongs to the selected participant
+        // Goal belongs to participant (existing)
         $rules->add(function ($entity) {
             $goalId = (int)($entity->goal_id ?? 0);
             $pid    = (int)($entity->participant_id ?? 0);
-            if (!$goalId || !$pid) {
-                return true; // other validators will complain if required fields are missing
-            }
+            if (!$goalId || !$pid) return true;
             $goal = $this->NdisGoals->find()
                 ->select(['id','participant_id'])
                 ->where(['id' => $goalId])
                 ->first();
-
             return $goal && (int)$goal->participant_id === $pid;
         }, 'goalBelongsToParticipant', [
             'errorField' => 'goal_id',
             'message'    => __('Selected goal does not belong to the chosen participant.'),
         ]);
 
-        // NEW: Block saving activities to inactive goals (but allow existing rows to persist)
-        // Applies on create OR when goal_id is being changed.
+        // Goal must be active when creating / changing (existing)
         $rules->add(function ($entity) {
             if (empty($entity->goal_id)) return true;
             if (!($entity->isNew() || $entity->isDirty('goal_id'))) return true;
@@ -204,7 +222,6 @@ class ActivitiesTable extends Table
                 ->select(['id','is_archived','status'])
                 ->where(['id' => (int)$entity->goal_id])
                 ->first();
-
             if (!$goal) return false;
 
             $isActive = ((int)$goal->is_archived === 0) && in_array((string)$goal->status, ['planned','in_progress','on_hold'], true);
@@ -214,8 +231,37 @@ class ActivitiesTable extends Table
             'message'    => __('You can only link activities to active goals.'),
         ]);
 
+        // NEW: If account_id is present, it must be a support worker assigned to this participant
+        $rules->add(function ($entity) {
+            $aid = (int)($entity->account_id ?? 0);
+            $pid = (int)($entity->participant_id ?? 0);
+            if (!$aid || !$pid) return true; // allow null/empty; other validators will handle requiredness in UI
+
+            // Ensure account is a support worker
+            $account = $this->Accounts->find()
+                ->select(['id','role'])
+                ->where(['id' => $aid, 'role' => 'supportworker'])
+                ->first();
+            if (!$account) return false;
+
+            // Ensure assignment exists
+            $psw = $this->getAssociation('Participants') // or $this->Participants
+            ->getTarget()
+                ->getAssociation('ParticipantSupportWorkers')
+                ->getTarget()
+                ->find()
+                ->where(['participant_id' => $pid, 'account_id' => $aid])
+                ->first();
+
+            return (bool)$psw;
+        }, 'supportWorkerAssignedToParticipant', [
+            'errorField' => 'account_id',
+            'message'    => __('Support worker must be assigned to the participant.'),
+        ]);
+
         return $rules;
     }
+
 
 
     public function findRecentForParticipant(\Cake\ORM\Query $q, array $opts)
@@ -242,5 +288,74 @@ class ActivitiesTable extends Table
         }
 
         return $q;
+    }
+    public function findAssignedTo(\Cake\ORM\Query $q, array $opts)
+    {
+        $accountId = (int)($opts['account_id'] ?? 0);
+        if (!$accountId) {
+            return $q->where(['1 = 0']);
+        }
+
+        $from = $opts['from'] ?? null; // 'Y-m-d'
+        $to   = $opts['to']   ?? null; // 'Y-m-d'
+
+        $q->where(['Activities.account_id' => $accountId])
+            ->contain([
+                'Participants' => fn($q2) => $q2->select(['id','first_name','last_name'])
+            ])
+            ->orderByAsc('Activities.activity_date')
+            ->orderByAsc('Activities.start_time');
+
+        if ($from) $q->where(['Activities.activity_date >=' => $from]);
+        if ($to)   $q->where(['Activities.activity_date <=' => $to]);
+        return $q;
+    }
+
+    public function findCalendarFeed(\Cake\ORM\Query $q, array $opts)
+    {
+        return $this->find('assignedTo', $opts)
+            ->select(['id','activity_date','start_time','finish_time','title','participant_id'])
+            ->formatResults(function ($results) {
+                return $results->map(function ($row) {
+                    $name = '';
+                    if ($row->participant ?? null) {
+                        $fn = $row->participant->first_name ?? '';
+                        $ln = $row->participant->last_name ?? '';
+                        $name = trim("$fn $ln");
+                    }
+                    return [
+                        'id'          => (int)$row->id,
+                        'date'        => $row->activity_date?->format('Y-m-d'),
+                        'start_time'  => $row->start_time ? (string)$row->start_time : null,
+                        'finish_time' => $row->finish_time ? (string)$row->finish_time : null,
+                        'title'       => (string)($row->title ?? ''),
+                        'participant' => $name,
+                    ];
+                });
+            });
+    }
+    public function findRecentForGuardian(Query $query, array $options)
+    {
+        $pids = (array)($options['participant_ids'] ?? []);
+        if (empty($pids)) {
+            return $query->where(['Activities.id' => 0]);
+        }
+
+        $expr = $query->newExpr()->add(
+            "(COALESCE(Activities.finish_time, Activities.start_time, CONCAT(Activities.activity_date, ' 00:00')))"
+        );
+
+        return $query
+            ->contain([
+                'Participants' => function (Query $q) {
+                    return $q->select(['id','first_name','last_name']);
+                },
+                'ProgressUpdates' => function (Query $q) {
+                    return $q->select(['id','activity_id','notes','created']);
+                },
+            ])
+            ->where(['Activities.participant_id IN' => $pids])
+            ->orderDesc($expr)
+            ->orderDesc('Activities.created');
     }
 }

@@ -1,13 +1,18 @@
 <?php
 /**
- * @var \App\View\AppView $this
- * @var array<int,\App\Model\Entity\Account> $participants
- * @var array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
- * @var string $csrf
+ * View: ParticipantSupportWorkers/index
+ *
+ * Lists participants with their support workers and opens the shared
+ * assign_support_worker_modal element (included once here).
+ *
+ * Expects:
+ * - array<int,\App\Model\Entity\Account> $participants
+ * - array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
+ * - string $csrf
  */
 $this->assign('title', __('Assign Support Workers'));
 $today = new \DateTimeImmutable('today');
-$csrf = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
+$csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 ?>
 
 <section class="gp container">
@@ -35,9 +40,7 @@ $csrf = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
                             data-participant-id="<?= $pid ?>"
                             data-participant-name="<?= h($pname) ?>"
                             type="button"
-                        >
-                            <?= __('Assign support worker') ?>
-                        </button>
+                        ><?= __('Assign support worker') ?></button>
                     </header>
 
                     <div class="gp-card-body">
@@ -65,11 +68,7 @@ $csrf = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
                                             <span class="chip"><?= __('Start:') ?> <?= h($start) ?></span>
                                             <span class="chip"><?= __('End:') ?> <?= h($end) ?></span>
                                             <span class="<?= $statusClass ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
-                                            <button
-                                                class="link danger js-psw-remove"
-                                                type="button"
-                                                data-link-id="<?= (int)$L['link_id'] ?>"
-                                            ><?= __('Remove') ?></button>
+                                            <button class="link danger js-psw-remove" type="button" data-link-id="<?= (int)$L['link_id'] ?>"><?= __('Remove') ?></button>
                                         </div>
                                     </li>
                                 <?php endforeach; ?>
@@ -113,75 +112,41 @@ $csrf = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 
 <script>
     (function(){
-        // JSON-safe injection (fixes the SyntaxError you saw)
         const CSRF = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
+        const T_NONE_YET = <?= json_encode(__('No support workers yet.')) ?>;
+        const T_ASSIGN   = <?= json_encode(__('Assign support worker')) ?>;
+        const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_REMOVE_Q = <?= json_encode(__('Remove this link?')) ?>;
 
-        const T_NONE_YET       = <?= json_encode(__('No support workers yet.')) ?>;
-        const T_ASSIGN         = <?= json_encode(__('Assign support worker')) ?>;
-        const T_ASSIGN_ANOTHER = <?= json_encode(__('Assign another support worker')) ?>;
-        const T_FAILED_REMOVE  = <?= json_encode(__('Failed to remove link.')) ?>;
-        const T_REMOVE_Q       = <?= json_encode(__('Remove this link?')) ?>;
-
-        const DEBUG_SW = true;
         const $ = (s,r=document)=>r.querySelector(s);
 
-        // Open modal with participant context (robust + logs)
+        // Open modal from INDEX page — context='index'
         document.addEventListener('click', e=>{
-            const btn = e.target.closest('.js-open-psw-add');
+            const btn = e.target.closest('.js-open-psw-add.psv-connect-btn');
             if(!btn) return;
 
-            const pid   = btn.dataset.participantId;
-            const pname = btn.dataset.participantName;
+            const pid = btn.dataset.participantId;
+            const pname = btn.dataset.participantName || '';
 
-            if (DEBUG_SW) console.group('[SW] OPEN clicked');
-            if (DEBUG_SW) console.log('button dataset', {pid, pname});
-
-            // set context labels/fields
-            const pidEl   = document.getElementById('psw_participant_id');
-            const labelEl = document.getElementById('psw_participant_label');
-            if (pidEl)   pidEl.value = pid || '';
-            if (labelEl) labelEl.textContent = '<?= __('Participant:') ?> ' + (pname || '') + ' (#' + (pid || '') + ')';
-            if (DEBUG_SW) console.log('hidden pid set?', pidEl?.value);
-
-            // reset dates
-            const sEl = document.getElementById('psw_start');
-            const eEl = document.getElementById('psw_end');
-            if (sEl) sEl.value = '';
-            if (eEl) eEl.value = '';
-
-            // open modal immediately
             const modal = document.getElementById('assignSWModal');
-            if (modal) { modal.style.display = 'flex'; if (DEBUG_SW) console.log('modal displayed'); }
+            if (!modal) { console.warn('[assign_support_worker_modal] missing'); return; }
+            if (modal.parentElement !== document.body) document.body.appendChild(modal);
 
-            // try to reset & open the combobox if available; retry briefly if not yet wired
-            const tryWire = (attempt=1)=>{
-                if (window.SWCombo
-                    && typeof window.SWCombo.resetForParticipant === 'function'
-                    && typeof window.SWCombo.openInitialListForParticipant === 'function') {
+            // Fill labels
+            $('#psw_participant_id')?.setAttribute('value', String(pid || ''));
+            const label = document.getElementById('psw_participant_label');
+            if (label) label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
 
-                    if (DEBUG_SW) console.log('SWCombo ready, calling reset + openInitialList', {attempt});
-                    window.SWCombo.resetForParticipant(pid);
-                    requestAnimationFrame(()=>{
-                        window.SWCombo.openInitialListForParticipant(pid);
-                    });
-                    if (DEBUG_SW) console.groupEnd();
-                    return;
-                }
-                if (attempt < 10) {
-                    if (DEBUG_SW) console.log('SWCombo NOT ready, retrying...', {attempt});
-                    setTimeout(()=>tryWire(attempt+1), 50);
-                    return;
-                }
-                if (DEBUG_SW) { console.warn('SWCombo never became ready'); console.groupEnd(); }
-            };
-            tryWire();
+            // Reset + context 'index' + open
+            window.SWCombo?.resetForParticipant?.(String(pid || ''), 'index');
+            modal.style.display = 'flex';
+            window.SWCombo?.openInitialListForParticipant?.(String(pid || ''));
         });
 
-        // Remove link by link id
+        // Remove link
         document.addEventListener('click', async e=>{
             const btn = e.target.closest('.js-psw-remove');
             if(!btn) return;
-
             if(!confirm(T_REMOVE_Q)) return;
 
             const linkId = btn.dataset.linkId;
@@ -210,7 +175,6 @@ $csrf = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
                     return;
                 }
 
-                // remove from UI
                 li?.remove();
 
                 if (ul && !ul.querySelector('.sw-item')) {

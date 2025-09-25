@@ -22,9 +22,11 @@ class NdisGoalsController extends AppController
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
+
         if ($this->request->getParam('action') === 'toggleDashboard') {
             $this->getEventManager()->off($this->FormProtection);
         }
+
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
         $action   = (string)$this->request->getParam('action');
@@ -106,17 +108,13 @@ class NdisGoalsController extends AppController
         $difficulty    = in_array(strtolower($difficultyRaw), $allowedDiff, true)
             ? strtolower($difficultyRaw) : '';
 
-        // Participant filter:
-        // - if numeric ?participant_id provided, enforce view auth (non-guardian) or guardian linkage
-        // - if role participant, default to self
+        // Participant filter + role scope
         if (is_numeric($participantId)) {
             $pid = (int)$participantId;
 
             if ($role === 'guardian') {
-                // Guardian can only see their linked participants
                 if (!in_array($pid, $guardianIds, true)) {
-                    // Force empty result safely
-                    $query->where(['1 = 0']);
+                    $query->where(['1 = 0']); // force empty if not linked
                 } else {
                     $query->where(['NdisGoals.participant_id' => $pid]);
                 }
@@ -132,7 +130,6 @@ class NdisGoalsController extends AppController
         } elseif ($role === 'participant' && $identity) {
             $query->where(['NdisGoals.participant_id' => (int)$identity->get('id')]);
         } elseif ($role === 'guardian') {
-            // No explicit participant selected: limit to guardian-linked
             $query->where(['NdisGoals.participant_id IN' => $guardianIds ?: [0]]);
         }
 
@@ -155,12 +152,12 @@ class NdisGoalsController extends AppController
             $query->where(function ($exp) use ($like, $concat) {
                 return $exp->or([
                     'NdisGoals.title LIKE' => $like,
-                    $exp->like($concat, $like), // participant full name
+                    $exp->like($concat, $like),
                 ]);
             });
         }
 
-        // ---- Authorization scope + default ordering
+        // Authorization + default ordering
         $query = $this->Authorization->applyScope($query, 'index');
         $query->orderDesc($Goals->aliasField('id'));
 
@@ -172,7 +169,6 @@ class NdisGoalsController extends AppController
      */
     public function index(?int $participantId = null)
     {
-        // Route param takes precedence over query param
         if ($participantId !== null) {
             $this->request = $this->request->withQueryParams(
                 ['participant_id' => $participantId] + $this->request->getQueryParams()
@@ -189,10 +185,20 @@ class NdisGoalsController extends AppController
                 ->guardianParticipantIdsByAccount((int)$identity->get('id'));
         }
 
-        $query     = $this->buildGoalsQuery('active', $guardianIds);
+        $query = $this->buildGoalsQuery('active', $guardianIds)
+            ->contain([
+                'Activities' => function (\Cake\ORM\Query $q) {
+                    return $q->select([
+                        'Activities.id',
+                        'Activities.goal_id',
+                        'Activities.status'
+                    ]);
+                }
+            ]);
+
         $ndisGoals = $this->paginate($query, ['limit' => 20]);
 
-        // Participants dropdown for filters (array of entities; matches index view)
+        // Participants list for filters
         $participants = [];
         if ($role !== 'participant') {
             $Participants = $this->NdisGoals->Participants;
@@ -219,7 +225,7 @@ class NdisGoalsController extends AppController
     }
 
     /**
-     * Archived goals (same search/filters) — reuse index view so the tabs work.
+     * Archived goals — reuse index view so the tabs work.
      */
     public function archived(?int $participantId = null)
     {
@@ -265,7 +271,6 @@ class NdisGoalsController extends AppController
         }
 
         $this->set(compact('ndisGoals', 'role', 'participants'));
-        // Reuse the same view (keeps the tabs working)
         return $this->render('index');
     }
 
@@ -311,9 +316,9 @@ class NdisGoalsController extends AppController
         ));
     }
 
-
-
-
+    /**
+     * Add
+     */
     public function add(?int $participant_id = null)
     {
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
@@ -343,7 +348,6 @@ class NdisGoalsController extends AppController
         if ($this->request->is('post')) {
             $identity  = $this->request->getAttribute('identity');
             $accountId = (int)$identity?->get('id');
-            $role      = strtolower((string)$identity?->get('role'));
 
             $data = $this->request->getData();
 
@@ -352,19 +356,19 @@ class NdisGoalsController extends AppController
             }
 
             $pid = (int)($data['participant_id'] ?? $participant_id);
-
             $data['created_by_id'] = $accountId;
 
-            if ($role === 'supportworker' && $pid > 0) {
+            // MAIN logic: cap at 5 ACTIVE goals per participant (ignore archived)
+            if ($pid > 0 && (int)($data['is_archived'] ?? 0) === 0) {
                 $goalCount = $this->NdisGoals->find()
                     ->where([
                         'participant_id' => $pid,
-                        'created_by_id'  => $accountId,
+                        'is_archived'    => 0,
                     ])
                     ->count();
 
                 if ($goalCount >= 5) {
-                    $this->Flash->error(__('A support worker can only create up to 5 goals for this participant.'));
+                    $this->Flash->error(__('This participant already has the maximum of 5 active goals.'));
                     return $this->redirect($redirectUrl);
                 }
             }
@@ -372,7 +376,10 @@ class NdisGoalsController extends AppController
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
                 $data,
-                ['fields' => ['participant_id','title','description','status','target_date','difficulty','created_by_id']]
+                ['fields' => [
+                    'participant_id','title','description','status',
+                    'target_date','difficulty','created_by_id','is_archived'
+                ]]
             );
 
             $this->Authorization->authorize($ndisGoal, 'add');
@@ -398,6 +405,7 @@ class NdisGoalsController extends AppController
         $ndisGoal = $this->NdisGoals->get($id, contain: ['Participants']);
         $this->Authorization->authorize($ndisGoal, 'edit');
 
+        // Provide participants list (from MAIN) for forms that need it
         $Participants = $this->NdisGoals->Participants;
         $listQuery = $Participants->find('participants')
             ->select(['id','first_name','last_name'])
@@ -411,20 +419,51 @@ class NdisGoalsController extends AppController
             ->toArray();
 
         if ($this->request->is(['patch','post','put'])) {
+            $data = $this->request->getData();
+
+            $pid = $ndisGoal->participant_id;
+
+            // MAIN logic: enforce 5 active goals max when result stays active
+            if ((int)($data['is_archived'] ?? $ndisGoal->is_archived) === 0) {
+                $activeCount = $this->NdisGoals->find()
+                    ->where([
+                        'participant_id' => $pid,
+                        'is_archived'    => 0,
+                        'id !='          => $ndisGoal->id
+                    ])
+                    ->count();
+
+                if ($activeCount >= 5) {
+                    $msg = __('This participant already has the maximum of 5 active goals.');
+                    // JSON (UI_V2) + HTML paths
+                    if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                        return $this->response
+                            ->withType('application/json')
+                            ->withStatus(422)
+                            ->withStringBody(json_encode([
+                                'success'=>false,
+                                'errors'=>['limit'=>'max_active_goals'],
+                                'message'=>$msg,
+                            ]));
+                    }
+                    $this->Flash->error($msg);
+                    return $this->redirect(['action' => 'index']);
+                }
+            }
+
             $ndisGoal = $this->NdisGoals->patchEntity(
                 $ndisGoal,
-                $this->request->getData(),
-                ['fields' => ['participant_id','title','description','status','target_date','difficulty']]
+                $data,
+                ['fields' => ['participant_id','title','description','status','target_date','difficulty','is_archived']]
             );
 
             if ($this->NdisGoals->save($ndisGoal)) {
-                // Set a nice message + keep AJAX JSON flow
                 $msg = __('The goal "{0}" was updated.', (string)$ndisGoal->title);
                 $this->Flash->success($msg);
 
-                if ($this->request->is('ajax')) {
+                if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
                     return $this->response
-                        ->withHeader('X-Flash', $msg) // lets client toast immediately
+                        ->withHeader('X-Flash', $msg)
                         ->withType('application/json')
                         ->withStringBody(json_encode([
                             'success' => true,
@@ -436,7 +475,7 @@ class NdisGoalsController extends AppController
                 return $this->redirect(['action' => 'index']);
             }
 
-            if ($this->request->is('ajax')) {
+            if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
                 return $this->response
                     ->withType('application/json')
                     ->withStatus(422)
@@ -454,10 +493,13 @@ class NdisGoalsController extends AppController
 
         $this->set(compact('ndisGoal', 'participants', 'backUrl'));
 
+        // UI_V2 behavior: modal/element for AJAX/modal requests
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
-            return $this->render('edit');
+            return $this->render('/element/edit_form');
         }
+
+        return $this->render('edit');
     }
 
     /**
@@ -490,7 +532,9 @@ class NdisGoalsController extends AppController
         $goal = $this->NdisGoals->get($id);
         $this->Authorization->authorize($goal, 'archive');
 
+        // Keep UI_V2 behavior: do not mutate status to a non-filtered value
         $goal->is_archived = 1;
+
         if ($this->NdisGoals->save($goal)) {
             $this->Flash->success(__('Goal archived.'));
         } else {
@@ -524,5 +568,4 @@ class NdisGoalsController extends AppController
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['success' => false]));
     }
-
 }

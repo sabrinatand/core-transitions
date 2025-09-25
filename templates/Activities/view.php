@@ -43,12 +43,12 @@ $sName = $activity->support_worker
 $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'Activities', 'action' => 'index'];
 $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
 
-// Date format helpers
+// Date/time format helpers — dd Mon yyyy (e.g., 07 Oct 2025)
 $fmtDate = function ($v): string {
     if (empty($v)) return '—';
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
-            return $v->i18nFormat('dd MMM yyyy'); // e.g., 07 Oct 2025
+            return $v->i18nFormat('dd MMM yyyy'); // 07 Oct 2025
         }
         $ts = strtotime((string)$v);
         return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy') : (string)$v;
@@ -60,7 +60,7 @@ $fmtDateTime = function ($v): string {
     if (empty($v)) return '—';
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
-            return $v->i18nFormat('dd MMM yyyy, h:mm a'); // e.g., 07 Oct 2025, 3:42 pm
+            return $v->i18nFormat('dd MMM yyyy, h:mm a'); // 07 Oct 2025, 3:42 pm
         }
         $ts = strtotime((string)$v);
         return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy, h:mm a') : (string)$v;
@@ -68,7 +68,6 @@ $fmtDateTime = function ($v): string {
         return (string)$v;
     }
 };
-
 ?>
 <section class="rf-shell container">
 
@@ -104,58 +103,68 @@ $fmtDateTime = function ($v): string {
         </div>
     </header>
 
-    <!-- Progress Update -->
+    <!-- Shift Note (hasOne) -->
     <div class="pul-card">
         <h4 class="pul-subtitle"><?= __('Shift Note') ?></h4>
 
-        <?php if (!empty($activity->progress_update)): ?>
+        <?php if ($activity->progress_update): ?>
             <?php $update = $activity->progress_update; ?>
-            <div class="pul-list-item" style="margin-bottom:12px;padding:8px;border-bottom:1px solid #eee;">
+            <div style="padding:8px;border-bottom:1px solid #eee;margin-bottom:12px;">
                 <p><strong><?= h($update->title ?: __('(No title)')) ?></strong></p>
                 <p class="muted" style="font-size:.9rem;">
-                    <?= __('By: ') ?><?= h($update->account?->first_name . ' ' . $update->account?->last_name) ?>
-                    • <?= h($fmtDateTime($update->created)) ?><p><strong><?= __('Date: ') ?></strong><?= h($fmtDate($activity->activity_date)) ?></p>
+                    <?= __('By: ') ?>
+                    <?= $update->account
+                        ? h(($update->account->first_name ?? '') . ' ' . ($update->account->last_name ?? ''))
+                        : __('Unknown Support Worker') ?>
+                    • <?= h($fmtDateTime($update->created)) ?>
                 </p>
-                <?php if (!empty($update->support_provided)): ?>
+                <p class="muted" style="font-size:.9rem;">
+                    <strong><?= __('Date: ') ?></strong><?= h($fmtDate($activity->activity_date)) ?>
+                </p>
+
+                <?php if ($update->support_provided): ?>
                     <p><?= h(mb_strimwidth($update->support_provided, 0, 120, '…')) ?></p>
                 <?php endif; ?>
+
                 <div style="margin-top:6px;display:flex;gap:8px;">
                     <?= $this->Html->link(__('View'), [
                         'controller' => 'ProgressUpdates',
                         'action' => 'view',
-                        $update->id
+                        $update->id,
+                        '?' => ['redirect' => $this->request->getRequestTarget()]
                     ], ['class'=>'btn rf-btn small']) ?>
 
-                    <?= $this->Html->link(__('Edit'), [
-                        'controller' => 'ProgressUpdates',
-                        'action' => 'edit',
-                        $update->id
-                    ], ['class'=>'btn rf-btn small']) ?>
+                    <?php if ($can('edit')): ?>
+                        <?= $this->Html->link(__('Edit'), [
+                            'controller' => 'ProgressUpdates',
+                            'action' => 'edit',
+                            $update->id
+                        ], ['class'=>'btn rf-btn small']) ?>
+                    <?php endif; ?>
 
-                    <?= $this->Form->postLink(
-                        __('Delete'),
-                        ['controller' => 'ProgressUpdates', 'action' => 'delete', $update->id],
-                        [
-                            'class' => 'btn rf-btn small danger',
-                            'confirm' => __('Are you sure you want to delete shift note #{0}?', $update->id)
-                        ]
-                    ) ?>
+                    <?php if ($can('delete')): ?>
+                        <?= $this->Form->postLink(
+                            __('Delete'),
+                            ['controller' => 'ProgressUpdates', 'action' => 'delete', $update->id],
+                            [
+                                'class' => 'btn rf-btn small danger',
+                                'confirm' => __('Are you sure you want to delete shift note #{0}?', $update->id)
+                            ]
+                        ) ?>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php else: ?>
             <p class="muted"><?= __('No shift note yet.') ?></p>
-
-            <div style="margin-top:10px;">
-                <?php if ($activity->status === 'done'): ?>
+            <?php if ($activity->status === 'done'): ?>
+                <div style="margin-top:10px;">
                     <?= $this->Html->link(
                         __('Add Shift Note'),
                         ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $activity->id]],
                         ['class'=>'btn rf-btn primary']
                     ) ?>
-                <?php else: ?>
-                    <p class="muted"><?= __('Shift notes can only be added once the activity is completed.') ?></p>
-                <?php endif; ?>
-            </div>
+                </div>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 
@@ -165,21 +174,17 @@ $fmtDateTime = function ($v): string {
         <!-- Overview -->
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Activity Overview') ?></h4>
-
             <div class="pul-info">
                 <p><strong><?= __('Activity Code: ') ?></strong><?= h($activityCode) ?></p>
-
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($activity->status) ?>">
                         <?= h($statusLabel) ?>
                     </span>
                 </p>
-
                 <p><strong><?= __('Milestone: ') ?></strong>
                     <?= (int)$activity->is_milestone === 1 ? __('Yes') : __('No') ?>
                 </p>
             </div>
-
             <div class="pul-info">
                 <p><strong><?= __('Goal: ') ?></strong>
                     <?php if ($activity->ndis_goal): ?>
@@ -191,7 +196,6 @@ $fmtDateTime = function ($v): string {
                         <?= __('—') ?>
                     <?php endif; ?>
                 </p>
-
                 <p><strong><?= __('Participant: ') ?></strong>
                     <?php if ($activity->participant): ?>
                         <?= $this->Html->link(
@@ -202,7 +206,6 @@ $fmtDateTime = function ($v): string {
                         <?= __('—') ?>
                     <?php endif; ?>
                 </p>
-
                 <p><strong><?= __('Support Worker: ') ?></strong>
                     <?php if ($activity->support_worker): ?>
                         <?= $this->Html->link(
@@ -267,5 +270,13 @@ $fmtDateTime = function ($v): string {
     .chip-blue {
         background:#e0f2ff;
         color:#0366d6;
+    }
+    .chip-green {
+        background:#dcfce7;
+        color:#166534;
+    }
+    .chip-grey {
+        background:#f3f4f6;
+        color:#374151;
     }
 </style>

@@ -4,7 +4,7 @@ return [
         'pages' => [
             // NEW: allow the actual Pages::home action (your "/" dashboard)
             'home' => ['public','admin','guardian','participant','supportworker'],
-
+            'recentupdates' => ['guardian'],
             // Keep display-based views too (legacy/links still using /pages/display/...)
             'display' => [
                 'home'                => ['public','admin','guardian','participant','supportworker'],
@@ -12,6 +12,7 @@ return [
                 'home_guardians'      => ['guardian'],
                 'home_participants'   => ['participant'],
                 'home_supportworkers' => ['supportworker'],
+                'recent_updates'      => ['guardian'],
             ],
         ],
 
@@ -19,7 +20,6 @@ return [
             'login'          => ['public'],
             'logout'         => ['public','admin','guardian','participant','supportworker'],
             'forgotpassword' => ['public'],
-
             'index'        => ['admin'],
             'add'          => ['admin'],
             'edit'         => ['admin'],
@@ -123,6 +123,7 @@ return [
             'delete' => ['admin','supportworker'],
             'toggleactive' => ['admin','supportworker'],
             'view' => ['admin','supportworker','guardian','participant'],
+            'calendar' => ['supportworker'],
         ],
         'progressupdates' => [
             'index' => ['admin','supportworker','guardian','participant'],
