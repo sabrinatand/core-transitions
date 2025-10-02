@@ -2,35 +2,37 @@
 /**
  * @var \App\View\AppView $this
  * @var string $message
- * @var string $url
+ * @var \Throwable|\Error|null $error
  */
 use Cake\Core\Configure;
 use Cake\Error\Debugger;
 
-$this->layout = 'error';
+$this->assign('title', 'Something went wrong');
 
-if (Configure::read('debug')) :
-    $this->layout = 'dev_error';
+$this->layout = Configure::read('debug') ? 'dev_error' : 'error';
 
-    $this->assign('title', $message);
+if (Configure::read('debug')) {
     $this->assign('templateName', 'error500.php');
-
     $this->start('file');
-?>
-<?php if ($error instanceof Error) : ?>
-    <?php $file = $error->getFile() ?>
-    <?php $line = $error->getLine() ?>
-    <strong>Error in: </strong>
-    <?= $this->Html->link(sprintf('%s, line %s', Debugger::trimPath($file), $line), Debugger::editorUrl($file, $line)); ?>
-<?php endif; ?>
-<?php
+    if (isset($error) && $error instanceof \Throwable) {
+        $file = $error->getFile();
+        $line = $error->getLine();
+        echo '<strong>Error in: </strong>';
+        echo $this->Html->link(
+            sprintf('%s, line %s', Debugger::trimPath($file), $line),
+            Debugger::editorUrl($file, $line)
+        );
+    }
     echo $this->element('auto_table_warning');
-
     $this->end();
-endif;
+}
 ?>
-<h2><?= __d('cake', 'An Internal Error Has Occurred.') ?></h2>
+<h1>500 - An Internal Error Has Occurred</h1>
 <p class="error">
-    <strong><?= __d('cake', 'Error') ?>: </strong>
-    <?= h($message) ?>
+    <strong>Error:</strong>
+    <?= h($message ?: 'Please try again later.') ?>
 </p>
+<p>
+    <a href="<?= $this->Url->build('/') ?>">Back Home</a>
+</p>
+

@@ -6,21 +6,25 @@
  */
 use Cake\Core\Configure;
 
-$this->layout = 'error';
+$this->assign('title', 'Page Not Found');
 
-if (Configure::read('debug')) :
-    $this->layout = 'dev_error';
+$this->layout = Configure::read('debug') ? 'dev_error' : 'error';
 
-    $this->assign('title', $message);
+if (Configure::read('debug')) {
     $this->assign('templateName', 'error400.php');
-
     $this->start('file');
     echo $this->element('auto_table_warning');
     $this->end();
-endif;
+}
 ?>
-<h2><?= h($message) ?></h2>
+<h1>404 - Page Not Found</h1>
 <p class="error">
-    <strong><?= __d('cake', 'Error') ?>: </strong>
-    <?= __d('cake', 'The requested address {0} was not found on this server.', "<strong>'{$url}'</strong>") ?>
+    <strong>Error:</strong>
+    <?= h($message ?: 'The page you are looking for could not be found.') ?>
+</p>
+<p>
+    <?= __d('cake', 'The requested address {0} was not found on this server.', "<strong>'" . h($url ?? '') . "'</strong>") ?>
+</p>
+<p>
+    <a href="<?= $this->Url->build('/') ?>">Back Home</a>
 </p>
