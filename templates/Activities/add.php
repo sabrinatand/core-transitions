@@ -96,7 +96,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'id'       => 'accountSelect', // id only on the SELECT
                 ]) ?>
 
-
                 <small id="swHint" class="muted" style="display:block;margin-top:4px;"></small>
                 <?php if ($supportWorkerLocked): ?>
                     <small class="muted"><?= __('Locked to your account.') ?></small>
@@ -250,6 +249,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'empty'    => false,
                     'class'    => 'rf-input',
                     'required' => true,
+                    'min'      => $today->addDays(1)->format('Y-m-d'),
                     'max'      => '9999-12-31', // keeps native input sane
                 ]) ?>
             </div>
@@ -260,6 +260,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'type'  => 'time',
                     'label' => false,
                     'class' => 'rf-input',
+                    'id'    => 'startTime',
                 ]) ?>
             </div>
 
@@ -269,7 +270,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'type'  => 'time',
                     'label' => false,
                     'class' => 'rf-input',
+                    'id'    => 'finishTime',
                 ]) ?>
+                <small id="timeError" class="rf-error" style="display:none;color:#b91c1c;margin-top:4px;"></small>
             </div>
         </div>
 
@@ -286,6 +289,21 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         <?= $this->Form->end() ?>
     </div>
 </section>
+
+<style>
+    .rf-shell.container { padding: 8px 0 16px; }
+    .rf-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin: 4px 0 14px; }
+    .rf-title { margin:0; font-size:1.2rem; font-weight:700; color:#2b2b2b; }
+    .rf-card { background:#fff; border:1px solid #eee; border-radius:12px; padding:12px 14px; }
+    .rf-row { display:flex; gap:12px; flex-wrap:wrap; }
+    .rf-col { flex: 1 1 0; min-width: 220px; }
+    .rf-col-2 { flex-basis: 160px; }
+    .rf-col-4 { flex-basis: 260px; }
+    .rf-col-6 { flex-basis: 360px; }
+    .rf-col-12{ flex-basis: 100%; }
+    .rf-input, .rf-textarea { width:100%; }
+    .muted { color:#6b7280; }
+</style>
 
 <!-- Char counter -->
 <script>
@@ -313,8 +331,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
 <script>
     (() => {
         const swSel   = document.querySelector('select#accountSelect'); // select only
-        const partSel = document.getElementById('participantSelect'); // participant (may be hidden+locked)
-        const goalSel = document.getElementById('goalSelect');        // goal (may be hidden+locked)
+        const partSel = document.getElementById('participantSelect'); // participant (maybe hidden+locked)
+        const goalSel = document.getElementById('goalSelect');        // goal (maybe hidden+locked)
 
         const swHint   = document.getElementById('swHint');
         const partHint = document.getElementById('participantHint');
@@ -478,9 +496,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             enableSelect(goalSel);
         }
 
-        // --- NEW: When participant/goal are locked by context, filter the SW list to ONLY SWs assigned to that participant.
+        // --- When participant/goal are locked by context, filter the SW list to ONLY SWs assigned to that participant.
         function filterSupportWorkersForLockedParticipant(){
-            // Only apply when participant is locked via hidden field and current user is NOT a locked SW already.
             const participantLocked = !!<?= $lockedPid ? 'true' : 'false' ?>;
             const swLocked = swSel.disabled; // supportWorkerLocked uses disabled + hidden input
             if (!participantLocked || swLocked) return;
@@ -488,7 +505,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             const pid = String(<?= $lockedPid ? (int)$lockedPid : 0 ?>);
             if (!pid || pid === '0') return;
 
-            // Build allowed SW ids by reversing SW_TO_PARTS
             const allowedSwIds = [];
             Object.keys(SW_TO_PARTS).forEach(swId => {
                 const pids = SW_TO_PARTS[swId] || [];
@@ -516,12 +532,11 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         partSel.addEventListener('change', onParticipantChange);
 
         // Initial state on page load / after validation errors:
-        // NEW: If participant is locked by context, filter SWs first (admin path only; SW users are already locked).
         filterSupportWorkersForLockedParticipant();
 
-        if (partSel.value) onParticipantChange();    // keep/restore goal if still valid
-        if (swSel.value) onSupportWorkerChange();    // apply SW→participant filter without wiping goal unnecessarily
-        if (!partSel.value) disableGoal(true);       // still no participant → goal disabled
+        if (partSel.value) onParticipantChange();
+        if (swSel.value) onSupportWorkerChange();
+        if (!partSel.value) disableGoal(true);
     })();
 </script>
 
@@ -560,3 +575,44 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         ad.addEventListener('change', () => clampYearTo4(ad));
     })();
 </script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form   = document.getElementById('activityForm');
+        const start  = document.getElementById('startTime');
+        const finish = document.getElementById('finishTime');
+        const error  = document.getElementById('timeError');
+
+        if (!start || !finish) return;
+
+        function syncAndValidate() {
+            if (start.value) {
+                finish.min = start.value;
+            } else {
+                finish.removeAttribute('min');
+            }
+
+            if (start.value && finish.value && finish.value < start.value) {
+                error.textContent = "<?= __('Finish time must be later than or equal to start time.') ?>";
+                error.style.display = "block";
+                finish.setCustomValidity("invalid");
+            } else {
+                error.style.display = "none";
+                finish.setCustomValidity("");
+            }
+        }
+
+        start.addEventListener('change', syncAndValidate);
+        finish.addEventListener('change', syncAndValidate);
+        syncAndValidate();
+
+        form.addEventListener('submit', function(e){
+            syncAndValidate();
+            if (finish.validationMessage) {
+                e.preventDefault();
+                finish.reportValidity();
+            }
+        });
+    });
+</script>
+

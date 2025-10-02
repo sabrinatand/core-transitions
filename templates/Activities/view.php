@@ -9,14 +9,14 @@ $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
 $activityCode = 'ACT-' . (string)$activity->id;
 
-// Authorization helper
+
 $authz    = $this->request->getAttribute('authorization');
 $identity = $this->request->getAttribute('identity');
 $can = function (string $ability) use ($authz, $identity, $activity): bool {
     return $authz && $identity ? (bool)$authz->can($identity, $ability, $activity) : false;
 };
 
-// Status helpers
+
 $prettyStatus = fn(?string $s): string => match ((string)$s) {
     'scheduled'   => __('Scheduled'),
     'in_progress' => __('In Progress'),
@@ -32,7 +32,6 @@ $chipForStatus = fn(?string $s): string => match ((string)$s) {
     default       => 'chip',
 };
 
-// Names/links
 $pName = $activity->participant
     ? trim(($activity->participant->first_name ?? '') . ' ' . ($activity->participant->last_name ?? ''))
     : null;
@@ -40,30 +39,43 @@ $sName = $activity->support_worker
     ? trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''))
     : null;
 
-$backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'Activities', 'action' => 'index'];
+$backSafe    = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'Activities', 'action' => 'index'];
 $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
 
-// Date/time format helpers — dd Mon yyyy (e.g., 07 Oct 2025)
-$fmtDate = function ($v): string {
+$AU_TZ = 'Australia/Melbourne';
+
+$fmtDate = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
-            return $v->i18nFormat('dd MMM yyyy'); // 07 Oct 2025
+            return $v->i18nFormat('dd MMM yyyy', $AU_TZ); // 07 Oct 2025
         }
-        $ts = strtotime((string)$v);
-        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy') : (string)$v;
+        $t = strtotime((string)$v);
+        return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('dd MMM yyyy', $AU_TZ) : (string)$v;
     } catch (\Throwable $e) {
         return (string)$v;
     }
 };
-$fmtDateTime = function ($v): string {
+$fmtTime = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
-            return $v->i18nFormat('dd MMM yyyy, h:mm a'); // 07 Oct 2025, 3:42 pm
+            return $v->i18nFormat('h:mm a', $AU_TZ); // 8:17 am
         }
-        $ts = strtotime((string)$v);
-        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy, h:mm a') : (string)$v;
+        $t = strtotime((string)$v);
+        return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('h:mm a', $AU_TZ) : (string)$v;
+    } catch (\Throwable $e) {
+        return (string)$v;
+    }
+};
+$fmtDateTime = function ($v) use ($AU_TZ): string {
+    if (empty($v)) return '—';
+    try {
+        if (is_object($v) && method_exists($v, 'i18nFormat')) {
+            return $v->i18nFormat('dd MMM yyyy, h:mm a', $AU_TZ); // 07 Oct 2025, 3:42 pm
+        }
+        $t = strtotime((string)$v);
+        return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('dd MMM yyyy, h:mm a', $AU_TZ) : (string)$v;
     } catch (\Throwable $e) {
         return (string)$v;
     }
@@ -168,7 +180,6 @@ $fmtDateTime = function ($v): string {
         <?php endif; ?>
     </div>
 
-    <!-- Content grid -->
     <div class="pul-grid">
 
         <!-- Overview -->
@@ -224,9 +235,9 @@ $fmtDateTime = function ($v): string {
             <h4 class="pul-subtitle"><?= __('Schedule') ?></h4>
             <div class="pul-info">
                 <p><strong><?= __('Date: ') ?></strong><?= h($fmtDate($activity->activity_date)) ?></p>
-                <p><strong><?= __('Start: ') ?></strong><?= h($activity->start_time) ?: '—' ?></p>
-                <p><strong><?= __('Finish: ') ?></strong><?= h($activity->finish_time) ?: '—' ?></p>
-                <p><strong><?= __('Location: ') ?></strong><?= h($activity->location) ?: '—' ?></p>
+                <p><strong><?= __('Start: ') ?></strong><?= h($fmtTime($activity->start_time)) ?></p>
+                <p><strong><?= __('Finish: ') ?></strong><?= h($fmtTime($activity->finish_time)) ?></p>
+                <p><strong><?= __('Location: ') ?></strong><?= h($activity->location ?: '—') ?></p>
             </div>
         </div>
 
@@ -280,3 +291,4 @@ $fmtDateTime = function ($v): string {
         color:#374151;
     }
 </style>
+
