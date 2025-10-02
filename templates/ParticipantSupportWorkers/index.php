@@ -48,16 +48,35 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
                             <?php if (empty($links)): ?>
                                 <li class="muted psv-note"><?= __('No support workers yet.') ?></li>
                             <?php else: ?>
-                                <?php foreach ($links as $L):
-                                    $start = $L['start_date'] ? (new \DateTimeImmutable($L['start_date']))->format('M j, y') : '—';
-                                    $end   = $L['end_date']   ? (new \DateTimeImmutable($L['end_date']))->format('M j, y')   : '—';
-                                    $isActive = !$L['end_date'] || (new \DateTimeImmutable($L['end_date'])) >= $today;
+                                <?php foreach ($links as $L): ?>
+                                    <?php
+                                    $toDate = static function ($v): ?\DateTimeImmutable {
+                                        if ($v instanceof \DateTimeInterface) {
+                                            return \DateTimeImmutable::createFromInterface($v);
+                                        }
+                                        if ($v === null) return null;
+                                        $s = trim((string)$v);
+                                        if ($s === '' || $s === '0000-00-00' || $s === '0000-00-00 00:00:00') return null;
+                                        try {
+                                            return new \DateTimeImmutable($s);
+                                        } catch (\Throwable $e) {
+                                            return null;
+                                        }
+                                    };
+                                    $fmt = static function (? \DateTimeImmutable $d): string {
+                                        return $d ? $d->format('d/m/Y') : '—';
+                                    };
+
+                                    $startDt = $toDate($L['start_date'] ?? null);
+                                    $endDt   = $toDate($L['end_date']   ?? null);
+
+                                    $isActive    = !$endDt || $endDt >= $today;
                                     $statusClass = $isActive ? 'chip chip-green' : 'chip chip-grey';
-                                    $display = trim(($L['first_name'] ?? '') . ' ' . ($L['last_name'] ?? '')) ?: ($L['email'] ?? ('#'.$L['account_id']));
+                                    $display     = trim(($L['first_name'] ?? '') . ' ' . ($L['last_name'] ?? '')) ?: ($L['email'] ?? ('#'.($L['account_id'] ?? '')));
                                     ?>
-                                    <li class="sw-item" data-link-id="<?= (int)$L['link_id'] ?>" data-swid="<?= (int)$L['account_id'] ?>">
+                                    <li class="sw-item" data-link-id="<?= (int)($L['link_id'] ?? 0) ?>" data-swid="<?= (int)($L['account_id'] ?? 0) ?>">
                                         <div class="sw-left">
-                                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$L['account_id']]) ?>">
+                                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)($L['account_id'] ?? 0)]) ?>">
                                                 <span class="pvm-person-name"><?= h($display) ?></span>
                                                 <?php if (!empty($L['email'])): ?>
                                                     <span class="pvm-person-email"><?= h($L['email']) ?></span>
@@ -65,10 +84,10 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
                                             </a>
                                         </div>
                                         <div class="sw-right">
-                                            <span class="chip"><?= __('Start:') ?> <?= h($start) ?></span>
-                                            <span class="chip"><?= __('End:') ?> <?= h($end) ?></span>
+                                            <span class="chip"><?= __('Start:') ?> <?= h($fmt($startDt)) ?></span>
+                                            <span class="chip"><?= __('End:') ?> <?= h($fmt($endDt)) ?></span>
                                             <span class="<?= $statusClass ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
-                                            <button class="link danger js-psw-remove" type="button" data-link-id="<?= (int)$L['link_id'] ?>"><?= __('Remove') ?></button>
+                                            <button class="link danger js-psw-remove" type="button" data-link-id="<?= (int)($L['link_id'] ?? 0) ?>"><?= __('Remove') ?></button>
                                         </div>
                                     </li>
                                 <?php endforeach; ?>
