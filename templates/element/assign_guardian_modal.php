@@ -39,22 +39,35 @@ $csrf = $csrf ?? '';
                     </div>
                 </div>
 
-                <!-- UPDATED Relationship (optional) with validation + counter -->
-                <label class="rf-label" for="am_relationship" style="margin-top:12px;"><?= __('Relationship (optional)') ?></label>
-                <div class="rf-field">
+                <!-- Relationship dropdown (+ Other) -->
+                <label class="rf-label" for="am_relationship_select" style="margin-top:12px;"><?= __('Relationship') ?></label>
+                <select class="rf-input" id="am_relationship_select" name="relationship">
+                    <option value=""><?= __('Select…') ?></option>
+                    <option value="Dad"><?= __('Dad') ?></option>
+                    <option value="Mum"><?= __('Mum') ?></option>
+                    <option value="Parent"><?= __('Parent') ?></option>
+                    <option value="Guardian"><?= __('Guardian') ?></option>
+                    <option value="Grandparent"><?= __('Grandparent') ?></option>
+                    <option value="Sibling"><?= __('Sibling') ?></option>
+                    <option value="Relative"><?= __('Relative') ?></option>
+                    <option value="Support Coordinator"><?= __('Support Coordinator') ?></option>
+                    <option value="GP"><?= __('GP') ?></option>
+                    <option value="_other"><?= __('Other…') ?></option>
+                </select>
+
+                <!-- Shown only when “Other…” is selected -->
+                <div class="rf-field" id="am_relationship_other_wrap" style="display:none; margin-top:8px;">
                     <input
                         class="rf-input"
-                        id="am_relationship"
-                        name="relationship"
+                        id="am_relationship_other"
                         type="text"
                         maxlength="32"
                         inputmode="text"
                         pattern="^[^<>]{0,32}$"
-                        title="<?= h(__('Angle brackets are not allowed. Max 32 characters.')) ?>"
+                        placeholder="<?= __('Enter relationship') ?>"
                         aria-describedby="am_rel_hint am_rel_error"
-                        placeholder="<?= __('e.g. Dad, Mum, GP') ?>"
                     >
-                    <small id="am_rel_hint" class="char-hint" data-for="relationship"></small>
+                    <small id="am_rel_hint" class="char-hint"></small>
                     <small id="am_rel_error" class="rf-error" style="display:none;"></small>
                 </div>
             </form>
@@ -167,41 +180,66 @@ $csrf = $csrf ?? '';
             });
         }
 
-        // ------- Relationship field: char counter + validation -------
-        const relInput = $('#am_relationship');
-        const relHint  = $('#am_rel_hint');
-        const relErr   = $('#am_rel_error');
-        const REL_MAX  = 32;
-        // Allow letters/numbers/spaces and basic punctuation . , ; & - ( ) ' /
-        const REL_ALLOWED = /^[\p{L}\p{N}\s\.,;&\-()'\/]{0,32}$/u;
+        // ------- Relationship dropdown (+ other) -------
+        const relSelect     = document.getElementById('am_relationship_select');
+        const relOtherWrap  = document.getElementById('am_relationship_other_wrap');
+        const relOtherInput = document.getElementById('am_relationship_other');
+        const relHint       = document.getElementById('am_rel_hint');
+        const relErr        = document.getElementById('am_rel_error');
+        const REL_MAX       = 32;
+        const REL_ALLOWED   = /^[\p{L}\p{N}\s\.,;&\-()'\/]{0,32}$/u;
 
-        function updateRelUI(){
-            if (!relInput) return;
-            if (relInput.value.length > REL_MAX) relInput.value = relInput.value.slice(0, REL_MAX);
+        function resetRelationshipUI(){
+            if (relSelect) relSelect.value = '';
+            if (relOtherInput) relOtherInput.value = '';
+            if (relOtherWrap) relOtherWrap.style.display = 'none';
+            if (relErr) { relErr.textContent = ''; relErr.style.display = 'none'; }
+            if (relHint) relHint.textContent = `${REL_MAX} <?= __('characters remaining') ?>`;
+            relOtherInput?.classList.remove('is-invalid');
+            relOtherInput?.setCustomValidity?.('');
+        }
 
-            if (relHint){
-                const remaining = REL_MAX - relInput.value.length;
-                relHint.textContent = `${remaining} <?= __('characters remaining') ?>`;
+        function toggleOther(){
+            if (!relSelect) return;
+            const isOther = relSelect.value === '_other';
+            if (relOtherWrap) relOtherWrap.style.display = isOther ? 'block' : 'none';
+            if (!isOther) {
+                // clear errors if any
+                relOtherInput?.classList.remove('is-invalid');
+                relErr && (relErr.style.display = 'none');
+                relOtherInput?.setCustomValidity?.('');
+            } else {
+                relOtherInput?.focus();
             }
+        }
 
+        function validateOther(){
+            if (!relOtherInput || relOtherWrap?.style.display === 'none') return true;
+            let v = relOtherInput.value || '';
+            if (v.length > REL_MAX) v = relOtherInput.value = v.slice(0, REL_MAX);
+            if (relHint) relHint.textContent = `${REL_MAX - v.length} <?= __('characters remaining') ?>`;
             let msg = '';
-            const v = relInput.value.trim();
-            if (v && !REL_ALLOWED.test(v)){
+            if (v && !REL_ALLOWED.test(v)) {
                 msg = <?= json_encode(__('Use letters, numbers, spaces, and . , ; & - ( ) \' / only.')) ?>;
             }
+            relErr && (relErr.textContent = msg, relErr.style.display = msg ? 'block' : 'none');
+            relOtherInput.classList.toggle('is-invalid', !!msg);
+            relOtherInput.setCustomValidity?.(msg);
+            return !msg;
+        }
 
-            if (relErr){
-                relErr.textContent = msg;
-                relErr.style.display = msg ? 'block' : 'none';
+        function getRelationship(){
+            if (!relSelect) return '';
+            if (relSelect.value === '_other') {
+                return (relOtherInput?.value || '').trim();
             }
-            relInput.classList.toggle('is-invalid', !!msg);
-            relInput.setCustomValidity(msg);
+            return relSelect.value || '';
         }
 
-        if (relInput){
-            ['input','paste','change','blur'].forEach(evt => relInput.addEventListener(evt, updateRelUI));
-            updateRelUI();
-        }
+        relSelect?.addEventListener('change', toggleOther);
+        ['input','change','blur','paste'].forEach(ev => relOtherInput?.addEventListener(ev, validateOther));
+        resetRelationshipUI();
+
         // ------- /Relationship field -------
 
         // ---------- Guardian Combobox (preload + remote bootstrap) ----------
@@ -236,24 +274,30 @@ $csrf = $csrf ?? '';
                 const el = $('#gcombo_list li.is-active'); el && el.scrollIntoView({block:'nearest'});
             }
 
-            function render(q){
+            function render(q, { open = false } = {}) {
                 list.innerHTML = '';
+
                 if (!items.length) {
                     const isFiltering = (q && q.trim().length > 0);
                     const msg = (baseCount === 0 && !isFiltering) ? T_EMPTY_NONE_AVAIL : T_EMPTY_NO_MATCH;
                     list.innerHTML = `<li class="combo-empty" aria-disabled="true">${escapeHtml(msg)}</li>`;
-                    list.hidden = false;
+                    if (open) { list.hidden = false; input.setAttribute('aria-expanded','true'); }
+                    else       { list.hidden = true;  input.setAttribute('aria-expanded','false'); }
                     return;
                 }
+
                 list.innerHTML = items.map((it,i)=>
                     `<li role="option" id="gopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
-                        <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
-                    </li>`).join('');
+            <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
+         </li>`).join('');
+
                 $$('#gcombo_list li').forEach(li=>{
                     li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
                     li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
                 });
-                list.hidden = false;
+
+                if (open) { list.hidden = false; input.setAttribute('aria-expanded','true'); }
+                else       { list.hidden = true;  input.setAttribute('aria-expanded','false'); }
             }
 
             function linkedIdsFor(pid){
@@ -297,7 +341,6 @@ $csrf = $csrf ?? '';
                 lastQuery = q;
                 setHintForState();
                 render(q);
-                openList();
             }
 
             async function filterRemote(q){
@@ -312,7 +355,6 @@ $csrf = $csrf ?? '';
                 lastQuery = (q||'').trim().toLowerCase();
                 setHintForState();
                 render(q);
-                openList();
             }
 
             async function bootstrapList(pid){
@@ -323,10 +365,10 @@ $csrf = $csrf ?? '';
                     active = items.length ? 0 : -1;
                     lastQuery = '';
                     setHintForState();
-                    render('');
-                    openList();
+                    render('', { open: false });  // build but do NOT open
                 } else {
-                    await filterRemote('');
+                    await filterRemote('');       // fills items/baseCount
+                    render('', { open: false });  // keep closed
                 }
             }
 
@@ -388,12 +430,19 @@ $csrf = $csrf ?? '';
                     document.getElementById('am_submit')?.setAttribute('disabled','disabled');
                     showClear(false);
                 }
-                const q = input.value || '';
+                const q = (input.value || '');
                 if (preload && preload.length){
                     filterLocal(q);
+                    if (q.trim().length > 0) openList(); else closeList();
                 } else {
                     if (remoteTimer) clearTimeout(remoteTimer);
-                    remoteTimer = setTimeout(()=>{ if (q === input.value) filterRemote(q); }, 150);
+                    remoteTimer = setTimeout(()=>{
+                        if (q === input.value) {
+                            filterRemote(q).then(()=>{
+                                if (q.trim().length > 0) openList(); else closeList();
+                            });
+                        }
+                    }, 150);
                 }
             });
 
@@ -428,7 +477,7 @@ $csrf = $csrf ?? '';
             const pname = btn.dataset.participantName;
             $('#am_participant_id').value = pid;
             $('#am_participant_label').textContent = '<?= __('Participant:') ?> '+pname+' (#'+pid+')';
-            $('#am_relationship').value = '';
+            resetRelationshipUI();
             window.GuardianCombo.resetForParticipant(pid);
             window.GuardianCombo.openInitialListForParticipant(pid);
             openModal('#assignModal');
@@ -438,16 +487,10 @@ $csrf = $csrf ?? '';
         $('#am_submit')?.addEventListener('click', async ()=>{
             const pid = $('#am_participant_id').value;
             const gid = $('#am_account_id').value; // guardian id
-            const rel = $('#am_relationship').value.trim();
-            if(!gid || !pid){ alert(T_PLEASE_CHOOSE); return; }
+            const rel = getRelationship();
 
-            // NEW: validate relationship before proceeding
-            if (relInput){
-                updateRelUI();
-                if (!relInput.checkValidity()){
-                    relInput.focus();
-                    return;
-                }
+            if (relSelect?.value === '_other') {
+                if (!validateOther() || !rel) { relOtherInput?.focus(); return; }
             }
 
             const chosenText     = ($('#gcombo_input')?.value || '').replace(/\s*\(#\d+\)\s*$/, '');
