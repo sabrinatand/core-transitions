@@ -87,32 +87,6 @@ $noGoals     = ($goalsCount === 0);
                     <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
 
                     <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:12px;">
-                        <?php if (!empty($participants) && $role !== 'participant'): ?>
-                            <div class="form-group">
-                                <label class="rf-label" for="pfcombo_input"><?= __('Participant') ?></label>
-
-                                <!-- Combobox lives INSIDE popover; a hidden field actually submits -->
-                                <div class="combo" id="pfcombo">
-                                    <input
-                                        class="rf-input"
-                                        id="pfcombo_input"
-                                        type="text"
-                                        placeholder="<?= __('Type a name or email…') ?>"
-                                        autocomplete="off"
-                                        role="combobox"
-                                        aria-autocomplete="list"
-                                        aria-expanded="false"
-                                        aria-owns="pfcombo_list"
-                                    />
-                                    <button type="button" class="combo-clear" id="pfcombo_clear" aria-label="<?= __('Clear') ?>" hidden>×</button>
-
-                                    <input type="hidden" id="gf_participant_id" name="participant_id" value="<?= h((string)($this->request->getQuery('participant_id') ?? '')) ?>"/>
-
-                                    <ul class="combo-list" id="pfcombo_list" role="listbox" hidden></ul>
-                                </div>
-                            </div>
-                        <?php endif; ?>
-
                         <div class="form-group">
                             <label class="rf-label" for="gf_status"><?= __('Status') ?></label>
                             <select id="gf_status" name="status" class="form-select">
@@ -446,114 +420,114 @@ $noGoals     = ($goalsCount === 0);
             queueSearch(0);
         });
 
-        // Participant combobox (MAIN implementation)
-        const PF_PARTICIPANTS = <?php
-            $opts = [];
-            foreach ($participants ?? [] as $p) {
-                $name = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
-                $label = $name !== '' ? $name : (string)($p->email ?? ('#' . (int)$p->id));
-                $opts[] = ['id' => (int)$p->id, 'label' => $label, 'email' => (string)($p->email ?? '')];
-            }
-            echo json_encode($opts, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
-            ?>;
-        (function(){
-            const wrap   = document.getElementById('pfcombo');
-            if (!wrap) return;
-
-            const input  = document.getElementById('pfcombo_input');
-            const clear  = document.getElementById('pfcombo_clear');
-            const list   = document.getElementById('pfcombo_list');
-            const hidden = document.getElementById('gf_participant_id');
-
-            let items = PF_PARTICIPANTS.slice(0, 4000);
-            let view  = items.slice(0, 80);
-            let active = -1;
-
-            function esc(s){return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
-            function hi(text, q){
-                if(!q) return esc(text);
-                const re = new RegExp('('+q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+')','ig');
-                return esc(text).replace(re,'<mark>$1</mark>');
-            }
-            function openList(){ list.hidden = false; input.setAttribute('aria-expanded','true'); }
-            function closeList(){ list.hidden = true; input.setAttribute('aria-expanded','false'); }
-            function highlight(){
-                [...list.querySelectorAll('li')].forEach((li,i)=>li.classList.toggle('is-active', i===active));
-                list.querySelector('.is-active')?.scrollIntoView({ block:'nearest' });
-            }
-            function render(q){
-                if (!view.length){
-                    list.innerHTML = `<li class="combo-empty" aria-disabled="true"><?= h(__('No matches')) ?></li>`;
-                    list.hidden = false;
-                    return;
-                }
-                list.innerHTML = view.map((it,i)=>
-                    `<li role="option" data-i="${i}" class="${i===active?'is-active':''}">
-                    <span>${hi(it.label,q)}</span>
-                    <span class="id">#${it.id}</span>
-                 </li>`).join('');
-                [...list.querySelectorAll('li')].forEach(li=>{
-                    li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
-                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
-                });
-            }
-            function filter(q){
-                const qq = (q||'').trim().toLowerCase();
-                if (!qq) view = items.slice(0, 80);
-                else {
-                    view = items.filter(it =>
-                        it.label.toLowerCase().includes(qq) ||
-                        (it.email && it.email.toLowerCase().includes(qq)) ||
-                        String(it.id).includes(qq)
-                    ).slice(0, 120);
-                }
-                active = view.length ? 0 : -1;
-                render(qq);
-            }
-            function showClear(show){
-                clear.hidden = !show;
-                input.classList.toggle('has-value', !!show);
-            }
-            function pick(i){
-                if (i<0 || !view[i]) return;
-                const it = view[i];
-                input.value = `${it.label} (#${it.id})`;
-                hidden.value = String(it.id);
-                showClear(true);
-                closeList();
-            }
-            function clearSel(){
-                input.value = '';
-                hidden.value = '';
-                showClear(false);
-                filter('');
-                input.focus();
-            }
-
-            input.addEventListener('focus', ()=>{ filter(input.value); openList(); });
-            input.addEventListener('input', ()=>{ hidden.value=''; showClear(false); filter(input.value); openList(); });
-            input.addEventListener('keydown', (e)=>{
-                if (list.hidden && (e.key==='ArrowDown' || e.key==='ArrowUp')) openList();
-                if (e.key==='ArrowDown'){ e.preventDefault(); if(view.length){ active=Math.min(view.length-1, active+1); highlight(); } }
-                if (e.key==='ArrowUp'){   e.preventDefault(); if(view.length){ active=Math.max(0, active-1); highlight(); } }
-                if (e.key==='Enter'){     e.preventDefault(); pick(active>=0?active:0); }
-                if (e.key==='Escape'){    closeList(); }
-            });
-            clear.addEventListener('click', clearSel);
-            document.addEventListener('click', (e)=>{ if(!wrap.contains(e.target)) closeList(); });
-
-            // Reflect current selection
-            const currentPid = hidden.value || (new URLSearchParams(window.location.search)).get('participant_id') || '';
-            if (currentPid) {
-                const found = items.find(x => String(x.id) === String(currentPid));
-                if (found) {
-                    input.value = `${found.label} (#${found.id})`;
-                    showClear(true);
-                }
-            }
-            filter('');
-            closeList();
-        })();
+        //// Participant combobox (MAIN implementation)
+        //const PF_PARTICIPANTS = <?php
+        //    $opts = [];
+        //    foreach ($participants ?? [] as $p) {
+        //        $name = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
+        //        $label = $name !== '' ? $name : (string)($p->email ?? ('#' . (int)$p->id));
+        //        $opts[] = ['id' => (int)$p->id, 'label' => $label, 'email' => (string)($p->email ?? '')];
+        //    }
+        //    echo json_encode($opts, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        //    ?>//;
+        //(function(){
+        //    const wrap   = document.getElementById('pfcombo');
+        //    if (!wrap) return;
+        //
+        //    const input  = document.getElementById('pfcombo_input');
+        //    const clear  = document.getElementById('pfcombo_clear');
+        //    const list   = document.getElementById('pfcombo_list');
+        //    const hidden = document.getElementById('gf_participant_id');
+        //
+        //    let items = PF_PARTICIPANTS.slice(0, 4000);
+        //    let view  = items.slice(0, 80);
+        //    let active = -1;
+        //
+        //    function esc(s){return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+        //    function hi(text, q){
+        //        if(!q) return esc(text);
+        //        const re = new RegExp('('+q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+')','ig');
+        //        return esc(text).replace(re,'<mark>$1</mark>');
+        //    }
+        //    function openList(){ list.hidden = false; input.setAttribute('aria-expanded','true'); }
+        //    function closeList(){ list.hidden = true; input.setAttribute('aria-expanded','false'); }
+        //    function highlight(){
+        //        [...list.querySelectorAll('li')].forEach((li,i)=>li.classList.toggle('is-active', i===active));
+        //        list.querySelector('.is-active')?.scrollIntoView({ block:'nearest' });
+        //    }
+        //    function render(q){
+        //        if (!view.length){
+        //            list.innerHTML = `<li class="combo-empty" aria-disabled="true"><?php //= h(__('No matches')) ?>//</li>`;
+        //            list.hidden = false;
+        //            return;
+        //        }
+        //        list.innerHTML = view.map((it,i)=>
+        //            `<li role="option" data-i="${i}" class="${i===active?'is-active':''}">
+        //            <span>${hi(it.label,q)}</span>
+        //            <span class="id">#${it.id}</span>
+        //         </li>`).join('');
+        //        [...list.querySelectorAll('li')].forEach(li=>{
+        //            li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
+        //            li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
+        //        });
+        //    }
+        //    function filter(q){
+        //        const qq = (q||'').trim().toLowerCase();
+        //        if (!qq) view = items.slice(0, 80);
+        //        else {
+        //            view = items.filter(it =>
+        //                it.label.toLowerCase().includes(qq) ||
+        //                (it.email && it.email.toLowerCase().includes(qq)) ||
+        //                String(it.id).includes(qq)
+        //            ).slice(0, 120);
+        //        }
+        //        active = view.length ? 0 : -1;
+        //        render(qq);
+        //    }
+        //    function showClear(show){
+        //        clear.hidden = !show;
+        //        input.classList.toggle('has-value', !!show);
+        //    }
+        //    function pick(i){
+        //        if (i<0 || !view[i]) return;
+        //        const it = view[i];
+        //        input.value = `${it.label} (#${it.id})`;
+        //        hidden.value = String(it.id);
+        //        showClear(true);
+        //        closeList();
+        //    }
+        //    function clearSel(){
+        //        input.value = '';
+        //        hidden.value = '';
+        //        showClear(false);
+        //        filter('');
+        //        input.focus();
+        //    }
+        //
+        //    input.addEventListener('focus', ()=>{ filter(input.value); openList(); });
+        //    input.addEventListener('input', ()=>{ hidden.value=''; showClear(false); filter(input.value); openList(); });
+        //    input.addEventListener('keydown', (e)=>{
+        //        if (list.hidden && (e.key==='ArrowDown' || e.key==='ArrowUp')) openList();
+        //        if (e.key==='ArrowDown'){ e.preventDefault(); if(view.length){ active=Math.min(view.length-1, active+1); highlight(); } }
+        //        if (e.key==='ArrowUp'){   e.preventDefault(); if(view.length){ active=Math.max(0, active-1); highlight(); } }
+        //        if (e.key==='Enter'){     e.preventDefault(); pick(active>=0?active:0); }
+        //        if (e.key==='Escape'){    closeList(); }
+        //    });
+        //    clear.addEventListener('click', clearSel);
+        //    document.addEventListener('click', (e)=>{ if(!wrap.contains(e.target)) closeList(); });
+        //
+        //    // Reflect current selection
+        //    const currentPid = hidden.value || (new URLSearchParams(window.location.search)).get('participant_id') || '';
+        //    if (currentPid) {
+        //        const found = items.find(x => String(x.id) === String(currentPid));
+        //        if (found) {
+        //            input.value = `${found.label} (#${found.id})`;
+        //            showClear(true);
+        //        }
+        //    }
+        //    filter('');
+        //    closeList();
+        //})();
 
         // Kebab menu open/close (ui_v2)
         document.addEventListener('click', (e) => {
