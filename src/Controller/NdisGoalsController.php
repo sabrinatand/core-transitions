@@ -323,7 +323,7 @@ class NdisGoalsController extends AppController
     {
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
 
-        $redirectUrl = ['controller' => 'Participants', 'action' => 'index'];
+        $redirectUrl = ['controller' => 'ndisGoals', 'action' => 'index'];
 
         $Participants = $this->NdisGoals->Participants;
         $listQuery = $Participants->find('participants')

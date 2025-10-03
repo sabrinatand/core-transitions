@@ -28,8 +28,16 @@ class ActivityPolicy
         }
 
         if ($role === 'supportworker') {
-            // Your existing rule: SW sees activities they created
-            return (int)$a->account_id === (int)$u->get('id');
+            // Allow if:
+            //   - this SW created the activity, OR
+            //   - the activity belongs to a participant they are actively assigned to today
+            $selfId = (int)$u->get('id');
+            if ((int)$a->account_id === $selfId) {
+                return true;
+            }
+
+            $assignedPids = $this->access->assignedParticipantIdsForTodayByAccount($selfId);
+            return in_array((int)$a->participant_id, $assignedPids, true);
         }
 
         if ($role === 'guardian') {
@@ -83,7 +91,14 @@ class ActivityPolicy
         }
 
         if ($role === 'supportworker') {
-            return $query->where(['Activities.account_id' => $id]);
+            // Mirror ActivitiesTablePolicy: own activities OR assigned participant activities
+            $pids = $this->access->assignedParticipantIdsForTodayByAccount($id);
+            return $query->where([
+                'OR' => [
+                    ['Activities.account_id' => $id],
+                    !empty($pids) ? ['Activities.participant_id IN' => $pids] : ['1 = 0'],
+                ]
+            ]);
         }
 
         if ($role === 'guardian') {

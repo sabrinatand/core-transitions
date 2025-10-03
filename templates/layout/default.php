@@ -19,7 +19,7 @@ $this->Html->css(
     ['block' => true]);
 $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', 'forms'], ['block' => true]);
 $this->Html->script(['navbar', 'show-password.js?v=eye2'], ['block' => true]);
-$cakeDescription = 'CORE Transitions';
+$cakeDescription = 'Core Transitions - Align with your CORE, navigate transitions with confidence';
 
 $isLoggedIn = $this->Identity->isLoggedIn();
 $role = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
@@ -97,7 +97,7 @@ if (isset($roleCssMap[$role])) {
     ) ?>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($cakeDescription) ?>: <?= h($this->fetch('title') ?: '') ?></title>
-    <?= $this->Html->meta('icon') ?>
+    <?= $this->Html->meta('icon', '/img/icons/logo-icon.png') ?>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
@@ -117,9 +117,10 @@ if (isset($roleCssMap[$role])) {
     </button>
 
     <?= $this->element('navbar', [
-        'brand' => 'CORE Transitions',
-        'links' => $links,
+        'brand'     => 'Core Transitions',
+        'links'     => $links,
         'authLinks' => $authLinks,
+        'identity'  => $this->Identity->isLoggedIn() ? $this->Identity->get() : null,
     ]) ?>
 <?php endif; ?>
 

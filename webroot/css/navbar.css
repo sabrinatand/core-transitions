@@ -44,6 +44,7 @@ body {
     background:var(--paper);
     margin: 0;
     display: flex;
+    flex-direction: column;
     min-height: 100vh;
 }
 
@@ -98,6 +99,7 @@ button, input, select, textarea, .sidebar__link, .btn {
 @media (min-width:769px){
     .sidebar__launcher{display:none!important}
     .sidebar__toggle{display:inline-flex!important}
+    .main-content{ margin-left: var(--sidebar-mini, 64px); }
 
     body.sidebar-collapsed .sidebar{width:var(--sidebar-mini);left:0}
     body.sidebar-collapsed .main-content{margin-left:var(--sidebar-mini)}
@@ -109,8 +111,8 @@ button, input, select, textarea, .sidebar__link, .btn {
     body.sidebar-collapsed .sidebar__link.is-active{background:rgba(255,255,255,.15);border-radius:10px}
 
     body.sidebar-expanded .sidebar{width:var(--sidebar-w);left:0}
-    body.sidebar-expanded .main-content{margin-left:var(--sidebar-w)}
-    body.sidebar-expanded .sidebar__brand,
+    body.sidebar-expanded .main-content{ margin-left: var(--sidebar-w, 260px);}
+        body.sidebar-expanded .sidebar__brand,
     body.sidebar-expanded .sidebar__text{opacity:1;visibility:visible}
 }
 
@@ -146,7 +148,10 @@ button, input, select, textarea, .sidebar__link, .btn {
 
 .skip-link{position:absolute;left:-9999px}
 .skip-link:focus{position:static;background:#fff;color:#000;padding:.5rem}
-
+@media (min-width:769px){
+    /* default collapsed rail width so layout knows how much space to reserve */
+    .sidebar{ width: var(--sidebar-mini, 64px); }
+}
 
 /** Login Page **/
 .login-shell{
@@ -298,3 +303,86 @@ button, input, select, textarea, .sidebar__link, .btn {
     .login-panel{padding:40px 24px}
     .panel-title{font-size:28px}
 }
+
+/* ===== Top bar (full-width header) ===== */
+.topbar{
+    position: sticky;
+    top: 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 16px;
+    background: var(--paper, #F6EFE5);
+    border: 0; /* no bottom border */
+}
+
+@media (min-width: 769px){
+    .topbar{ padding-left: var(--sidebar-mini, 64px); }
+    .main-content{ margin-left: var(--sidebar-mini, 64px); }
+
+    body.sidebar-expanded .topbar{ padding-left: var(--sidebar-w, 260px); }
+    body.sidebar-expanded .main-content{ margin-left: var(--sidebar-w, 260px); }
+}
+
+@media (max-width: 768px){
+    .topbar{ padding-left: 12px; }
+}
+
+.topbar__left{ display:flex; align-items:center; gap:16px; }
+.topbar__right{ margin-left: auto; display:flex; align-items:center; gap:12px; }
+
+/* Hide header brand like your prototype (optional) */
+.topbar__brand{ display:none; }
+
+/* ===== Bell button (no border) ===== */
+.icon-btn{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:38px; height:38px; border-radius:999px;
+    border:0; background:transparent; cursor:pointer;
+}
+.icon-btn:hover{ filter:brightness(.98); }
+
+/* ===== User chip (avatar + name + role) — borderless ===== */
+.userchip{
+    display:flex; align-items:center; gap:10px; padding:6px 8px;
+    border:0; background:transparent; cursor:pointer; position:relative;
+}
+.userchip__avatar{
+    width:32px; height:32px; border-radius:999px;
+    background:#E9D8BF; color:#5B4424; display:grid; place-items:center; font-weight:700;
+}
+.userchip__meta{ line-height:1.1; }
+.userchip__name{ font-weight:600; color:#2B2B2B; }
+.userchip__role{ font-size:.85rem; color:#6B5E52; }
+
+/* ===== Panel under chip (name + role + Logout) ===== */
+.userpanel{
+    position:absolute; right:0; top:calc(100% + 8px);
+    min-width:220px; background:#fff; border:1px solid var(--line,#E8E0D6);
+    border-radius:14px; box-shadow:0 10px 24px rgba(0,0,0,.08);
+    padding:10px; display:none; z-index:1200;
+}
+.userchip.is-open .userpanel{ display:block; }
+
+.userpanel__row{
+    display:flex; align-items:center; gap:10px;
+    padding:6px 6px 10px; border-bottom:1px solid #eee; margin-bottom:8px;
+}
+.userpanel__avatar{
+    width:36px; height:36px; border-radius:999px;
+    background:#E9D8BF; color:#5B4424; display:grid; place-items:center; font-weight:700;
+}
+.userpanel__name{ font-weight:700; color:#2B2B2B; }
+.userpanel__role{ font-size:.9rem; color:#6B5E52; }
+
+.userpanel__logout{
+    display:block; text-decoration:none; color:#7f1d1d;
+    font-weight:600; padding:8px 6px; border-radius:10px;
+}
+.userpanel__logout:hover{ background:#fff4f4; }
+
+/* ===== Remove any legacy dropdown styles (if present) ===== */
+/* If you still have .userchip__menu in the CSS, you can keep it or just disable it: */
+.userchip__menu{ display:none !important; }
