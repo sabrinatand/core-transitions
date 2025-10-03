@@ -1,7 +1,7 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var iterable<\App\Model\Entity\Participant> $participants
+ * @var iterable<\App\Model\Entity\Account> $participants
  * @var string|null $role
  * @var array<int,array{id:int,label:string}> $allGuardians   // <- controller sets this
  * @var array<int,array{id:int,label:string,email?:string}> $allSupportWorkers // <- controller sets this (new)
@@ -141,7 +141,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                         <div class="pl-main">
                             <div class="pl-name"><?= h($name ?: __('(No name)')) ?></div>
                             <div class="pl-sub muted">
-                                <?= $p->hasValue('account') ? h($p->account->email) : '—' ?>
+                                <?= $p->hasValue('account') ? h($p->email) : '—' ?>
                             </div>
                             <div class="pl-chips">
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>

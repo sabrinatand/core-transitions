@@ -144,23 +144,34 @@ class PagesController extends AppController
             $this->set(compact('participant', 'goals', 'activities'));
             return $this->render('home_participants');
         }
-        //support worker dashboard
+        // support worker dashboard
         if ($page === 'home_support_workers') {
             $identity = $this->request->getAttribute('identity');
+            $swId     = (int)$identity->get('id');
 
-            $SupportWorkers = $this->fetchTable('Accounts');
+            $Accounts = $this->fetchTable('Accounts');
 
-            $supportWorker = $SupportWorkers->find()
-                ->where([
-                    'Accounts.id' => $identity->get('id'),
-                    'Accounts.role' => 'supportworker'
-                ])
-                ->contain(['AssignedParticipants'])
+            $supportWorker = $Accounts->find()
+                ->where(['Accounts.id' => $swId, 'Accounts.role' => 'supportworker'])
                 ->first();
 
-            $assignedParticipants = $supportWorker?->assigned_participants ?? [];
+            $access = new \App\Service\Access\AssignmentAccess();
+            $pids   = $access->assignedParticipantIdsForTodayByAccount($swId);
 
-            $this->set(compact('supportWorker','assignedParticipants'));
+            $assignedParticipants = [];
+            if (!empty($pids)) {
+                $assignedParticipants = $Accounts->find()
+                    ->where([
+                        'Accounts.id IN' => $pids,
+                        'Accounts.role'  => 'participant',
+                    ])
+                    ->orderAsc('Accounts.first_name')
+                    ->orderAsc('Accounts.last_name')
+                    ->all()
+                    ->toList();
+            }
+
+            $this->set(compact('supportWorker', 'assignedParticipants'));
             return $this->render('home_support_workers');
         }
 
