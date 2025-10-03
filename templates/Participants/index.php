@@ -340,33 +340,58 @@ echo $this->element('assign_support_worker_modal', [
         document.addEventListener('click', function(e){
             const a = e.target.closest('.js-open-pv');
             if (!a) return;
-
             e.preventDefault();
-            const url  = a.getAttribute('data-pv-url') || (a.href + (a.href.includes('?') ? '&' : '?') + 'modal=1');
-            const body = document.getElementById('pvModalBody');
-            if (!body) return;
 
-            body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
-            show('pvModal');
+            const href = a.getAttribute('href') || '';
+            // Expect .../participants/view/{id}
+            const m = href.match(/\/(\d+)(?:$|\?)/);
+            const pid = m ? m[1] : a.getAttribute('data-id') || '';
 
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(r => r.text())
-                .then(html => { body.innerHTML = html; })
-                .catch(() => {
-                    body.innerHTML = '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
-                        '<a href="'+ a.href +'"><?= h(__('Open full page')) ?></a></div>';
-                });
+            if (pid) openPVById(pid);
+        });
+
+        // On load: if URL has #pv/{id}, open that participant modal
+        (function bootFromHash() {
+            const m = location.hash.match(/^#pv\/(\d+)$/i);
+            if (m) openPVById(m[1]);
+        })();
+
+        window.addEventListener('popstate', () => {
+            const m = location.hash.match(/^#pv\/(\d+)$/i);
+            const pv = document.getElementById('pvModal');
+
+            if (m) {
+                // If the modal isn’t open (or is stale), open/refresh it
+                if (!pv || pv.style.display === 'none') openPVById(m[1]);
+            } else {
+                // Hash cleared → close the modal
+                if (pv) pv.style.display = 'none';
+            }
+        });
+
+// Also handle direct hash changes (rare, but harmless)
+        window.addEventListener('hashchange', () => {
+            const m = location.hash.match(/^#pv\/(\d+)$/i);
+            const pv = document.getElementById('pvModal');
+            if (m) openPVById(m[1]);
+            else if (pv) pv.style.display = 'none';
         });
 
         document.addEventListener('click', function(e){
             const closeBtn = e.target.closest('[data-close-modal]');
-            if (closeBtn) { hide(closeBtn.getAttribute('data-close-modal')); }
+            if (closeBtn) {
+                const id = closeBtn.getAttribute('data-close-modal');
+                if (id === 'pvModal') closePVModalViaHistory();
+                else hide(id);
+            }
             if (e.target.classList && e.target.classList.contains('modal-overlay')) {
-                hide(e.target.id);
+                const id = e.target.id;
+                if (id === 'pvModal') closePVModalViaHistory();
+                else hide(id);
             }
         });
         document.addEventListener('keydown', function(e){
-            if (e.key === 'Escape'){ hide('pvModal'); }
+            if (e.key === 'Escape'){ closePVModalViaHistory(); }
         });
 
         // ====== BRIDGE: open the global assign-guardian modal from inside participant modal ======
@@ -447,6 +472,43 @@ echo $this->element('assign_support_worker_modal', [
                 }
             });
         })();
+
+        // --- helpers to open/close PV modal by participant id (and manage history) ---
+        function openPVById(pid) {
+            const body = document.getElementById('pvModalBody');
+            if (!body) return;
+
+            // Build the modal URL directly (same as data-pv-url would do)
+            const url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
+                .replace('__ID__', String(pid)) + '?modal=1';
+
+            body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
+            document.getElementById('pvModal').style.display = 'flex';
+
+            // push a hash like #pv/123 (so Back returns to this open modal)
+            if (location.hash !== '#pv/' + pid) {
+                history.pushState({ pvId: String(pid) }, '', '#pv/' + pid);
+            }
+
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(r => r.text())
+                .then(html => { body.innerHTML = html; })
+                .catch(() => {
+                    body.innerHTML = '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
+                        '<a href="' + url.replace('?modal=1','') + '"><?= h(__('Open full page')) ?></a></div>';
+                });
+        }
+
+        function closePVModalViaHistory() {
+            // If we're on a pv hash, prefer going back so history works naturally
+            if (/^#pv\/\d+$/i.test(location.hash)) {
+                history.back();
+                return;
+            }
+            // Otherwise just hide
+            const el = document.getElementById('pvModal');
+            if (el) el.style.display = 'none';
+        }
 
     })();
 </script>
