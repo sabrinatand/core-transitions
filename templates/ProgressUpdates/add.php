@@ -82,7 +82,11 @@ $role = strtolower((string)($identity?->get('role') ?? ''));
             </fieldset>
 
             <?= $this->Form->button(__('Submit')) ?>
-            <?= $this->Html->link(__('Back'), ['action' => 'index'], ['class' => 'button']) ?>
+            <?= $this->Html->link(
+                __('Back'),
+                $this->request->referer(true) ?: ['action' => 'index'],
+                ['class' => 'button']
+            ) ?>
             <?= $this->Form->end() ?>
         </div>
     </div>

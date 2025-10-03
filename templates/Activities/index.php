@@ -51,15 +51,6 @@ $shortPlain = function (?string $t, int $limit = 160): string {
 
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
-use Cake\I18n\FrozenDate;
-$today      = new FrozenDate('today');
-$currParam  = $this->request->getQuery('date') ?: $today->format('Y-m-d');
-$currentDay = new FrozenDate($currParam);
-$hasDate = (bool)$this->request->getQuery('date');
-$currentMonthVal = $currentDay->format('Y-m'); // YYYY-MM
-$curYear = (int)$currentDay->format('Y');
-$years = range($curYear - 5, $curYear + 5);
-
 $fmtDate = function ($v): string {
     if (empty($v)) return '—';
     try {
@@ -84,7 +75,6 @@ $fmtDateTime = function ($v): string {
         return (string)$v;
     }
 };
-
 ?>
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
@@ -100,37 +90,6 @@ $fmtDateTime = function ($v): string {
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-
-
-            <div class="date-quick" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <label style="display:flex;align-items:center;gap:6px;">
-                    <span class="muted"><?= __('Date') ?></span>
-                    <input type="date" id="jumpDate"
-                           value="<?= $hasDate ? h($currentDay->format('Y-m-d')) : '' ?>"
-                    style="padding:.35rem .5rem;">
-                </label>
-
-                <label style="display:flex;align-items:center;gap:6px;">
-                    <span class="muted"><?= __('Year') ?></span>
-                    <select id="Year" style="padding:.35rem .5rem;">
-                        <option value="" <?= $hasDate ? '' : 'selected' ?>><?= __('All') ?></option>
-                        <?php foreach ($years as $y): ?>
-                            <option value="<?= (int)$y ?>" <?= ($hasDate && $y === $curYear) ? 'selected' : '' ?>>
-                                <?= (int)$y ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </label>
-
-                <?php
-                $qpAll = (array)$this->request->getQueryParams();
-                unset($qpAll['date'], $qpAll['from'], $qpAll['to'], $qpAll['page']);
-                ?>
-                <a class="btn" href="<?= $this->Url->build(['action' => 'index', '?' => $qpAll]) ?>"><?= __('View All') ?></a>
-            </div>
-
-
-            <!-- Search form -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -143,7 +102,7 @@ $fmtDateTime = function ($v): string {
             <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
             <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
             <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
-            <?= $this->Form->hidden('status', ['value' => $this->request->getQuery('status')]) ?>
+            <?= $this->Form->hidden('status',         ['value' => $this->request->getQuery('status')]) ?>
 
             <div class="search">
                 <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -433,11 +392,11 @@ $fmtDateTime = function ($v): string {
                                 ], ['class' => 'btn rf-btn primary']) ?>
                             <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
                                 <span class="muted" style="font-size:.85rem;">
-                                <?= __('Shift note already added') ?>
+                                    <?= __('Shift note already added') ?>
                                 </span>
                             <?php else: ?>
                                 <span class="muted" style="font-size:.85rem;">
-                                <?= __('Shift note available after completion.') ?>
+                                    <?= __('Shift note available after completion.') ?>
                                 </span>
                             <?php endif; ?>
                         </article>
@@ -473,7 +432,6 @@ $fmtDateTime = function ($v): string {
 
 <script>
     (() => {
-        // ---------- Elements ----------
         const searchForm  = document.getElementById('act-search-form');
         const searchInput = document.getElementById('actSearchInput');
 
@@ -482,11 +440,6 @@ $fmtDateTime = function ($v): string {
         const filterForm  = document.getElementById('act-filter-form');
         const clearBtn    = document.getElementById('actFilterClear');
 
-        const jumpDate  = document.getElementById('jumpDate');
-        const jumpMonth = document.getElementById('jumpMonth');
-        const jumpYear  = document.getElementById('jumpYear');
-
-        // Ensure hidden inputs exist in the SEARCH form
         function ensureHidden(name){
             if (!searchForm) return null;
             let el = searchForm.querySelector(`[name="${name}"]`);
@@ -499,40 +452,7 @@ $fmtDateTime = function ($v): string {
             return el;
         }
         ['view','participant_id','goal_id','from','to','q','status'].forEach(ensureHidden);
-        const urlNow = new URL(window.location.href);
-        if (urlNow.searchParams.has('date')) ensureHidden('date').value = urlNow.searchParams.get('date');
 
-        // ---------- Quick date/month/year jump ----------
-        function goWithDate(newDateYmd){
-            const url = new URL(window.location.href);
-            if (newDateYmd) url.searchParams.set('date', newDateYmd);
-            else url.searchParams.delete('date');
-            url.searchParams.delete('page');
-            window.location.href = url.toString();
-        }
-
-        jumpDate?.addEventListener('change', (e) => {
-            const v = e.target.value; // YYYY-MM-DD
-            if (!v) return;
-            goWithDate(v);
-        });
-
-        jumpMonth?.addEventListener('change', (e) => {
-            const ym = e.target.value; // YYYY-MM
-            if (!ym) return;
-            goWithDate(ym + '-01');
-        });
-
-        jumpYear?.addEventListener('change', (e) => {
-            const y = e.target.value; // YYYY
-            if (!y) return;
-            const url = new URL(window.location.href);
-            const curDate = url.searchParams.get('date') || '<?= h($currentDay->format('Y-m-d')) ?>';
-            const curMonth = (curDate && curDate.length >= 7) ? curDate.substring(5,7) : (new Date().toISOString().substring(5,7));
-            goWithDate(`${y}-${curMonth}-01`);
-        });
-
-        // ---------- Debounced live search ----------
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -576,23 +496,19 @@ $fmtDateTime = function ($v): string {
                     history.replaceState(null, '', url);
                 })
                 .catch(err => {
-                    if (err.name !== 'AbortError') searchForm.submit(); // fallback
+                    if (err.name !== 'AbortError') searchForm.submit();
                 });
         }
 
         if (searchInput) {
             searchInput.addEventListener('compositionstart', () => { composing = true; });
-            searchInput.addEventListener('compositionend', () => {
-                composing = false;
-                queueSearch(0);
-            });
+            searchInput.addEventListener('compositionend', () => { composing = false; queueSearch(0); });
             searchInput.addEventListener('input', () => { if (!composing) queueSearch(200); });
             searchInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') { searchInput.value = ''; queueSearch(100); }
             });
         }
 
-        // ---------- Filters popover ----------
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -618,19 +534,16 @@ $fmtDateTime = function ($v): string {
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply from popover
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
-            // Validate From ≤ To (if both present)
             const from = filterForm.querySelector('#fp_from');
             const to   = filterForm.querySelector('#fp_to');
             if (from?.value && to?.value && from.value > to.value) {
-                // Friendly message (client-only; server still filters safely)
                 alert('<?= addslashes(__('“From” must be earlier than or equal to “To”.')) ?>');
                 return;
             }
             setHiddenFromFilter();
-            openPopover();   // stay open on Apply
+            openPopover();
             queueSearch(0);
         });
 
@@ -645,14 +558,8 @@ $fmtDateTime = function ($v): string {
             ensureHidden('from').value           = from;
             ensureHidden('to').value             = to;
             ensureHidden('status').value         = status;
-
-            const url = new URL(window.location.href);
-            if (url.searchParams.has('date')) {
-                ensureHidden('date').value = url.searchParams.get('date');
-            }
         }
 
-        // CLEAR: reset controls, keep popover OPEN, refresh results
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
 
@@ -674,31 +581,10 @@ $fmtDateTime = function ($v): string {
             ensureHidden('from').value           = '';
             ensureHidden('to').value             = '';
 
-            openPopover(); // keep it open
+            openPopover();
             queueSearch(0);
         });
 
-        // ---------- Three-dots actions menu ----------
-        document.addEventListener('click', function(e){
-            const btn = e.target.closest('.menu-btn');
-            const openMenus = document.querySelectorAll('.menu-pop.open');
-
-            if(!btn){
-                if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
-                return;
-            }
-            e.stopPropagation();
-            openMenus.forEach(m => m.classList.remove('open'));
-            const pop = btn.parentElement?.querySelector('.menu-pop');
-            if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); }
-        });
-        document.addEventListener('keydown', e => {
-            if(e.key === 'Escape'){
-                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
-            }
-        });
-
-        // ---------- Row/Card as link ----------
         function openUrl(url, newTab){
             if (newTab) window.open(url, '_blank', 'noopener');
             else window.location.href = url;
@@ -738,7 +624,6 @@ $fmtDateTime = function ($v): string {
             if (url) { e.preventDefault(); openUrl(url, false); }
         });
 
-        // ---------- Clamp datetime-local year to 4 digits (From/To) ----------
         function clampYear4(el){
             const v = el.value;
             if (!v) return;
@@ -754,9 +639,27 @@ $fmtDateTime = function ($v): string {
             el.addEventListener('blur',  () => clampYear4(el));
             el.addEventListener('change',() => clampYear4(el));
         });
+
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.menu-btn');
+            const openMenus = document.querySelectorAll('.menu-pop.open');
+
+            if(!btn){
+                if (!e.target.closest('.menu-pop')) openMenus.forEach(m => m.classList.remove('open'));
+                return;
+            }
+            e.stopPropagation();
+            openMenus.forEach(m => m.classList.remove('open'));
+            const pop = btn.parentElement?.querySelector('.menu-pop');
+            if(pop){ pop.classList.add('open'); (pop.querySelector('.menu-item')||pop).focus(); }
+        });
+        document.addEventListener('keydown', e => {
+            if(e.key === 'Escape'){
+                document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
+            }
+        });
     })();
 </script>
-
 <style>
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
