@@ -223,25 +223,28 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         }
 
         // List render
-        function render(q){
+        function render(q, { open = false } = {}) {
             list.innerHTML = '';
-            if (!items.length){
+
+            if (!items.length) {
                 const isFiltering = !!(q && q.trim());
-                const msg = (baseCount===0 && !isFiltering) ? T_NONE : T_NOMATCH;
+                const msg = (baseCount === 0 && !isFiltering) ? T_NONE : T_NOMATCH;
                 list.innerHTML = `<li class="combo-empty" aria-disabled="true">${escapeHtml(msg)}</li>`;
-                openList();
-                return;
+            } else {
+                list.innerHTML = items.map((it,i)=>(
+                    `<li role="option" id="swopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
+                <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
+             </li>`
+                )).join('');
+                $$('#swcombo_list li', modal).forEach(li=>{
+                    li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
+                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); const i=parseInt(li.dataset.i,10); if(!isNaN(i)) pick(i); });
+                });
             }
-            list.innerHTML = items.map((it,i)=>
-                `<li role="option" id="swopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
-         <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
-       </li>`
-            ).join('');
-            $$('#swcombo_list li', modal).forEach(li=>{
-                li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
-                li.addEventListener('mousedown', (e)=>{ e.preventDefault(); const i=parseInt(li.dataset.i,10); if(!isNaN(i)) pick(i); });
-            });
-            openList();
+
+            // Only show if explicitly asked
+            if (open) { list.hidden = false; input.setAttribute('aria-expanded','true'); }
+            else       { list.hidden = true;  input.setAttribute('aria-expanded','false'); }
         }
 
         async function bootstrapList(pid){
@@ -251,7 +254,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 baseCount = baseItems.length;
                 active    = items.length ? 0 : -1;
                 lastQuery = '';
-                setHint(); render('');
+                setHint();
+                render('', { open: false });  // build but DO NOT open
             } else {
                 const linked = linkedIdsFor(pid);
                 const results = await remoteSearch('');
@@ -259,7 +263,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 items = results.filter(sw => linked.indexOf(sw.id) === -1).slice(0,50);
                 active = items.length ? 0 : -1;
                 lastQuery = '';
-                setHint(); render('');
+                setHint();
+                render('', { open: false });  // keep closed
             }
         }
 
@@ -374,11 +379,11 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             }
         };
 
-        // Show suggestions on focus
         input.addEventListener('focus', () => {
-            if (list.hidden || !list.children.length) {
+            if (!baseItems.length && preload.length) {
                 const pid = String($('#psw_participant_id', modal)?.value || '');
-                bootstrapList(pid);
+                // prepare options quietly
+                bootstrapList(pid); // bootstrapList keeps list closed now
             }
         });
 
@@ -388,6 +393,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             updateSubmitState();
 
             const q = input.value || '';
+            const shouldOpen = q.trim().length > 0;
+
             if (preload && preload.length){
                 const qq = (q||'').trim().toLowerCase();
                 items = !qq ? baseItems.slice(0,50) : baseItems.filter(sw =>
@@ -395,7 +402,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 ).slice(0,50);
                 active = items.length ? 0 : -1;
                 lastQuery = qq;
-                setHint(); render(q);
+                setHint();
+                render(q, { open: shouldOpen });           // << only open when typing
             } else {
                 if (remoteTimer) clearTimeout(remoteTimer);
                 remoteTimer = setTimeout(async () => {
@@ -406,19 +414,26 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                     items = results.filter(sw => linked.indexOf(sw.id) === -1).slice(0,50);
                     active = items.length ? 0 : -1;
                     lastQuery = (q||'').trim().toLowerCase();
-                    setHint(); render(q);
+                    setHint();
+                    render(q, { open: shouldOpen });       // << only open when typing
                 }, 150);
             }
-            if (list.hidden) openList();
         });
 
         // Arrows/enter/escape
         input.addEventListener('keydown', (e)=>{
-            if (list.hidden && (e.key==='ArrowDown' || e.key==='ArrowUp')) openList();
-            if (e.key==='ArrowDown'){ e.preventDefault(); if(items.length){ active=Math.min(items.length-1,active+1); highlight(); } }
-            if (e.key==='ArrowUp'){   e.preventDefault(); if(items.length){ active=Math.max(0,active-1);           highlight(); } }
+            const hasQuery = (input.value||'').trim().length > 0;
+
+            if ((e.key==='ArrowDown' || e.key==='ArrowUp') && !hasQuery) {
+                // Don’t open the list if there’s no query
+                e.preventDefault();
+                return;
+            }
+
+            if (e.key==='ArrowDown'){ e.preventDefault(); if(items.length){ active=Math.min(items.length-1,active+1); highlight(); if (list.hidden && hasQuery) render(input.value, {open:true}); } }
+            if (e.key==='ArrowUp'){   e.preventDefault(); if(items.length){ active=Math.max(0,active-1);           highlight(); if (list.hidden && hasQuery) render(input.value, {open:true}); } }
             if (e.key==='Enter'){     e.preventDefault(); pick(active>=0?active:0); }
-            if (e.key==='Escape'){    closeList(); }
+            if (e.key==='Escape'){    render(input.value, { open:false }); }
         });
 
         // Click-away
