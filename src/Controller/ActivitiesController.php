@@ -142,9 +142,11 @@ class ActivitiesController extends AppController
             ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
 
         } elseif ($role === 'supportworker') {
+            // IMPORTANT: do NOT pre-filter by account_id here.
+            // Let ActivitiesTablePolicy::scopeIndex widen results to:
+            //   (Activities.account_id = self) OR (Activities.participant_id IN assignedPidsToday)
             $query = $this->Activities->find()
                 ->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates'])
-                ->where(['Activities.account_id' => (int)$identity->get('id')])
                 ->orderByDesc('Activities.activity_date')
                 ->orderByDesc('Activities.created');
 
@@ -265,8 +267,6 @@ class ActivitiesController extends AppController
             'status'
         ));
     }
-
-
 
     public function calendar()
     {
