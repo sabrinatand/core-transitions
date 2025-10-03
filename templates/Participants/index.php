@@ -3,8 +3,8 @@
  * @var \App\View\AppView $this
  * @var iterable<\App\Model\Entity\Account> $participants
  * @var string|null $role
- * @var array<int,array{id:int,label:string}> $allGuardians   // <- controller sets this
- * @var array<int,array{id:int,label:string,email?:string}> $allSupportWorkers // <- controller sets this (new)
+ * @var array<int,array{id:int,label:string}> $allGuardians
+ * @var array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
  */
 $this->assign('title', __('Participants'));
 echo $this->Html->script('pvm-tabs', ['block' => true]);
@@ -128,7 +128,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
             <?php foreach ($participants as $p): ?>
                 <?php
                 $name   = $fullName($p);
-                $goalsN = isset($p->ndis_goals) ? count($p->ndis_goals) : (int)($p->goals_count ?? 0);
+                $goalsN = (int)($p->goals_count ?? 0);
                 $tag    = $goalsN > 0 ? 'has-goals' : 'no-goals';
                 ?>
                 <li class="pl-item card" data-name="<?= h(mb_strtolower($name)) ?>" data-tag="<?= h($tag) ?>">
@@ -137,11 +137,11 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                         href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>"
                         data-pv-url="<?= $this->Url->build(['action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
                     >
-                        <div class="pl-avatar" aria-hidden="true"><?= strtoupper(mb_substr($p->first_name ?? $name, 0, 1)) ?></div>
+                        <div class="pl-avatar" aria-hidden="true"><?= strtoupper(mb_substr($p->first_name ?: ($name ?: 'P'), 0, 1)) ?></div>
                         <div class="pl-main">
                             <div class="pl-name"><?= h($name ?: __('(No name)')) ?></div>
                             <div class="pl-sub muted">
-                                <?= $p->hasValue('account') ? h($p->email) : '—' ?>
+                                <?= h($p->email ?? '—') ?>
                             </div>
                             <div class="pl-chips">
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
@@ -204,7 +204,7 @@ echo $this->element('assign_guardian_modal', [
 <?php
 // -------------- INCLUDE THE SHARED ASSIGN-SUPPORT-WORKER MODAL ONCE (NEW) --------------
 echo $this->element('assign_support_worker_modal', [
-    'allSupportWorkers' => $allSupportWorkers ?? [], // can be []
+    'allSupportWorkers' => $allSupportWorkers ?? [],
     'csrf'              => (string)($this->request->getAttribute('csrfToken') ?? ''),
 ]);
 ?>
@@ -369,11 +369,9 @@ echo $this->element('assign_support_worker_modal', [
             if (e.key === 'Escape'){ hide('pvModal'); }
         });
 
-        // ====== BRIDGE: open the global assign-guardian modal from inside participant modal ======
+        // ====== BRIDGE: assign-guardian modal ======
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
-
-            // ensure assign modal is at <body> root (not inside pvModal)
             const assign = $('#assignModal');
             if (assign && assign.parentElement !== document.body) {
                 document.body.appendChild(assign);
@@ -394,11 +392,10 @@ echo $this->element('assign_support_worker_modal', [
                 if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? pname + ' ' : '') + (pid ? '(#'+pid+')' : '');
                 if (relInput) relInput.value = '';
 
-                if (window.GuardianCombo && typeof window.GuardianCombo.resetForParticipant === 'function') {
+                if (window.GuardianCombo?.resetForParticipant) {
                     window.GuardianCombo.resetForParticipant(pid);
                 }
-                if (window.GuardianCombo && typeof window.GuardianCombo.openInitialListForParticipant === 'function') {
-                    // show the full dropdown immediately (filtered to exclude already-linked)
+                if (window.GuardianCombo?.openInitialListForParticipant) {
                     window.GuardianCombo.openInitialListForParticipant(pid);
                 }
 
@@ -407,11 +404,9 @@ echo $this->element('assign_support_worker_modal', [
             });
         })();
 
-        // ====== BRIDGE: open the global assign-SW modal from inside participant modal ======
+        // ====== BRIDGE: assign-support-worker modal ======
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
-
-            // make sure the SW modal lives directly under <body> (not inside pvModal’s DOM)
             const swModal = $('#assignSWModal');
             if (swModal && swModal.parentElement !== document.body) {
                 document.body.appendChild(swModal);
@@ -424,25 +419,21 @@ echo $this->element('assign_support_worker_modal', [
                 const pid   = String(btn.getAttribute('data-participant-id') || '');
                 const pname = String(btn.getAttribute('data-participant-name') || '');
 
-                // Fill hidden + label
                 const pidInput = document.getElementById('psw_participant_id');
                 const label    = document.getElementById('psw_participant_label');
                 if (pidInput) pidInput.value = pid;
                 if (label) {
-                    label.textContent = '<?= addslashes(__('Participant:')) ?> ' +
-                        (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
+                    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
                 }
 
-                // Reset list and open modal (preload or remote)
-                if (window.SWCombo && typeof window.SWCombo.resetForParticipant === 'function') {
+                if (window.SWCombo?.resetForParticipant) {
                     window.SWCombo.resetForParticipant(pid);
                 }
 
                 const m = document.getElementById('assignSWModal');
                 if (m) m.style.display = 'flex';
 
-                // Open the initial list after showing the modal (so focus/keys work)
-                if (window.SWCombo && typeof window.SWCombo.openInitialListForParticipant === 'function') {
+                if (window.SWCombo?.openInitialListForParticipant) {
                     window.SWCombo.openInitialListForParticipant(pid);
                 }
             });
@@ -450,6 +441,3 @@ echo $this->element('assign_support_worker_modal', [
 
     })();
 </script>
-
-
-
