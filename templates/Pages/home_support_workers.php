@@ -81,11 +81,6 @@ $label = function(string $status): string {
 //                ['class' => 'qa-btn fill']
 //            ) ?>
 
-            <?= $this->Html->link('📝 Add Notes',
-                ['controller' => 'ProgressUpdates', 'action' => 'add'],
-                ['class' => 'qa-btn soft']
-            ) ?>
-
             <?= $this->Html->link('🧭 Create Goal',
                 ['controller' => 'NdisGoals', 'action' => 'add'],
                 ['class' => 'qa-btn success']
