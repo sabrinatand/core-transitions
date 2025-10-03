@@ -117,9 +117,10 @@ if (isset($roleCssMap[$role])) {
     </button>
 
     <?= $this->element('navbar', [
-        'brand' => 'Core Transitions',
-        'links' => $links,
+        'brand'     => 'Core Transitions',
+        'links'     => $links,
         'authLinks' => $authLinks,
+        'identity'  => $this->Identity->isLoggedIn() ? $this->Identity->get() : null,
     ]) ?>
 <?php endif; ?>
 

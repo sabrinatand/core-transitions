@@ -8,6 +8,7 @@
  * - array<int, array{label:string,url:mixed,method?:string,confirm?:string,icon?:string}> $authLinks
  */
 
+
 $identity = $this->getRequest()->getAttribute('identity');
 [$currentController, $currentAction] = [
     $this->getRequest()->getParam('controller'),
@@ -18,6 +19,27 @@ $links     = $links ?? [];
 $authLinks = $authLinks ?? [];
 $brand     = $brand ?? 'App';
 $menuId    = 'sidebar-nav';
+
+$identity = $this->getRequest()->getAttribute('identity');
+
+$first = trim((string)($identity['first_name'] ?? ''));
+$last  = trim((string)($identity['last_name'] ?? ''));
+$email = trim((string)($identity['email'] ?? ''));
+$role  = (string)($identity['role'] ?? '');
+
+$displayName = ($first || $last)
+    ? trim("$first $last")
+    : ($email !== '' ? explode('@', $email, 2)[0] : 'User');
+
+$initials = '';
+if ($first || $last) {
+    $initials = strtoupper(($first[0] ?? '') . ($last[0] ?? ''));
+} elseif ($email !== '') {
+    $initials = strtoupper($email[0]);
+} else {
+    $initials = 'U';
+}
+$roleLabel = $role ? ucfirst(strtolower($role)) : '';
 
 $defaultIcon = 'navbar/home.png';
 $resolveIcon = function(array $link) use ($defaultIcon): string {
@@ -32,8 +54,38 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
     return $defaultIcon;
 };
 ?>
+<header class="topbar">
+    <div class="topbar__right">
+        <?php if ($identity): ?>
+            <div class="userchip" id="userchip" aria-haspopup="true" aria-expanded="false">
+                <div class="userchip__avatar" aria-hidden="true"><?= h($initials) ?></div>
+                <div class="userchip__meta">
+                    <div class="userchip__name"><?= h($displayName) ?></div>
+                    <div class="userchip__role"><?= h($roleLabel) ?></div>
+                </div>
 
-<!-- Off-canvas sidebar (mobile) / static rail (desktop) -->
+                <div class="userpanel" role="dialog" aria-label="Account menu">
+                    <div class="userpanel__row">
+                        <div class="userpanel__avatar"><?= h($initials) ?></div>
+                        <div>
+                            <div class="userpanel__name"><?= h($displayName) ?></div>
+                            <div class="userpanel__role"><?= h($roleLabel) ?></div>
+                        </div>
+                    </div>
+                    <?= $this->Form->postLink('Logout', ['controller'=>'Accounts','action'=>'logout'], [
+                        'class'   => 'userpanel__logout',
+                        'confirm' => 'Are you sure you want to log out?'
+                    ]) ?>
+                </div>
+            </div>
+        <?php else: ?>
+
+            <a class="btn small" href="/accounts/login">Login</a>
+        <?php endif; ?>
+    </div>
+</header>
+
+
 <nav class="sidebar" data-open="false" aria-label="Main navigation">
     <div class="sidebar__header">
         <span class="sidebar__brand"><?= h($brand) ?></span>
@@ -103,3 +155,27 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
         </ul>
     </div>
 </nav>
+
+<script>
+    (function(){
+        const chip = document.getElementById('userchip');
+        if (!chip) return;
+        const panel = chip.querySelector('.userpanel');
+
+        function close() {
+            chip.classList.remove('is-open');
+            chip.setAttribute('aria-expanded','false');
+        }
+        chip.addEventListener('click', (e) => {
+            chip.classList.toggle('is-open');
+            chip.setAttribute('aria-expanded', chip.classList.contains('is-open') ? 'true' : 'false');
+        });
+        document.addEventListener('click', (e) => {
+            if (!chip.contains(e.target)) close();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') close();
+        });
+    })();
+</script>
+
