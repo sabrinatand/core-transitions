@@ -1,7 +1,7 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var iterable<\App\Model\Entity\Account> $participants
+ * @var iterable<\App\Model\Entity\Participant> $participants
  * @var string|null $role
  * @var array<int,array{id:int,label:string}> $allGuardians
  * @var array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
@@ -19,39 +19,46 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 
 <section class="pl-shell container">
     <header class="pl-head">
-        <div class="list-head">
-            <h1 class="pl-title"><?= __('Participants') ?></h1>
+        <div class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
+            <?php $this->start('page_heading'); ?>
+            <h1 class="topbar__title">
+                <?= __('Participants') ?>
+                <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+            <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+          </span>
+            </h1>
+            <?php $this->end(); ?>
         </div>
 
-        <div class="pl-actions">
-            <!-- Left: Search (flexes to fill) -->
-            <?= $this->Form->create(null, [
-                'type' => 'get',
-                'class' => 'search-form pl-search',
-                'role' => 'search',
-                'id' => 'pl-search-form',
-                'autocomplete' => 'off'
-            ]) ?>
-            <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter', 'all')]) ?>
-            <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort', '')]) ?>
+        <div class="acct-toolbar" style="margin-bottom:14px;">
+            <nav class="tabs-nav" aria-hidden="true"></nav>
 
-            <label class="search" for="plSearchInput">
-                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
-                <input
-                    class="search-input"
-                    type="search"
-                    name="q"
-                    id="plSearchInput"
-                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                    placeholder="<?= __('Search by name') ?>"
-                    aria-label="<?= __('Search participants by name') ?>"
-                    autocomplete="off"
-                />
-            </label>
-            <?= $this->Form->end() ?>
+            <div class="pl-toolbar">
+                <?= $this->Form->create(null, [
+                    'type' => 'get',
+                    'class' => 'search-form pl-search',
+                    'role' => 'search',
+                    'id' => 'pl-search-form',
+                    'autocomplete' => 'off'
+                ]) ?>
+                <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter', 'all')]) ?>
+                <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort', '')]) ?>
 
-            <!-- Right: Controls -->
-            <div class="pl-actions__right">
+                <div class="search">
+                    <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+                    <input
+                        class="search-input"
+                        type="search"
+                        name="q"
+                        id="plSearchInput"
+                        value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                        placeholder="<?= __('Search by name') ?>"
+                        aria-label="<?= __('Search participants by name') ?>"
+                        autocomplete="off"
+                    />
+                </div>
+                <?= $this->Form->end() ?>
+
                 <div class="filters-wrap">
                     <button id="plFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
                     <div id="plFilterPopover" class="filter-popover" aria-hidden="true">
@@ -104,13 +111,12 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                     <?= $this->Html->link(
                         __('Add participant'),
                         ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
-                        ['class' => 'btn rf-btn primary', 'id'=>'newBtn']
+                        ['class' => 'btn rf-btn primary', 'id' => 'newActivityBtn']
                     ) ?>
                 <?php endif; ?>
             </div>
         </div>
     </header>
-
 
     <?php $qVal = trim((string)$this->request->getQuery('q')); ?>
 
@@ -129,8 +135,12 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
             <?php foreach ($participants as $p): ?>
                 <?php
                 $name   = $fullName($p);
-                $goalsN = (int)($p->goals_count ?? 0);
+                // support either eager ‘ndis_goals’ or aggregated ‘goals_count’
+                $goalsN = isset($p->ndis_goals) ? count($p->ndis_goals) : (int)($p->goals_count ?? 0);
                 $tag    = $goalsN > 0 ? 'has-goals' : 'no-goals';
+                // email may come from joined account or be on the same row
+                $email  = $p->hasValue('account') ? ($p->account->email ?? '—') : ($p->email ?? '—');
+                $firstInitial = strtoupper(mb_substr($p->first_name ?: ($name ?: 'P'), 0, 1));
                 ?>
                 <li class="pl-item card" data-name="<?= h(mb_strtolower($name)) ?>" data-tag="<?= h($tag) ?>">
                     <a
@@ -138,18 +148,16 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                         href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>"
                         data-pv-url="<?= $this->Url->build(['action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
                     >
-                        <div class="pl-avatar" aria-hidden="true"><?= strtoupper(mb_substr($p->first_name ?: ($name ?: 'P'), 0, 1)) ?></div>
+                        <div class="pl-avatar" aria-hidden="true"><?= $firstInitial ?></div>
                         <div class="pl-main">
                             <div class="pl-name"><?= h($name ?: __('(No name)')) ?></div>
-                            <div class="pl-sub muted">
-                                <?= h($p->email ?? '—') ?>
-                            </div>
+                            <div class="pl-sub muted"><?= h($email) ?></div>
                             <div class="pl-chips">
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
                                 <?php if (!empty($p->date_of_birth)): ?>
                                     <span class="chip chip-grey">
-                                        <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
-                                    </span>
+                    <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
+                  </span>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -161,10 +169,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 
     <?php
     $this->Paginator->options([
-        'url' => [
-            'action' => 'index',
-            '?'      => $this->request->getQueryParams(),
-        ],
+        'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
     ]);
     ?>
     <div class="paginator" style="margin-top:12px;">
@@ -195,15 +200,11 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 </div>
 
 <?php
-// -------------- INCLUDE THE SHARED ASSIGN-GUARDIAN MODAL ONCE --------------
+// Shared modals (guardian + support worker)
 echo $this->element('assign_guardian_modal', [
     'csrf'         => (string)($this->request->getAttribute('csrfToken') ?? ''),
     'allGuardians' => $allGuardians ?? [],
 ]);
-?>
-
-<?php
-// -------------- INCLUDE THE SHARED ASSIGN-SUPPORT-WORKER MODAL ONCE (NEW) --------------
 echo $this->element('assign_support_worker_modal', [
     'allSupportWorkers' => $allSupportWorkers ?? [],
     'csrf'              => (string)($this->request->getAttribute('csrfToken') ?? ''),
@@ -235,7 +236,7 @@ echo $this->element('assign_support_worker_modal', [
         ensureHidden('goal_filter');
         ensureHidden('sort');
 
-        // ----- Debounced live search -----
+        // ----- Debounced live search (main) -----
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -247,7 +248,6 @@ echo $this->element('assign_support_worker_modal', [
 
         function runSearch(){
             if (!searchForm) return;
-
             const params = new URLSearchParams(window.location.search);
             const fd = new FormData(searchForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
@@ -263,7 +263,6 @@ echo $this->element('assign_support_worker_modal', [
                 .then(r => r.text())
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-
                     const newList = doc.querySelector('.pl-list');
                     const curList = document.querySelector('.pl-list');
                     if (newList && curList) curList.replaceWith(newList);
@@ -286,7 +285,7 @@ echo $this->element('assign_support_worker_modal', [
             });
         }
 
-        // ----- Filters popover -----
+        // ----- Filters popover (main) -----
         function openPopover(){
             if (!popover) return;
             popover.classList.add('open');
@@ -304,7 +303,6 @@ echo $this->element('assign_support_worker_modal', [
             e.stopPropagation();
             if (popover?.classList.contains('open')) closePopover(); else openPopover();
         });
-
         document.addEventListener('click', (e) => {
             if (!popover?.classList.contains('open')) return;
             if (e.target.closest('#plFilterPopover') || e.target.closest('#plFiltersBtn')) return;
@@ -318,7 +316,7 @@ echo $this->element('assign_support_worker_modal', [
             const sort   = filterForm.querySelector('select[name="sort"]')?.value || '';
             ensureHidden('goal_filter').value = status;
             ensureHidden('sort').value        = sort;
-            openPopover();
+            openPopover(); // keep open (main UX)
             queueSearch(0);
         });
 
@@ -330,11 +328,11 @@ echo $this->element('assign_support_worker_modal', [
             if (selSort)   selSort.value   = '';
             ensureHidden('goal_filter').value = 'all';
             ensureHidden('sort').value        = '';
-            openPopover();
+            openPopover(); // keep open (main UX)
             queueSearch(0);
         });
 
-        // ----- Participant modal (load) -----
+        // ===== Branch improvements: PV modal open/close via hash/history =====
         function show(id){ const el = document.getElementById(id); if (el) el.style.display = 'flex'; }
         function hide(id){ const el = document.getElementById(id); if (el) el.style.display = 'none'; }
 
@@ -344,14 +342,12 @@ echo $this->element('assign_support_worker_modal', [
             e.preventDefault();
 
             const href = a.getAttribute('href') || '';
-            // Expect .../participants/view/{id}
             const m = href.match(/\/(\d+)(?:$|\?)/);
             const pid = m ? m[1] : a.getAttribute('data-id') || '';
-
             if (pid) openPVById(pid);
         });
 
-        // On load: if URL has #pv/{id}, open that participant modal
+        // open on load if hash present
         (function bootFromHash() {
             const m = location.hash.match(/^#pv\/(\d+)$/i);
             if (m) openPVById(m[1]);
@@ -360,17 +356,13 @@ echo $this->element('assign_support_worker_modal', [
         window.addEventListener('popstate', () => {
             const m = location.hash.match(/^#pv\/(\d+)$/i);
             const pv = document.getElementById('pvModal');
-
             if (m) {
-                // If the modal isn’t open (or is stale), open/refresh it
                 if (!pv || pv.style.display === 'none') openPVById(m[1]);
             } else {
-                // Hash cleared → close the modal
                 if (pv) pv.style.display = 'none';
             }
         });
 
-// Also handle direct hash changes (rare, but harmless)
         window.addEventListener('hashchange', () => {
             const m = location.hash.match(/^#pv\/(\d+)$/i);
             const pv = document.getElementById('pvModal');
@@ -382,26 +374,22 @@ echo $this->element('assign_support_worker_modal', [
             const closeBtn = e.target.closest('[data-close-modal]');
             if (closeBtn) {
                 const id = closeBtn.getAttribute('data-close-modal');
-                if (id === 'pvModal') closePVModalViaHistory();
-                else hide(id);
+                if (id === 'pvModal') closePVModalViaHistory(); else hide(id);
             }
             if (e.target.classList && e.target.classList.contains('modal-overlay')) {
                 const id = e.target.id;
-                if (id === 'pvModal') closePVModalViaHistory();
-                else hide(id);
+                if (id === 'pvModal') closePVModalViaHistory(); else hide(id);
             }
         });
         document.addEventListener('keydown', function(e){
             if (e.key === 'Escape'){ closePVModalViaHistory(); }
         });
 
-        // ====== BRIDGE: assign-guardian modal ======
+        // Guardian modal bridge (main-compatible)
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
             const assign = $('#assignModal');
-            if (assign && assign.parentElement !== document.body) {
-                document.body.appendChild(assign);
-            }
+            if (assign && assign.parentElement !== document.body) document.body.appendChild(assign);
 
             document.addEventListener('click', (e)=>{
                 const btn = e.target.closest('.js-open-assign-guardian');
@@ -418,25 +406,19 @@ echo $this->element('assign_support_worker_modal', [
                 if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? pname + ' ' : '') + (pid ? '(#'+pid+')' : '');
                 if (relInput) relInput.value = '';
 
-                if (window.GuardianCombo?.resetForParticipant) {
-                    window.GuardianCombo.resetForParticipant(pid);
-                }
-                if (window.GuardianCombo?.openInitialListForParticipant) {
-                    window.GuardianCombo.openInitialListForParticipant(pid);
-                }
+                window.GuardianCombo?.resetForParticipant?.(pid);
+                window.GuardianCombo?.openInitialListForParticipant?.(pid);
 
                 const m = document.getElementById('assignModal');
                 if (m) m.style.display = 'flex';
             });
         })();
 
-        // ====== BRIDGE: assign-support-worker modal ======
+        // Support worker modal bridge (main-compatible)
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
             const swModal = $('#assignSWModal');
-            if (swModal && swModal.parentElement !== document.body) {
-                document.body.appendChild(swModal);
-            }
+            if (swModal && swModal.parentElement !== document.body) document.body.appendChild(swModal);
 
             document.addEventListener('click', (e)=>{
                 const btn = e.target.closest('.js-open-assign-sw');
@@ -452,35 +434,26 @@ echo $this->element('assign_support_worker_modal', [
                     label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
                 }
 
-                if (window.SWCombo?.resetForParticipant) {
-                    window.SWCombo.resetForParticipant(pid);
-                }
+                window.SWCombo?.resetForParticipant?.(pid);
 
                 const m = document.getElementById('assignSWModal');
                 if (m) m.style.display = 'flex';
 
-                if (window.SWCombo?.openInitialListForParticipant) {
-                    window.SWCombo.openInitialListForParticipant(pid);
-                }
+                window.SWCombo?.openInitialListForParticipant?.(pid);
             });
         })();
 
-        // --- helpers to open/close PV modal by participant id (and manage history) ---
+        // --- helpers from branch ---
         function openPVById(pid) {
             const body = document.getElementById('pvModalBody');
             if (!body) return;
 
-            // Build the modal URL directly (same as data-pv-url would do)
-            const url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
-                .replace('__ID__', String(pid)) + '?modal=1';
+            const url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'.replace('__ID__', String(pid)) + '?modal=1';
 
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
             document.getElementById('pvModal').style.display = 'flex';
 
-            // push a hash like #pv/123 (so Back returns to this open modal)
-            if (location.hash !== '#pv/' + pid) {
-                history.pushState({ pvId: String(pid) }, '', '#pv/' + pid);
-            }
+            if (location.hash !== '#pv/' + pid) history.pushState({ pvId: String(pid) }, '', '#pv/' + pid);
 
             fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(r => r.text())
@@ -492,15 +465,9 @@ echo $this->element('assign_support_worker_modal', [
         }
 
         function closePVModalViaHistory() {
-            // If we're on a pv hash, prefer going back so history works naturally
-            if (/^#pv\/\d+$/i.test(location.hash)) {
-                history.back();
-                return;
-            }
-            // Otherwise just hide
+            if (/^#pv\/\d+$/i.test(location.hash)) { history.back(); return; }
             const el = document.getElementById('pvModal');
             if (el) el.style.display = 'none';
         }
-
     })();
 </script>

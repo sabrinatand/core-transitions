@@ -55,6 +55,12 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 };
 ?>
 <header class="topbar">
+    <div class="topbar__left">
+        <!-- (optional) a page icon / breadcrumb could go here later -->
+        <?= $this->fetch('page_heading')
+            ?: $this->Html->tag('h1', h($this->fetch('title')), ['class' => 'topbar__title']); ?>
+    </div>
+
     <div class="topbar__right">
         <?php if ($identity): ?>
             <div class="userchip" id="userchip" aria-haspopup="true" aria-expanded="false">

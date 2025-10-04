@@ -39,10 +39,10 @@ $noGoals     = ($goalsCount === 0);
 <section class="goals-shell container">
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-            <h1 class="goals-title" style="margin:0;"><?= __('NDIS Goals') ?></h1>
-            <span class="muted" style="font-size:1.1rem;" data-goals-counter>
-                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-            </span>
+            <?php $this->start('page_heading'); ?>
+            <h1 class="topbar__title">NDIS Goals<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?></h1>
+            <?php $this->end(); ?>
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">

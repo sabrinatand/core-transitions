@@ -83,9 +83,10 @@ $fmtDateTime = function ($v): string {
 <section class="container act-shell">
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-            <h1 style="margin:0;"><?= $showTable ? __('Activities (Table)') : __('Activities') ?></h1>
-            <span class="muted" style="font-size:1.1rem;" data-activities-counter>
-                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+            <?php $this->start('page_heading'); ?>
+            <h1 class="topbar__title">Activities<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?></h1>
+                <?php $this->end(); ?>
             </span>
         </div>
 

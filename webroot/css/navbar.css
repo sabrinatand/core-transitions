@@ -361,9 +361,17 @@ button, input, select, textarea, .sidebar__link, .btn {
     gap: 16px;
     padding: 10px 16px;
     background: var(--paper, #F6EFE5);
-    border: 0; /* no bottom border */
+    border: 0;
 }
-
+.topbar__left{ display:flex;
+    align-items:center;
+    gap:10px;
+    padding-left: 40px;}
+.topbar__title{
+    margin:0; font: 800 2rem/1.2 var(--font-heading, "Poppins", system-ui);
+    color: #57441e; letter-spacing:.05em;
+}
+@media (max-width: 640px){ .topbar__title{ font-size:18px; } }
 @media (min-width: 769px){
     .topbar{ padding-left: var(--sidebar-mini, 64px); }
     .main-content{ margin-left: var(--sidebar-mini, 64px); }
