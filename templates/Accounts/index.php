@@ -154,7 +154,7 @@ $roleChip = function (?string $role): string {
                 </div>
             </div>
 
-            <?= $this->Html->link(__('New Account'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
+            <?= $this->Html->link(__('New Account'), ['action' => 'add'], ['class' => 'btn rf-btn primary', 'id' => 'newAccountBtn']) ?>
         </div>
     </div>
 

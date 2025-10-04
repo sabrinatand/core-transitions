@@ -91,10 +91,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
         <span class="sidebar__brand"><?= h($brand) ?></span>
 
 
-        <button class="sidebar__toggle js-sidebar-toggle"
-                aria-controls="<?= h($menuId) ?>"
-                aria-expanded="false"
-                aria-label="Toggle menu">
+        <button class="sidebar__toggle js-sidebar-toggle" aria-expanded="false" aria-label="Toggle menu">
             <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
     </div>
@@ -107,24 +104,22 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                     && ($matchAction === null || $currentAction === $matchAction);
 
                 $iconPath = $resolveIcon($link);
-                $iconHtml = $this->Html->image($iconPath, [
-                    'class' => 'sidebar__icon',
-                    'alt'   => ''
-                ]);
-                $labelHtml = '<span class="sidebar__text">'.h($link['label']).'</span>';
-
+                $iconHtml = $this->Html->image($iconPath, ['class' => 'sidebar__icon', 'alt' => '']);
+                $label = (string)$link['label'];
                 echo '<li>'.
                     $this->Html->link(
-                        $iconHtml.$labelHtml,
+                        $iconHtml.'<span class="sidebar__text">'.h($label).'</span><span class="sb-tip">'.h($label).'</span>',
                         $link['url'],
                         [
                             'escape'       => false,
                             'class'        => 'sidebar__link'.($isActive ? ' is-active' : ''),
-                            'aria-current' => $isActive ? 'page' : null
+                            'aria-current' => $isActive ? 'page' : null,
+                            'data-label'   => $label,
                         ]
                     ).
                     '</li>';
             endforeach; ?>
+
 
             <?php if (!empty($authLinks) && $identity): ?>
                 <?php foreach ($authLinks as $link):
@@ -157,6 +152,28 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 </nav>
 
 <script>
+    (function () {
+        const BODY = document.body;
+        const KEY  = 'sbState';
+        const saved = localStorage.getItem(KEY);
+        if (saved === 'expanded') BODY.classList.add('sidebar-expanded');
+        else BODY.classList.add('sidebar-collapsed');
+
+        const btn = document.querySelector('.js-sidebar-toggle');
+        if (!btn) return;
+
+        function setState(next){
+            BODY.classList.toggle('sidebar-expanded', next === 'expanded');
+            BODY.classList.toggle('sidebar-collapsed', next === 'collapsed');
+            localStorage.setItem(KEY, next);
+            btn.setAttribute('aria-expanded', next === 'expanded' ? 'true' : 'false');
+        }
+
+        btn.addEventListener('click', () => {
+            const now = BODY.classList.contains('sidebar-expanded') ? 'expanded' : 'collapsed';
+            setState(now === 'expanded' ? 'collapsed' : 'expanded');
+        });
+    })();
     (function(){
         const chip = document.getElementById('userchip');
         if (!chip) return;

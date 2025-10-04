@@ -202,7 +202,7 @@ $fmtDateTime = function ($v): string {
             </div>
 
             <?php if ($isAdmin || $isSupportWorker): ?>
-                <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
+                <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary', 'id'=>'newActivityBtn']) ?>
             <?php endif; ?>
         </div>
     </header>

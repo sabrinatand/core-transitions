@@ -19,38 +19,39 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 
 <section class="pl-shell container">
     <header class="pl-head">
-        <div class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
-            <h1 class="pl-title" style="margin:0;"><?= __('Participants') ?></h1>
+        <div class="list-head">
+            <h1 class="pl-title"><?= __('Participants') ?></h1>
         </div>
 
-        <div class="acct-toolbar" style="margin-bottom:14px;">
-            <nav class="tabs-nav" aria-hidden="true"></nav>
+        <div class="pl-actions">
+            <!-- Left: Search (flexes to fill) -->
+            <?= $this->Form->create(null, [
+                'type' => 'get',
+                'class' => 'search-form pl-search',
+                'role' => 'search',
+                'id' => 'pl-search-form',
+                'autocomplete' => 'off'
+            ]) ?>
+            <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter', 'all')]) ?>
+            <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort', '')]) ?>
 
-            <div class="pl-toolbar">
-                <?= $this->Form->create(null, [
-                    'type' => 'get',
-                    'class' => 'search-form pl-search',
-                    'role' => 'search',
-                    'id' => 'pl-search-form',
-                    'autocomplete' => 'off'
-                ]) ?>
-                <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter', 'all')]) ?>
-                <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort', '')]) ?>
-                <div class="search">
-                    <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
-                    <input
-                        class="search-input"
-                        type="search"
-                        name="q"
-                        id="plSearchInput"
-                        value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                        placeholder="<?= __('Search by name') ?>"
-                        aria-label="<?= __('Search participants by name') ?>"
-                        autocomplete="off"
-                    />
-                </div>
-                <?= $this->Form->end() ?>
+            <label class="search" for="plSearchInput">
+                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+                <input
+                    class="search-input"
+                    type="search"
+                    name="q"
+                    id="plSearchInput"
+                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                    placeholder="<?= __('Search by name') ?>"
+                    aria-label="<?= __('Search participants by name') ?>"
+                    autocomplete="off"
+                />
+            </label>
+            <?= $this->Form->end() ?>
 
+            <!-- Right: Controls -->
+            <div class="pl-actions__right">
                 <div class="filters-wrap">
                     <button id="plFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
                     <div id="plFilterPopover" class="filter-popover" aria-hidden="true">
@@ -103,13 +104,13 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                     <?= $this->Html->link(
                         __('Add participant'),
                         ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
-                        ['class' => 'btn rf-btn primary']
+                        ['class' => 'btn rf-btn primary', 'id'=>'newBtn']
                     ) ?>
                 <?php endif; ?>
             </div>
-
         </div>
     </header>
+
 
     <?php $qVal = trim((string)$this->request->getQuery('q')); ?>
 
