@@ -130,11 +130,16 @@ echo $this->Html->css('support');
                 ?>
 
                 <?php if ($role !== 'guardian'): ?>
-                    <?= $this->Html->link(
-                        $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']),
-                        ['controller'=>'NdisGoals','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                        ['escape'=>false, 'class'=>'pvm-add', 'title'=>__('Add Goal'), 'aria-label'=>__('Add Goal')]
-                    ) ?>
+                    <button
+                        type="button"
+                        class="pvm-add js-open-goal-add"
+                        data-participant-id="<?= (int)$participant->id ?>"
+                        title="<?= h(__('Add Goal')) ?>"
+                        aria-label="<?= h(__('Add Goal')) ?>"
+                        style="background:none;border:none;padding:0;cursor:pointer;"
+                    >
+                        <?= $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']) ?>
+                    </button>
                 <?php endif; ?>
             </div>
 

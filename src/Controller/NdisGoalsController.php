@@ -395,6 +395,11 @@ class NdisGoalsController extends AppController
         $backUrl = ['controller' => 'NdisGoals', 'action' => 'index'];
 
         $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'redirectUrl', 'backUrl'));
+        // Serve modal element when requested via ?modal=1 or AJAX
+        if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+            $this->viewBuilder()->disableAutoLayout();
+            return $this->render('/element/add_form');
+        }
     }
 
     /**
