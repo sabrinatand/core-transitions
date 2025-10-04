@@ -120,7 +120,11 @@ $noGoals     = ($goalsCount === 0);
             </div>
 
             <?php if (in_array($role, ['admin','supportworker'], true)): ?>
-                <?= $this->Html->link(__('New goal'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
+                <?= $this->Html->link(
+                    __('New goal'),
+                    ['action' => 'add', '?' => ['modal' => 1]], // used only as a source URL; we intercept click
+                    ['class' => 'btn rf-btn primary js-open-goal-add']
+                ) ?>
             <?php endif; ?>
         </div>
     </header>
@@ -669,6 +673,54 @@ $noGoals     = ($goalsCount === 0);
         if (btn) closeGoalEditModal();
     });
 </script>
+<script>
+    (() => {
+        // Open Add Goal modal (no participant prefill)
+        function openGoalAdd() {
+            // Remove any previous instance to avoid duplicates
+            const existing = document.getElementById('goalCreateModal');
+            if (existing) existing.remove();
+
+            const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>?modal=1';
+
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(r => r.text())
+                .then(html => {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = html.trim();
+                    const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
+                    if (!modal) return;
+                    document.body.appendChild(modal);
+                    modal.style.display = 'flex';
+                })
+                .catch(() => console.error('Failed to load Add Goal modal.'));
+        }
+
+        // Intercept clicks on the New goal button
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.js-open-goal-add');
+            if (!btn) return;
+            e.preventDefault();
+            openGoalAdd();
+        });
+
+        // Close button inside injected modal
+        document.addEventListener('click', (e) => {
+            const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
+            if (!closeBtn) return;
+            const el = document.getElementById('goalCreateModal');
+            if (el) el.remove();
+        });
+
+        // Click on overlay closes too
+        document.addEventListener('click', (e) => {
+            const overlay = e.target.closest('#goalCreateModal.modal-overlay');
+            if (!overlay) return;
+            if (e.target === overlay) overlay.remove();
+        });
+    })();
+</script>
+
 
 <style>
     .goal-card.row-link { cursor:pointer; transition: box-shadow .15s ease, transform .05s ease; }
