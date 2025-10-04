@@ -76,8 +76,7 @@ $noGoals     = ($goalsCount === 0);
             <div class="filters-wrap" style="position:relative;">
                 <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
 
-                <!-- Popover from MAIN (kept as the source of truth for filtering UI/logic) -->
-                <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:420px;z-index:20;">
+                <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
                         'class' => 'filter-form',
