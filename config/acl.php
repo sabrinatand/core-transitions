@@ -123,7 +123,8 @@ return [
             'delete' => ['admin','supportworker'],
             'toggleactive' => ['admin','supportworker'],
             'view' => ['admin','supportworker','guardian','participant'],
-            'calendar' => ['supportworker'],
+//            'calendar' => ['supportworker'],
+            'updatestatus' => ['admin','supportworker'],
         ],
         'progressupdates' => [
             'index' => ['admin','supportworker','guardian','participant'],
