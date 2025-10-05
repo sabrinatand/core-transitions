@@ -773,3 +773,107 @@ $noGoals     = ($goalsCount === 0);
     }
     .rf-input.has-value{ padding-right:36px; }
 </style>
+<script>
+    (() => {
+        // Tiny toast at top-right
+        function toast(msg, t=2200){
+            let el = document.getElementById('goalToast');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'goalToast';
+                document.body.appendChild(el);
+            }
+            el.textContent = msg || '';
+            el.classList.add('open');
+            setTimeout(()=> el.classList.remove('open'), t);
+        }
+
+        document.addEventListener('goal:add:success', (e) => {
+            toast('<?= h(__('Goal created successfully.')) ?>');
+            if (typeof refreshGoalsList === 'function') refreshGoalsList();
+        });
+
+        document.addEventListener('goal:add:error', (e) => {
+            const msg = (e.detail && e.detail.message) ? String(e.detail.message) : '<?= h(__('Could not create goal.')) ?>';
+            toast(msg, 3000);
+        });
+    })();
+</script>
+
+<style>
+    #goalToast{
+        position: fixed; right: 18px; top: 14px; z-index: 1200;
+        background:#111827; color:#fff; padding:10px 12px; border-radius:10px;
+        opacity:0; transform: translateY(-8px); transition: .18s ease;
+        pointer-events: none; font-size:.95rem;
+    }
+    #goalToast.open{ opacity:1; transform: translateY(0); }
+</style>
+<script>
+    // Delegated handler for the injected Add Goal form
+    document.addEventListener('submit', async (e) => {
+        const form = e.target.closest('#goalCreateForm');
+        if (!form) return;
+
+        e.preventDefault();
+
+        // inline alert + error helpers (work even if alert is absent)
+        const alertBox = document.getElementById('goalCreateAlert');
+        const showAlert = (type, msg) => {
+            if (!alertBox) return;
+            alertBox.textContent = msg || '';
+            alertBox.style.display = msg ? 'block' : 'none';
+            alertBox.className = 'rf-alert ' + (type === 'error' ? 'rf-alert-error' : 'rf-alert-success');
+        };
+        const clearErrors = () => {
+            form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
+            form.querySelectorAll('.rf-error').forEach(el => el.remove());
+            showAlert('', '');
+        };
+        const applyErrors = (errs) => {
+            if (!errs) return;
+            Object.entries(errs).forEach(([field, msgs]) => {
+                const input = form.querySelector('[name="'+field+'"]');
+                if (!input) return;
+                const wrap = input.closest('.rf-field') || input.parentElement;
+                if (!wrap) return;
+                wrap.classList.add('error');
+                const div = document.createElement('div');
+                div.className = 'rf-error';
+                div.textContent = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
+                wrap.appendChild(div);
+            });
+        };
+
+        clearErrors();
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: new FormData(form)
+            });
+
+            const ct = res.headers.get('content-type') || '';
+            const data = ct.includes('application/json') ? await res.json() : {};
+
+            if (!res.ok || !data.success) {
+                showAlert('error', data.message || '<?= h(__('The goal could not be saved. Please, try again.')) ?>');
+                if (data.errors) applyErrors(data.errors);
+                document.dispatchEvent(new CustomEvent('goal:add:error', { detail: data }));
+                return;
+            }
+
+            showAlert('success', data.message || '<?= h(__('The goal has been saved.')) ?>');
+            document.dispatchEvent(new CustomEvent('goal:add:success', { detail: data }));
+
+            // Close the Add modal shortly after success
+            setTimeout(() => { document.getElementById('goalCreateModal')?.remove(); }, 120);
+
+        } catch (err) {
+            showAlert('error', '<?= h(__('Network error. Please try again.')) ?>');
+            document.dispatchEvent(new CustomEvent('goal:add:error', { detail: { message: 'network' } }));
+        }
+    });
+</script>
+
