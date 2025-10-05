@@ -10,7 +10,9 @@ $csrf = $this->request->getAttribute('csrfToken');
 
     <section class="container">
         <header class="rf-header" style="margin-bottom:12px;">
-            <h1 class="rf-title"><?= __('Participant ⇆ Guardian Links') ?></h1>
+            <?php $this->start('page_heading'); ?>
+            <h1 class="topbar__title">Assign Guardian<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+        <?php $this->end(); ?>
         </header>
 
         <div class="gp-grid">

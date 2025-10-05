@@ -36,13 +36,55 @@ $noGoals     = ($goalsCount === 0);
 
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-            <h1 class="goals-title" style="margin:0;"><?= __('NDIS Goals') ?></h1>
-            <span class="muted" style="font-size:1.1rem;" data-goals-counter>
-                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-            </span>
+            <?php $this->start('page_heading'); ?>
+            <h1 class="topbar__title">
+                <?= __('NDIS Goals') ?>
+                <span class="muted" style="font-size:1.1rem;" data-goals-counter>
+        <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+      </span>
+            </h1>
+            <?php $this->end(); ?>
         </div>
+    </header>
+    <?php
+    // --- Tabs like Accounts (left) + tools (right) ---
+    $goalTabs = [
+        'active'   => __('Active Goals'),
+    ];
+    if (in_array($role, ['admin','supportworker'], true)) {
+        $goalTabs['archived'] = __('Archived Goals');
+    }
 
-        <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+    // Which tab is active?
+    $activeKey = $inArchived ? 'archived' : 'active';
+
+    // Keep existing filters when switching tabs
+    $keep = [
+        'q'             => $this->request->getQuery('q'),
+        'status'        => $this->request->getQuery('status'),
+        'difficulty'    => $this->request->getQuery('difficulty'),
+        'participant_id'=> $this->request->getQuery('participant_id'),
+    ];
+    ?>
+
+    <div class="acct-toolbar"><!-- reuse Accounts toolbar CSS -->
+        <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
+            <?php foreach ($goalTabs as $key => $label):
+                $isActive = ($activeKey === $key);
+                $route    = ($key === 'archived') ? ['action' => 'archived'] : ['action' => 'index'];
+                echo $this->Html->link(
+                    $label,
+                    $route + ['?' => array_merge($keep, ['page'=>1])],
+                    [
+                        'class' => 'tab-link' . ($isActive ? ' is-active' : ''),
+                        'aria-current' => $isActive ? 'page' : null,
+                        'role' => 'tab'
+                    ]
+                );
+            endforeach; ?>
+        </nav>
+        <div class="tools-right">
+            <!-- Search (keeps participant/status/difficulty via hidden inputs) -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -65,14 +107,13 @@ $noGoals     = ($goalsCount === 0);
                     placeholder="<?= __('Search by goal title or participant') ?>"
                     aria-label="<?= __('Search goals by title or participant') ?>"
                     autocomplete="off"
-                    style="min-width:260px;"
                 />
             </div>
             <?= $this->Form->end() ?>
 
-            <div class="filters-wrap" style="position:relative;">
+            <!-- Filters popover (unchanged markup, just moved here) -->
+            <div class="filters-wrap">
                 <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
-
                 <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
@@ -123,23 +164,7 @@ $noGoals     = ($goalsCount === 0);
                 ) ?>
             <?php endif; ?>
         </div>
-    </header>
-
-    <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
-        <?php $isActiveTab = !$inArchived; ?>
-        <?= $this->Html->link(
-            __('Active Goals'),
-            ['action' => 'index', '?' => array_merge($this->request->getQueryParams(), ['page'=>1])],
-            ['class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''), 'role'=>'tab', 'aria-current'=>$isActiveTab?'page':null]
-        ) ?>
-        <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
-            <?= $this->Html->link(
-                __('Archived Goals'),
-                ['action' => 'archived', '?' => array_merge($this->request->getQueryParams(), ['page'=>1])],
-                ['class' => 'tab-link' . ($inArchived ? ' is-active' : ''), 'role'=>'tab', 'aria-current'=>$inArchived?'page':null]
-            ) ?>
-        <?php endif; ?>
-    </nav>
+    </div>
 
     <?php if ($noGoals): ?>
         <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>');">
@@ -391,6 +416,7 @@ $noGoals     = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
+        // Apply/Clear (from MAIN)
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const pid = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
@@ -570,6 +596,7 @@ $noGoals     = ($goalsCount === 0);
     (() => {
         // Open Add Goal modal (no participant prefill)
         function openGoalAdd() {
+            // Remove any previous instance to avoid duplicates
             const existing = document.getElementById('goalCreateModal');
             if (existing) existing.remove();
 
@@ -588,6 +615,7 @@ $noGoals     = ($goalsCount === 0);
                 .catch(() => console.error('Failed to load Add Goal modal.'));
         }
 
+        // Intercept clicks on the New goal button
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.js-open-goal-add');
             if (!btn) return;
@@ -595,6 +623,7 @@ $noGoals     = ($goalsCount === 0);
             openGoalAdd();
         });
 
+        // Close button inside injected modal
         document.addEventListener('click', (e) => {
             const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
             if (!closeBtn) return;
@@ -602,6 +631,7 @@ $noGoals     = ($goalsCount === 0);
             if (el) el.remove();
         });
 
+        // Click on overlay closes too
         document.addEventListener('click', (e) => {
             const overlay = e.target.closest('#goalCreateModal.modal-overlay');
             if (!overlay) return;
@@ -609,6 +639,7 @@ $noGoals     = ($goalsCount === 0);
         });
     })();
 </script>
+
 
 <style>
     .details{display:none;padding:10px 12px 4px;border-top:1px dashed #eee;}
@@ -625,4 +656,108 @@ $noGoals     = ($goalsCount === 0);
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
 </style>
+<script>
+    (() => {
+        // Tiny toast at top-right
+        function toast(msg, t=2200){
+            let el = document.getElementById('goalToast');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'goalToast';
+                document.body.appendChild(el);
+            }
+            el.textContent = msg || '';
+            el.classList.add('open');
+            setTimeout(()=> el.classList.remove('open'), t);
+        }
+
+        document.addEventListener('goal:add:success', (e) => {
+            toast('<?= h(__('Goal created successfully.')) ?>');
+            if (typeof refreshGoalsList === 'function') refreshGoalsList();
+        });
+
+        document.addEventListener('goal:add:error', (e) => {
+            const msg = (e.detail && e.detail.message) ? String(e.detail.message) : '<?= h(__('Could not create goal.')) ?>';
+            toast(msg, 3000);
+        });
+    })();
+</script>
+
+<style>
+    #goalToast{
+        position: fixed; right: 18px; top: 14px; z-index: 1200;
+        background:#111827; color:#fff; padding:10px 12px; border-radius:10px;
+        opacity:0; transform: translateY(-8px); transition: .18s ease;
+        pointer-events: none; font-size:.95rem;
+    }
+    #goalToast.open{ opacity:1; transform: translateY(0); }
+</style>
+<script>
+    // Delegated handler for the injected Add Goal form
+    document.addEventListener('submit', async (e) => {
+        const form = e.target.closest('#goalCreateForm');
+        if (!form) return;
+
+        e.preventDefault();
+
+        // inline alert + error helpers (work even if alert is absent)
+        const alertBox = document.getElementById('goalCreateAlert');
+        const showAlert = (type, msg) => {
+            if (!alertBox) return;
+            alertBox.textContent = msg || '';
+            alertBox.style.display = msg ? 'block' : 'none';
+            alertBox.className = 'rf-alert ' + (type === 'error' ? 'rf-alert-error' : 'rf-alert-success');
+        };
+        const clearErrors = () => {
+            form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
+            form.querySelectorAll('.rf-error').forEach(el => el.remove());
+            showAlert('', '');
+        };
+        const applyErrors = (errs) => {
+            if (!errs) return;
+            Object.entries(errs).forEach(([field, msgs]) => {
+                const input = form.querySelector('[name="'+field+'"]');
+                if (!input) return;
+                const wrap = input.closest('.rf-field') || input.parentElement;
+                if (!wrap) return;
+                wrap.classList.add('error');
+                const div = document.createElement('div');
+                div.className = 'rf-error';
+                div.textContent = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
+                wrap.appendChild(div);
+            });
+        };
+
+        clearErrors();
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: new FormData(form)
+            });
+
+            const ct = res.headers.get('content-type') || '';
+            const data = ct.includes('application/json') ? await res.json() : {};
+
+            if (!res.ok || !data.success) {
+                showAlert('error', data.message || '<?= h(__('The goal could not be saved. Please, try again.')) ?>');
+                if (data.errors) applyErrors(data.errors);
+                document.dispatchEvent(new CustomEvent('goal:add:error', { detail: data }));
+                return;
+            }
+
+            showAlert('success', data.message || '<?= h(__('The goal has been saved.')) ?>');
+            document.dispatchEvent(new CustomEvent('goal:add:success', { detail: data }));
+
+            // Close the Add modal shortly after success
+            setTimeout(() => { document.getElementById('goalCreateModal')?.remove(); }, 120);
+
+        } catch (err) {
+            showAlert('error', '<?= h(__('Network error. Please try again.')) ?>');
+            document.dispatchEvent(new CustomEvent('goal:add:error', { detail: { message: 'network' } }));
+        }
+    });
+</script>
+
 
