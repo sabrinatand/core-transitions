@@ -986,16 +986,29 @@ class ActivitiesController extends AppController
     public function listForGoal(int $goalId)
     {
         $this->request->allowMethod(['get']);
-        $this->viewBuilder()->disableAutoLayout();
-        $limit = (int)($this->request->getQuery('limit') ?? 20);
-        $query = $this->Activities->find()
-            ->where(['goal_id' => $goalId])
-            ->contain(['Assignees' => fn($q) => $q->select(['id','first_name','last_name'])])
-            ->order(['Activities.due_date' => 'ASC', 'Activities.id' => 'DESC']);
-        $this->paginate = ['limit' => $limit];
-        $activities = $this->paginate($query);
+        $this->Authorization->skipAuthorization();
+
+        $limit = (int)$this->request->getQuery('limit', 10);
+
+        if ($this->Activities->hasFinder('forGoalSummary')) {
+            $activities = $this->Activities->find('forGoalSummary', [
+                'goal_id' => $goalId,
+                'limit'   => $limit,
+            ])->all();
+        } else {
+            $activities = $this->Activities->find()
+                ->where([
+                    'Activities.ndis_goal_id' => $goalId,
+                    'Activities.is_archived IS' => null,
+                ])
+                ->orderBy(['Activities.activity_date' => 'DESC', 'Activities.id' => 'DESC'])
+                ->limit($limit)
+                ->all();
+        }
+
         $this->set(compact('activities'));
+        $this->viewBuilder()->disableAutoLayout();
+
+        return $this->render('list_for_goal');
     }
-
-
 }

@@ -2,11 +2,16 @@
 /**
  * templates/Activities/list_for_goal.php
  *
- * @var \Cake\View\View $this
- * @var \Cake\Datasource\ResultSetInterface|\App\Model\Entity\Activity[] $activities
+ * 渲染到 NdisGoals 列表卡片的展开区（AJAX 片段）
  *
- * Rendered via AJAX by NdisGoals index expander into: [data-activities]
+ * @var \Cake\View\View $this
+ * @var iterable<\App\Model\Entity\Activity>|\Cake\Datasource\ResultSetInterface $activities
+ * @var int|null $goalId 可选：外部可传入；否则从 activities 首条中推断
  */
+
+use Cake\Collection\CollectionInterface;
+use Cake\I18n\FrozenDate;
+use Cake\I18n\FrozenTime;
 
 $prettyStatus = static function (?string $s): string {
     return match ((string)$s) {
@@ -18,85 +23,145 @@ $prettyStatus = static function (?string $s): string {
     };
 };
 
-$assigneeName = static function ($a): string {
-    $fn = trim((string)($a->first_name ?? ''));
-    $ln = trim((string)($a->last_name  ?? ''));
-    $name = trim($fn . ' ' . $ln);
-    return $name !== '' ? $name : __('(No name)');
+$statusClass = static function (?string $s): string {
+    $key = strtolower((string)$s);
+    $key = preg_replace('/[^a-z0-9]+/','-', $key);
+    return 'st-' . ($key ?: 'unknown');
 };
+
+$assigneeName = static function ($a): string {
+    $fn   = trim((string)($a->first_name ?? ''));
+    $ln   = trim((string)($a->last_name  ?? ''));
+    $name = trim($fn . ' ' . $ln);
+    return $name !== '' ? $name : (string)($a->email ?? __('(No name)'));
+};
+
+$hasAny = false;
+if (is_array($activities) || $activities instanceof \Countable) {
+    $hasAny = count($activities) > 0;
+} elseif ($activities instanceof CollectionInterface) {
+    $hasAny = $activities->count() > 0;
+}
+
+if (!isset($goalId)) {
+    $first = null;
+    if ($hasAny) {
+        if (is_array($activities)) { $first = reset($activities); }
+        elseif ($activities instanceof CollectionInterface) { $first = $activities->first(); }
+    }
+    $goalId = (int)($first->ndis_goal_id ?? $first->goal_id ?? 0) ?: null;
+}
+
+$back = (string)($this->getRequest()->getQuery('back') ?? '');
+$viewAllUrlParams = ['controller'=>'Activities','action'=>'index','?' => array_filter([
+    'goal_id' => $goalId,
+    'back'    => $back ?: null,
+])];
+$newUrlParams = ['controller'=>'Activities','action'=>'add','?' => array_filter([
+    'goal_id' => $goalId,
+    'back'    => $back ?: null,
+])];
 ?>
 
-<?php if (empty($activities) || $activities->count() === 0): ?>
-    <div class="act-row">
-        <div></div>
-        <div class="muted"><?= __('No activities yet.') ?></div>
-        <div></div>
+<div class="goal-acts-head">
+    <h4 class="sub-title"><?= __('Recent activities') ?></h4>
+    <div class="goal-acts-actions">
+        <?= $this->Html->link(__('New Activity'), $newUrlParams, ['class'=>'btn rf-btn primary']) ?>
+        <?= $this->Html->link(__('View'),    $viewAllUrlParams, ['class'=>'btn rf-btn']) ?>
     </div>
+</div>
+
+<?php if (!$hasAny): ?>
+    <div class="muted"><?= __('No activities yet for this goal.') ?></div>
 <?php else: ?>
-    <?php foreach ($activities as $a): ?>
-        <?php
-        $title  = trim((string)($a->title ?? ''));
-        $title  = $title !== '' ? $title : ('ACT-' . (int)$a->id);
+    <ul class="goal-acts-ul">
+        <?php foreach ($activities as $a): ?>
+            <?php
+            $title = trim((string)($a->title ?? ''));
+            if ($title === '') $title = 'ACT-' . (int)$a->id;
 
-        $date   = $a->activity_date ? $a->activity_date->i18nFormat('yyyy-MM-dd') : null;
-        $start  = $a->start_time ? (string)$a->start_time : null;
-        $finish = $a->finish_time ? (string)$a->finish_time : null;
+            $date   = $a->activity_date instanceof FrozenDate ? $a->activity_date->i18nFormat('dd MMM yyyy') : (string)($a->activity_date ?? '');
+            $start  = $a->start_time instanceof FrozenTime ? $a->start_time->i18nFormat('h:mm a') : (string)($a->start_time ?? '');
+            $finish = $a->finish_time instanceof FrozenTime ? $a->finish_time->i18nFormat('h:mm a') : (string)($a->finish_time ?? '');
 
-        $chips = [];
-        if (!empty($a->status)) {
-            $chips[] = '<span class="chip">'.h($prettyStatus($a->status)).'</span>';
-        }
-        if (!empty($a->is_milestone)) {
-            $chips[] = '<span class="chip">'.h(__('Milestone')).'</span>';
-        }
-        if (!empty($a->due_date)) {
-            $chips[] = '<span class="chip">'.h(__('Due: {0}', $a->due_date->i18nFormat('yyyy-MM-dd'))).'</span>';
-        }
+            $chips = [];
+            if (!empty($a->status)) {
+                $chips[] = '<span class="pill '.$statusClass($a->status).'">'.h($prettyStatus($a->status)).'</span>';
+            }
+            if (!empty($a->is_milestone)) {
+                $chips[] = '<span class="pill">'.h(__('Milestone')).'</span>';
+            }
+            if (!empty($a->due_date) && $a->due_date instanceof FrozenDate) {
+                $chips[] = '<span class="pill">'.h(__('Due: {0}', $a->due_date->i18nFormat('dd MMM yyyy'))).'</span>';
+            }
 
-        $assignees = [];
-        if (!empty($a->assignees)) {
-            foreach ($a->assignees as $acc) $assignees[] = $assigneeName($acc);
-        }
+            $assignees = [];
+            if (!empty($a->assignees) && is_iterable($a->assignees)) {
+                foreach ($a->assignees as $acc) $assignees[] = $assigneeName($acc);
+            }
 
-        $viewUrl = $this->Url->build(['controller' => 'Activities', 'action' => 'view', $a->id]);
-        ?>
-        <div class="act-row">
-            <!-- left marker -->
-            <div aria-hidden="true" style="text-align:center;">•</div>
+            $viewUrl = ['controller' => 'Activities', 'action' => 'view', $a->id, '?' => array_filter(['back'=>$back ?: null])];
+            ?>
+            <li class="goal-acts-li">
+                <span class="marker" aria-hidden="true">•</span>
 
-            <!-- middle -->
-            <div>
-                <h4 class="act-title" style="margin:0;">
-                    <?= $this->Html->link(h($title), $viewUrl) ?>
-                </h4>
+                <div class="mid">
+                    <h5 class="act-title">
+                        <?= $this->Html->link($title, $viewUrl) ?>
+                    </h5>
 
-                <div class="act-sub muted" style="margin-top:2px;">
-                    <?php if ($date): ?>
-                        <?= h($date) ?>
-                        <?php if ($start || $finish): ?>
-                            • <?= h(($start ?: '—') . ' – ' . ($finish ?: '—')) ?>
+                    <div class="act-sub muted">
+                        <?php if ($date): ?>
+                            <?= h($date) ?>
+                            <?php if ($start || $finish): ?>
+                                • <?= h(($start ?: '—') . ' – ' . ($finish ?: '—')) ?>
+                            <?php endif; ?>
                         <?php endif; ?>
+                    </div>
+
+                    <?php if ($chips): ?>
+                        <div class="chips"><?= $this->Html->tag('span', implode('', $chips), ['escape'=>false]) ?></div>
                     <?php endif; ?>
                 </div>
 
-                <?php if ($chips): ?>
-                    <div class="chips" style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
-                        <?= implode('', $chips) ?>
-                    </div>
-                <?php endif; ?>
-            </div>
-
-            <!-- right -->
-            <div class="assignee wrap-ellipsis-lg" title="<?= h(implode(', ', $assignees)) ?>">
-                <?php if ($assignees): ?>
-                    <span class="avatar" aria-hidden="true">
-                        <?= h(mb_strtoupper(mb_substr($assignees[0], 0, 1))) ?>
-                    </span>
-                    <?= h(implode(', ', $assignees)) ?>
-                <?php else: ?>
-                    <span class="muted">—</span>
-                <?php endif; ?>
-            </div>
-        </div>
-    <?php endforeach; ?>
+                <div class="right wrap-ellipsis-lg" title="<?= h(implode(', ', $assignees)) ?>">
+                    <?php if ($assignees): ?>
+                        <span class="avatar" aria-hidden="true"><?= h(mb_strtoupper(mb_substr($assignees[0], 0, 1))) ?></span>
+                        <span class="assignees"><?= h(implode(', ', $assignees)) ?></span>
+                    <?php else: ?>
+                        <span class="muted">—</span>
+                    <?php endif; ?>
+                </div>
+            </li>
+        <?php endforeach; ?>
+    </ul>
 <?php endif; ?>
+
+<style>
+    .goal-acts-head{
+        display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;
+    }
+    .goal-acts-actions .btn{ margin-left:6px; }
+
+    .goal-acts-ul{ list-style:none; padding:0; margin:0; }
+    .goal-acts-li{ display:flex; gap:10px; align-items:flex-start; padding:8px 0; }
+    .goal-acts-li .marker{ width:16px; text-align:center; color:#9CA3AF; line-height:1.6; }
+    .goal-acts-li .mid{ flex:1 1 auto; min-width:0; }
+    .goal-acts-li .right{ flex:0 0 auto; max-width:46%; text-align:right; }
+    .act-title{ margin:0 0 2px; font-size:1rem; line-height:1.2; }
+    .act-sub{ font-size:.875rem; }
+    .chips{ margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+    .pill{ padding:2px 8px; border-radius:12px; font-size:.75rem; background:#f3f4f6; }
+    .st-in-progress{ background:#e7f3ff; }
+    .st-scheduled{   background:#f0f4f8; }
+    .st-done{        background:#e9f9ef; }
+    .st-cancelled{   background:#fdecec; }
+    .avatar{
+        display:inline-flex; align-items:center; justify-content:center;
+        width:22px; height:22px; border-radius:999px; background:#E5E7EB; margin-right:6px; font-size:.8rem;
+    }
+    .wrap-ellipsis-lg{
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+</style>
+
