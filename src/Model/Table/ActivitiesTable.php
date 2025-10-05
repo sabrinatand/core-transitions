@@ -369,29 +369,29 @@ class ActivitiesTable extends Table
         return $q;
     }
 
-    public function findCalendarFeed(Query $q, array $opts)
-    {
-        return $this->find('assignedTo', $opts)
-            ->select(['id','activity_date','start_time','finish_time','title','participant_id'])
-            ->formatResults(function ($results) {
-                return $results->map(function ($row) {
-                    $name = '';
-                    if ($row->participant ?? null) {
-                        $fn = $row->participant->first_name ?? '';
-                        $ln = $row->participant->last_name ?? '';
-                        $name = trim("$fn $ln");
-                    }
-                    return [
-                        'id'          => (int)$row->id,
-                        'date'        => $row->activity_date?->format('Y-m-d'),
-                        'start_time'  => $row->start_time ? (string)$row->start_time : null,
-                        'finish_time' => $row->finish_time ? (string)$row->finish_time : null,
-                        'title'       => (string)($row->title ?? ''),
-                        'participant' => $name,
-                    ];
-                });
-            });
-    }
+//    public function findCalendarFeed(Query $q, array $opts)
+//    {
+//        return $this->find('assignedTo', $opts)
+//            ->select(['id','activity_date','start_time','finish_time','title','participant_id'])
+//            ->formatResults(function ($results) {
+//                return $results->map(function ($row) {
+//                    $name = '';
+//                    if ($row->participant ?? null) {
+//                        $fn = $row->participant->first_name ?? '';
+//                        $ln = $row->participant->last_name ?? '';
+//                        $name = trim("$fn $ln");
+//                    }
+//                    return [
+//                        'id'          => (int)$row->id,
+//                        'date'        => $row->activity_date?->format('Y-m-d'),
+//                        'start_time'  => $row->start_time ? (string)$row->start_time : null,
+//                        'finish_time' => $row->finish_time ? (string)$row->finish_time : null,
+//                        'title'       => (string)($row->title ?? ''),
+//                        'participant' => $name,
+//                    ];
+//                });
+//            });
+//    }
 
     public function findRecentForGuardian(Query $query, array $options)
     {
@@ -417,4 +417,18 @@ class ActivitiesTable extends Table
             ->orderByDesc($expr)
             ->orderByDesc('Activities.created');
     }
+
+    public function findForGoalSummary(\Cake\ORM\Query $query, array $options)
+    {
+        $goalId = (int)($options['goal_id'] ?? 0);
+        $limit  = (int)($options['limit'] ?? 5);
+
+        return $query
+            ->select(['id','goal_id','title','status','activity_date','start_time','finish_time','created'])
+            ->where(['Activities.goal_id' => $goalId])
+            ->orderByDesc('Activities.activity_date')
+            ->orderByDesc('Activities.created')
+            ->limit($limit);
+    }
+
 }

@@ -209,6 +209,7 @@ echo $this->element('assign_support_worker_modal', [
     'allSupportWorkers' => $allSupportWorkers ?? [],
     'csrf'              => (string)($this->request->getAttribute('csrfToken') ?? ''),
 ]);
+
 ?>
 
 <script>
@@ -469,5 +470,56 @@ echo $this->element('assign_support_worker_modal', [
             const el = document.getElementById('pvModal');
             if (el) el.style.display = 'none';
         }
+    })();
+</script>
+<script>
+    (() => {
+        // Open Add Goal as a full modal returned by /NdisGoals/add?modal=1&participant_id=...
+        function openGoalAdd(pid) {
+            // If a previous modal exists, remove it to avoid duplicates
+            const existing = document.getElementById('goalCreateModal');
+            if (existing) existing.remove();
+
+            const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
+                + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
+
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(r => r.text())
+                .then(html => {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = html.trim();
+                    const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
+                    if (!modal) return;
+                    document.body.appendChild(modal);
+                    modal.style.display = 'flex';
+                })
+                .catch(() => {
+                    console.error('Failed to load Add Goal modal.');
+                });
+        }
+
+        // Catch clicks from inside the Participant modal content (which is injected)
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.js-open-goal-add');
+            if (!btn) return;
+            e.preventDefault();
+            const pid = btn.getAttribute('data-participant-id') || '';
+            openGoalAdd(pid);
+        });
+
+        // Minimal close handler for the injected Add Goal modal
+        document.addEventListener('click', (e) => {
+            const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
+            if (!closeBtn) return;
+            const el = document.getElementById('goalCreateModal');
+            if (el) el.remove();
+        });
+
+        // Optional: clicking the overlay itself closes & removes
+        document.addEventListener('click', (e) => {
+            const overlay = e.target.closest('#goalCreateModal.modal-overlay');
+            if (!overlay) return;
+            if (e.target === overlay) overlay.remove();
+        });
     })();
 </script>

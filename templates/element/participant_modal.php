@@ -130,11 +130,16 @@ echo $this->Html->css('support');
                 ?>
 
                 <?php if ($role !== 'guardian'): ?>
-                    <?= $this->Html->link(
-                        $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']),
-                        ['controller'=>'NdisGoals','action'=>'add','?' => ['participant_id'=>$participant->id]],
-                        ['escape'=>false, 'class'=>'pvm-add', 'title'=>__('Add Goal'), 'aria-label'=>__('Add Goal')]
-                    ) ?>
+                    <button
+                        type="button"
+                        class="pvm-add js-open-goal-add"
+                        data-participant-id="<?= (int)$participant->id ?>"
+                        title="<?= h(__('Add Goal')) ?>"
+                        aria-label="<?= h(__('Add Goal')) ?>"
+                        style="background:none;border:none;padding:0;cursor:pointer;"
+                    >
+                        <?= $this->Html->image('add.png', ['alt'=>'', 'class'=>'pvm-plus']) ?>
+                    </button>
                 <?php endif; ?>
             </div>
 
@@ -160,6 +165,80 @@ echo $this->Html->css('support');
                             </div>
                         </a>
                     </article>
+                    <?php
+                    $gid  = (int)$g->id;
+                    $acts = $activitiesByGoal[$gid] ?? [];
+                    ?>
+                    <div class="pvm-goal-acts">
+                        <div class="pvm-goal-acts__head">
+                            <h4 class="sub-title" style="margin:0;"><?= __('Recent activities') ?></h4>
+                            <?php
+//                            $gid  = (int)$g->id;
+//                            $acts = $activitiesByGoal[$gid] ?? [];
+                            $actCount = is_array($acts)
+                                ? count($acts)
+                                : (method_exists($acts, 'count') ? (int)$acts->count() : count((array)$acts));
+                            $hasActs = $actCount > 0;
+                            ?>
+                            <div class="goal-actions">
+                                <?= $this->Html->link(
+                                    __('New Activity'),
+                                    ['controller'=>'Activities','action'=>'add','?' => ['goal_id'=>$gid,'view'=>'cards']],
+                                    ['class'=>'btn rf-btn primary']
+                                ) ?>
+
+                                <?php if ($hasActs): ?>
+                                    <?= $this->Html->link(
+                                        __('View'),
+                                        ['controller'=>'Activities','action'=>'index','?' => ['goal_id'=>$gid,'view'=>'cards']],
+                                        ['class'=>'btn rf-btn', 'aria-label'=>__('View activities for this goal')]
+                                    ) ?>
+                                <?php else: ?>
+                                    <span class="btn rf-btn is-disabled"
+                                          aria-disabled="true"
+                                          tabindex="-1"
+                                          title="<?= h(__('No activities yet')) ?>">
+                                <?= __('View') ?>
+                            </span>
+                                <?php endif; ?>
+                            </div>
+
+                        </div>
+
+                        <?php if (count($acts) === 0): ?>
+                            <div class="muted"><?= __('No activities yet for this goal.') ?></div>
+                        <?php else: ?>
+                            <ul class="pvm-act-ul">
+                                <?php foreach ($acts as $a): ?>
+                                    <?php
+                                    $label = match ((string)$a->status) {
+                                        'scheduled'   => __('Scheduled'),
+                                        'in_progress' => __('In Progress'),
+                                        'done'        => __('Completed'),
+                                        'cancelled'   => __('Cancelled'),
+                                        default       => (string)$a->status,
+                                    };
+                                    ?>
+                                    <li class="pvm-act-li">
+                    <span class="pill st-<?= h(preg_replace('/[^a-z0-9]+/','-', strtolower((string)$a->status))) ?>">
+                        <?= h($label) ?>
+                    </span>
+                                        <span class="date">
+                        <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
+                    </span>
+                                        <a class="title" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
+                                            <?= h($a->title ?: ('ACT-'.$a->id)) ?>
+                                        </a>
+                                        <span class="time">
+                        <?php if ($a->start_time || $a->finish_time): ?>
+                            (<?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>)
+                        <?php endif; ?>
+                    </span>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php endif; ?>
+                    </div>
                 <?php endforeach; ?>
             <?php endif; ?>
         </section>
@@ -238,7 +317,21 @@ echo $this->Html->css('support');
 </div>
 
 <!-- Prevent hidden panels flashing -->
-<style>.pvm-panel[hidden]{display:none}</style>
+<style>.pvm-panel[hidden]{display:none}
+    .pvm-goal { margin-bottom: 12px; }
+    .pvm-goal-acts { padding:10px 12px 4px; border-top:1px dashed #eee; }
+    .pvm-goal-acts__head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;}
+    .pvm-act-ul{ list-style:none; padding:0; margin:0; }
+    .pvm-act-li{ display:flex; gap:8px; align-items:center; padding:6px 0; }
+    .pill{ padding:2px 8px; border-radius:12px; font-size:.75rem; }
+    .st-in-progress{ background:#e7f3ff; }
+    .st-scheduled{ background:#f0f4f8; }
+    .st-done{ background:#e9f9ef; }
+    .st-cancelled{ background:#fdecec; }
+    .pvm-act-li .date{ color:#666; }
+    .pvm-act-li .time{ color:#999; }
+    .goal-actions .btn{ margin-left:6px; }
+</style>
 
 <script>
     /** Simple tab switcher for ui_v2 layout */
