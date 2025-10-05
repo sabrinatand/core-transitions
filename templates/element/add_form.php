@@ -30,8 +30,8 @@ $this->Form->setTemplates([
 <?php if ($isModal): ?>
     <!-- Modal shell when loaded via ?modal=1 -->
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
-    <div class="modal-content modal-lg">
-        <header class="modal-header center-title">
+    <div class="modal-content modal-lg" style="max-width: 800px; width: 96%;">
+    <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Add Goal') ?></h2>
             <button
                 type="button"
