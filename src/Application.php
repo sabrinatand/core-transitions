@@ -181,7 +181,10 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
         ];
 
         // Load the authenticators. Session should be first.
-        $service->loadAuthenticator('Authentication.Session');
+        $service->loadAuthenticator('Authentication.Session', [
+            // 对 AJAX / fetch 请求禁用重定向
+            'unauthenticatedRedirect' => null,
+        ]);
         $service->loadAuthenticator('Authentication.Form', [
             'fields' => $fields,
             'loginUrl' => Router::url([
@@ -190,6 +193,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
                 'controller' => 'Accounts',
                 'action' => 'login',
             ]),
+            'unauthenticatedRedirect' => null,
         ]);
 
 

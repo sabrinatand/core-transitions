@@ -19,7 +19,21 @@ class ActivitiesController extends AppController
 
         $this->loadComponent('FormProtection');
     }
+    public function beforeFilter(\Cake\Event\EventInterface $event): void
+    {
+        parent::beforeFilter($event);
 
+        // 如果启用了 FormProtection/Security，需要解锁该动作
+        if ($this->components()->has('FormProtection')) {
+            $this->FormProtection->setConfig('unlockedActions', ['updateStatus']);
+        }
+        if ($this->components()->has('Security')) {
+            $this->Security->setConfig('unlockedActions', ['updateStatus']);
+        }
+        if ($this->components()->has('Authentication')) {
+            $this->Authentication->allowUnauthenticated(['updateStatus']);
+        }
+    }
     private function isGoalActive(object $goal = null): bool
     {
         if (!$goal) return false;
@@ -268,66 +282,126 @@ class ActivitiesController extends AppController
         ));
     }
 
-    public function calendar()
+    public function updateStatus($id = null)
     {
-        $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
-
-        $allowed = ['participant', 'supportworker', 'admin'];
-        if (!$identity || !in_array($role, $allowed, true)) {
-            $this->Flash->error(__('Only participants, support workers, or admins can view the calendar.'));
-            return $this->redirect('/');
+        if ($this->components()->has('Authorization')) {
+            $this->Authorization->skipAuthorization();
         }
 
-        $mode   = (string)($this->request->getQuery('mode') ?? 'month');
-        $anchor = (string)($this->request->getQuery('date') ?? (new FrozenDate('today'))->format('Y-m-d'));
-        $anchorDate = new FrozenDate($anchor);
+        $this->request->allowMethod(['post']);
+        $this->autoRender = false;
+        $this->viewBuilder()->disableAutoLayout();
 
+        $res = $this->response->withType('application/json');
 
-        $accountId = null;
-        if ($role === 'supportworker') {
-            $accountId = (int)$identity->get('id');
-        } elseif ($role === 'admin') {
-            $accountId = (int)($this->request->getQuery('account_id') ?? 0) ?: null;
-        }
-
-
-        [$from, $to] = $this->computeRange($mode, $anchorDate);
-
-
-        if ($role === 'participant') {
-
-            $activities = $this->Activities->find()
-                ->contain(['Participants','SupportWorkers'])
-                ->where([
-                    'Activities.participant_id' => (int)$identity->get('id'),
-                    'Activities.activity_date >=' => substr($from, 0, 10),
-                    'Activities.activity_date <=' => substr($to,  0, 10),
-                ])
-                ->orderByAsc('Activities.activity_date')
-                ->orderByAsc('Activities.start_time')
-                ->all();
-        } else {
-
-            if (!$accountId) {
-
-                $activities = $this->Activities->find()->where(['1 = 0'])->all();
-            } else {
-                $activities = $this->Activities->find()
-                    ->contain(['Participants','SupportWorkers'])
-                    ->where([
-                        'Activities.account_id' => (int)$accountId,
-                        'Activities.activity_date >=' => substr($from, 0, 10),
-                        'Activities.activity_date <=' => substr($to,  0, 10),
-                    ])
-                    ->orderByAsc('Activities.activity_date')
-                    ->orderByAsc('Activities.start_time')
-                    ->all();
+        try {
+            $identity = $this->request->getAttribute('identity');
+            if (!$identity) {
+                return $res->withStatus(401)
+                    ->withStringBody(json_encode(['success' => false, 'message' => 'Unauthenticated']));
             }
-        }
 
-        $this->set(compact('mode', 'anchor', 'anchorDate', 'from', 'to', 'activities', 'accountId'));
+            $payload = (array)$this->getRequest()->getData();
+            $newStatus = (string)($payload['status'] ?? '');
+            $allowed   = ['scheduled','in_progress','done','cancelled'];
+
+            if (!$id || !in_array($newStatus, $allowed, true)) {
+                return $res->withStatus(400)
+                    ->withStringBody(json_encode(['success' => false, 'message' => 'Invalid request.']));
+            }
+
+            $activity = $this->Activities->get((int)$id);
+            $activity->set('status', $newStatus);
+
+            if (!$this->Activities->save($activity)) {
+                return $res->withStatus(422)->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => 'Validation failed.',
+                    'errors'  => $activity->getErrors(),
+                ]));
+            }
+
+            return $res->withStringBody(json_encode(['success' => true, 'message' => 'Status updated.']));
+
+        } catch (\Cake\Datasource\Exception\RecordNotFoundException $e) {
+            return $res->withStatus(404)
+                ->withStringBody(json_encode(['success' => false, 'message' => 'Activity not found']));
+        } catch (\Cake\ORM\Exception\PersistenceFailedException $e) {
+            $entity = $e->getEntity();
+            return $res->withStatus(422)->withStringBody(json_encode([
+                'success' => false,
+                'message' => 'Save failed.',
+                'errors'  => $entity?->getErrors() ?? null,
+            ]));
+        } catch (\Throwable $e) {
+            \Cake\Log\Log::error('updateStatus error: '.$e->getMessage());
+            return $res->withStatus(500)
+                ->withStringBody(json_encode(['success' => false, 'message' => $e->getMessage()]));
+        }
     }
+
+
+
+//    public function calendar()
+//    {
+//        $identity = $this->request->getAttribute('identity');
+//        $role = strtolower((string)($identity?->get('role') ?? ''));
+//
+//        $allowed = ['participant', 'supportworker', 'admin'];
+//        if (!$identity || !in_array($role, $allowed, true)) {
+//            $this->Flash->error(__('Only participants, support workers, or admins can view the calendar.'));
+//            return $this->redirect('/');
+//        }
+//
+//        $mode   = (string)($this->request->getQuery('mode') ?? 'month');
+//        $anchor = (string)($this->request->getQuery('date') ?? (new FrozenDate('today'))->format('Y-m-d'));
+//        $anchorDate = new FrozenDate($anchor);
+//
+//
+//        $accountId = null;
+//        if ($role === 'supportworker') {
+//            $accountId = (int)$identity->get('id');
+//        } elseif ($role === 'admin') {
+//            $accountId = (int)($this->request->getQuery('account_id') ?? 0) ?: null;
+//        }
+//
+//
+//        [$from, $to] = $this->computeRange($mode, $anchorDate);
+//
+//
+//        if ($role === 'participant') {
+//
+//            $activities = $this->Activities->find()
+//                ->contain(['Participants','SupportWorkers'])
+//                ->where([
+//                    'Activities.participant_id' => (int)$identity->get('id'),
+//                    'Activities.activity_date >=' => substr($from, 0, 10),
+//                    'Activities.activity_date <=' => substr($to,  0, 10),
+//                ])
+//                ->orderByAsc('Activities.activity_date')
+//                ->orderByAsc('Activities.start_time')
+//                ->all();
+//        } else {
+//
+//            if (!$accountId) {
+//
+//                $activities = $this->Activities->find()->where(['1 = 0'])->all();
+//            } else {
+//                $activities = $this->Activities->find()
+//                    ->contain(['Participants','SupportWorkers'])
+//                    ->where([
+//                        'Activities.account_id' => (int)$accountId,
+//                        'Activities.activity_date >=' => substr($from, 0, 10),
+//                        'Activities.activity_date <=' => substr($to,  0, 10),
+//                    ])
+//                    ->orderByAsc('Activities.activity_date')
+//                    ->orderByAsc('Activities.start_time')
+//                    ->all();
+//            }
+//        }
+//
+//        $this->set(compact('mode', 'anchor', 'anchorDate', 'from', 'to', 'activities', 'accountId'));
+//    }
 
     /**
      * View method
