@@ -140,15 +140,25 @@ $fmtDateTime = function ($v): string {
                     <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
 
                     <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
-                        <?php if (!$isParticipant && !empty($participantOptions)): ?>
+                        <?php if (!empty($participantOptions)): ?>
                             <div class="form-group">
                                 <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
-                                <select id="fp_participant_id" name="participant_id" class="form-select">
-                                    <?php $currentPid = (int)($this->request->getQuery('participant_id') ?? ($participant->id ?? 0)); ?>
-                                    <option value=""><?= __('All participants') ?></option>
+                                <?php
+                                // Determine the currently selected pid (forced for participant role)
+                                $currentPid = (int)(
+                                    $this->request->getQuery('participant_id')
+                                    ?? ($currentPidForced ?? 0)
+                                    ?? ($participant->id ?? 0)
+                                );
+                                ?>
+                                <select id="fp_participant_id" name="participant_id" class="form-select"
+                                    <?= $isParticipant ? 'disabled aria-disabled="true"' : '' ?>>
+                                    <?php if (!$isParticipant): ?>
+                                        <option value=""><?= __('All participants') ?></option>
+                                    <?php endif; ?>
                                     <?php foreach ($participantOptions as $p): ?>
                                         <?php
-                                        $pid = (int)$p->id;
+                                        $pid  = (int)$p->id;
                                         $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid);
                                         ?>
                                         <option value="<?= $pid ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
@@ -156,6 +166,10 @@ $fmtDateTime = function ($v): string {
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
+                                <?php if ($isParticipant): ?>
+                                    <!-- Ensure the value still submits even though the select is disabled -->
+                                    <input type="hidden" name="participant_id" value="<?= (int)$currentPid ?>">
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
 
@@ -441,6 +455,7 @@ $fmtDateTime = function ($v): string {
         goalsByParticipant: <?= json_encode($goalsByParticipant ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
         currentPid: <?= (int)($currentPid ?? 0) ?>,
         currentGid: <?= (int)($currentGid ?? 0) ?>,
+        isParticipant: <?= $isParticipant ? 'true' : 'false' ?>, // NEW
         i18n: {
             allParticipants: <?= json_encode(__('All participants')) ?>,
             allGoals:        <?= json_encode(__('All goals')) ?>,
@@ -675,27 +690,61 @@ $fmtDateTime = function ($v): string {
             const inpFrom  = filterForm.querySelector('[name="from"]');
             const inpTo    = filterForm.querySelector('[name="to"]');
 
-            if (selPidEl) selPidEl.value = '';
+            const isParticipantRole = !!(window.__ACT_FILTER_DATA__ && window.__ACT_FILTER_DATA__.isParticipant);
+            const pinnedPid = Number(window.__ACT_FILTER_DATA__?.currentPid || 0);
 
-            if (selGidEl) {
-                selGid.innerHTML = '';
-                const o = document.createElement('option');
-                o.value = '';
-                o.textContent = (window.__ACT_FILTER_DATA__?.i18n?.allGoals) || 'All goals';
-                selGid.appendChild(o);
-                selGid.disabled = true;   // keep goal greyed out when "All participants"
-                selGid.value = '';
-            }
-
+            // Reset non-participant filters
             if (selSta) selSta.value = '';
             if (inpFrom) inpFrom.value = '';
             if (inpTo)   inpTo.value   = '';
 
-            ensureHidden('participant_id').value = '';
-            ensureHidden('goal_id').value        = '';
-            ensureHidden('status').value         = '';
-            ensureHidden('from').value           = '';
-            ensureHidden('to').value             = '';
+            if (isParticipantRole) {
+                // Keep the participant pinned to themselves
+                if (selPidEl) selPidEl.value = String(pinnedPid || '');
+                ensureHidden('participant_id').value = String(pinnedPid || '');
+
+                // Reset goal to "All goals" but keep it enabled for this participant
+                if (selGidEl) {
+                    selGid.innerHTML = '';
+                    const o = document.createElement('option');
+                    o.value = '';
+                    o.textContent = (window.__ACT_FILTER_DATA__?.i18n?.allGoals) || 'All goals';
+                    selGid.appendChild(o);
+
+                    // repopulate with their goals and keep dropdown enabled
+                    if (pinnedPid) {
+                        populateGoalsFor(pinnedPid, false);
+                        selGid.value = '';       // clear selection
+                        selGid.disabled = false; // stays usable for the participant’s goals
+                    } else {
+                        selGid.disabled = true;
+                    }
+                }
+
+                // Clear other hidden fields, but KEEP participant_id
+                ensureHidden('goal_id').value        = '';
+                ensureHidden('status').value         = '';
+                ensureHidden('from').value           = '';
+                ensureHidden('to').value             = '';
+
+            } else {
+                // Non-participant roles: behave as before (fully clear)
+                if (selPidEl) selPidEl.value = '';
+                if (selGidEl) {
+                    selGid.innerHTML = '';
+                    const o = document.createElement('option');
+                    o.value = '';
+                    o.textContent = (window.__ACT_FILTER_DATA__?.i18n?.allGoals) || 'All goals';
+                    selGid.appendChild(o);
+                    selGid.disabled = true;
+                    selGid.value = '';
+                }
+                ensureHidden('participant_id').value = '';
+                ensureHidden('goal_id').value        = '';
+                ensureHidden('status').value         = '';
+                ensureHidden('from').value           = '';
+                ensureHidden('to').value             = '';
+            }
 
             openPopover();
             queueSearch(0);

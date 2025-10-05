@@ -5,6 +5,7 @@ namespace App\Controller;
 
 use Cake\I18n\FrozenDate;
 use Cake\I18n\FrozenTime;
+use App\Service\Access\AssignmentAccess;
 
 /**
  * Activities Controller
@@ -65,6 +66,7 @@ class ActivitiesController extends AppController
 
         $Accounts    = $this->fetchTable('Accounts');
         $participant = null;
+        $access      = new AssignmentAccess(); // for role-based participant lists
 
         // --- State helpers (hide filter params behind an opaque token) ---
         $session = $this->getRequest()->getSession();
@@ -259,13 +261,57 @@ class ActivitiesController extends AppController
         }
 
         $participantOptions = null;
-        if ($role !== 'participant') {
+        $currentPidForced   = 0;
+
+        if ($role === 'admin') {
+            // Admin: all participants
             $participantOptions = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name'])
                 ->where(['role' => 'participant'])
                 ->orderByAsc('first_name')
                 ->all();
+
+        } elseif ($role === 'supportworker') {
+            // Support worker: only actively assigned participants (today)
+            $assignedIds = (array)$access->assignedParticipantIdsForTodayByAccount((int)$identity->get('id'));
+            $participantOptions = empty($assignedIds)
+                ? $Accounts->find()->where(['id' => 0])->all() // empty
+                : $Accounts->find()
+                    ->select(['id', 'first_name', 'last_name'])
+                    ->where(['role' => 'participant', 'id IN' => $assignedIds])
+                    ->orderByAsc('first_name')
+                    ->all();
+
+        } elseif ($role === 'guardian') {
+            // Guardian: only their linked participants
+            $linkedIds = (array)$access->guardianParticipantIdsByAccount((int)$identity->get('id'));
+            $participantOptions = empty($linkedIds)
+                ? $Accounts->find()->where(['id' => 0])->all() // empty
+                : $Accounts->find()
+                    ->select(['id', 'first_name', 'last_name'])
+                    ->where(['role' => 'participant', 'id IN' => $linkedIds])
+                    ->orderByAsc('first_name')
+                    ->all();
+
+        } elseif ($role === 'participant') {
+            // Participant: themselves only (autofill)
+            $self = $Accounts->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where(['id' => (int)$identity->get('id'), 'role' => 'participant'])
+                ->first();
+
+            if ($self) {
+                // Provide a single-option collection for the view
+                $participantOptions = new \Cake\Collection\Collection([$self]);
+                // Force current participant id when missing
+                if (empty($queryParams['participant_id'])) {
+                    $currentPidForced = (int)$self->id;
+                }
+            } else {
+                $participantOptions = $Accounts->find()->where(['id' => 0])->all(); // empty
+            }
         }
+
 
         // ---- Dependent filter payload (participant → goals including archived) ----
         $goalRows = $this->Activities->NdisGoals->find()
@@ -309,12 +355,14 @@ class ActivitiesController extends AppController
             'viewMode',
             'isMilestone',
             'status',
-            // NEW for dependent dropdown:
+            // for dependent dropdown:
             'goalsByParticipant',
             'currentPid',
             'currentGid',
-            // NEW: state token for clean URLs
-            'stateToken'
+            // state token for clean URLs
+            'stateToken',
+            // for participant role autofill
+            'currentPidForced'
         ));
     }
     public function calendar()
