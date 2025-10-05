@@ -161,51 +161,56 @@ class ParticipantsController extends AppController
      */
     public function view($id = null)
     {
-        // We treat $id as Accounts.id for a participant account
         $A   = $this->fetchTable('Accounts');
         $PSW = $this->fetchTable('ParticipantSupportWorkers');
 
-        // Load the participant account (role-guarded), plus the usual related bits
         $participant = $A->find()
+            ->select($A)
             ->where([
                 $A->aliasField('id')   => $id,
                 $A->aliasField('role') => 'participant',
             ])
             ->contain([
-                // keep your existing contains that hang off the participant account
-                'Activities',
-                'Messages',
                 'NdisGoals' => function ($q) {
-                    return $q->where(['NdisGoals.is_archived' => false]);
+                    return $q
+                        ->select([
+                            'NdisGoals.id',
+                            'NdisGoals.participant_id',
+                            'NdisGoals.title',
+                            'NdisGoals.status',
+                            'NdisGoals.is_archived',
+                            'NdisGoals.created',
+                            'NdisGoals.modified',
+                        ])
+                        ->where(['NdisGoals.is_archived' => false]);
                 },
-                'ParticipantRewards',
-                'ProgressUpdates',
 
-                // guardians (lightweight)
                 'Guardians' => function ($q) {
                     return $q->select([
-                        'Guardians.id','Guardians.first_name','Guardians.last_name','Guardians.email'
-                    ])
-                        ->orderByAsc('Guardians.first_name')
+                        'Guardians.id',
+                        'Guardians.first_name','Guardians.last_name','Guardians.email',
+                    ])->orderByAsc('Guardians.first_name')
                         ->orderByAsc('Guardians.last_name');
                 },
-                // relationship text if you show it
+
                 'GuardiansParticipants' => function ($q) {
-                    return $q->select(['account_id','participant_id','relationship']);
+                    return $q->select([
+                        'GuardiansParticipants.id',
+                        'GuardiansParticipants.account_id',
+                        'GuardiansParticipants.participant_id',
+                        'GuardiansParticipants.relationship',
+                    ]);
                 },
             ])
             ->first();
 
         if (!$participant) {
-            // No 404s — keep UX consistent with your redirect pattern
             $this->Flash->error(__('Participant not found.'));
             return $this->redirect('/');
         }
 
-        // Row-level guard: throw ForbiddenException when the viewer isn't allowed.
         $this->enforceCanViewParticipantAccount($participant);
 
-        // Pull support workers via the join table, joining to Accounts as SW
         $links = $PSW->find()
             ->select([
                 'id'             => 'ParticipantSupportWorkers.id',
@@ -227,14 +232,12 @@ class ParticipantsController extends AppController
                     ]
                 ],
             ])
-            // IMPORTANT: participant_id points to the participant *account* id
             ->where(['ParticipantSupportWorkers.participant_id' => (int)$participant->id])
             ->orderBy(['SW.first_name' => 'ASC', 'SW.last_name' => 'ASC'])
             ->enableHydration(false)
             ->all()
             ->toList();
 
-        // Provide both shapes the modal knows how to read:
         $supportWorkers = [];
         foreach ($links as $r) {
             $supportWorkers[] = (object)[
@@ -247,14 +250,24 @@ class ParticipantsController extends AppController
         $participant->set('support_workers', $supportWorkers, ['guard' => false]);
         $participant->set('participant_support_workers', $links, ['guard' => false]);
 
-        $this->set(compact('participant'));
+        $Activities = $this->fetchTable('Activities');
+        $activitiesByGoal = [];
+        foreach ((array)($participant->ndis_goals ?? []) as $g) {
+            $gid = (int)$g->id;
+            $activitiesByGoal[$gid] = $Activities->find('forGoalSummary', [
+                'goal_id' => $gid,
+                'limit'   => 5,
+            ])->all();
+        }
 
-        // Modal render path
+        $this->set(compact('participant', 'activitiesByGoal'));
+
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
             return $this->render('/element/participant_modal');
         }
     }
+
 
 
     /**

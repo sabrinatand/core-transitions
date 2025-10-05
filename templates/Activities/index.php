@@ -75,6 +75,9 @@ $fmtDateTime = function ($v): string {
         return (string)$v;
     }
 };
+
+$csrfToken = (string)($this->request->getAttribute('csrfToken') ?? '');
+$updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape' => false]), '/') . '/';
 ?>
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
@@ -220,7 +223,7 @@ $fmtDateTime = function ($v): string {
             </div>
 
             <?php if ($isAdmin || $isSupportWorker): ?>
-                <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary', 'id'=>'newActivityBtn']) ?>
+                <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
             <?php endif; ?>
         </div>
     </header>
@@ -249,6 +252,7 @@ $fmtDateTime = function ($v): string {
                         $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
                         $firstLetter = strtoupper(mb_substr($a->title ?: 'A', 0, 1));
                         $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
+                        $updateUrl = $this->Url->build(['controller' => 'Activities', 'action' => 'updateStatus', $a->id]);
                         ?>
                         <tr class="row-link" data-href="<?= $viewUrl ?>" role="link" tabindex="0">
                             <td>
@@ -277,14 +281,28 @@ $fmtDateTime = function ($v): string {
                             <td class="nowrap muted"><?= h($fmtDate($a->activity_date)) ?></td>
                             <td class="nowrap"><?= h($a->start_time) ?: '—' ?></td>
                             <td class="nowrap"><?= h($a->finish_time) ?: '—' ?></td>
+
                             <td>
-                                <?php if (!empty($a->status)): ?>
-                                    <span class="pill status <?= $statusClass($a->status) ?>">
-                                        <?= $prettyStatus($a->status) ?>
-                                    </span>
-                                <?php else: ?>
-                                    —
-                                <?php endif; ?>
+                                <div style="display:flex;align-items:center;gap:8px;">
+                                    <?php if (!empty($a->status)): ?>
+                                        <span class="pill status <?= $statusClass($a->status) ?>">
+                                            <?= $prettyStatus($a->status) ?>
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="muted">—</span>
+                                    <?php endif; ?>
+
+                                    <select class="form-select status-dropdown"
+                                            data-id="<?= (int)$a->id ?>"
+                                            data-url="<?= $updateUrl ?>"
+                                            aria-label="<?= h(__('Change status for {0}', $a->title ?: $activityCode)) ?>"
+                                            style="min-width:160px;">
+                                        <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                        <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                        <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                        <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                    </select>
+                                </div>
                             </td>
 
                             <td class="actions" style="text-align:right; position:relative;">
@@ -355,6 +373,7 @@ $fmtDateTime = function ($v): string {
                         $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
                         $desc  = $shortPlain($a->description ?? '');
                         $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
+                        $updateUrl = $this->Url->build(['controller' => 'Activities', 'action' => 'updateStatus', $a->id]);
                         ?>
                         <article class="card act-card row-link"
                                  data-href="<?= $viewUrl ?>"
@@ -402,18 +421,29 @@ $fmtDateTime = function ($v): string {
                                 <?= __('Activity Code: {0}', h($activityCode)) ?>
                             </div>
 
+                            <div style="margin-top:.5rem;display:flex;align-items:center;gap:8px;">
+                                <label for="status-<?= (int)$a->id ?>" class="muted" ><?= __('Update status') ?>:</label>
+                                <select id="status-<?= (int)$a->id ?>" class="form-select status-dropdown"
+                                        data-id="<?= (int)$a->id ?>" data-url="<?= $updateUrl ?>" style="min-width:180px;">
+                                    <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                    <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                    <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                    <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                </select>
+                            </div>
+
                             <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
                                 <?= $this->Html->link(__('Add Shift Note'), [
                                     'controller' => 'ProgressUpdates',
                                     'action' => 'add',
                                     '?' => ['activity_id' => $a->id]
-                                ], ['class' => 'btn rf-btn primary']) ?>
+                                ], ['class' => 'btn rf-btn primary', 'style' => 'margin-top:.5rem;']) ?>
                             <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
-                                <span class="muted" style="font-size:.85rem;">
+                                <span class="muted" style="font-size:.85rem;margin-top:.5rem;display:inline-block;">
                                     <?= __('Shift note already added') ?>
                                 </span>
                             <?php else: ?>
-                                <span class="muted" style="font-size:.85rem;">
+                                <span class="muted" style="font-size:.85rem;margin-top:.5rem;display:inline-block;">
                                     <?= __('Shift note available after completion.') ?>
                                 </span>
                             <?php endif; ?>
@@ -473,6 +503,9 @@ $fmtDateTime = function ($v): string {
         const popover     = document.getElementById('filterPopover');
         const filterForm  = document.getElementById('act-filter-form');
         const clearBtn    = document.getElementById('actFilterClear');
+
+        const csrf = <?= json_encode($csrfToken, JSON_UNESCAPED_SLASHES) ?>;
+        const updateBase = <?= json_encode($updateUrlBase, JSON_UNESCAPED_SLASHES) ?>;
 
         function ensureHidden(name){
             if (!searchForm) return null;
@@ -827,10 +860,85 @@ $fmtDateTime = function ($v): string {
                 document.querySelectorAll('.menu-pop.open').forEach(m => m.classList.remove('open'));
             }
         });
+
+        // ===== Status dropdown: confirmation + AJAX save + rollback (增强版) =====
+        function attachStatusHandlers(ctx){
+            (ctx || document).querySelectorAll('.status-dropdown').forEach(function(sel){
+                if (sel.dataset.bound === '1') return;
+                sel.dataset.bound = '1';
+
+                sel.setAttribute('data-original', sel.value);
+
+                sel.addEventListener('mousedown', e => e.stopPropagation());
+                sel.addEventListener('click',     e => e.stopPropagation());
+
+                sel.addEventListener('change', async function(){
+                    const id = this.dataset.id;
+                    const url = this.dataset.url || (updateBase + id); // ✅ 优先 data-url
+                    const newStatus = this.value;
+                    const original  = this.getAttribute('data-original') || '';
+                    const label = this.options[this.selectedIndex]?.text || newStatus;
+
+                    const ok = window.confirm(`<?= addslashes(__('Change status to')) ?> "${label}"?`);
+                    if (!ok) { this.value = original; return; }
+
+                    try {
+                        const res = await fetch(url, {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-Token': csrf
+                            },
+                            body: JSON.stringify({ status: newStatus })
+                        });
+
+                        const ct = res.headers.get('content-type') || '';
+                        if (!ct.includes('application/json')) {
+                            const text = await res.text();
+                            throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
+                        }
+                        const data = await res.json();
+                        if (!res.ok || !data?.success) {
+                            throw new Error(data?.message || `HTTP ${res.status}`);
+                        }
+
+                        this.setAttribute('data-original', newStatus);
+                        const scope = this.closest('td, article') || this.parentElement;
+                        const pill = scope?.querySelector('.pill.status');
+                        if (pill) {
+                            pill.textContent = label;
+                            pill.className = 'pill status ' + ('st-' + newStatus.replace(/[^a-z0-9]+/g,'-'));
+                        }
+                    } catch (err) {
+                        alert('<?= addslashes(__('Update failed:')) ?> ' + (err?.message || 'Unknown'));
+                        this.value = original;
+                    }
+                });
+            });
+        }
+
+        // 初始绑定
+        attachStatusHandlers(document);
+
+        // 若使用了 AJAX 过滤替换 DOM，需要重新绑定
+        const observer = new MutationObserver(muts => {
+            muts.forEach(m => {
+                if ([...m.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('[data-activities-container]') || n.querySelector?.('.status-dropdown')))) {
+                    attachStatusHandlers(document);
+                }
+            });
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
     })();
 </script>
+
 <style>
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
 </style>
+
+
