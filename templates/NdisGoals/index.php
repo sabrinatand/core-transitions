@@ -40,12 +40,54 @@ $noGoals     = ($goalsCount === 0);
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
             <?php $this->start('page_heading'); ?>
-            <h1 class="topbar__title">NDIS Goals<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-                <?= $this->Paginator->counter(__('({{count}} total)')) ?></h1>
+            <h1 class="topbar__title">
+                <?= __('NDIS Goals') ?>
+                <span class="muted" style="font-size:1.1rem;" data-goals-counter>
+        <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+      </span>
+            </h1>
             <?php $this->end(); ?>
         </div>
+    </header>
+    <?php
+    // --- Tabs like Accounts (left) + tools (right) ---
+    $goalTabs = [
+        'active'   => __('Active Goals'),
+    ];
+    if (in_array($role, ['admin','supportworker'], true)) {
+        $goalTabs['archived'] = __('Archived Goals');
+    }
 
-        <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+    // Which tab is active?
+    $activeKey = $inArchived ? 'archived' : 'active';
+
+    // Keep existing filters when switching tabs
+    $keep = [
+        'q'             => $this->request->getQuery('q'),
+        'status'        => $this->request->getQuery('status'),
+        'difficulty'    => $this->request->getQuery('difficulty'),
+        'participant_id'=> $this->request->getQuery('participant_id'),
+    ];
+    ?>
+
+    <div class="acct-toolbar"><!-- reuse Accounts toolbar CSS -->
+        <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
+            <?php foreach ($goalTabs as $key => $label):
+                $isActive = ($activeKey === $key);
+                $route    = ($key === 'archived') ? ['action' => 'archived'] : ['action' => 'index'];
+                echo $this->Html->link(
+                    $label,
+                    $route + ['?' => array_merge($keep, ['page'=>1])],
+                    [
+                        'class' => 'tab-link' . ($isActive ? ' is-active' : ''),
+                        'aria-current' => $isActive ? 'page' : null,
+                        'role' => 'tab'
+                    ]
+                );
+            endforeach; ?>
+        </nav>
+        <div class="tools-right">
+            <!-- Search (keeps participant/status/difficulty via hidden inputs) -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -68,14 +110,13 @@ $noGoals     = ($goalsCount === 0);
                     placeholder="<?= __('Search by goal title or participant') ?>"
                     aria-label="<?= __('Search goals by title or participant') ?>"
                     autocomplete="off"
-                    style="min-width:260px;"
                 />
             </div>
             <?= $this->Form->end() ?>
 
-            <div class="filters-wrap" style="position:relative;">
+            <!-- Filters popover (unchanged markup, just moved here) -->
+            <div class="filters-wrap">
                 <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
-
                 <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
@@ -122,23 +163,7 @@ $noGoals     = ($goalsCount === 0);
                 <?= $this->Html->link(__('New goal'), ['action' => 'add'], ['class' => 'btn rf-btn primary', 'id'=>'newBtn']) ?>
             <?php endif; ?>
         </div>
-    </header>
-
-    <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
-        <?php $isActiveTab = !$inArchived; ?>
-        <?= $this->Html->link(
-            __('Active Goals'),
-            ['action' => 'index', '?' => array_merge($this->request->getQueryParams(), ['page'=>1])],
-            ['class' => 'tab-link' . ($isActiveTab ? ' is-active' : ''), 'role'=>'tab', 'aria-current'=>$isActiveTab?'page':null]
-        ) ?>
-        <?php if (in_array($role, ['admin', 'supportworker'], true)): ?>
-            <?= $this->Html->link(
-                __('Archived Goals'),
-                ['action' => 'archived', '?' => array_merge($this->request->getQueryParams(), ['page'=>1])],
-                ['class' => 'tab-link' . ($inArchived ? ' is-active' : ''), 'role'=>'tab', 'aria-current'=>$inArchived?'page':null]
-            ) ?>
-        <?php endif; ?>
-    </nav>
+    </div>
 
     <?php if ($noGoals): ?>
         <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>');">

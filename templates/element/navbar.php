@@ -70,10 +70,12 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
     <div class="topbar__right">
         <?php if ($identity): ?>
             <div class="userchip" id="userchip" aria-haspopup="true" aria-expanded="false">
+                <div class="userchip__frame">
                 <div class="userchip__avatar" aria-hidden="true"><?= h($initials) ?></div>
                 <div class="userchip__meta">
                     <div class="userchip__name"><?= h($displayName) ?></div>
                     <div class="userchip__role"><?= h($roleLabel) ?></div>
+                </div>
                 </div>
 
                 <div class="userpanel" role="dialog" aria-label="Account menu">
