@@ -17,7 +17,9 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 
 <section class="gp container">
     <header class="gp-head">
-        <h1 class="gp-title"><?= __('Assign Support Workers') ?></h1>
+        <?php $this->start('page_heading'); ?>
+        <h1 class="topbar__title">Assign Support Worker<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+        <?php $this->end(); ?>
     </header>
 
     <?php if (empty($participants)): ?>

@@ -55,13 +55,27 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 };
 ?>
 <header class="topbar">
+    <div class="topbar__left">
+        <!-- (optional) a page icon / breadcrumb could go here later -->
+        <button class="icon-btn topbar__burger js-sidebar-toggle"
+                aria-controls="<?= h($menuId) ?>"
+                aria-expanded="false"
+                aria-label="Toggle menu">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
+        <?= $this->fetch('page_heading')
+            ?: $this->Html->tag('h1', h($this->fetch('title')), ['class' => 'topbar__title']); ?>
+    </div>
+
     <div class="topbar__right">
         <?php if ($identity): ?>
             <div class="userchip" id="userchip" aria-haspopup="true" aria-expanded="false">
+                <div class="userchip__frame">
                 <div class="userchip__avatar" aria-hidden="true"><?= h($initials) ?></div>
                 <div class="userchip__meta">
                     <div class="userchip__name"><?= h($displayName) ?></div>
                     <div class="userchip__role"><?= h($roleLabel) ?></div>
+                </div>
                 </div>
 
                 <div class="userpanel" role="dialog" aria-label="Account menu">

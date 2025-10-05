@@ -42,7 +42,9 @@ $kpis = [
 
 <section class="adb-shell container">
     <header class="adb-header">
-        <h1 class="adb-title">Admin Dashboard</h1>
+        <?php $this->start('page_heading'); ?>
+        <h1 class="topbar__title">Admin Dashboard<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+        <?php $this->end(); ?>
 
         <div class="adb-greeting">
             <h2>Hi, <?= h($hiName) ?>!</h2>
