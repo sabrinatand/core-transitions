@@ -23,22 +23,13 @@ $label = function(string $status): string {
 ?>
 <section class="swd-shell container">
     <header class="swd-header">
-        <h1 class="swd-title">Support Worker Dashboard</h1>
+        <?php $this->start('page_heading'); ?>
+        <h1 class="topbar__title">Support Worker Dashboard<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+        <?php $this->end(); ?>
         <div class="swd-greeting">
             <h2>Hi, <?= h($greetName) ?>!</h2>
             <p class="muted">Here’s what’s happening today.</p>
         </div>
-
-<!--        <div class="swd-pills">-->
-<!--            <div class="pill">-->
-<!--                <span>Today’s Shifts</span>-->
-<!--                <strong>--><?php //= $todaysShifts ?? '--' ?><!--</strong>-->
-<!--            </div>-->
-<!--            <div class="pill">-->
-<!--                <span>Pending Approvals</span>-->
-<!--                <strong>--><?php //= $pendingApprovals ?? '--' ?><!--</strong>-->
-<!--            </div>-->
-<!--        </div>-->
     </header>
 
 
