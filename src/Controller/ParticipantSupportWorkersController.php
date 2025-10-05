@@ -59,6 +59,9 @@ class ParticipantSupportWorkersController extends AppController
                     'account_id'     => 'ParticipantSupportWorkers.account_id',
                     'start_date'     => 'ParticipantSupportWorkers.start_date',
                     'end_date'       => 'ParticipantSupportWorkers.end_date',
+                    'created'        => 'ParticipantSupportWorkers.created',
+                    'modified'       => 'ParticipantSupportWorkers.modified',
+
                     'sw_first_name'  => 'SW.first_name',
                     'sw_last_name'   => 'SW.last_name',
                     'sw_email'       => 'SW.email',
@@ -90,6 +93,8 @@ class ParticipantSupportWorkersController extends AppController
                     'email'       => (string)$r['sw_email'],
                     'start_date'  => $r['start_date'],
                     'end_date'    => $r['end_date'],
+                    'created'     => $r['created']  ?? null,
+                    'modified'    => $r['modified'] ?? null,
                 ];
             }
         }
@@ -115,6 +120,7 @@ class ParticipantSupportWorkersController extends AppController
         $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
         $this->set(compact('participants', 'allSupportWorkers', 'csrf'));
     }
+
 
     /**
      * AJAX: add link (participant_id + account_id + start_date + end_date)

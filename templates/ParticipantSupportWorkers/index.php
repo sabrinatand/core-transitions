@@ -6,13 +6,53 @@
  * assign_support_worker_modal element (included once here).
  *
  * Expects:
- * - array<int,\App\Model\Entity\Account> $participants
+ * - array<int,\App\Model\Entity\Account> $participants   (each with ->support_workers)
  * - array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
  * - string $csrf
  */
 $this->assign('title', __('Assign Support Workers'));
 $today = new \DateTimeImmutable('today');
 $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
+
+
+$getVal = static function ($src, array $keys) {
+    foreach ($keys as $k) {
+        if ($src === null) continue;
+
+        if (is_array($src) && array_key_exists($k, $src)) {
+            return $src[$k];
+        }
+
+        if (is_object($src)) {
+
+            if (method_exists($src, 'get') && $src->get($k) !== null) {
+                return $src->get($k);
+            }
+
+            if (isset($src->$k)) {
+                return $src->$k;
+            }
+        }
+    }
+    return null;
+};
+
+
+$toDate = static function ($v): ?\DateTimeImmutable {
+    if ($v instanceof \DateTimeInterface) {
+        return \DateTimeImmutable::createFromInterface($v);
+    }
+    if ($v === null) return null;
+    $s = trim((string)$v);
+    if ($s === '' || $s === '0000-00-00' || $s === '0000-00-00 00:00:00') return null;
+    try { return new \DateTimeImmutable($s); } catch (\Throwable $e) { return null; }
+};
+$fmtDate = static function (? \DateTimeImmutable $d): string {
+    return $d ? $d->format('d/m/Y') : '—';
+};
+$fmtDT = static function (? \DateTimeImmutable $d): string {
+    return $d ? $d->format('d/m/Y, h:i a') : '—';
+};
 ?>
 
 <section class="gp container">
@@ -50,44 +90,58 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
                             <?php else: ?>
                                 <?php foreach ($links as $L): ?>
                                     <?php
-                                    $toDate = static function ($v): ?\DateTimeImmutable {
-                                        if ($v instanceof \DateTimeInterface) {
-                                            return \DateTimeImmutable::createFromInterface($v);
-                                        }
-                                        if ($v === null) return null;
-                                        $s = trim((string)$v);
-                                        if ($s === '' || $s === '0000-00-00' || $s === '0000-00-00 00:00:00') return null;
-                                        try {
-                                            return new \DateTimeImmutable($s);
-                                        } catch (\Throwable $e) {
-                                            return null;
-                                        }
-                                    };
-                                    $fmt = static function (? \DateTimeImmutable $d): string {
-                                        return $d ? $d->format('d/m/Y') : '—';
-                                    };
+                                    $J = $getVal($L, ['_joinData']);
 
-                                    $startDt = $toDate($L['start_date'] ?? null);
-                                    $endDt   = $toDate($L['end_date']   ?? null);
+                                    $accountId = (int)($getVal($L, ['account_id','id']) ?? 0);
+                                    $firstName = (string)($getVal($L, ['first_name']) ?? '');
+                                    $lastName  = (string)($getVal($L, ['last_name'])  ?? '');
+                                    $email     = (string)($getVal($L, ['email'])      ?? '');
+                                    $display   = trim($firstName . ' ' . $lastName) ?: ($email ?: ('#' . $accountId));
+
+                                    $linkId = (int)($getVal($L, ['link_id']) ?? $getVal($J, ['id']) ?? 0);
+
+                                    $startDt = $toDate($getVal($J, ['start_date','startDate']) ?? $getVal($L, ['start_date','startDate']));
+                                    $endDt   = $toDate($getVal($J, ['end_date','endDate'])     ?? $getVal($L, ['end_date','endDate']));
+
+                                    $createdDt  = $toDate(
+                                        $getVal($J, ['created','created_at']) ?? $getVal($L, ['created','created_at'])
+                                    );
+                                    $modifiedDt = $toDate(
+                                        $getVal($J, ['modified','modified_at','updated','updated_at']) ??
+                                        $getVal($L, ['modified','modified_at','updated','updated_at'])
+                                    );
 
                                     $isActive    = !$endDt || $endDt >= $today;
                                     $statusClass = $isActive ? 'chip chip-green' : 'chip chip-grey';
-                                    $display     = trim(($L['first_name'] ?? '') . ' ' . ($L['last_name'] ?? '')) ?: ($L['email'] ?? ('#'.($L['account_id'] ?? '')));
+
+                                    $accountUrl = $this->Url->build([
+                                        'controller' => 'Accounts',
+                                        'action'     => 'view',
+                                        $accountId,
+                                        '?' => array_filter([
+                                            'assignment_id'  => $linkId ?: null,
+                                            'participant_id' => $pid ?: null,
+                                        ]),
+                                    ]);
                                     ?>
-                                    <li class="sw-item" data-link-id="<?= (int)($L['link_id'] ?? 0) ?>" data-swid="<?= (int)($L['account_id'] ?? 0) ?>">
+                                    <li class="sw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
                                         <div class="sw-left">
-                                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)($L['account_id'] ?? 0)]) ?>">
+                                            <a class="pvm-person" href="<?= $accountUrl ?>">
                                                 <span class="pvm-person-name"><?= h($display) ?></span>
-                                                <?php if (!empty($L['email'])): ?>
-                                                    <span class="pvm-person-email"><?= h($L['email']) ?></span>
+                                                <?php if ($email !== ''): ?>
+                                                    <span class="pvm-person-email"><?= h($email) ?></span>
                                                 <?php endif; ?>
                                             </a>
                                         </div>
                                         <div class="sw-right">
-                                            <span class="chip"><?= __('Start:') ?> <?= h($fmt($startDt)) ?></span>
-                                            <span class="chip"><?= __('End:') ?> <?= h($fmt($endDt)) ?></span>
+                                            <span class="chip"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
+                                            <span class="chip"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
                                             <span class="<?= $statusClass ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
-                                            <button class="link danger js-psw-remove" type="button" data-link-id="<?= (int)($L['link_id'] ?? 0) ?>"><?= __('Remove') ?></button>
+
+                                            <span class="chip" title="<?= h(__('Assigned at')) ?>"><?= __('Assigned:') ?> <?= h($fmtDT($createdDt)) ?></span>
+                                            <span class="chip" title="<?= h(__('Last updated')) ?>"><?= __('Updated:') ?> <?= h($fmtDT($modifiedDt)) ?></span>
+
+                                            <button class="link danger js-psw-remove" type="button" data-link-id="<?= $linkId ?>"><?= __('Remove') ?></button>
                                         </div>
                                     </li>
                                 <?php endforeach; ?>
@@ -132,14 +186,13 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 <script>
     (function(){
         const CSRF = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
-        const T_NONE_YET = <?= json_encode(__('No support workers yet.')) ?>;
-        const T_ASSIGN   = <?= json_encode(__('Assign support worker')) ?>;
-        const T_FAILED_REMOVE = <?= json_encode(__('Failed to remove link.')) ?>;
-        const T_REMOVE_Q = <?= json_encode(__('Remove this link?')) ?>;
+        const T_NONE_YET    = <?= json_encode(__('No support workers yet.')) ?>;
+        const T_ASSIGN      = <?= json_encode(__('Assign support worker')) ?>;
+        const T_FAILED_REM  = <?= json_encode(__('Failed to remove link.')) ?>;
+        const T_REMOVE_Q    = <?= json_encode(__('Remove this link?')) ?>;
 
         const $ = (s,r=document)=>r.querySelector(s);
 
-        // Open modal from INDEX page — context='index'
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-psw-add.psv-connect-btn');
             if(!btn) return;
@@ -151,18 +204,15 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
             if (!modal) { console.warn('[assign_support_worker_modal] missing'); return; }
             if (modal.parentElement !== document.body) document.body.appendChild(modal);
 
-            // Fill labels
             $('#psw_participant_id')?.setAttribute('value', String(pid || ''));
             const label = document.getElementById('psw_participant_label');
             if (label) label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
 
-            // Reset + context 'index' + open
             window.SWCombo?.resetForParticipant?.(String(pid || ''), 'index');
             modal.style.display = 'flex';
             window.SWCombo?.openInitialListForParticipant?.(String(pid || ''));
         });
 
-        // Remove link
         document.addEventListener('click', async e=>{
             const btn = e.target.closest('.js-psw-remove');
             if(!btn) return;
@@ -190,7 +240,7 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 
                 const raw = await res.text(); let data={}; try{ data = JSON.parse(raw); }catch{}
                 if(!res.ok || !data.ok){
-                    alert((data && data.message) || T_FAILED_REMOVE);
+                    alert((data && data.message) || T_FAILED_REM);
                     return;
                 }
 
@@ -207,11 +257,10 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
                     if (hdrBtn) hdrBtn.textContent = T_ASSIGN;
                 }
             }catch{
-                alert(T_FAILED_REMOVE);
+                alert(T_FAILED_REM);
             }
         });
 
-        // Close modal buttons (delegated)
         document.addEventListener('click', e => {
             const btn = e.target.closest('[data-close-modal]');
             if (!btn) return;
@@ -221,3 +270,5 @@ $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
         });
     })();
 </script>
+
+

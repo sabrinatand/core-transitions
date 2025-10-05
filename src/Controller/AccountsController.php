@@ -123,26 +123,92 @@ class AccountsController extends AppController
     /** View account */
     public function view($id = null)
     {
-        // Load the account with the relations you already show
+        // 1) 读取账户本体（保持你原来的 contain）
         $account = $this->Accounts->find()
             ->where([$this->Accounts->aliasField('id') => $id])
             ->contain(['Participants', 'ProgressUpdates'])
             ->first();
 
         if (!$account) {
-            // No 404s in this app — match your redirect UX
             $this->Flash->error(__('Account not found.'));
             return $this->redirect('/');
         }
 
-        // Row-level guard:
-        // - admin → allowed
-        // - supportworker → only participant accounts they are assigned to (today)
-        // - others → ACL shouldn’t reach here; still deny to be safe
+        // 2) 行级权限校验（保持你原有逻辑）
         $this->enforceCanViewAccount($account);
 
-        $this->set(compact('account'));
+        // 3) 解析 query：优先 assignment_id，其次 participant_id
+        $request        = $this->getRequest();
+        $assignmentId   = (int)($request->getQuery('assignment_id') ?? 0);
+        $participantIdQ = (int)($request->getQuery('participant_id') ?? 0);
+
+        // 4) 尝试加载分配关系（pivot 表：participant_support_workers）
+        $assignment       = null;
+        $linkParticipant  = null;
+        $assignedAt       = null;
+        $updatedAt        = null;
+        $linkIsActive     = null;
+
+        // 取表
+        $Links = $this->getTableLocator()->get('ParticipantSupportWorkers');
+
+        // 构建基础查询（带上 Participant 便于页面显示）
+        $baseQuery = $Links->find()
+            ->contain(['Participants']) // 需要在 Table 里声明了 belongsTo('Participants')
+            ->where([$Links->aliasField('account_id') => (int)$id]);
+
+        if ($assignmentId > 0) {
+            // 优先按主键精确命中
+            $assignment = (clone $baseQuery)
+                ->where([$Links->aliasField('id') => $assignmentId])
+                ->first();
+        } elseif ($participantIdQ > 0) {
+            // 退化为：同一账号 + 指定 participant 的最近一条（以 modified 降序）
+            $assignment = (clone $baseQuery)
+                ->where([$Links->aliasField('participant_id') => $participantIdQ])
+                ->orderDesc($Links->aliasField('modified'))
+                ->first();
+        }
+
+        if ($assignment) {
+            $linkParticipant = $assignment->participant ?? null;
+            $assignedAt      = $assignment->created ?? null;   // “被分配时间”
+            $updatedAt       = $assignment->modified ?? null;  // “最近更新时间”
+
+            // 计算是否仍然有效：无结束日或结束日 >= 今天
+            try {
+                $today = new \DateTimeImmutable('today');
+            } catch (\Throwable $e) {
+                $today = new \DateTimeImmutable();
+            }
+            $endDate = $assignment->end_date ?? null; // 如果表里叫别的名字请改成相应字段
+            if ($endDate instanceof \DateTimeInterface) {
+                $end = \DateTimeImmutable::createFromInterface($endDate);
+                $linkIsActive = ($end === null) || ($end >= $today);
+            } elseif (empty($endDate)) {
+                $linkIsActive = true;
+            } else {
+                // 兜底解析字符串
+                try {
+                    $end = new \DateTimeImmutable((string)$endDate);
+                    $linkIsActive = $end >= $today;
+                } catch (\Throwable $e) {
+                    $linkIsActive = null; // 无法判断
+                }
+            }
+        }
+
+        // 5) 传给视图
+        $this->set(compact(
+            'account',
+            'assignment',
+            'assignedAt',
+            'updatedAt',
+            'linkParticipant',
+            'linkIsActive'
+        ));
     }
+
 
 
     /** Login */
