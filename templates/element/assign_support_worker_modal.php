@@ -14,19 +14,26 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 ?>
 
 <div class="modal-overlay" id="assignSWModal" style="display:none;">
-    <div class="modal-content" style="max-width:560px;">
+    <div class="modal-content">
         <header class="modal-header">
-            <h2 class="modal-title"><?= __('Assign Support Worker') ?></h2>
-            <button type="button" class="modal-close" data-close-modal="assignSWModal" aria-label="<?= h(__('Close')) ?>">×</button>
+            <h2 class="modal-title" id="psw_title">Connect support worker</h2>
+
+            <!-- Top-right close (X) -->
+            <button type="button"
+                    class="modal-close"
+                    data-close-modal="assignSWModal"
+                    aria-label="<?= h(__('Close')) ?>">
+                ×
+            </button>
         </header>
 
         <div class="modal-body">
             <form id="psw_form" novalidate>
+                <!-- hidden values only (no visible participant id text) -->
                 <input type="hidden" name="participant_id" id="psw_participant_id">
-                <input type="hidden" id="psw_context" value=""> <!-- 'index' | 'profile' set by opener -->
-                <div class="muted" id="psw_participant_label" style="margin-bottom:10px;"></div>
+                <input type="hidden" id="psw_context" value=""> <!-- 'index' | 'profile' -->
 
-                <!-- Searchable combobox -->
+                <!-- Support Worker combobox -->
                 <label class="rf-label" for="swcombo_input"><?= __('Support Worker') ?></label>
                 <div class="combo" id="swcombo">
                     <input
@@ -48,34 +55,18 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                     </div>
                 </div>
 
-                <!-- Dates with inline validation messages -->
-                <div class="grid-2" style="margin-top:12px;">
-                    <div>
+                <!-- Dates (aligned) -->
+                <div class="grid-2 psw-dates">
+                    <div class="psw-field">
                         <label class="rf-label" for="psw_start"><?= __('Start date') ?></label>
-                        <?php /* Enforce 4-digit year in browsers via max */ ?>
-                        <input
-                            class="rf-input"
-                            id="psw_start"
-                            name="start_date"
-                            type="date"
-                            value="<?= h($todayYmd) ?>"
-                            max="9999-12-31"
-                        >
+                        <input class="rf-input" id="psw_start" name="start_date" type="date" max="9999-12-31">
                         <small class="field-error" id="psw_start_err" hidden></small>
                     </div>
-                    <div>
-                        <label class="rf-label" for="psw_end">
-                            <?= __('End date') ?>
-                            <span class="rf-optional">(<?= __('optional') ?>)</span>
+                    <div class="psw-field">
+                        <label class="rf-label rf-label--nowrap" for="psw_end">
+                            <?= __('End date') ?> <span class="rf-optional">(<?= __('optional') ?>)</span>
                         </label>
-                        <?php /* Enforce 4-digit year in browsers via max */ ?>
-                        <input
-                            class="rf-input"
-                            id="psw_end"
-                            name="end_date"
-                            type="date"
-                            max="9999-12-31"
-                        >
+                        <input class="rf-input" id="psw_end" name="end_date" type="date" max="9999-12-31">
                         <small class="field-error" id="psw_end_err" hidden></small>
                     </div>
                 </div>
@@ -89,46 +80,79 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
     </div>
 </div>
 
+
 <style>
-    .modal-overlay{ position:fixed; inset:0; background:rgba(17,24,39,.45); display:flex; align-items:center; justify-content:center; z-index:1000; }
-    .modal-content{ background:#fff; border-radius:14px; width:92%; max-width:640px; box-shadow:0 10px 40px rgba(0,0,0,.15); }
-    .modal-header, .modal-footer{ padding:12px 14px; border-bottom:1px solid #eee; }
-    .modal-footer{ border-top:1px solid #eee; border-bottom:0; display:flex; gap:8px; justify-content:flex-end; }
-    .modal-body{ padding:14px; }
-    .modal-close{ background:none; border:0; font-size:1.4rem; cursor:pointer; }
+    /* Overlay + content */
+    .modal-overlay{
+        position:fixed; inset:0; background:rgba(17,24,39,.45);
+        display:flex; align-items:center; justify-content:center; z-index:1000;
+    }
+    .modal-content{
+        background:#fff; border-radius:16px; width:min(860px, 92vw);  /* wider */
+        box-shadow:0 12px 48px rgba(0,0,0,.18); position:relative;
+    }
+    .modal-header{ padding:20px 24px; border-bottom:1px solid #eee6d9; }
+    .modal-title{ margin:0; font-size:clamp(20px, 1.1rem + 0.6vw, 28px); line-height:1.2; }
 
-    .rf-input{ width:100%; border:1px solid #e5e7eb; border-radius:10px; padding:8px 36px 8px 10px; }
-    .rf-input.has-value{ padding-right:36px; }
-    .rf-label{ display:block; font-weight:600; margin:6px 0 6px; }
-    .muted{ color:#6b7280; }
-    .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    /* Top-right close */
+    .modal-close{
+        position:absolute; top:14px; right:14px;
+        width:36px; height:36px; border:0; border-radius:999px; cursor:pointer;
+        background:#f6f6f6; color:#111; font-size:22px; line-height:1;
+        display:inline-flex; align-items:center; justify-content:center;
+    }
+    .modal-close:hover{ background:#eee; }
+    .modal-close:focus-visible{ outline:2px solid rgba(17,24,39,.35); outline-offset:2px; }
 
+    .modal-body{ padding:18px 24px; }
+    .modal-footer{
+        padding:14px 16px; border-top:1px solid #eee6d9; display:flex; gap:8px; justify-content:flex-end;
+    }
+
+    /* Inputs + alignment */
+    .rf-label{ display:block; font-weight:700; margin:4px 0 6px; }
+    .rf-label--nowrap{ white-space:nowrap; display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+    .rf-label .rf-optional{ font-weight:400; white-space:nowrap; }
+
+    .rf-input{
+        width:100%; border:1px solid #e5e7eb; border-radius:12px;
+        padding:10px 36px 10px 12px; height:48px; /* same height on date inputs */
+        font-size:16px;
+    }
+
+    .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .psw-dates{ align-items:end; }              /* align bottoms of date inputs */
+    .psw-field{ display:flex; flex-direction:column; }
+
+    /* Combobox */
     .combo{ position:relative; }
-    .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
+    .combo-clear{
+        position:absolute; right:8px; top:50%; transform:translateY(-50%);
+        width:28px; height:28px; border:0; border-radius:999px; background:transparent;
+        color:#9ca3af; font-size:18px; line-height:1; cursor:pointer;
+    }
     .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
-    .combo-list{ position:absolute; left:0; right:0; top:calc(100% + 6px); list-style:none; margin:0; padding:6px 0; max-height:260px; overflow:auto; background:#fff; border:1px solid #e5e7eb; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.06); z-index:1010; }
-    .combo-list li{ padding:8px 10px; cursor:pointer; display:flex; gap:8px; align-items:center; }
+    .combo-list{
+        position:absolute; left:0; right:0; top:calc(100% + 6px);
+        list-style:none; margin:0; padding:6px 0; max-height:300px; overflow:auto;
+        background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+        box-shadow:0 10px 28px rgba(0,0,0,.10); z-index:1010;
+    }
+    .combo-list li{ padding:10px 12px; cursor:pointer; display:flex; gap:8px; align-items:center; }
     .combo-list li .id{ margin-left:auto; opacity:.6; font-size:.85em; }
     .combo-list li.is-active, .combo-list li:hover{ background:#f3f4f6; }
-    .combo-empty, .combo-loading{ padding:8px 10px; color:#6b7280; }
-    .combo-hint{ margin-top:6px; font-size:.9em; }
+    .combo-hint{ margin-top:6px; font-size:.9em; color:#6b7280; }
     .combo mark{ background:#ffe08a; border-radius:3px; padding:0 2px; }
 
-    /* Inline error styling */
-    .field-error{ color:#b91c1c; display:block; margin-top:4px; font-size:.85rem; }
-    /* keep "(optional)" on the same line */
-    .rf-label--nowrap{
-        white-space: nowrap;          /* never wrap the end-date label */
-        display: inline-block;        /* makes nowrap more predictable in grid cells */
-        max-width: 100%;              /* avoid overflowing the grid cell */
-        overflow: hidden;             /* if it still can’t fit, clip instead of wrapping */
-        text-overflow: ellipsis;      /* show … instead of wrapping */
+    /* Errors */
+    .field-error{ color:#b91c1c; display:block; margin-top:4px; font-size:.88rem; }
+
+    @media (max-width:560px){
+        .grid-2{ grid-template-columns:1fr; }
+        .psw-dates{ align-items:stretch; }
+        .rf-input{ height:44px; }
     }
 
-    .rf-label .rf-optional{
-        font-weight: 400;
-        white-space: nowrap;          /* ensure the parentheses themselves never break */
-    }
 </style>
 
 <script>
@@ -178,7 +202,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         let preload   = window.ALL_SUPPORT_WORKERS || [];
         let baseItems = [];  // available for current participant (excludes already-linked)
         let baseCount = 0;
-        let items     = [];
+        let items  x   = [];
         let active    = -1;
         let lastQuery = '';
         let remoteTimer = null;
@@ -574,6 +598,42 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 
         // Close modal buttons
         document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-close-modal="assignSWModal"]');
+            if (btn) modal.style.display = 'none';
+        });
+        const titleEl = document.getElementById('psw_title');
+        const pidEl   = document.getElementById('psw_participant_id');
+
+        // Set today's date on load
+        const TODAY_YMD = new Date().toISOString().slice(0,10);
+        if (startEl) startEl.value = TODAY_YMD;
+
+        // Public helper to open the modal with context & name
+        window.openAssignSWModal = function (participantId, participantName, ctx /* 'index'|'profile' */) {
+            // Title like: Connect Licheng Yang’s support worker
+            const name = (participantName || '').trim();
+            titleEl.textContent = name
+                ? `<?= h(__('Connect')) ?> ${name}<?= h(__('’s support worker')) ?>`
+                : `<?= h(__('Connect support worker')) ?>`;
+
+            pidEl.value = String(participantId || '');
+            ctxEl.value = (ctx || '').toLowerCase();
+
+            // Reset fields & list
+            if (startEl) startEl.value = TODAY_YMD;
+            if (endEl)   endEl.value   = '';
+
+            if (window.SWCombo) {
+                window.SWCombo.resetForParticipant(participantId, ctx);
+                // optional: prebuild list but keep closed; focus input
+                window.SWCombo.openInitialListForParticipant(participantId);
+            }
+
+            modal.style.display = 'flex';
+        };
+
+        // Close handlers (keep yours; this just ensures the X works)
+        document.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-close-modal="assignSWModal"]');
             if (btn) modal.style.display = 'none';
         });

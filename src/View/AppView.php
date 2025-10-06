@@ -39,6 +39,7 @@ class AppView extends View
     {
         parent::initialize();
         $this->loadHelper('Html');
+        $this->loadHelper('Breadcrumbs');
         $this->loadHelper('Form');
         $this->loadHelper('Url');
         $this->loadHelper('Flash');
