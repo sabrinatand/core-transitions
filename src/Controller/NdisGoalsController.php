@@ -573,4 +573,20 @@ class NdisGoalsController extends AppController
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['success' => false]));
     }
+
+    public function unarchive($id = null)
+    {
+        $this->request->allowMethod(['post','patch','put']);
+        $goal = $this->NdisGoals->get($id);
+        $this->Authorization->authorize($goal, 'unarchive');
+
+        $goal->is_archived = 0;
+        if ($this->NdisGoals->save($goal)) {
+            $this->Flash->success(__('Goal unarchived.'));
+        } else {
+            $this->Flash->error(__('Failed to unarchive the goal.'));
+        }
+
+        return $this->redirect($this->referer(['action' => 'archived'], true));
+    }
 }
