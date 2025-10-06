@@ -348,26 +348,28 @@ echo $this->element('assign_support_worker_modal', [
             if (pid) openPVById(pid);
         });
 
+        function parsePvHash() {
+            const m = location.hash.match(/^#pv\/(\d+)(?:\/([a-z]+)|\?tab=([a-z]+))?$/i);
+            return m ? { id: m[1], tab: (m[2] || m[3] || '').toLowerCase() } : null;
+        }
+
         // open on load if hash present
         (function bootFromHash() {
-            const m = location.hash.match(/^#pv\/(\d+)$/i);
-            if (m) openPVById(m[1]);
+            const h = parsePvHash();
+            if (h) openPVById(h.id, h.tab);
         })();
 
         window.addEventListener('popstate', () => {
-            const m = location.hash.match(/^#pv\/(\d+)$/i);
+            const h = parsePvHash();
             const pv = document.getElementById('pvModal');
-            if (m) {
-                if (!pv || pv.style.display === 'none') openPVById(m[1]);
-            } else {
-                if (pv) pv.style.display = 'none';
-            }
+            if (h) { if (!pv || pv.style.display === 'none') openPVById(h.id, h.tab); }
+            else if (pv) pv.style.display = 'none';
         });
 
         window.addEventListener('hashchange', () => {
-            const m = location.hash.match(/^#pv\/(\d+)$/i);
+            const h = parsePvHash();
             const pv = document.getElementById('pvModal');
-            if (m) openPVById(m[1]);
+            if (h) openPVById(h.id, h.tab);
             else if (pv) pv.style.display = 'none';
         });
 
@@ -444,39 +446,57 @@ echo $this->element('assign_support_worker_modal', [
             });
         })();
 
-        // --- helpers from branch ---
-        function openPVById(pid) {
+        // Accept an optional tab and forward it to the server (and fallback-click if needed)
+        function openPVById(pid, tab){
             const body = document.getElementById('pvModalBody');
             if (!body) return;
 
-            const url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'.replace('__ID__', String(pid)) + '?modal=1';
+            let url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
+                .replace('__ID__', String(pid)) + '?modal=1';
+            if (tab) url += '&tab=' + encodeURIComponent(tab);
 
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
             document.getElementById('pvModal').style.display = 'flex';
 
-            if (location.hash !== '#pv/' + pid) history.pushState({ pvId: String(pid) }, '', '#pv/' + pid);
+            const targetHash = '#pv/' + pid + (tab ? '/' + tab : '');
+            if (location.hash !== targetHash) history.pushState({ pvId: String(pid) }, '', targetHash);
 
             fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(r => r.text())
-                .then(html => { body.innerHTML = html; })
+                .then(html => {
+                    body.innerHTML = html;
+                    // If your PV view doesn't read ?tab=goals, simulate the tab click:
+                    if (tab) {
+                        body.querySelector('[data-pv-tab="'+tab+'"]')?.click?.();
+                        body.querySelector('[data-tab="'+tab+'"]')?.click?.(); // fallback
+                    }
+                })
                 .catch(() => {
                     body.innerHTML = '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
                         '<a href="' + url.replace('?modal=1','') + '"><?= h(__('Open full page')) ?></a></div>';
                 });
         }
+        // expose for other scripts already calling it
+        window.openPVById = openPVById;
 
         function closePVModalViaHistory() {
-            if (/^#pv\/\d+$/i.test(location.hash)) { history.back(); return; }
+            // Drop any #pv/... hash so we don't immediately reopen via hash listeners
+            const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
+            if (pvRe.test(location.hash)) {
+                const noHash = location.pathname + location.search;
+                history.replaceState(null, '', noHash); // no popstate/hashchange fired
+            }
             const el = document.getElementById('pvModal');
             if (el) el.style.display = 'none';
         }
+
     })();
 </script>
 <script>
     (() => {
         // Open Add Goal as a full modal returned by /NdisGoals/add?modal=1&participant_id=...
         function openGoalAdd(pid) {
-            // If a previous modal exists, remove it to avoid duplicates
+            // Remove any previous instance to avoid duplicates
             const existing = document.getElementById('goalCreateModal');
             if (existing) existing.remove();
 
@@ -490,12 +510,12 @@ echo $this->element('assign_support_worker_modal', [
                     tmp.innerHTML = html.trim();
                     const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
                     if (!modal) return;
+
                     document.body.appendChild(modal);
                     modal.style.display = 'flex';
+                    if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
                 })
-                .catch(() => {
-                    console.error('Failed to load Add Goal modal.');
-                });
+                .catch(() => console.error('Failed to load Add Goal modal.'));
         }
 
         // Catch clicks from inside the Participant modal content (which is injected)
@@ -511,15 +531,126 @@ echo $this->element('assign_support_worker_modal', [
         document.addEventListener('click', (e) => {
             const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
             if (!closeBtn) return;
-            const el = document.getElementById('goalCreateModal');
-            if (el) el.remove();
+            document.getElementById('goalCreateModal')?.remove();
         });
 
-        // Optional: clicking the overlay itself closes & removes
+        // Click on overlay closes too
         document.addEventListener('click', (e) => {
             const overlay = e.target.closest('#goalCreateModal.modal-overlay');
-            if (!overlay) return;
-            if (e.target === overlay) overlay.remove();
+            if (overlay && e.target === overlay) overlay.remove();
         });
     })();
 </script>
+
+<style>
+    .rf-error-summary{ margin:12px 0 0; padding:10px 12px; border:1px solid #ef4444; background:#fef2f2; border-radius:10px; display:flex; align-items:center; gap:8px; font-size:.95rem; }
+    .rf-error-summary .icon{ font-weight:700; line-height:1; }
+    .rf-error{ margin-top:6px; color:#b91c1c; font-size:.9rem; }
+</style>
+<script>
+    (function(){
+        if (window.__goalCreateHandlerBound) return; // guard against double binding
+        window.__goalCreateHandlerBound = true;
+
+        document.addEventListener('submit', async (e) => {
+            const form = e.target.closest('#goalCreateForm');
+            if (!form) return;
+
+            e.preventDefault();
+
+            // --- clear/apply/summary helpers ---
+            const clearErrors = () => {
+                form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
+                form.querySelectorAll('.rf-error').forEach(el => el.remove());
+                form.querySelector('#goalCreateErrorBar')?.remove();
+                form.querySelectorAll('.rf-alert,[data-top-msg]').forEach(el => el.style.display = 'none');
+            };
+            const applyErrors = (errs) => {
+                if (!errs) return;
+                Object.entries(errs).forEach(([field, msgs]) => {
+                    const input = form.querySelector(`[name="${field}"]`);
+                    if (!input) return;
+                    const wrap = input.closest('.rf-field') || input.parentElement;
+                    if (!wrap) return;
+                    wrap.classList.add('error');
+                    const div = document.createElement('div');
+                    div.className = 'rf-error';
+                    div.textContent = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
+                    wrap.appendChild(div);
+                });
+            };
+            const showSummary = (msg) => {
+                const bar = document.createElement('div');
+                bar.id = 'goalCreateErrorBar';
+                bar.className = 'rf-error-summary';
+                bar.setAttribute('role', 'alert');
+                bar.innerHTML = `<span class="icon" aria-hidden="true">!</span> ${msg}`;
+                const actions = form.querySelector('.rf-actions') || form.lastElementChild;
+                (actions?.parentNode || form).insertBefore(bar, actions || null);
+            };
+
+            clearErrors();
+
+            try {
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    },
+                    body: new FormData(form)
+                });
+
+                // be robust about parsing
+                let data = {};
+                let raw = '';
+                try {
+                    raw = await res.text();          // read once
+                    data = JSON.parse(raw);          // try to parse JSON
+                } catch (_) {
+                    data = {};                       // not JSON – keep empty so we hit your summary
+                    console.error('[goalCreate] Non-JSON response:', raw.slice(0, 500));
+                }
+                if (!res.ok || !data.success) {
+                    if (data?.errors) applyErrors(data.errors);
+
+                    const locked = !!form.querySelector('input[name="participant_id"][type="hidden"]');
+                    const defaultMsg = '<?= h(__('There was a problem creating the goal.')) ?>';
+                    let msg = data?.message || defaultMsg;
+
+                    if (data?.code === 'max_active_goals') {
+                        msg = locked
+                            ? '<?= h(__('This participant already has 5 active goals. Please archive an existing goal before creating a new one.')) ?>'
+                            : '<?= h(__('This participant already has 5 active goals. Please archive an existing goal or select a different participant.')) ?>';
+                        form.querySelector('[name="participant_id"]')?.focus();
+                    }
+                    showSummary(msg);
+                    return;
+                }
+
+                // success → force a full reload so Flash renders, then reopen PV on Goals tab
+                const pid  = (form.querySelector('[name="participant_id"]')?.value || '').trim();
+
+                // keep any existing filters/search on Participants
+                const base = '<?= $this->Url->build(['controller' => 'Participants', 'action' => 'index']) ?>' + window.location.search;
+                const hash = pid ? '#pv/' + encodeURIComponent(pid) + '/goals' : '';
+
+                // add a cache-buster so navigation is never a “same-URL no-op”
+                const sep   = base.includes('?') ? '&' : '?';
+                const bust  = sep + '_r=' + Date.now();
+                const dest  = base + bust + hash;
+
+                document.getElementById('goalCreateModal')?.remove();
+                window.location.assign(dest);
+
+
+            } catch {
+                showSummary('<?= h(__('Network error. Please try again.')) ?>');
+            }
+        });
+    })();
+</script>
+
+
+
+
