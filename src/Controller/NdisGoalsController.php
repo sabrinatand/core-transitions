@@ -323,11 +323,9 @@ class NdisGoalsController extends AppController
     {
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
 
-        $redirectUrl = ['controller' => 'ndisGoals', 'action' => 'index'];
-
         $Participants = $this->NdisGoals->Participants;
         $listQuery = $Participants->find('participants')
-            ->select(['id', 'first_name', 'last_name'])
+            ->select(['id','first_name','last_name'])
             ->orderByAsc('first_name')
             ->orderByAsc('last_name')
             ->groupBy('id');
@@ -341,7 +339,7 @@ class NdisGoalsController extends AppController
         $lockedParticipant = null;
 
         if ($participant_id && array_key_exists($participant_id, $participants)) {
-            $ndisGoal->participant_id = $participant_id;
+            $ndisGoal->participant_id = (int)$participant_id;
             $lockedParticipant = $Participants->get($participant_id);
         }
 
@@ -351,6 +349,7 @@ class NdisGoalsController extends AppController
 
             $data = $this->request->getData();
 
+            // Flatten title if it accidentally arrives as an array
             if (isset($data['title']) && is_array($data['title'])) {
                 $data['title'] = reset($data['title']);
             }
@@ -358,18 +357,32 @@ class NdisGoalsController extends AppController
             $pid = (int)($data['participant_id'] ?? $participant_id);
             $data['created_by_id'] = $accountId;
 
-            // MAIN logic: cap at 5 ACTIVE goals per participant (ignore archived)
+            // Enforce 5 active goals cap (ignore archived)
             if ($pid > 0 && (int)($data['is_archived'] ?? 0) === 0) {
-                $goalCount = $this->NdisGoals->find()
-                    ->where([
-                        'participant_id' => $pid,
-                        'is_archived'    => 0,
-                    ])
+                $activeCount = $this->NdisGoals->find()
+                    ->where(['participant_id' => $pid, 'is_archived' => 0])
                     ->count();
 
-                if ($goalCount >= 5) {
-                    $this->Flash->error(__('This participant already has the maximum of 5 active goals.'));
-                    return $this->redirect($redirectUrl);
+                if ($activeCount >= 5) {
+                    $msg = __('This participant already has 5 active goals. Please archive an existing goal or select a different participant.');
+
+                    // AJAX path: return JSON (no Flash so we don’t stack on refresh)
+                    if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                        return $this->response
+                            ->withType('application/json')
+                            ->withStatus(422)
+                            ->withStringBody(json_encode([
+                                'success' => false,
+                                'code'    => 'max_active_goals',
+                                'field'   => 'participant_id',
+                                'message' => $msg,
+                                'errors'  => ['participant_id' => [$msg]],
+                            ]));
+                    }
+
+                    // Non-AJAX fallback
+                    $this->Flash->error($msg);
+                    return $this->redirect($this->referer(['action' => 'index'], true));
                 }
             }
 
@@ -385,22 +398,51 @@ class NdisGoalsController extends AppController
             $this->Authorization->authorize($ndisGoal, 'add');
 
             if ($this->NdisGoals->save($ndisGoal)) {
-                $this->Flash->success(__('The goal has been saved.'));
-                return $this->redirect($redirectUrl);
+                $msg = __('The goal has been saved.');
+
+                // Keep success via default Flash so it shows after your reload
+                $this->Flash->success($msg);
+
+                if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                    return $this->response
+                        ->withType('application/json')
+                        ->withStringBody(json_encode([
+                            'success' => true,
+                            'id'      => $ndisGoal->id,
+                            'message' => $msg,
+                        ]));
+                }
+
+                return $this->redirect(['action' => 'index']);
             }
 
-            $this->Flash->error(__('The goal could not be saved. Please, try again.'));
+            $msg = __('The goal could not be saved. Please, try again.');
+            if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                return $this->response
+                    ->withType('application/json')
+                    ->withStatus(422)
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'code'    => 'validation_error',
+                        'message' => $msg,
+                        'errors'  => $ndisGoal->getErrors(),
+                    ]));
+            }
+
+            $this->Flash->error($msg);
         }
 
         $backUrl = ['controller' => 'NdisGoals', 'action' => 'index'];
+        $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'backUrl'));
 
-        $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'redirectUrl', 'backUrl'));
-        // Serve modal element when requested via ?modal=1 or AJAX
+        // Modal (AJAX) render
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
             return $this->render('/element/add_form');
         }
     }
+
+
 
     /**
      * Edit
@@ -572,5 +614,21 @@ class NdisGoalsController extends AppController
 
         return $this->response->withType('application/json')
             ->withStringBody(json_encode(['success' => false]));
+    }
+
+    public function unarchive($id = null)
+    {
+        $this->request->allowMethod(['post','patch','put']);
+        $goal = $this->NdisGoals->get($id);
+        $this->Authorization->authorize($goal, 'unarchive');
+
+        $goal->is_archived = 0;
+        if ($this->NdisGoals->save($goal)) {
+            $this->Flash->success(__('Goal unarchived.'));
+        } else {
+            $this->Flash->error(__('Failed to unarchive the goal.'));
+        }
+
+        return $this->redirect($this->referer(['action' => 'archived'], true));
     }
 }

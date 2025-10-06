@@ -5,6 +5,7 @@ namespace App\Controller;
 
 use Cake\I18n\FrozenDate;
 use Cake\I18n\FrozenTime;
+use App\Service\Access\AssignmentAccess;
 
 /**
  * Activities Controller
@@ -79,42 +80,58 @@ class ActivitiesController extends AppController
 
         $Accounts    = $this->fetchTable('Accounts');
         $participant = null;
+        $access      = new AssignmentAccess(); // for role-based participant lists
 
-        // ----- Filters -----
-        $from        = $this->request->getQuery('from') ?: null; // expects YYYY-MM-DDTHH:MM
-        $to          = $this->request->getQuery('to')   ?: null; // expects YYYY-MM-DDTHH:MM
-        $goalId      = $this->request->getQuery('goal_id') ?: null;
-        $isMilestone = $this->request->getQuery('is_milestone') ?? null;
-        $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
-        $status      = trim((string)($this->request->getQuery('status') ?? ''));
+        // --- State helpers (hide filter params behind an opaque token) ---
+        $session = $this->getRequest()->getSession();
+        $stateTokenQuery = (string)($this->request->getQuery('state') ?? '');
 
-        $quickDate = trim((string)($this->request->getQuery('date') ?? ''));
-        if (!$from && !$to && $quickDate !== '') {
-            try {
-                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $quickDate)) {
-                    // day
-                    $from = $quickDate . 'T00:00';
-                    $to   = $quickDate . 'T23:59';
-                } elseif (preg_match('/^(\d{4})-(\d{2})$/', $quickDate, $m)) {
-                    // month
-                    $first = new \Cake\I18n\FrozenDate($m[1] . '-' . $m[2] . '-01');
-                    $last  = $first->endOfMonth();
-                    $from  = $first->format('Y-m-d') . 'T00:00';
-                    $to    = $last->format('Y-m-d')  . 'T23:59';
-                } elseif (preg_match('/^\d{4}$/', $quickDate)) {
-                    // year
-                    $first = new \Cake\I18n\FrozenDate($quickDate . '-01-01');
-                    $last  = new \Cake\I18n\FrozenDate($quickDate . '-12-31');
-                    $from  = $first->format('Y-m-d') . 'T00:00';
-                    $to    = $last->format('Y-m-d')  . 'T23:59';
+        $readState = function(string $token): array {
+            return (array)$this->getRequest()->getSession()->read("act_state.$token") ?: [];
+        };
+
+        $persistState = function(string $token, array $params): void {
+            $filters = [
+                'view'           => (string)($params['view'] ?? 'cards'),
+                'participant_id' => (string)($params['participant_id'] ?? ''),
+                'goal_id'        => (string)($params['goal_id'] ?? ''),
+                'from'           => (string)($params['from'] ?? ''),
+                'to'             => (string)($params['to'] ?? ''),
+                'status'         => (string)($params['status'] ?? ''),
+                'q'              => (string)($params['q'] ?? ''),
+            ];
+            $this->getRequest()->getSession()->write("act_state.$token", $filters);
+        };
+
+        // ----- Filters (support state token) -----
+        $queryParams = $this->request->getQueryParams();
+
+        // If we have a state token but no explicit filters in the URL, load saved filters
+        $hasExplicitFilters = false;
+        foreach (['participant_id','goal_id','from','to','status','q','view'] as $k) {
+            if (array_key_exists($k, $queryParams) && $queryParams[$k] !== '' && $queryParams[$k] !== null) {
+                $hasExplicitFilters = true; break;
+            }
+        }
+        if ($stateTokenQuery && !$hasExplicitFilters) {
+            $saved = $readState($stateTokenQuery);
+            foreach ($saved as $k => $v) {
+                if (!isset($queryParams[$k]) || $queryParams[$k] === '' || $queryParams[$k] === null) {
+                    $queryParams[$k] = $v;
                 }
-            } catch (\Throwable $e) {
-                // ignore invalid input
             }
         }
 
-        $qRaw = trim((string)($this->request->getQuery('q') ?? ''));
-        $q = $qRaw === '' ? null : $qRaw;
+        // Read filters from (possibly) merged $queryParams
+        $from        = $queryParams['from']         ?? null; // date-only (YYYY-MM-DD)
+        $to          = $queryParams['to']           ?? null; // date-only (YYYY-MM-DD)
+        $goalId      = $queryParams['goal_id']      ?? null;
+        $isMilestone = $queryParams['is_milestone'] ?? null;
+        $participantIdQuery = (int)($queryParams['participant_id'] ?? 0);
+        $status      = trim((string)($queryParams['status'] ?? ''));
+        $viewMode    = (string)($queryParams['view']   ?? 'cards');
+        $qRaw        = trim((string)($queryParams['q'] ?? ''));
+        $q           = $qRaw === '' ? null : $qRaw;
 
         $likeLower = null;
         if ($q) {
@@ -122,19 +139,20 @@ class ActivitiesController extends AppController
             $likeLower = '%' . $escaped . '%';
         }
 
-        $sanitizeDt = function (?string $s): ?string {
+        // Accept date-only values
+        $sanitizeDate = function (?string $s): ?string {
             if (!$s) return null;
-            if (!preg_match('/^(\d{4})-\d{2}-\d{2}T\d{2}:\d{2}$/', $s, $m)) return null;
+            if (!preg_match('/^(\d{4})-\d{2}-\d{2}$/', $s, $m)) return null;
             $y = (int)$m[1];
             if ($y < 1000 || $y > 9999) return null;
             return $s;
         };
-        $from = $sanitizeDt($from);
-        $to   = $sanitizeDt($to);
+        $from = $sanitizeDate($from);
+        $to   = $sanitizeDate($to);
 
-        // 当与 DATE 列（activity_date）比较时，仅取日期部分
-        $fromDate = $from ? substr($from, 0, 10) : null; // YYYY-MM-DD
-        $toDate   = $to   ? substr($to,   0, 10) : null; // YYYY-MM-DD
+        // 直接使用 date-only 值与 DATE 列（activity_date）比较
+        $fromDate = $from ?: null; // YYYY-MM-DD
+        $toDate   = $to   ?: null; // YYYY-MM-DD
 
         // ---------- Build query by role ----------
         if ($role === 'participant') {
@@ -150,15 +168,15 @@ class ActivitiesController extends AppController
 
             $query = $this->Activities->find('recentForParticipant', [
                 'participant_id' => (int)$participant->id,
-                'from'    => $from,
-                'to'      => $to,
+                'from'    => $from,   // date-only ok in your finder
+                'to'      => $to,     // date-only ok in your finder
                 'goal_id' => $goalId,
             ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
 
         } elseif ($role === 'supportworker') {
             // IMPORTANT: do NOT pre-filter by account_id here.
             // Let ActivitiesTablePolicy::scopeIndex widen results to:
-            //   (Activities.account_id = self) OR (Activities.participant_id IN assignedPidsToday)
+            // (Activities.account_id = self) OR (Activities.participant_id IN assignedPidsToday)
             $query = $this->Activities->find()
                 ->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates'])
                 ->orderByDesc('Activities.activity_date')
@@ -169,7 +187,7 @@ class ActivitiesController extends AppController
             if ($toDate)  { $query->where(['Activities.activity_date <=' => $toDate]); }
 
         } elseif ($role === 'guardian') {
-            // NEW: guardians → only their linked participants’ activities
+            // guardians → only their linked participants’ activities
             $gp = $this->fetchTable('GuardiansParticipants');
             $pids = $gp->find()
                 ->select(['participant_id'])
@@ -231,7 +249,6 @@ class ActivitiesController extends AppController
 
         if ($likeLower !== null) {
             $query->leftJoinWith('Participants');
-
             $query->where([
                 'OR' => [
                     'LOWER(Activities.title) LIKE'        => $likeLower,
@@ -245,6 +262,7 @@ class ActivitiesController extends AppController
         $query = $this->Authorization->applyScope($query, 'index');
         $activities = $this->paginate($query, ['limit' => 20]);
 
+        // ----- Options for header UI (unchanged elsewhere) -----
         if ($participant) {
             $goalOptions = $this->Activities->NdisGoals->find()
                 ->select(['id', 'title', 'participant_id'])
@@ -259,15 +277,89 @@ class ActivitiesController extends AppController
         }
 
         $participantOptions = null;
-        if ($role !== 'participant') {
+        $currentPidForced   = 0;
+
+        if ($role === 'admin') {
+            // Admin: all participants
             $participantOptions = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name'])
                 ->where(['role' => 'participant'])
                 ->orderByAsc('first_name')
                 ->all();
+
+        } elseif ($role === 'supportworker') {
+            // Support worker: only actively assigned participants (today)
+            $assignedIds = (array)$access->assignedParticipantIdsForTodayByAccount((int)$identity->get('id'));
+            $participantOptions = empty($assignedIds)
+                ? $Accounts->find()->where(['id' => 0])->all() // empty
+                : $Accounts->find()
+                    ->select(['id', 'first_name', 'last_name'])
+                    ->where(['role' => 'participant', 'id IN' => $assignedIds])
+                    ->orderByAsc('first_name')
+                    ->all();
+
+        } elseif ($role === 'guardian') {
+            // Guardian: only their linked participants
+            $linkedIds = (array)$access->guardianParticipantIdsByAccount((int)$identity->get('id'));
+            $participantOptions = empty($linkedIds)
+                ? $Accounts->find()->where(['id' => 0])->all() // empty
+                : $Accounts->find()
+                    ->select(['id', 'first_name', 'last_name'])
+                    ->where(['role' => 'participant', 'id IN' => $linkedIds])
+                    ->orderByAsc('first_name')
+                    ->all();
+
+        } elseif ($role === 'participant') {
+            // Participant: themselves only (autofill)
+            $self = $Accounts->find()
+                ->select(['id', 'first_name', 'last_name'])
+                ->where(['id' => (int)$identity->get('id'), 'role' => 'participant'])
+                ->first();
+
+            if ($self) {
+                // Provide a single-option collection for the view
+                $participantOptions = new \Cake\Collection\Collection([$self]);
+                // Force current participant id when missing
+                if (empty($queryParams['participant_id'])) {
+                    $currentPidForced = (int)$self->id;
+                }
+            } else {
+                $participantOptions = $Accounts->find()->where(['id' => 0])->all(); // empty
+            }
         }
 
-        $viewMode = (string)($this->request->getQuery('view') ?? 'cards');
+
+        // ---- Dependent filter payload (participant → goals including archived) ----
+        $goalRows = $this->Activities->NdisGoals->find()
+            ->select(['id','title','participant_id','is_archived'])
+            ->orderByAsc('title')
+            ->all();
+
+        $goalsByParticipant = [];
+        foreach ($goalRows as $g) {
+            $pid = (int)$g->participant_id;
+            $goalsByParticipant[$pid][] = [
+                'id'       => (int)$g->id,
+                'title'    => (string)$g->title,
+                'archived' => (int)$g->is_archived === 1,
+            ];
+        }
+
+        $currentPid = (int)($queryParams['participant_id'] ?? 0);
+        $currentGid = (int)($queryParams['goal_id'] ?? 0);
+
+        // --- Persist/issue state token so URL can be ?state=xxxx instead of raw filters
+        $stateToken = $stateTokenQuery !== '' ? $stateTokenQuery : bin2hex(random_bytes(8));
+        $persistState($stateToken, [
+            'view'           => $viewMode,
+            'participant_id' => (string)($participantIdQuery ?: ''),
+            'goal_id'        => (string)($goalId ?: ''),
+            'from'           => (string)($from ?: ''),
+            'to'             => (string)($to   ?: ''),
+            'status'         => (string)($status ?: ''),
+            'q'              => (string)($qRaw   ?: ''),
+        ]);
+
         $this->set(compact(
             'activities',
             'participant',
@@ -278,7 +370,15 @@ class ActivitiesController extends AppController
             'participantOptions',
             'viewMode',
             'isMilestone',
-            'status'
+            'status',
+            // for dependent dropdown:
+            'goalsByParticipant',
+            'currentPid',
+            'currentGid',
+            // state token for clean URLs
+            'stateToken',
+            // for participant role autofill
+            'currentPidForced'
         ));
     }
 

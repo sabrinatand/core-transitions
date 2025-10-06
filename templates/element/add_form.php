@@ -30,8 +30,8 @@ $this->Form->setTemplates([
 <?php if ($isModal): ?>
     <!-- Modal shell when loaded via ?modal=1 -->
 <div id="goalCreateModal" class="modal-overlay" style="display:none;">
-    <div class="modal-content modal-lg">
-        <header class="modal-header center-title">
+    <div class="modal-content modal-lg" style="max-width: 800px; width: 96%;">
+    <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Add Goal') ?></h2>
             <button
                 type="button"
@@ -49,15 +49,20 @@ $this->Form->setTemplates([
                 'id'  => 'goalCreateForm',
                 'url' => ['controller' => 'NdisGoals', 'action' => 'add', '?' => ['redirect' => $this->request->getRequestTarget()]],
             ]) ?>
+            <div id="goalCreateAlert" class="rf-alert" style="display:none"></div>
 
             <div class="rf-row">
                 <div class="rf-col rf-col-12">
                     <?= $this->Form->label('title', __('Title*'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('title', [
-                        'type' => 'text', 'label' => false, 'maxlength'=>100, 'required'=>true,
+                        'type'        => 'text',
+                        'label'       => false,
+                        'id'          => 'goal-create-title',
+                        'maxlength'   => 50, // 50-char limit
+                        'required'    => true,
                         'placeholder' => __('E.g. Improve swimming skills')
                     ]) ?>
-                    <small class="char-hint" data-for="title"></small>
+                    <small class="char-hint" data-for="goal-create-title"></small>
                 </div>
             </div>
 
@@ -65,10 +70,14 @@ $this->Form->setTemplates([
                 <div class="rf-col rf-col-12">
                     <?= $this->Form->label('description', __('Description'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('description', [
-                        'type'=>'textarea','label'=>false,'rows'=>4,'maxlength'=>200,
-                        'placeholder'=>__('Add more details…')
+                        'type'        => 'textarea',
+                        'label'       => false,
+                        'id'          => 'goal-create-description',
+                        'rows'        => 4,
+                        'maxlength'   => 200, // 200-char limit
+                        'placeholder' => __('Add more details…')
                     ]) ?>
-                    <small class="char-hint" data-for="description"></small>
+                    <small class="char-hint" data-for="goal-create-description"></small>
                 </div>
             </div>
 
@@ -85,7 +94,11 @@ $this->Form->setTemplates([
                 <div class="rf-col rf-col-4">
                     <?= $this->Form->label('target_date', __('Target date'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('target_date', [
-                        'type'=>'date','label'=>false,'empty'=>true,'min'=>$today->format('Y-m-d')
+                        'type'  => 'date',
+                        'label' => false,
+                        'empty' => true,
+                        'min'   => $today->format('Y-m-d'),
+                        'max'   => '9999-12-31', // hint 4-digit year to the browser
                     ]) ?>
                 </div>
                 <div class="rf-col rf-col-4">
@@ -127,6 +140,150 @@ $this->Form->setTemplates([
             </div>
 
             <?= $this->Form->end() ?>
+
+            <script>
+                (function () {
+                    const form = document.getElementById('goalCreateForm');
+                    if (!form) return;
+
+                    // Fields
+                    const titleInput = document.getElementById('goal-create-title');
+                    const descInput  = document.getElementById('goal-create-description');
+
+                    // Helper: get <small class="char-hint" data-for="...">
+                    function hintFor(input) {
+                        return input ? form.querySelector(`.char-hint[data-for="${input.id}"]`) : null;
+                    }
+
+                    // Ensure trimming to maxlength (keeps caret position)
+                    function hardCapToMax(el) {
+                        const max = parseInt(el.getAttribute('maxlength') || '0', 10);
+                        if (!max || el.value.length <= max) return;
+
+                        const selStart = el.selectionStart, selEnd = el.selectionEnd;
+                        el.value = el.value.slice(0, max);
+
+                        // restore caret sensibly
+                        const pos = Math.min(max, selStart ?? max);
+                        try { el.setSelectionRange(pos, pos); } catch(_) {}
+                    }
+
+                    // Update a single hint
+                    function updateHint(el) {
+                        if (!el) return;
+                        const max = parseInt(el.getAttribute('maxlength') || '0', 10);
+                        const hint = hintFor(el);
+                        if (!hint || !max) return;
+
+                        const used = el.value.length;
+                        const left = Math.max(0, max - used);
+                        hint.textContent = `${left} ${left === 1 ? 'character' : 'characters'} remaining`;
+                    }
+
+                    // Wire an input with IME-safe listeners
+                    function attachCounters(el) {
+                        if (!el) return;
+
+                        let composing = false;
+
+                        el.addEventListener('compositionstart', () => { composing = true; });
+                        el.addEventListener('compositionend',   () => {
+                            composing = false;
+                            hardCapToMax(el);
+                            updateHint(el);
+                        });
+
+                        el.addEventListener('input', () => {
+                            if (composing) return;
+                            hardCapToMax(el);
+                            updateHint(el);
+                        });
+
+                        // Initialize on load
+                        updateHint(el);
+                    }
+
+                    attachCounters(titleInput);
+                    attachCounters(descInput);
+
+                    // Also refresh on form reset (if you ever add one)
+                    form.addEventListener('reset', () => {
+                        requestAnimationFrame(() => {
+                            updateHint(titleInput);
+                            updateHint(descInput);
+                        });
+                    });
+                })();
+            </script>
+
+            <script>
+                (function () {
+                    const form = document.getElementById('goalCreateForm');
+                    if (!form) return;
+
+                    const dateInput = form.querySelector('input[name="target_date"]');
+                    if (!dateInput) return;
+
+                    // Hint to the browser that years > 4 digits are not expected
+                    if (!dateInput.hasAttribute('max')) {
+                        dateInput.setAttribute('max', '9999-12-31');
+                    }
+
+                    // Trims year to 4 digits if the control exposes a value (ISO: YYYY-MM-DD)
+                    function clampYear() {
+                        const v = String(dateInput.value || '');
+                        // Only act if the browser has produced an ISO-like value
+                        // Examples we handle: "202555-09-01", "20255-01", "202555"
+                        const m = v.match(/^(\d{4,})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
+                        if (!m) return;
+
+                        const y = m[1].slice(0, 4);
+                        const mm = (m[2] || '').padStart(2, '0').slice(0, 2);
+                        const dd = (m[3] || '').padStart(2, '0').slice(0, 2);
+
+                        if (mm && dd)       dateInput.value = `${y}-${mm}-${dd}`;
+                        else if (mm)        dateInput.value = `${y}-${mm}`;
+                        else                dateInput.value = y; // browser will normalize once full date is picked
+                    }
+
+                    // Final check: require exactly YYYY-MM-DD if a value exists, with a 4-digit year
+                    function validateYear() {
+                        const v = String(dateInput.value || '');
+                        if (!v) { dateInput.setCustomValidity(''); return true; } // empty allowed
+
+                        // If year has more than 4 digits anywhere, reject
+                        const tooLongYear = /^(\d{5,})/.test(v);
+                        if (tooLongYear) {
+                            dateInput.setCustomValidity('Please enter a 4-digit year (YYYY-MM-DD).');
+                            dateInput.reportValidity();
+                            return false;
+                        }
+
+                        // Accept only proper ISO date with 4-digit year
+                        const ok = /^\d{4}-\d{2}-\d{2}$/.test(v);
+                        if (!ok) {
+                            dateInput.setCustomValidity('Please enter a valid date with a 4-digit year (YYYY-MM-DD).');
+                            dateInput.reportValidity();
+                            return false;
+                        }
+
+                        dateInput.setCustomValidity('');
+                        return true;
+                    }
+
+                    // Some browsers only populate .value on "change", not "input"
+                    dateInput.addEventListener('input',  () => { clampYear(); dateInput.setCustomValidity(''); });
+                    dateInput.addEventListener('change', () => { clampYear(); validateYear(); });
+                    dateInput.addEventListener('blur',   () => { clampYear(); validateYear(); });
+
+                    form.addEventListener('submit', (e) => {
+                        clampYear();
+                        if (!validateYear() || !form.checkValidity()) {
+                            e.preventDefault();
+                        }
+                    });
+                })();
+            </script>
 
             <?php if ($isModal): ?>
         </div> <!-- /.modal-body -->

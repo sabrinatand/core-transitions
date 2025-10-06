@@ -96,11 +96,13 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
             <?= $this->Form->create(null, [
                 'type' => 'get',
+                'url'  => ['action' => 'index'], // ensure clean action path
                 'class' => 'search-form',
                 'role' => 'search',
                 'id' => 'act-search-form',
                 'autocomplete' => 'off'
             ]) ?>
+            <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?> <!-- state token -->
             <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
             <?= $this->Form->hidden('participant_id', ['value' => $this->request->getQuery('participant_id')]) ?>
             <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
@@ -132,23 +134,35 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
+                        'url'  => ['action' => 'index'], // ensure clean action path
                         'class' => 'filter-form',
                         'id' => 'act-filter-form',
                         'autocomplete' => 'off'
                     ]) ?>
+                    <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?> <!-- state token -->
                     <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
                     <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
 
                     <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
-                        <?php if (!$isParticipant && !empty($participantOptions)): ?>
+                        <?php if (!empty($participantOptions)): ?>
                             <div class="form-group">
                                 <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
-                                <select id="fp_participant_id" name="participant_id" class="form-select">
-                                    <?php $currentPid = (int)($this->request->getQuery('participant_id') ?? ($participant->id ?? 0)); ?>
-                                    <option value=""><?= __('All participants') ?></option>
+                                <?php
+                                // Determine the currently selected pid (forced for participant role)
+                                $currentPid = (int)(
+                                    $this->request->getQuery('participant_id')
+                                    ?? ($currentPidForced ?? 0)
+                                    ?? ($participant->id ?? 0)
+                                );
+                                ?>
+                                <select id="fp_participant_id" name="participant_id" class="form-select"
+                                    <?= $isParticipant ? 'disabled aria-disabled="true"' : '' ?>>
+                                    <?php if (!$isParticipant): ?>
+                                        <option value=""><?= __('All participants') ?></option>
+                                    <?php endif; ?>
                                     <?php foreach ($participantOptions as $p): ?>
                                         <?php
-                                        $pid = (int)$p->id;
+                                        $pid  = (int)$p->id;
                                         $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid);
                                         ?>
                                         <option value="<?= $pid ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
@@ -156,19 +170,18 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
+                                <?php if ($isParticipant): ?>
+                                    <!-- Ensure the value still submits even though the select is disabled -->
+                                    <input type="hidden" name="participant_id" value="<?= (int)$currentPid ?>">
+                                <?php endif; ?>
                             </div>
                         <?php endif; ?>
 
                         <div class="form-group">
                             <label class="rf-label" for="fp_goal_id"><?= __('Goal') ?></label>
-                            <select id="fp_goal_id" name="goal_id" class="form-select">
+                            <!-- Disabled by default; populated via JS when a participant is selected -->
+                            <select id="fp_goal_id" name="goal_id" class="form-select" disabled>
                                 <option value=""><?= __('All goals') ?></option>
-                                <?php foreach ($goalOptions ?? [] as $g): ?>
-                                    <option value="<?= (int)$g->id ?>"
-                                        <?= ((string)$goalId === (string)$g->id) ? 'selected' : '' ?>>
-                                        <?= h($g->title) ?>
-                                    </option>
-                                <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="form-group">
@@ -183,17 +196,22 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                             </select>
                         </div>
 
+                        <!-- From / To now DATE-ONLY -->
                         <div class="form-group">
                             <label class="rf-label" for="fp_from"><?= __('From') ?></label>
-                            <input id="fp_from" type="datetime-local" name="from"
-                                   value="<?= h($from ?? '') ?>" class="form-input"
-                                   max="9999-12-31T23:59">
+                            <input id="fp_from" type="date" name="from"
+                                   value="<?= h(isset($from) && preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$from) ? substr((string)$from, 0, 10) : '') ?>"
+                                   class="form-input"
+                                   max="9999-12-31"
+                                   placeholder="dd/mm/yyyy">
                         </div>
                         <div class="form-group">
                             <label class="rf-label" for="fp_to"><?= __('To') ?></label>
-                            <input id="fp_to" type="datetime-local" name="to"
-                                   value="<?= h($to ?? '') ?>" class="form-input"
-                                   max="9999-12-31T23:59">
+                            <input id="fp_to" type="date" name="to"
+                                   value="<?= h(isset($to) && preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$to) ? substr((string)$to, 0, 10) : '') ?>"
+                                   class="form-input"
+                                   max="9999-12-31"
+                                   placeholder="dd/mm/yyyy">
                         </div>
                     </div>
 
@@ -438,8 +456,9 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     </div>
 
     <?php
+    // Keep URL clean in paginator: only pass state; Cake adds page=N.
     $this->Paginator->options([
-        'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
+        'url' => ['action' => 'index', '?' => ['state' => $stateToken ?? '']],
     ]);
     ?>
     <div class="paginator" style="margin-top:12px;">
@@ -460,6 +479,21 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
 </style>
+
+<!-- Payload for dependent goal dropdown -->
+<script>
+    window.__ACT_FILTER_DATA__ = {
+        goalsByParticipant: <?= json_encode($goalsByParticipant ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
+        currentPid: <?= (int)($currentPid ?? 0) ?>,
+        currentGid: <?= (int)($currentGid ?? 0) ?>,
+        isParticipant: <?= $isParticipant ? 'true' : 'false' ?>, // NEW
+        i18n: {
+            allParticipants: <?= json_encode(__('All participants')) ?>,
+            allGoals:        <?= json_encode(__('All goals')) ?>,
+            archived:        <?= json_encode(__('archived')) ?>,
+        }
+    };
+</script>
 
 <script>
     (() => {
@@ -485,7 +519,8 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
             return el;
         }
-        ['view','participant_id','goal_id','from','to','q','status'].forEach(ensureHidden);
+        // include state so AJAX requests carry the token
+        ['state','view','participant_id','goal_id','from','to','q','status'].forEach(ensureHidden);
 
         let debounceTimer = null;
         let composing = false;
@@ -499,18 +534,31 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         function runSearch(){
             if (!searchForm) return;
 
-            const params = new URLSearchParams(window.location.search);
+            // Build full params for the server request from the form
             const fd = new FormData(searchForm);
-            for (const [k, v] of fd.entries()) params.set(k, v);
-            params.set('page', '1');
+            const state = (fd.get('state') || '').toString();
+            const page  = '1';
 
-            const base = searchForm.getAttribute('action') || window.location.pathname;
-            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
+            const action = searchForm.getAttribute('action') || window.location.href;
+            const u = new URL(action, window.location.origin);
+            u.search = ''; u.hash = '';
+
+            // Full params (server needs everything to render)
+            const fullParams = new URLSearchParams();
+            for (const [k, v] of fd.entries()) fullParams.set(k, String(v));
+            fullParams.set('page', page);
+            const fetchUrl = u.pathname + '?' + fullParams.toString();
+
+            // Clean URL (only state + page) for the address bar
+            const cleanParams = new URLSearchParams();
+            if (state) cleanParams.set('state', state);
+            cleanParams.set('page', page);
+            const cleanUrl = u.pathname + '?' + cleanParams.toString();
 
             if (inFlight) inFlight.abort();
             inFlight = new AbortController();
 
-            fetch(url, { credentials: 'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
+            fetch(fetchUrl, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
                 .then(r => r.text())
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -527,7 +575,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     const curCounter = document.querySelector('[data-activities-counter]');
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
 
-                    history.replaceState(null, '', url);
+                    history.replaceState(null, '', cleanUrl); // hide raw filters
                 })
                 .catch(err => {
                     if (err.name !== 'AbortError') searchForm.submit();
@@ -568,6 +616,78 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
+        // ------------------ Dependent Goal Filter ------------------
+        const d = window.__ACT_FILTER_DATA__ || {};
+        const goalsByParticipant = d.goalsByParticipant || {};
+        const curPid = Number(d.currentPid || 0);
+        const curGid = Number(d.currentGid || 0);
+
+        const selPid = filterForm?.querySelector('#fp_participant_id'); // may be null for participant role
+        const selGid = filterForm?.querySelector('#fp_goal_id');
+
+        function labelForGoal(goal) {
+            return goal.archived ? `${goal.title} (${d.i18n.archived})` : goal.title;
+        }
+
+        function populateGoalsFor(pid, keepSelection=false) {
+            if (!selGid) return;
+
+            // reset
+            selGid.innerHTML = '';
+            const optAll = document.createElement('option');
+            optAll.value = '';
+            optAll.textContent = d.i18n.allGoals;
+            selGid.appendChild(optAll);
+
+            if (!pid) {
+                selGid.disabled = true;
+                selGid.value = '';
+                return;
+            }
+
+            const list = goalsByParticipant[pid] || [];
+            for (const g of list) {
+                const opt = document.createElement('option');
+                opt.value = String(g.id);
+                opt.textContent = labelForGoal(g);
+                selGid.appendChild(opt);
+            }
+            selGid.disabled = false;
+
+            if (keepSelection && curGid && list.some(x => Number(x.id) === curGid)) {
+                selGid.value = String(curGid);
+            } else {
+                const urlParams = new URLSearchParams(window.location.search);
+                const gidParam = Number(urlParams.get('goal_id') || 0);
+                if (gidParam && list.some(x => Number(x.id) === gidParam)) {
+                    selGid.value = String(gidParam);
+                } else {
+                    selGid.value = '';
+                }
+            }
+        }
+
+        // Initial state:
+        (function initDependentGoal(){
+            if (!selGid) return;
+
+            if (selPid) {
+                const pidNow = selPid.value ? Number(selPid.value) : (curPid || 0);
+                if (pidNow) populateGoalsFor(pidNow, true);
+                else { selGid.disabled = true; selGid.value = ''; }
+
+                selPid.addEventListener('change', () => {
+                    const newPid = Number(selPid.value || 0);
+                    populateGoalsFor(newPid, false);
+                });
+            } else {
+                // Participant role: use currentPid if provided
+                if (curPid) populateGoalsFor(curPid, true);
+                else { selGid.disabled = true; selGid.value = ''; }
+            }
+        })();
+        // ------------------ END Dependent Goal Filter -------------------
+
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const from = filterForm.querySelector('#fp_from');
@@ -594,26 +714,71 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             ensureHidden('status').value         = status;
         }
 
+        // UPDATED: Clear handler — also re-disables the Goal dropdown
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
 
-            const selPid = filterForm.querySelector('[name="participant_id"]');
-            const selGid = filterForm.querySelector('[name="goal_id"]');
-            const selSta = filterForm.querySelector('[name="status"]');
-            const inpFrom= filterForm.querySelector('[name="from"]');
-            const inpTo  = filterForm.querySelector('[name="to"]');
+            const selPidEl = filterForm.querySelector('[name="participant_id"]');
+            const selGidEl = filterForm.querySelector('[name="goal_id"]');
+            const selSta   = filterForm.querySelector('[name="status"]');
+            const inpFrom  = filterForm.querySelector('[name="from"]');
+            const inpTo    = filterForm.querySelector('[name="to"]');
 
-            if (selPid) selPid.value = '';
-            if (selGid) selGid.value = '';
+            const isParticipantRole = !!(window.__ACT_FILTER_DATA__ && window.__ACT_FILTER_DATA__.isParticipant);
+            const pinnedPid = Number(window.__ACT_FILTER_DATA__?.currentPid || 0);
+
+            // Reset non-participant filters
             if (selSta) selSta.value = '';
             if (inpFrom) inpFrom.value = '';
             if (inpTo)   inpTo.value   = '';
 
-            ensureHidden('participant_id').value = '';
-            ensureHidden('goal_id').value        = '';
-            ensureHidden('status').value         = '';
-            ensureHidden('from').value           = '';
-            ensureHidden('to').value             = '';
+            if (isParticipantRole) {
+                // Keep the participant pinned to themselves
+                if (selPidEl) selPidEl.value = String(pinnedPid || '');
+                ensureHidden('participant_id').value = String(pinnedPid || '');
+
+                // Reset goal to "All goals" but keep it enabled for this participant
+                if (selGidEl) {
+                    selGid.innerHTML = '';
+                    const o = document.createElement('option');
+                    o.value = '';
+                    o.textContent = (window.__ACT_FILTER_DATA__?.i18n?.allGoals) || 'All goals';
+                    selGid.appendChild(o);
+
+                    // repopulate with their goals and keep dropdown enabled
+                    if (pinnedPid) {
+                        populateGoalsFor(pinnedPid, false);
+                        selGid.value = '';       // clear selection
+                        selGid.disabled = false; // stays usable for the participant’s goals
+                    } else {
+                        selGid.disabled = true;
+                    }
+                }
+
+                // Clear other hidden fields, but KEEP participant_id
+                ensureHidden('goal_id').value        = '';
+                ensureHidden('status').value         = '';
+                ensureHidden('from').value           = '';
+                ensureHidden('to').value             = '';
+
+            } else {
+                // Non-participant roles: behave as before (fully clear)
+                if (selPidEl) selPidEl.value = '';
+                if (selGidEl) {
+                    selGid.innerHTML = '';
+                    const o = document.createElement('option');
+                    o.value = '';
+                    o.textContent = (window.__ACT_FILTER_DATA__?.i18n?.allGoals) || 'All goals';
+                    selGid.appendChild(o);
+                    selGid.disabled = true;
+                    selGid.value = '';
+                }
+                ensureHidden('participant_id').value = '';
+                ensureHidden('goal_id').value        = '';
+                ensureHidden('status').value         = '';
+                ensureHidden('from').value           = '';
+                ensureHidden('to').value             = '';
+            }
 
             openPopover();
             queueSearch(0);
@@ -658,20 +823,24 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             if (url) { e.preventDefault(); openUrl(url, false); }
         });
 
-        function clampYear4(el){
+        // Clamp helper for date-only inputs
+        function clampYear4Date(el){
             const v = el.value;
             if (!v) return;
-            el.value = v.replace(
-                /^(\d{4,})-(\d{1,2})-(\d{1,2})T(\d{2}):(\d{2})$/,
-                (m,y,mo,d,hh,mm)=>`${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}T${hh}:${mm}`
-            ).replace(/^(\d{4})\d+/, '$1');
+            const m = v.match(/^(\d{4,})-(\d{1,2})-(\d{1,2})$/);
+            if (m) {
+                const y  = String(m[1]).slice(0,4);
+                const mo = String(m[2]).padStart(2,'0');
+                const d  = String(m[3]).padStart(2,'0');
+                el.value = `${y}-${mo}-${d}`;
+            }
         }
         ['fp_from','fp_to'].forEach(id=>{
             const el = document.getElementById(id);
             if (!el) return;
-            el.addEventListener('input', () => clampYear4(el));
-            el.addEventListener('blur',  () => clampYear4(el));
-            el.addEventListener('change',() => clampYear4(el));
+            el.addEventListener('input',  () => clampYear4Date(el));
+            el.addEventListener('blur',   () => clampYear4Date(el));
+            el.addEventListener('change', () => clampYear4Date(el));
         });
 
         document.addEventListener('click', function(e){

@@ -2,17 +2,21 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Account $account
+ * @var \App\Model\Entity\ParticipantSupportWorker|null $assignment
+ * @var \Cake\I18n\FrozenTime|\DateTimeInterface|string|null $assignedAt
+ * @var \Cake\I18n\FrozenTime|\DateTimeInterface|string|null $updatedAt
+ * @var \App\Model\Entity\Participant|null $linkParticipant
+ * @var bool|null $linkIsActive
  */
 
 $this->assign('title', __('Account'));
 
 $displayName = trim((string)($account->first_name ?? '') . ' ' . (string)($account->last_name ?? ''));
 if ($displayName === '') {
-    // fallback: part before "@"
     $displayName = ucfirst((string)strtok((string)$account->email, '@'));
 }
-
 $initial = strtoupper(mb_substr($displayName !== '' ? $displayName : (string)$account->email, 0, 1));
+
 $roleLabels = [
     'admin'         => __('Admin'),
     'guardian'      => __('Guardian'),
@@ -25,6 +29,27 @@ $roleChipClass = match ($account->role) {
     'participant'   => 'chip chip-green',
     'guardian'      => 'chip chip-grey',
     default         => 'chip',
+};
+
+$fmtTime = function ($v, string $fallback = '—') {
+    if ($v instanceof \Cake\I18n\DateTimeInterface) {
+        return $v->i18nFormat('d/M/yy, h:mm a');
+    }
+    if ($v instanceof \DateTimeInterface) {
+        return (new \Cake\I18n\FrozenTime($v->format('Y-m-d H:i:s')))->i18nFormat('d/M/yy, h:mm a');
+    }
+    $s = trim((string)$v);
+    return $s !== '' ? h($s) : $fallback;
+};
+$fmtDate = function ($v, string $fallback = '—') {
+    if ($v instanceof \Cake\I18n\DateInterface) {
+        return $v->i18nFormat('d/M/yy');
+    }
+    if ($v instanceof \DateTimeInterface) {
+        return (new \Cake\I18n\FrozenDate($v->format('Y-m-d')))->i18nFormat('d/M/yy');
+    }
+    $s = trim((string)$v);
+    return $s !== '' ? h($s) : $fallback;
 };
 ?>
 
@@ -112,12 +137,12 @@ $roleChipClass = match ($account->role) {
 
                 <div class="field">
                     <div class="label"><?= __('Created') ?></div>
-                    <div class="value"><?= h($account->created) ?></div>
+                    <div class="value"><?= $fmtTime($account->created) ?></div>
                 </div>
 
                 <div class="field">
                     <div class="label"><?= __('Modified') ?></div>
-                    <div class="value"><?= h($account->modified) ?></div>
+                    <div class="value"><?= $fmtTime($account->modified) ?></div>
                 </div>
             </div>
 
@@ -140,8 +165,118 @@ $roleChipClass = match ($account->role) {
                     </blockquote>
                 </div>
             <?php endif; ?>
+
+            <?php
+            if (!empty($assignment)):
+                $startDate = $assignment->start_date ?? null;
+                $endDate   = $assignment->end_date ?? null;
+
+                $p = $linkParticipant ?? null;
+                $pName = $p
+                    ? (trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) ?: ('#' . (int)$p->id))
+                    : '';
+                $pUrl  = $p ? $this->Url->build(['controller' => 'Participants', 'action' => 'view', $p->id]) : '#';
+
+                $statusClass = ($linkIsActive === null) ? 'chip'
+                    : ($linkIsActive ? 'chip chip-green' : 'chip chip-grey');
+                ?>
+                <hr class="accv-sep" />
+                <div class="block">
+                    <div class="block-title"><?= __('Support Worker Assignment') ?></div>
+
+                    <div class="assign-grid">
+                        <div class="field">
+                            <div class="label"><?= __('Participant') ?></div>
+                            <div class="value">
+                                <?php if ($p): ?>
+                                    <?= $this->Html->link(h($pName), $pUrl) ?>
+                                    <span class="muted">#<?= (int)$p->id ?></span>
+                                <?php else: ?>
+                                    <span class="muted">—</span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <div class="label"><?= __('Assigned') ?></div>
+                            <div class="value"><?= $fmtTime($assignedAt) ?></div>
+                        </div>
+
+                        <div class="field">
+                            <div class="label"><?= __('Updated') ?></div>
+                            <div class="value"><?= $fmtTime($updatedAt) ?></div>
+                        </div>
+
+                        <div class="field">
+                            <div class="label"><?= __('Start') ?></div>
+                            <div class="value"><?= $fmtDate($startDate) ?></div>
+                        </div>
+
+                        <div class="field">
+                            <div class="label"><?= __('End') ?></div>
+                            <div class="value"><?= $fmtDate($endDate) ?></div>
+                        </div>
+                    </div>
+
+                    <?php if (!empty($assignment->notes)): ?>
+                        <blockquote class="accv-note" style="margin-top:8px;">
+                            <?= $this->Text->autoParagraph(h($assignment->notes)) ?>
+                        </blockquote>
+                    <?php endif; ?>
+                </div>
+            <?php endif; // end assignment ?>
         </div>
     </article>
 </section>
+
+<style>
+    .accv-shell.container { padding: 10px 0 20px; }
+    .accv-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    .btn.back-btn{ display:inline-flex; align-items:center; gap:6px; }
+    .btn.act-btn, .btn.danger-btn{ display:inline-flex; align-items:center; gap:6px; margin-left:6px; }
+
+    .accv-hero{ height:56px; background:linear-gradient(90deg,#f8fafc,#fff); border-radius:12px; margin-bottom:12px; }
+    .accv-card{ background:#fff; border:1px solid #eee; border-radius:12px; padding:14px; position:relative; }
+
+    .accv-avatar{
+        position:absolute; top:-22px; left:16px;
+        width:44px; height:44px; border-radius:999px; background:#e5e7eb;
+        display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.1rem;
+        box-shadow:0 6px 18px rgba(0,0,0,.06);
+    }
+
+    .accv-header{ padding-left:62px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .accv-name{ margin:0; font-size:1.6rem; line-height:1.2; display:flex; align-items:center; gap:8px; }
+    .status-dot{ width:10px; height:10px; border-radius:999px; display:inline-block; }
+    .status-dot.on{ background:#10b981; }
+    .status-dot.off{ background:#9ca3af; }
+    .accv-sub{ display:flex; align-items:center; gap:6px; }
+
+    .accv-body{ margin-top:10px; }
+    .field-grid{
+        display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;
+    }
+    .field .label{ color:#6b7280; font-size:.95rem; margin-bottom:2px; }
+    .field .value{ font-weight:600; }
+
+    .accv-sep{ border:none; border-top:1px solid #eee; margin:12px 0; }
+    .block-title{ font-weight:700; margin-bottom:8px; }
+
+    .accv-note{ background:#f9fafb; border-left:3px solid #e5e7eb; padding:8px 10px; border-radius:6px; }
+
+    .chip{ display:inline-flex; align-items:center; gap:6px; padding:2px 8px; border-radius:999px; background:#f3f4f6; }
+    .chip-blue{ background:#dbeafe; }
+    .chip-green{ background:#dcfce7; }
+    .chip-red{ background:#fee2e2; }
+    .chip-grey{ background:#e5e7eb; }
+
+    /* Assignment block */
+    .assign-grid{
+        display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;
+    }
+
+    .wrap-ellipsis{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+</style>
+
 
 
