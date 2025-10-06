@@ -746,32 +746,6 @@ $noGoals     = ($goalsCount === 0);
     .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
     .goal-dashboard-toggle input { margin-right:6px; }
 </style>
-<script>
-    (() => {
-        // Tiny toast at top-right
-        function toast(msg, t=2200){
-            let el = document.getElementById('goalToast');
-            if (!el) {
-                el = document.createElement('div');
-                el.id = 'goalToast';
-                document.body.appendChild(el);
-            }
-            el.textContent = msg || '';
-            el.classList.add('open');
-            setTimeout(()=> el.classList.remove('open'), t);
-        }
-
-        document.addEventListener('goal:add:success', (e) => {
-            toast('<?= h(__('Goal created successfully.')) ?>');
-            if (typeof refreshGoalsList === 'function') refreshGoalsList();
-        });
-
-        document.addEventListener('goal:add:error', (e) => {
-            const msg = (e.detail && e.detail.message) ? String(e.detail.message) : '<?= h(__('Could not create goal.')) ?>';
-            toast(msg, 3000);
-        });
-    })();
-</script>
 
 <style>
     #goalToast{
@@ -782,31 +756,42 @@ $noGoals     = ($goalsCount === 0);
     }
     #goalToast.open{ opacity:1; transform: translateY(0); }
 </style>
+<style>
+    /* compact inline error summary (Carbon-like) */
+    .rf-error-summary{
+        margin: 12px 0 0;
+        padding: 10px 12px;
+        border: 1px solid #ef4444;
+        background: #fef2f2;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: .95rem;
+    }
+    .rf-error-summary .icon{font-weight:700; line-height:1;}
+    .rf-error{margin-top:6px; color:#b91c1c; font-size:.9rem;}
+</style>
+
 <script>
-    // Delegated handler for the injected Add Goal form
     document.addEventListener('submit', async (e) => {
         const form = e.target.closest('#goalCreateForm');
         if (!form) return;
-
         e.preventDefault();
 
-        // inline alert + error helpers (work even if alert is absent)
-        const alertBox = document.getElementById('goalCreateAlert');
-        const showAlert = (type, msg) => {
-            if (!alertBox) return;
-            alertBox.textContent = msg || '';
-            alertBox.style.display = msg ? 'block' : 'none';
-            alertBox.className = 'rf-alert ' + (type === 'error' ? 'rf-alert-error' : 'rf-alert-success');
-        };
+        // helpers
         const clearErrors = () => {
             form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
             form.querySelectorAll('.rf-error').forEach(el => el.remove());
-            showAlert('', '');
+            const bar = form.querySelector('#goalCreateErrorBar');
+            if (bar) bar.remove();
+            // hide any top banner that might exist in the form markup
+            form.querySelectorAll('.rf-alert,[data-top-msg]').forEach(el => el.style.display = 'none');
         };
         const applyErrors = (errs) => {
             if (!errs) return;
             Object.entries(errs).forEach(([field, msgs]) => {
-                const input = form.querySelector('[name="'+field+'"]');
+                const input = form.querySelector(`[name="${field}"]`);
                 if (!input) return;
                 const wrap = input.closest('.rf-field') || input.parentElement;
                 if (!wrap) return;
@@ -817,37 +802,49 @@ $noGoals     = ($goalsCount === 0);
                 wrap.appendChild(div);
             });
         };
+        const showSummary = (msg) => {
+            const bar = document.createElement('div');
+            bar.id = 'goalCreateErrorBar';
+            bar.className = 'rf-error-summary';
+            bar.setAttribute('role', 'alert');
+            bar.innerHTML = `<span class="icon" aria-hidden="true">!</span> ${msg}`;
+            // try to insert just above the actions row; otherwise at end
+            const actions = form.querySelector('.form-actions') || form.lastElementChild;
+            (actions?.parentNode || form).insertBefore(bar, actions || null);
+        };
 
         clearErrors();
 
         try {
-            const res = await fetch(form.action, {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: new FormData(form)
-            });
-
-            const ct = res.headers.get('content-type') || '';
-            const data = ct.includes('application/json') ? await res.json() : {};
+            const res  = await fetch(form.action, { method: 'POST', headers: { 'X-Requested-With':'XMLHttpRequest' }, body: new FormData(form) });
+            const type = res.headers.get('content-type') || '';
+            const data = type.includes('application/json') ? await res.json() : {};
 
             if (!res.ok || !data.success) {
-                showAlert('error', data.message || '<?= h(__('The goal could not be saved. Please, try again.')) ?>');
-                if (data.errors) applyErrors(data.errors);
-                document.dispatchEvent(new CustomEvent('goal:add:error', { detail: data }));
+                // draw field errors (participant in our max-cap case)
+                if (data?.errors) applyErrors(data.errors);
+
+                // friendly summary (Carbon-like) instead of a top banner
+                const msg = data?.message || '<?= h(__('There was a problem creating the goal.')) ?>';
+                showSummary(msg);
+
+                // focus participant when cap is hit
+                if (data?.code === 'max_active_goals') {
+                    form.querySelector('[name="participant_id"]')?.focus();
+                }
                 return;
             }
 
-            showAlert('success', data.message || '<?= h(__('The goal has been saved.')) ?>');
-            document.dispatchEvent(new CustomEvent('goal:add:success', { detail: data }));
+            // success → close modal & reload so default Flash shows on index
+            document.getElementById('goalCreateModal')?.remove();
+            window.location.reload();
 
-            // Close the Add modal shortly after success
-            setTimeout(() => { document.getElementById('goalCreateModal')?.remove(); }, 120);
-
-        } catch (err) {
-            showAlert('error', '<?= h(__('Network error. Please try again.')) ?>');
-            document.dispatchEvent(new CustomEvent('goal:add:error', { detail: { message: 'network' } }));
+        } catch {
+            showSummary('<?= h(__('Network error. Please try again.')) ?>');
         }
     });
 </script>
+
+
 
 

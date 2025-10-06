@@ -49,6 +49,7 @@ $this->Form->setTemplates([
                 'id'  => 'goalCreateForm',
                 'url' => ['controller' => 'NdisGoals', 'action' => 'add', '?' => ['redirect' => $this->request->getRequestTarget()]],
             ]) ?>
+            <div id="goalCreateAlert" class="rf-alert" style="display:none"></div>
 
             <div class="rf-row">
                 <div class="rf-col rf-col-12">

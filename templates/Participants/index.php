@@ -472,95 +472,6 @@ echo $this->element('assign_support_worker_modal', [
         }
     })();
 </script>
-
-<!-- INIT for Add Goal modal: counters + 4-digit year guard -->
-<script>
-    window.initGoalCreateForm = function initGoalCreateForm(root){
-        const host = root || document;
-        const form = host.querySelector('#goalCreateForm');
-        if (!form) return;
-
-        // ---- Live counters (Title 50, Description 200) ----
-        const titleInput = form.querySelector('#goal-create-title');
-        const descInput  = form.querySelector('#goal-create-description');
-
-        function hintFor(input){
-            return input ? form.querySelector(`.char-hint[data-for="${input.id}"]`) : null;
-        }
-        function hardCapToMax(el){
-            const max = parseInt(el.getAttribute('maxlength') || '0', 10);
-            if (!max || el.value.length <= max) return;
-            const selStart = el.selectionStart ?? el.value.length;
-            el.value = el.value.slice(0, max);
-            const pos = Math.min(max, selStart);
-            try { el.setSelectionRange(pos, pos); } catch(_) {}
-        }
-        function updateHint(el){
-            if (!el) return;
-            const max  = parseInt(el.getAttribute('maxlength') || '0', 10);
-            const hint = hintFor(el);
-            if (!hint || !max) return;
-            const left = Math.max(0, max - el.value.length);
-            hint.textContent = `${left} ${left === 1 ? 'character' : 'characters'} remaining`;
-        }
-        function wireCounter(el){
-            if (!el) return;
-            let composing = false;
-            el.addEventListener('compositionstart', () => composing = true);
-            el.addEventListener('compositionend',   () => { composing = false; hardCapToMax(el); updateHint(el); });
-            el.addEventListener('input',            () => { if (!composing){ hardCapToMax(el); updateHint(el);} });
-            updateHint(el);
-        }
-        wireCounter(titleInput);
-        wireCounter(descInput);
-
-        // ---- Target date: clamp year to 4 digits ----
-        const dateInput = form.querySelector('input[name="target_date"]');
-        if (dateInput && !dateInput.hasAttribute('max')) {
-            dateInput.setAttribute('max', '9999-12-31');
-        }
-        function clampYear(){
-            if (!dateInput) return;
-            const v = String(dateInput.value || '');
-            const m = v.match(/^(\d{4,})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
-            if (!m) return;
-            const y  = m[1].slice(0, 4);
-            const mm = (m[2] || '').padStart(2, '0').slice(0,2);
-            const dd = (m[3] || '').padStart(2, '0').slice(0,2);
-            if (mm && dd)      dateInput.value = `${y}-${mm}-${dd}`;
-            else if (mm)       dateInput.value = `${y}-${mm}`;
-            else               dateInput.value = y;
-        }
-        function validateYear(){
-            if (!dateInput) return true;
-            const v = String(dateInput.value || '');
-            if (!v) { dateInput.setCustomValidity(''); return true; }
-            if (/^(\d{5,})/.test(v)) {
-                dateInput.setCustomValidity('Please enter a 4-digit year (YYYY-MM-DD).');
-                dateInput.reportValidity();
-                return false;
-            }
-            const ok = /^\d{4}-\d{2}-\d{2}$/.test(v);
-            if (!ok) {
-                dateInput.setCustomValidity('Please enter a valid date with a 4-digit year (YYYY-MM-DD).');
-                dateInput.reportValidity();
-                return false;
-            }
-            dateInput.setCustomValidity('');
-            return true;
-        }
-        if (dateInput){
-            dateInput.addEventListener('input',  () => { clampYear(); dateInput.setCustomValidity(''); });
-            dateInput.addEventListener('change', () => { clampYear(); validateYear(); });
-            dateInput.addEventListener('blur',   () => { clampYear(); validateYear(); });
-            form.addEventListener('submit', (e) => { clampYear(); if (!validateYear() || !form.checkValidity()) e.preventDefault(); });
-        }
-    };
-</script>
-<style>
-    .char-hint{display:block;margin-top:4px;font-size:.85rem;color:#6b7280;}
-</style>
-
 <script>
     (() => {
         // Open Add Goal as a full modal returned by /NdisGoals/add?modal=1&participant_id=...
@@ -581,7 +492,6 @@ echo $this->element('assign_support_worker_modal', [
                     if (!modal) return;
                     document.body.appendChild(modal);
                     modal.style.display = 'flex';
-                    if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
                 })
                 .catch(() => {
                     console.error('Failed to load Add Goal modal.');
