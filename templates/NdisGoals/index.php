@@ -241,8 +241,27 @@ $noGoals     = ($goalsCount === 0);
                                                     <?= $this->Form->postLink(__('Unarchive'), ['action'=>'unarchive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]) ?>
                                                 <?php endif; ?>
                                             <?php endif; ?>
-                                            <?php if ($role === 'admin'): ?>
-                                                <?= $this->Form->postLink(__('Delete'), ['action'=>'delete',$g->id], ['class'=>'menu-item danger','role'=>'menuitem','confirm'=>__('Delete goal "{0}"?', (string)$g->title)]) ?>
+                                            <?php if ($role === 'admin' && $inArchived): ?>
+                                                <?php
+                                                // Build a FULL url so the controller can safely redirect.
+                                                $redir = $this->Url->build(
+                                                    ['controller' => 'NdisGoals', 'action' => 'archived', '?' => $this->request->getQueryParams()],
+                                                    ['fullBase' => true]
+                                                );
+                                                ?>
+                                                <?= $this->Form->postLink(
+                                                    __('Delete'),
+                                                    [
+                                                        'action' => 'delete',
+                                                        $g->id,
+                                                        '?' => ['redirect' => $redir]
+                                                    ],
+                                                    [
+                                                        'class'   => 'menu-item danger',
+                                                        'role'    => 'menuitem',
+                                                        'confirm' => __('Delete goal "{0}"?', (string)$g->title)
+                                                    ]
+                                                ) ?>
                                             <?php endif; ?>
                                         </div>
                                     </div>

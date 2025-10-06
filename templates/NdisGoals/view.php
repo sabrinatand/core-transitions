@@ -67,12 +67,26 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                         ['controller' => 'NdisGoals', 'action' => 'unarchive', $ndisGoal->id],
                         ['class' => 'btn rf-btn','confirm' => __('Restore this goal to the Active list?')]
                     ) ?>
+
+                    <?php
+                    // When deleting from the view of an archived goal, go back to Archived list.
+                    $redir = $this->Url->build(
+                        ['controller' => 'NdisGoals', 'action' => 'archived'],
+                        ['fullBase' => true]
+                    );
+                    ?>
+                    <?= $this->Form->postLink(
+                        __('Delete'),
+                        ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id, '?' => ['redirect' => $redir]],
+                        ['class' => 'btn rf-btn danger','confirm' => __('Delete this goal permanently?')]
+                    ) ?>
                 <?php else: ?>
                     <?= $this->Form->postLink(
                         __('Archive'),
                         ['controller' => 'NdisGoals', 'action' => 'archive', $ndisGoal->id],
                         ['class' => 'btn rf-btn','confirm' => __('Archive this goal? You can restore it from the Archived tab.')]
                     ) ?>
+                    <!-- No Delete button when not archived -->
                 <?php endif; ?>
             <?php endif; ?>
         </div>
