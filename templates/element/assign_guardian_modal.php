@@ -34,9 +34,7 @@ $csrf = $csrf ?? '';
                     <button type="button" class="combo-clear" id="gcombo_clear" aria-label="<?= __('Clear selection') ?>" hidden>×</button>
                     <input type="hidden" id="am_account_id" name="account_id" />
                     <ul class="combo-list" id="gcombo_list" role="listbox" hidden></ul>
-                    <div class="combo-hint muted" id="gcombo_hint">
-                        <?= __('Type to search. ↑/↓ to navigate, Enter to select.') ?>
-                    </div>
+                    <div class="combo-hint muted" id="gcombo_hint" style="display:none"></div>
                 </div>
 
                 <!-- Relationship dropdown (+ Other) -->
@@ -144,6 +142,43 @@ $csrf = $csrf ?? '';
         function closeModal(id){ const m=$(id); if(m) m.style.display='none'; }
         function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
         function parseJsonSafe(txt){try{return JSON.parse(txt);}catch{return {};}}
+
+        // Close Assign Guardian modal when clicking outside the box (backdrop)
+        const assignOverlay = document.getElementById('assignModal');
+        if (assignOverlay) {
+            assignOverlay.addEventListener('mousedown', (e) => {
+                // Only when the click is on the overlay itself, not inside the dialog
+                if (e.target === assignOverlay) {
+                    closeModal('#assignModal');
+
+                    // also hide the typeahead list if it was open
+                    const list = document.getElementById('gcombo_list');
+                    if (list) list.hidden = true;
+                }
+            });
+        }
+
+        // Esc: close list first; if list already closed, close modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+
+            const listEl  = document.getElementById('gcombo_list');
+            const inputEl = document.getElementById('gcombo_input');
+            const isListOpen = listEl && !listEl.hidden;
+
+            if (isListOpen) {
+                // close just the dropdown
+                listEl.hidden = true;
+                inputEl?.setAttribute('aria-expanded', 'false');
+                e.stopPropagation(); // don't bubble to modal handler
+                return;
+            }
+
+            // dropdown already closed -> close the modal
+            if (assignOverlay && assignOverlay.style.display !== 'none') {
+                closeModal('#assignModal');
+            }
+        });
 
         // --- Reusable confirm helper (uses #appConfirmModal if available) ---
         function confirmModal(message){
@@ -288,8 +323,9 @@ $csrf = $csrf ?? '';
 
                 list.innerHTML = items.map((it,i)=>
                     `<li role="option" id="gopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
-            <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
-         </li>`).join('');
+                        <span>${hi(it.label, q)}</span>
+                    </li>`).join('');
+
 
                 $$('#gcombo_list li').forEach(li=>{
                     li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
@@ -299,6 +335,18 @@ $csrf = $csrf ?? '';
                 if (open) { list.hidden = false; input.setAttribute('aria-expanded','true'); }
                 else       { list.hidden = true;  input.setAttribute('aria-expanded','false'); }
             }
+            // open full list if empty; otherwise just open current filtered list
+            function openFullOrCurrent(){
+                const q = (input.value || '').trim();
+                if (!q) render('', { open: true }); else openList();
+            }
+
+            // Toggle on click
+            input.addEventListener('click', (e) => {
+                if (list.hidden) { openFullOrCurrent(); }
+                else             { closeList(); }
+            });
+
 
             function linkedIdsFor(pid){
                 return $$('#list-' + pid + ' .gp-item').map(li => parseInt(li.dataset.gid, 10));
@@ -379,8 +427,8 @@ $csrf = $csrf ?? '';
             function pick(i){
                 if (i<0 || !items[i]) return;
                 const it = items[i];
-                input.value = `${it.label} (#${it.id})`;
-                hidden.value = it.id;
+                input.value = it.label;            // name only (no id in UI)
+                hidden.value = it.id;              // keep id in hidden field for POST
                 document.getElementById('am_submit')?.removeAttribute('disabled');
                 showClear(true);
                 closeList();
@@ -423,7 +471,7 @@ $csrf = $csrf ?? '';
                 }
             };
 
-            // typing behavior
+            // typing behavior (list stays open; empty query shows full list)
             input.addEventListener('input', ()=>{
                 if (hidden.value) {
                     hidden.value = '';
@@ -433,14 +481,12 @@ $csrf = $csrf ?? '';
                 const q = (input.value || '');
                 if (preload && preload.length){
                     filterLocal(q);
-                    if (q.trim().length > 0) openList(); else closeList();
+                    openList();                  // keep open even when q === ''
                 } else {
                     if (remoteTimer) clearTimeout(remoteTimer);
                     remoteTimer = setTimeout(()=>{
                         if (q === input.value) {
-                            filterRemote(q).then(()=>{
-                                if (q.trim().length > 0) openList(); else closeList();
-                            });
+                            filterRemote(q).then(()=>{ openList(); }); // always open
                         }
                     }, 150);
                 }
@@ -452,7 +498,19 @@ $csrf = $csrf ?? '';
                 if (e.key==='ArrowDown'){ e.preventDefault(); if(items.length){ active = Math.min(items.length-1, active+1); highlight(); } }
                 if (e.key==='ArrowUp'){ e.preventDefault(); if(items.length){ active = Math.max(0, active-1); highlight(); } }
                 if (e.key==='Enter'){ e.preventDefault(); pick(active>=0?active:0); }
-                if (e.key==='Escape'){ closeList(); }
+                if (e.key === 'Escape') {
+                    const isOpen = !list.hidden;
+                    if (isOpen) {
+                        // Close just the dropdown and stop the Esc here
+                        closeList();
+                        e.preventDefault();
+                        e.stopPropagation();
+                    } else {
+                        // Let Esc bubble to the document handler to close the modal
+                        // (no preventDefault/stopPropagation here)
+                    }
+                    return;
+                }
             });
 
             // Click away (ignore the click that just opened the modal once)
@@ -475,8 +533,14 @@ $csrf = $csrf ?? '';
             if(!btn) return;
             const pid   = btn.dataset.participantId;
             const pname = btn.dataset.participantName;
+
             $('#am_participant_id').value = pid;
-            $('#am_participant_label').textContent = '<?= __('Participant:') ?> '+pname+' (#'+pid+')';
+
+            // show name only + keep a clean copy for later use in confirm
+            const labelEl = $('#am_participant_label');
+            labelEl.textContent = '<?= __('Participant:') ?> ' + pname;
+            labelEl.dataset.name = pname;
+
             resetRelationshipUI();
             window.GuardianCombo.resetForParticipant(pid);
             window.GuardianCombo.openInitialListForParticipant(pid);
@@ -493,12 +557,18 @@ $csrf = $csrf ?? '';
                 if (!validateOther() || !rel) { relOtherInput?.focus(); return; }
             }
 
-            const chosenText     = ($('#gcombo_input')?.value || '').replace(/\s*\(#\d+\)\s*$/, '');
-            const participantLbl = ($('#am_participant_label')?.textContent || '');
-            const participantTxt = participantLbl.replace(/^\s*[^:]+:\s*/, '');
-            const msg = <?= json_encode(__('Create link: {0} → {1}?')) ?>
-                .replace('{0}', chosenText || ('#' + gid))
-                .replace('{1}', participantTxt || ('#' + pid));
+            // Names for a human message (never show ids)
+            const guardianName    = ($('#gcombo_input')?.value || '').trim();
+            const participantName = ($('#am_participant_label')?.dataset?.name || '').trim();
+
+// Optional: include relationship if present
+            const relSuffix = rel ? ' ' + <?= json_encode(__('as')) ?> + ' ' + rel : '';
+
+// Friendlier text
+            const msg = <?= json_encode(__('Link {0} to {1}{2}?')) ?>
+                .replace('{0}', guardianName || <?= json_encode(__('the selected guardian')) ?>)
+                .replace('{1}', participantName || <?= json_encode(__('this participant')) ?>)
+                .replace('{2}', relSuffix);
 
             const ok = await confirmModal(msg);
             if (!ok) return;
