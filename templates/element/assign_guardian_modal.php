@@ -84,7 +84,7 @@ $csrf = $csrf ?? '';
 
 <style>
     /* Modal + combobox styling lives with the element */
-    .modal-overlay{ position:fixed; inset:0; background:rgba(17,24,39,.45); display:flex; align-items:center; justify-content:center; z-index:1000; }
+    .modal-overlay{ position:fixed; inset:0; background:rgba(17,24,39,.45); display:flex; align-items:center; justify-content:center; z-index:3000; }
     .modal-content{ background:#fff; border-radius:14px; width:92%; max-width:640px; box-shadow:0 10px 40px rgba(0,0,0,.15); }
     .modal-header, .modal-footer{ padding:12px 14px; border-bottom:1px solid #eee; }
     .modal-footer{ border-top:1px solid #eee; border-bottom:0; display:flex; gap:8px; justify-content:flex-end; }
@@ -140,8 +140,19 @@ $csrf = $csrf ?? '';
         const $ = (sel, root=document)=>root.querySelector(sel);
         const $$ = (sel, root=document)=>Array.from(root.querySelectorAll(sel));
 
-        function openModal(id){ const m=$(id); if(m) m.style.display='flex'; }
-        function closeModal(id){ const m=$(id); if(m) m.style.display='none'; }
+        function openModal(sel){
+            const m = document.querySelector(sel);
+            if (!m) return;
+            if (m.parentElement !== document.body) document.body.appendChild(m);
+            m.style.display = 'flex';
+            document.body.classList.add('modal-open');
+        }
+        function closeModal(sel){
+            const m = document.querySelector(sel);
+            if (!m) return;
+            m.style.display = 'none';
+            document.body.classList.remove('modal-open');
+        }
         function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
         function parseJsonSafe(txt){try{return JSON.parse(txt);}catch{return {};}}
 

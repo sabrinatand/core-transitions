@@ -211,10 +211,28 @@ echo $this->element('assign_support_worker_modal', [
 ]);
 
 ?>
-
 <script>
     (() => {
-        // ----- Elements -----
+        /* -------------------- Modal helpers (use everywhere) -------------------- */
+        function mountToBody(el){
+            if (el && el.parentElement !== document.body) document.body.appendChild(el);
+        }
+        function openOverlay(el){
+            if (!el) return;
+            mountToBody(el);
+            el.style.display = 'flex';
+            document.body.classList.add('modal-open');      // lock page scroll
+        }
+        function closeOverlay(el){
+            if (!el) return;
+            el.style.display = 'none';
+            // unlock only if no other modals are visible
+            if (!document.querySelector('.modal-overlay[style*="display: flex"]')) {
+                document.body.classList.remove('modal-open');
+            }
+        }
+
+        /* -------------------- Search + Filters (unchanged) -------------------- */
         const searchForm  = document.getElementById('pl-search-form');
         const searchInput = document.getElementById('plSearchInput');
 
@@ -237,7 +255,6 @@ echo $this->element('assign_support_worker_modal', [
         ensureHidden('goal_filter');
         ensureHidden('sort');
 
-        // ----- Debounced live search (main) -----
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -246,7 +263,6 @@ echo $this->element('assign_support_worker_modal', [
             if (debounceTimer) clearTimeout(debounceTimer);
             debounceTimer = setTimeout(runSearch, delay);
         }
-
         function runSearch(){
             if (!searchForm) return;
             const params = new URLSearchParams(window.location.search);
@@ -286,7 +302,6 @@ echo $this->element('assign_support_worker_modal', [
             });
         }
 
-        // ----- Filters popover (main) -----
         function openPopover(){
             if (!popover) return;
             popover.classList.add('open');
@@ -298,7 +313,6 @@ echo $this->element('assign_support_worker_modal', [
             popover.classList.remove('open');
             filtersBtn?.setAttribute('aria-expanded', 'false');
         }
-
         filtersBtn?.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -317,7 +331,7 @@ echo $this->element('assign_support_worker_modal', [
             const sort   = filterForm.querySelector('select[name="sort"]')?.value || '';
             ensureHidden('goal_filter').value = status;
             ensureHidden('sort').value        = sort;
-            openPopover(); // keep open (main UX)
+            openPopover(); // keep open
             queueSearch(0);
         });
 
@@ -329,68 +343,85 @@ echo $this->element('assign_support_worker_modal', [
             if (selSort)   selSort.value   = '';
             ensureHidden('goal_filter').value = 'all';
             ensureHidden('sort').value        = '';
-            openPopover(); // keep open (main UX)
+            openPopover(); // keep open
             queueSearch(0);
         });
 
-        // ===== Branch improvements: PV modal open/close via hash/history =====
-        function show(id){ const el = document.getElementById(id); if (el) el.style.display = 'flex'; }
-        function hide(id){ const el = document.getElementById(id); if (el) el.style.display = 'none'; }
+        /* -------------------- Participant View (PV) modal -------------------- */
+        const pv = document.getElementById('pvModal');
+        mountToBody(pv);
 
+        function openPVById(pid) {
+            const body = document.getElementById('pvModalBody');
+            if (!body || !pv) return;
+
+            const url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
+                .replace('__ID__', String(pid)) + '?modal=1';
+
+            body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
+            openOverlay(pv);
+
+            if (location.hash !== '#pv/' + pid) {
+                history.pushState({ pvId: String(pid) }, '', '#pv/' + pid);
+            }
+
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(r => r.text())
+                .then(html => { body.innerHTML = html; })
+                .catch(() => {
+                    body.innerHTML =
+                        '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
+                        '<a href="' + url.replace('?modal=1','') + '"><?= h(__('Open full page')) ?></a></div>';
+                });
+        }
+
+        function closePVModalViaHistory() {
+            if (/^#pv\/\d+$/i.test(location.hash)) { history.back(); return; }
+            closeOverlay(pv);
+        }
+
+        // Open from card click
         document.addEventListener('click', function(e){
             const a = e.target.closest('.js-open-pv');
             if (!a) return;
             e.preventDefault();
-
             const href = a.getAttribute('href') || '';
             const m = href.match(/\/(\d+)(?:$|\?)/);
             const pid = m ? m[1] : a.getAttribute('data-id') || '';
             if (pid) openPVById(pid);
         });
 
-        // open on load if hash present
+        // Boot from hash
         (function bootFromHash() {
             const m = location.hash.match(/^#pv\/(\d+)$/i);
             if (m) openPVById(m[1]);
         })();
-
         window.addEventListener('popstate', () => {
             const m = location.hash.match(/^#pv\/(\d+)$/i);
-            const pv = document.getElementById('pvModal');
             if (m) {
-                if (!pv || pv.style.display === 'none') openPVById(m[1]);
+                if (pv.style.display === 'none') openPVById(m[1]);
             } else {
-                if (pv) pv.style.display = 'none';
+                closeOverlay(pv);
             }
         });
-
         window.addEventListener('hashchange', () => {
             const m = location.hash.match(/^#pv\/(\d+)$/i);
-            const pv = document.getElementById('pvModal');
-            if (m) openPVById(m[1]);
-            else if (pv) pv.style.display = 'none';
+            if (m) openPVById(m[1]); else closeOverlay(pv);
         });
 
-        document.addEventListener('click', function(e){
-            const closeBtn = e.target.closest('[data-close-modal]');
-            if (closeBtn) {
-                const id = closeBtn.getAttribute('data-close-modal');
-                if (id === 'pvModal') closePVModalViaHistory(); else hide(id);
-            }
-            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
-                const id = e.target.id;
-                if (id === 'pvModal') closePVModalViaHistory(); else hide(id);
-            }
+        // Close PV via buttons / overlay / Esc
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-close-modal="pvModal"]');
+            if (btn) { closePVModalViaHistory(); return; }
+            if (e.target === pv) closePVModalViaHistory();
         });
-        document.addEventListener('keydown', function(e){
-            if (e.key === 'Escape'){ closePVModalViaHistory(); }
-        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePVModalViaHistory(); });
 
-        // Guardian modal bridge (main-compatible)
+        /* -------------------- Assign Guardian modal -------------------- */
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
             const assign = $('#assignModal');
-            if (assign && assign.parentElement !== document.body) document.body.appendChild(assign);
+            mountToBody(assign);
 
             document.addEventListener('click', (e)=>{
                 const btn = e.target.closest('.js-open-assign-guardian');
@@ -402,7 +433,6 @@ echo $this->element('assign_support_worker_modal', [
                 const pidInput = document.getElementById('am_participant_id');
                 const label    = document.getElementById('am_participant_label');
                 const relInput = document.getElementById('am_relationship');
-
                 if (pidInput) pidInput.value = pid;
                 if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? pname + ' ' : '') + (pid ? '(#'+pid+')' : '');
                 if (relInput) relInput.value = '';
@@ -410,16 +440,22 @@ echo $this->element('assign_support_worker_modal', [
                 window.GuardianCombo?.resetForParticipant?.(pid);
                 window.GuardianCombo?.openInitialListForParticipant?.(pid);
 
-                const m = document.getElementById('assignModal');
-                if (m) m.style.display = 'flex';
+                openOverlay(assign);
+            });
+
+            // Close
+            document.addEventListener('click', (e)=>{
+                if (e.target === assign) closeOverlay(assign);
+                const c = e.target.closest('[data-close-modal="assignModal"]');
+                if (c) closeOverlay(assign);
             });
         })();
 
-        // Support worker modal bridge (main-compatible)
+        /* -------------------- Assign Support Worker modal -------------------- */
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
             const swModal = $('#assignSWModal');
-            if (swModal && swModal.parentElement !== document.body) document.body.appendChild(swModal);
+            mountToBody(swModal);
 
             document.addEventListener('click', (e)=>{
                 const btn = e.target.closest('.js-open-assign-sw');
@@ -431,95 +467,63 @@ echo $this->element('assign_support_worker_modal', [
                 const pidInput = document.getElementById('psw_participant_id');
                 const label    = document.getElementById('psw_participant_label');
                 if (pidInput) pidInput.value = pid;
-                if (label) {
-                    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
-                }
+                if (label) label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
 
                 window.SWCombo?.resetForParticipant?.(pid);
-
-                const m = document.getElementById('assignSWModal');
-                if (m) m.style.display = 'flex';
-
+                openOverlay(swModal);
                 window.SWCombo?.openInitialListForParticipant?.(pid);
+            });
+
+            // Close
+            document.addEventListener('click', (e)=>{
+                if (e.target === swModal) closeOverlay(swModal);
+                const c = e.target.closest('[data-close-modal="assignSWModal"]');
+                if (c) closeOverlay(swModal);
             });
         })();
 
-        // --- helpers from branch ---
-        function openPVById(pid) {
-            const body = document.getElementById('pvModalBody');
-            if (!body) return;
+        /* -------------------- Injected Add Goal modal -------------------- */
+        (function(){
+            function openGoalAdd(pid) {
+                const existing = document.getElementById('goalCreateModal');
+                if (existing) existing.remove();
 
-            const url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'.replace('__ID__', String(pid)) + '?modal=1';
+                const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
+                    + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
 
-            body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
-            document.getElementById('pvModal').style.display = 'flex';
+                fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(r => r.text())
+                    .then(html => {
+                        const tmp = document.createElement('div');
+                        tmp.innerHTML = html.trim();
+                        const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
+                        if (!modal) return;
+                        document.body.appendChild(modal);
+                        openOverlay(modal);
+                    })
+                    .catch(() => { console.error('Failed to load Add Goal modal.'); });
+            }
 
-            if (location.hash !== '#pv/' + pid) history.pushState({ pvId: String(pid) }, '', '#pv/' + pid);
+            // Open from inside PV content
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('.js-open-goal-add');
+                if (!btn) return;
+                e.preventDefault();
+                const pid = btn.getAttribute('data-participant-id') || '';
+                openGoalAdd(pid);
+            });
 
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(r => r.text())
-                .then(html => { body.innerHTML = html; })
-                .catch(() => {
-                    body.innerHTML = '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
-                        '<a href="' + url.replace('?modal=1','') + '"><?= h(__('Open full page')) ?></a></div>';
-                });
-        }
+            // Close handlers for injected modal
+            document.addEventListener('click', (e) => {
+                const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
+                if (closeBtn) {
+                    const el = document.getElementById('goalCreateModal');
+                    if (el) { closeOverlay(el); el.remove(); }
+                }
+                const overlay = e.target.closest('#goalCreateModal.modal-overlay');
+                if (overlay && e.target === overlay) { closeOverlay(overlay); overlay.remove(); }
+            });
+        })();
 
-        function closePVModalViaHistory() {
-            if (/^#pv\/\d+$/i.test(location.hash)) { history.back(); return; }
-            const el = document.getElementById('pvModal');
-            if (el) el.style.display = 'none';
-        }
-    })();
-</script>
-<script>
-    (() => {
-        // Open Add Goal as a full modal returned by /NdisGoals/add?modal=1&participant_id=...
-        function openGoalAdd(pid) {
-            // If a previous modal exists, remove it to avoid duplicates
-            const existing = document.getElementById('goalCreateModal');
-            if (existing) existing.remove();
-
-            const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
-                + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
-
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(r => r.text())
-                .then(html => {
-                    const tmp = document.createElement('div');
-                    tmp.innerHTML = html.trim();
-                    const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
-                    if (!modal) return;
-                    document.body.appendChild(modal);
-                    modal.style.display = 'flex';
-                })
-                .catch(() => {
-                    console.error('Failed to load Add Goal modal.');
-                });
-        }
-
-        // Catch clicks from inside the Participant modal content (which is injected)
-        document.addEventListener('click', (e) => {
-            const btn = e.target.closest('.js-open-goal-add');
-            if (!btn) return;
-            e.preventDefault();
-            const pid = btn.getAttribute('data-participant-id') || '';
-            openGoalAdd(pid);
-        });
-
-        // Minimal close handler for the injected Add Goal modal
-        document.addEventListener('click', (e) => {
-            const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
-            if (!closeBtn) return;
-            const el = document.getElementById('goalCreateModal');
-            if (el) el.remove();
-        });
-
-        // Optional: clicking the overlay itself closes & removes
-        document.addEventListener('click', (e) => {
-            const overlay = e.target.closest('#goalCreateModal.modal-overlay');
-            if (!overlay) return;
-            if (e.target === overlay) overlay.remove();
-        });
     })();
 </script>

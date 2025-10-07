@@ -70,7 +70,7 @@
                     'completed'   => __('Completed'),
                 ],
             ]) ?>
-            <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
+            <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
         </div>
     </div>
 
@@ -102,7 +102,7 @@
                 'required' => true,
                 'options'  => ['easy' => 'Easy', 'medium' => 'Medium', 'hard' => 'Hard'],
             ]) ?>
-            <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
+            <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
         </div>
     </div>
 

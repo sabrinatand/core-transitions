@@ -27,7 +27,7 @@ $isLogin = (bool)($this->fetch('isLoginPage') ?? false);
 
 $menus = [
     'admin' => [
-        ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
+        ['label' => 'Home',     'url' => '/', 'match' => ['Pages', 'home']],
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
         ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
@@ -123,161 +123,168 @@ if (isset($roleCssMap[$role])) {
         'identity'  => $this->Identity->isLoggedIn() ? $this->Identity->get() : null,
     ]) ?>
 <?php endif; ?>
+<div id="toast-stack" aria-live="polite" aria-atomic="true">
+    <?= $this->Flash->render() ?>
+</div>
 
 
 <main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
-    <div id="toast-stack" aria-live="polite" aria-atomic="true">
-        <?= $this->Flash->render() ?>
-    </div>
     <?= $this->fetch('content') ?>
     <?php if (!$isLogin): ?>
         <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
     <?php endif; ?>
 
-    <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
-
-
-    <script>
-        (function () {
-            const stack = document.getElementById('toast-stack');
-
-            function show(t){
-                requestAnimationFrame(() => t.classList.add('toast--show'));
-            }
-            function hide(t){
-                t.classList.add('toast--hide');
-                t.addEventListener('transitionend', () => t.remove(), { once:true });
-            }
-
-            stack?.querySelectorAll('.toast').forEach(t => show(t));
-
-            stack?.querySelectorAll('.toast').forEach(t => {
-                const ms = parseInt(t.dataset.timeout || '4000', 10);
-                if (ms > 0) setTimeout(() => hide(t), ms);
-            });
-
-            document.addEventListener('click', (e) => {
-                const btn = e.target.closest('.toast__close');
-                if (!btn) return;
-                const t = btn.closest('.toast');
-                if (t) hide(t);
-            });
-        })();
-    </script>
-
-    <style>
-        /* ========== Toast base ========== */
-        #toast-stack{
-            position:fixed; top:18px; left:50%; transform:translateX(-50%);
-            z-index:9999; display:flex; flex-direction:column; gap:14px;
-            pointer-events:none; width:min(96vw, 500px);
-        }
-        #toast-stack .toast{ pointer-events:auto; }
-
-        .toast{
-            --accent: #9ca3af;
-            --bg: #f9fafb;
-            --bd: #e5e7eb;
-            --title-col: #111827;
-            --text-col: #374151;
-
-            position: relative;
-            display: grid; grid-template-columns: auto 1fr auto; gap: 12px;
-            align-items: center;
-
-            background: var(--bg);
-            color: var(--text-col);
-            border: 1px solid var(--bd);
-            border-radius: 12px;
-            padding: 16px 18px;
-
-            box-shadow:
-                inset 8px 0 0 var(--accent),
-                0 14px 28px rgba(0,0,0,.10),
-                0 6px 10px rgba(0,0,0,.06);
-
-            opacity: 0;
-            transform: translateX(-10px);
-            transition: transform .22s ease, opacity .22s ease, box-shadow .22s ease;
-
-            --icon-size: 30px;
-            --close-size: 15px;
-            --subtitle-size: 1.2rem;
-            --title-size: 1.5rem;
-        }
-
-        .toast.toast--show{ opacity:1; transform:translateX(0); }
-        .toast.toast--hide{ opacity:0; transform:translateX(12px); }
-
-        .toast > img.toast-icon{ width:var(--icon-size); height:var(--icon-size); display:block; }
-        .toast .toast__close img{ width:var(--close-size); height:var(--close-size); display:block; }
-        #toast-stack .toast > img.toast-icon{
-            filter: none;
-            -webkit-filter: none;
-            mix-blend-mode: normal;
-            opacity: 1;
-            background: transparent;
-
-            -webkit-mask: none;
-            mask: none;
-        }
-
-        .toast__title{ display:block; font-weight:700; margin:0 0 3px 0; font-size:var(--title-size); color:var(--title-col); }
-        .toast__text { font-size:var(--subtitle-size); line-height:1.35; }
-
-        #toast-stack .toast__close{
-            background: transparent;
-            border: 0;
-            box-shadow: none;
-            padding: 0;
-            line-height: 0;
-            border-radius: 0;
-            appearance: none;
-            -webkit-appearance: none;
-        }
-        .toast__close:hover{ filter:brightness(.9); }
-        #toast-stack .toast__close:focus{
-            background: transparent;
-            box-shadow: none;
-            outline: none;
-            filter: none;
-        }
-
-
-        .toast::before{ content:none; }
-
-        .toast--success{
-            --accent:    #34d399;
-            --bg:        #f0fdf4;
-            --bd:        #bbf7d0;
-            --title-col: #065f46;
-            --text-col:  #14532d;
-        }
-        .toast--info{
-            --accent:    #60a5fa;
-            --bg:        #eff6ff;
-            --bd:        #bfdbfe;
-            --title-col: #1e3a8a;
-            --text-col:  #1e40af;
-        }
-        .toast--warning{
-            --accent:    #f59e0b;
-            --bg:        #fffbeb;
-            --bd:        #fde68a;
-            --title-col: #7c2d12;
-            --text-col:  #78350f;
-        }
-        .toast--error{
-            --accent:    #f87171;
-            --bg:        #fef2f2;
-            --bd:        #fecaca;
-            --title-col: #7f1d1d;
-            --text-col:  #7f1d1d;
-        }
-
-    </style>
 </main>
+<?= $this->element('confirm_modal') ?>
 <?= $this->fetch('script') ?>
 </body>
 </html>
+<script>
+    (function () {
+        const stack = document.getElementById('toast-stack');
+
+        function show(t){
+            requestAnimationFrame(() => t.classList.add('toast--show'));
+        }
+        function hide(t){
+            t.classList.add('toast--hide');
+            t.addEventListener('transitionend', () => t.remove(), { once:true });
+        }
+
+        stack?.querySelectorAll('.toast').forEach(t => show(t));
+
+        stack?.querySelectorAll('.toast').forEach(t => {
+            const ms = parseInt(t.dataset.timeout || '4000', 10);
+            if (ms > 0) setTimeout(() => hide(t), ms);
+        });
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.toast__close');
+            if (!btn) return;
+            const t = btn.closest('.toast');
+            if (t) hide(t);
+        });
+    })();
+</script>
+<style>
+    :root{
+        --z-topbar: 900;
+        --z-toast:  7000;
+        --topbar-h: 56px;
+    }
+
+    .topbar{ position: sticky; top: 0; z-index: var(--z-topbar); }
+    #toast-stack{
+        position: fixed;
+        left: 50%;
+        top: calc(var(--topbar-h) + 12px); /* sits just below the header */
+        transform: translateX(-50%);
+        z-index: var(--z-toast);
+        display: flex; flex-direction: column; gap: 14px;
+        pointer-events: none; width: min(96vw, 500px);
+    }
+    #toast-stack .toast{ pointer-events: auto; }
+
+    .toast{
+        --accent: #9ca3af;
+        --bg: #f9fafb;
+        --bd: #e5e7eb;
+        --title-col: #111827;
+        --text-col: #374151;
+
+        position: relative;
+        display: grid; grid-template-columns: auto 1fr auto; gap: 12px;
+        align-items: center;
+
+        background: var(--bg);
+        color: var(--text-col);
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        padding: 16px 18px;
+
+        box-shadow:
+            inset 8px 0 0 var(--accent),
+            0 14px 28px rgba(0,0,0,.10),
+            0 6px 10px rgba(0,0,0,.06);
+
+        opacity: 0;
+        transform: translateX(-10px);
+        transition: transform .22s ease, opacity .22s ease, box-shadow .22s ease;
+
+        --icon-size: 30px;
+        --close-size: 15px;
+        --subtitle-size: 1.2rem;
+        --title-size: 1.5rem;
+    }
+
+    .toast.toast--show{ opacity:1; transform:translateX(0); }
+    .toast.toast--hide{ opacity:0; transform:translateX(12px); }
+
+    .toast > img.toast-icon{ width:var(--icon-size); height:var(--icon-size); display:block; }
+    .toast .toast__close img{ width:var(--close-size); height:var(--close-size); display:block; }
+    #toast-stack .toast > img.toast-icon{
+        filter: none;
+        -webkit-filter: none;
+        mix-blend-mode: normal;
+        opacity: 1;
+        background: transparent;
+
+        -webkit-mask: none;
+        mask: none;
+    }
+
+    .toast__title{ display:block; font-weight:700; margin:0 0 3px 0; font-size:var(--title-size); color:var(--title-col); }
+    .toast__text { font-size:var(--subtitle-size); line-height:1.35; }
+
+    #toast-stack .toast__close{
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+        line-height: 0;
+        border-radius: 0;
+        appearance: none;
+        -webkit-appearance: none;
+    }
+    .toast__close:hover{ filter:brightness(.9); }
+    #toast-stack .toast__close:focus{
+        background: transparent;
+        box-shadow: none;
+        outline: none;
+        filter: none;
+    }
+
+
+    .toast::before{ content:none; }
+
+    .toast--success{
+        --accent:    #34d399;
+        --bg:        #f0fdf4;
+        --bd:        #bbf7d0;
+        --title-col: #065f46;
+        --text-col:  #14532d;
+    }
+    .toast--info{
+        --accent:    #60a5fa;
+        --bg:        #eff6ff;
+        --bd:        #bfdbfe;
+        --title-col: #1e3a8a;
+        --text-col:  #1e40af;
+    }
+    .toast--warning{
+        --accent:    #f59e0b;
+        --bg:        #fffbeb;
+        --bd:        #fde68a;
+        --title-col: #7c2d12;
+        --text-col:  #78350f;
+    }
+    .toast--error{
+        --accent:    #f87171;
+        --bg:        #fef2f2;
+        --bd:        #fecaca;
+        --title-col: #7f1d1d;
+        --text-col:  #7f1d1d;
+    }
+
+</style>
 
