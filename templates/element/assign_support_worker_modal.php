@@ -43,9 +43,6 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                     <button type="button" class="combo-clear" id="swcombo_clear" aria-label="<?= __('Clear selection') ?>" hidden>×</button>
                     <input type="hidden" id="psw_account_id" name="account_id" />
                     <ul class="combo-list" id="swcombo_list" role="listbox" hidden></ul>
-                    <div class="combo-hint muted" id="swcombo_hint">
-                        <?= __('Type to search. ↑/↓ to navigate, Enter to select.') ?>
-                    </div>
                 </div>
 
                 <!-- Dates with inline validation messages -->
@@ -102,13 +99,31 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
     .rf-label{ display:block; font-weight:600; margin:6px 0 6px; }
     .muted{ color:#6b7280; }
     .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-
     .combo{ position:relative; }
     .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
     .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
     .combo-list{ position:absolute; left:0; right:0; top:calc(100% + 6px); list-style:none; margin:0; padding:6px 0; max-height:260px; overflow:auto; background:#fff; border:1px solid #e5e7eb; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.06); z-index:1010; }
-    .combo-list li{ padding:8px 10px; cursor:pointer; display:flex; gap:8px; align-items:center; }
-    .combo-list li .id{ margin-left:auto; opacity:.6; font-size:.85em; }
+    /* item container – no divider, default normal weight */
+    .combo-list li{
+        padding:10px 12px;
+        cursor:pointer;
+        display:block;
+        border:0 !important;
+        font-weight:400;
+    }
+    /* stacked text */
+    .combo-list li .opt{ display:flex; flex-direction:column; gap:2px; }
+    /* name: bold */
+    .combo-list li .name{ font-weight:600; line-height:1.25; }
+
+    /* email: smaller + muted, never bold */
+    .combo-list li .email{
+        font-weight:400 !important;
+        color:#6b7280;
+        font-size:.9em;
+        line-height:1.25;
+        overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
     .combo-list li.is-active, .combo-list li:hover{ background:#f3f4f6; }
     .combo-empty, .combo-loading{ padding:8px 10px; color:#6b7280; }
     .combo-hint{ margin-top:6px; font-size:.9em; }
@@ -164,7 +179,6 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         const modal    = $('#assignSWModal');
         const input    = $('#swcombo_input', modal);
         const list     = $('#swcombo_list', modal);
-        const hint     = $('#swcombo_hint', modal);
         const clearBtn = $('#swcombo_clear', modal);
         const hidden   = $('#psw_account_id', modal);
         const submit   = $('#psw_submit', modal);
@@ -174,13 +188,14 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         const endEl    = $('#psw_end', modal);
         const startErr = $('#psw_start_err', modal);
         const endErr   = $('#psw_end_err', modal);
+        const labelEl  = $('#psw_participant_label', modal);
+
 
         let preload   = window.ALL_SUPPORT_WORKERS || [];
         let baseItems = [];  // available for current participant (excludes already-linked)
         let baseCount = 0;
         let items     = [];
         let active    = -1;
-        let lastQuery = '';
         let remoteTimer = null;
         let suppressOutsideCloseOnce = false;
 
@@ -190,16 +205,36 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             const re = new RegExp('('+q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+')','ig');
             return escapeHtml(text).replace(re,'<mark>$1</mark>');
         }
-        function openList(){ list.hidden=false; input.setAttribute('aria-expanded','true'); }
-        function closeList(){ list.hidden=true;  input.setAttribute('aria-expanded','false'); }
         function highlight(){
             $$('#swcombo_list li', modal).forEach((li,i)=>li.classList.toggle('is-active', i===active));
             const el = $('#swcombo_list li.is-active', modal); el && el.scrollIntoView({block:'nearest'});
         }
-        function setHint(){
-            if (baseCount === 0 && !(lastQuery||'').trim()) hint.textContent = T_NONE;
-            else if (!(lastQuery||'').trim())               hint.textContent = T_SHOW;
-            else                                            hint.textContent = T_TYPE;
+        function openList(){ list.hidden=false; input.setAttribute('aria-expanded','true'); }
+        function closeList(){ list.hidden=true;  input.setAttribute('aria-expanded','false'); }
+
+        function openFullOrCurrent(){
+            const q = (input.value || '').trim();
+            if (!q) render('', { open:true }); else openList();
+        }
+
+        input.addEventListener('click', () => {
+            if (list.hidden) openFullOrCurrent(); else closeList();
+        });
+        // Close when clicking the backdrop (but not inside the dialog)
+        if (modal) {
+            modal.addEventListener('mousedown', (e) => {
+                if (e.target === modal) {
+                    // close the dropdown first if open
+                    const listEl  = document.getElementById('swcombo_list');
+                    const inputEl = document.getElementById('swcombo_input');
+                    if (listEl && !listEl.hidden) {
+                        listEl.hidden = true;
+                        inputEl?.setAttribute('aria-expanded','false');
+                    }
+                    // then close the modal
+                    modal.style.display = 'none';
+                }
+            });
         }
 
         // Availability building
@@ -227,24 +262,35 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             list.innerHTML = '';
 
             if (!items.length) {
-                const isFiltering = !!(q && q.trim());
-                const msg = (baseCount === 0 && !isFiltering) ? T_NONE : T_NOMATCH;
+                const isFiltering = (q && q.trim().length > 0);
+                const msg = (baseCount === 0 && !isFiltering)
+                    ? '<?= __('No available support workers to assign.') ?>'
+                    : '<?= __('No matches. Try another search.') ?>';
                 list.innerHTML = `<li class="combo-empty" aria-disabled="true">${escapeHtml(msg)}</li>`;
             } else {
-                list.innerHTML = items.map((it,i)=>(
-                    `<li role="option" id="swopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
-                <span>${hi(it.label, q)}</span><span class="id">#${it.id}</span>
-             </li>`
-                )).join('');
+                list.innerHTML = items.map((it,i)=>{
+                    const rawLabel = String(it.label||'');
+                    const rawEmail = String(it.email||'');
+                    const mEmail   = rawLabel.match(/—\s*([^\s<>@]+@[^\s<>@]+)/);
+                    const email    = rawEmail || (mEmail ? mEmail[1] : '');
+                    const name     = rawLabel.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim();
+
+                    return `
+                        <li role="option" id="swopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
+                          <div class="opt">
+                            <div class="name">${hi(name, q)}</div>
+                            ${email ? `<div class="email">${hi(email, q)}</div>` : ``}
+                          </div>
+                        </li>`;
+                }).join('');
+
                 $$('#swcombo_list li', modal).forEach(li=>{
                     li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
-                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); const i=parseInt(li.dataset.i,10); if(!isNaN(i)) pick(i); });
+                    li.addEventListener('mousedown', (e)=>{ e.preventDefault(); pick(parseInt(li.dataset.i,10)); });
                 });
             }
 
-            // Only show if explicitly asked
-            if (open) { list.hidden = false; input.setAttribute('aria-expanded','true'); }
-            else       { list.hidden = true;  input.setAttribute('aria-expanded','false'); }
+            if (open) openList(); else closeList();
         }
 
         async function bootstrapList(pid){
@@ -253,8 +299,6 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 items     = baseItems.slice(0,50);
                 baseCount = baseItems.length;
                 active    = items.length ? 0 : -1;
-                lastQuery = '';
-                setHint();
                 render('', { open: false });  // build but DO NOT open
             } else {
                 const linked = linkedIdsFor(pid);
@@ -262,8 +306,6 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 baseCount = results.filter(sw => linked.indexOf(sw.id) === -1).length;
                 items = results.filter(sw => linked.indexOf(sw.id) === -1).slice(0,50);
                 active = items.length ? 0 : -1;
-                lastQuery = '';
-                setHint();
                 render('', { open: false });  // keep closed
             }
         }
@@ -330,7 +372,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         function pick(i){
             if (i<0 || !items[i]) return;
             const it = items[i];
-            input.value  = `${it.label} (#${it.id})`;
+            input.value  = it.label;   // name only
             hidden.value = it.id;
             showClear(true);
             closeList();
@@ -359,9 +401,12 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 }
                 active = items.length ? 0 : -1;
                 hidden.value = ''; input.value = '';
-                lastQuery = '';
-                setHint();
                 showClear(false);
+
+                // ensure no "(#123)" is shown in the modal label
+                if (labelEl) {
+                    labelEl.textContent = (labelEl.textContent || '').replace(/\s*\(#\d+\)\s*$/, '');
+                }
 
                 // context
                 if (ctxEl) ctxEl.value = ctx || '';
@@ -387,35 +432,30 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             }
         });
 
-        // Typing (local/remote)
+        // Typing (local/remote) – keep list OPEN while typing
         input.addEventListener('input', ()=>{
             if (hidden.value) { hidden.value=''; showClear(false); }
             updateSubmitState();
 
             const q = input.value || '';
-            const shouldOpen = q.trim().length > 0;
-
             if (preload && preload.length){
-                const qq = (q||'').trim().toLowerCase();
-                items = !qq ? baseItems.slice(0,50) : baseItems.filter(sw =>
-                    sw.label.toLowerCase().includes(qq) || String(sw.id).includes(qq)
-                ).slice(0,50);
+                const qq = q.trim().toLowerCase();
+                items = !qq ? baseItems.slice(0,50) : baseItems.filter(sw=>{
+                    const em=(sw.email||'').toLowerCase();
+                    return sw.label.toLowerCase().includes(qq) || em.includes(qq) || String(sw.id).includes(qq);
+                }).slice(0,50);
                 active = items.length ? 0 : -1;
-                lastQuery = qq;
-                setHint();
-                render(q, { open: shouldOpen });           // << only open when typing
+                render(q, { open:true });
             } else {
                 if (remoteTimer) clearTimeout(remoteTimer);
-                remoteTimer = setTimeout(async () => {
+                remoteTimer = setTimeout(async ()=>{
                     if (q !== input.value) return;
                     const pid = String($('#psw_participant_id', modal)?.value || '');
                     const linked = linkedIdsFor(pid);
                     const results = await remoteSearch(q);
                     items = results.filter(sw => linked.indexOf(sw.id) === -1).slice(0,50);
                     active = items.length ? 0 : -1;
-                    lastQuery = (q||'').trim().toLowerCase();
-                    setHint();
-                    render(q, { open: shouldOpen });       // << only open when typing
+                    render(q, { open:true });
                 }, 150);
             }
         });
@@ -433,8 +473,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             if (e.key==='ArrowDown'){ e.preventDefault(); if(items.length){ active=Math.min(items.length-1,active+1); highlight(); if (list.hidden && hasQuery) render(input.value, {open:true}); } }
             if (e.key==='ArrowUp'){   e.preventDefault(); if(items.length){ active=Math.max(0,active-1);           highlight(); if (list.hidden && hasQuery) render(input.value, {open:true}); } }
             if (e.key==='Enter'){     e.preventDefault(); pick(active>=0?active:0); }
-            if (e.key==='Escape'){    render(input.value, { open:false }); }
         });
+
 
         // Click-away
         document.addEventListener('click', (e)=>{
@@ -578,4 +618,22 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             if (btn) modal.style.display = 'none';
         });
     })();
+    // ESC behavior: close dropdown first; if already closed, close the modal
+    const swOverlay = document.getElementById('assignSWModal');
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const listEl  = document.getElementById('swcombo_list');
+        const inputEl = document.getElementById('swcombo_input');
+        const isListOpen = listEl && !listEl.hidden;
+
+        if (isListOpen) {
+            listEl.hidden = true;
+            inputEl?.setAttribute('aria-expanded','false');
+            e.stopPropagation();
+            return;
+        }
+        if (swOverlay && swOverlay.style.display !== 'none') {
+            swOverlay.style.display = 'none';
+        }
+    });
 </script>
