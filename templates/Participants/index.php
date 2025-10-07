@@ -406,7 +406,7 @@ echo $this->element('assign_support_worker_modal', [
                 const relInput = document.getElementById('am_relationship');
 
                 if (pidInput) pidInput.value = pid;
-                if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? pname + ' ' : '') + (pid ? '(#'+pid+')' : '');
+                if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname || '');
                 if (relInput) relInput.value = '';
 
                 window.GuardianCombo?.resetForParticipant?.(pid);

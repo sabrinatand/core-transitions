@@ -98,7 +98,38 @@ $csrf = $csrf ?? '';
     .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
     .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
     .combo-list{ position: absolute; left: 0; right: 0; top: calc(100% + 6px); list-style: none; margin: 0; padding: 6px 0; max-height: 260px; overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 1010; }
-    .combo-list li{ padding: 8px 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+    /* item container – no divider */
+    .combo-list li{
+        padding:10px 12px;
+        cursor:pointer;
+        display:block;
+        border:0 !important;       /* ← kill any external borders */
+        font-weight:400;           /* default for all children */
+    }
+
+    /* stacked text */
+    .combo-list li .opt{
+        display:flex;
+        flex-direction:column;
+        gap:2px;
+    }
+
+    /* name: bold */
+    .combo-list li .name{
+        font-weight:600;
+        line-height:1.25;
+    }
+
+    /* email: explicitly normal */
+    .combo-list li .email{
+        font-weight:400 !important; /* ← defeat global bold rules */
+        color:#6b7280;
+        font-size:.9em;
+        line-height:1.25;
+        overflow:hidden;
+        text-overflow:ellipsis;
+        white-space:nowrap;
+    }
     .combo-list li .id{ margin-left: auto; opacity: .6; font-size: .85em; }
     .combo-list li.is-active, .combo-list li:hover{ background: #f3f4f6; }
     .combo-empty, .combo-loading{ padding: 8px 10px; color: #6b7280; }
@@ -321,11 +352,25 @@ $csrf = $csrf ?? '';
                     return;
                 }
 
-                list.innerHTML = items.map((it,i)=>
-                    `<li role="option" id="gopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
-                        <span>${hi(it.label, q)}</span>
-                    </li>`).join('');
+                list.innerHTML = items.map((it,i) => {
+                    const rawLabel = String(it.label || '');
+                    const rawEmail = String(it.email || '');
 
+                    // If the backend stuffed " — email" into label, strip it off for the name.
+                    const labelEmailMatch = rawLabel.match(/—\s*([^\s<>@]+@[^\s<>@]+)/);
+                    const email = rawEmail || (labelEmailMatch ? labelEmailMatch[1] : '');
+
+                    // Name is label with the trailing " — email" removed (if present)
+                    const name  = rawLabel.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim();
+
+                    return `
+            <li role="option" id="gopt_${it.id}" data-i="${i}" class="${i===active?'is-active':''}">
+                <div class="opt">
+                    <div class="name">${hi(name, q)}</div>
+                    ${email ? `<div class="email">${hi(email, q)}</div>` : ``}
+                </div>
+            </li>`;
+                }).join('');
 
                 $$('#gcombo_list li').forEach(li=>{
                     li.addEventListener('mouseenter', ()=>{ active = parseInt(li.dataset.i,10); highlight(); });
@@ -382,9 +427,10 @@ $csrf = $csrf ?? '';
 
             function filterLocal(q){
                 q = (q||'').trim().toLowerCase();
-                items = !q ? baseItems.slice(0,50) : baseItems.filter(g =>
-                    g.label.toLowerCase().includes(q) || String(g.id).includes(q)
-                ).slice(0,50);
+                items = !q ? baseItems.slice(0,50) : baseItems.filter(g => {
+                    const em = (g.email || '').toLowerCase();
+                    return g.label.toLowerCase().includes(q) || em.includes(q) || String(g.id).includes(q);
+                }).slice(0,50);
                 active = items.length ? 0 : -1;
                 lastQuery = q;
                 setHintForState();
