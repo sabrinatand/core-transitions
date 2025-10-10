@@ -195,6 +195,12 @@ $noGoals     = ($goalsCount === 0);
                 $status  = $chipForStatus((string)$g->status);
 
                 $actsUrl = $this->Url->build(['controller'=>'Activities','action'=>'listForGoal',$g->id,'?' => ['limit'=>20]]);
+
+                // ---- 是否为归档目标（多重兜底）----
+                $isArchivedEntity = $inArchived
+                    || (string)($g->status ?? '') === 'archived'
+                    || !empty($g->archived)
+                    || !empty($g->archived_at);
                 ?>
                 <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
                     <div class="goal-main">
@@ -217,7 +223,8 @@ $noGoals     = ($goalsCount === 0);
                                     <div class="menu-pop" role="menu" tabindex="-1">
                                         <div class="menu-list">
                                             <?= $this->Html->link(__('Open'), ['action'=>'view',$g->id], ['class'=>'menu-item','role'=>'menuitem']) ?>
-                                            <?php if (!empty($g->can_edit)): ?>
+
+                                            <?php if (!empty($g->can_edit) && !$isArchivedEntity): ?>
                                                 <?= $this->Html->link(
                                                     __('Edit'),
                                                     ['action' => 'edit', $g->id, '?' => ['modal' => 1]],
@@ -227,13 +234,27 @@ $noGoals     = ($goalsCount === 0);
                                                         'data-edit-url' => $this->Url->build(['action' => 'edit', $g->id, '?' => ['modal' => 1]])
                                                     ]
                                                 ) ?>
-                                                <?= $this->Html->link(__('Add Activity'), ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]], ['class'=>'menu-item','role'=>'menuitem']) ?>
-                                                <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
-                                                    <?= $this->Form->postLink(__('Archive'), ['action'=>'archive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]) ?>
-                                                <?php elseif ($inArchived): ?>
-                                                    <?= $this->Form->postLink(__('Unarchive'), ['action'=>'unarchive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]) ?>
-                                                <?php endif; ?>
+                                                <?= $this->Html->link(
+                                                    __('Add Activity'),
+                                                    ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]],
+                                                    ['class'=>'menu-item','role'=>'menuitem']
+                                                ) ?>
                                             <?php endif; ?>
+
+                                            <?php if (!$isArchivedEntity && in_array($role, ['admin','supportworker'], true)): ?>
+                                                <?= $this->Form->postLink(
+                                                    __('Archive'),
+                                                    ['action'=>'archive',$g->id],
+                                                    ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]
+                                                ) ?>
+                                            <?php elseif ($isArchivedEntity): ?>
+                                                <?= $this->Form->postLink(
+                                                    __('Unarchive'),
+                                                    ['action'=>'unarchive',$g->id],
+                                                    ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]
+                                                ) ?>
+                                            <?php endif; ?>
+
                                             <?php if ($role === 'admin' && $inArchived): ?>
                                                 <?php
                                                 $redir = $this->Url->build(
@@ -358,7 +379,6 @@ $noGoals     = ($goalsCount === 0);
         }
         ['participant_id','status','difficulty','q'].forEach(ensureHidden);
 
-        // 同步 Active/Archived 标签的链接，使其始终带上当前 query
         function syncTabLinks() {
             const params = new URLSearchParams(window.location.search);
             params.delete('page');
@@ -411,7 +431,7 @@ $noGoals     = ($goalsCount === 0);
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
 
                     history.replaceState(null, '', url);
-                    syncTabLinks(); // ★ 更新标签链接
+                    syncTabLinks();
                 })
                 .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
         }
@@ -458,7 +478,7 @@ $noGoals     = ($goalsCount === 0);
             ensureHidden('difficulty').value     = df;
             openPopover();
             queueSearch(0);
-            syncTabLinks(); // ★ 更新标签链接
+            syncTabLinks();
         });
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
@@ -469,7 +489,7 @@ $noGoals     = ($goalsCount === 0);
             });
             openPopover();
             queueSearch(0);
-            syncTabLinks(); // ★ 更新标签链接
+            syncTabLinks();
         });
 
         // Kebab menus
@@ -549,9 +569,7 @@ $noGoals     = ($goalsCount === 0);
                         e.target.checked = !checked;
                     });
             }
-        });
-
-        // 首次加载时也同步一次标签链接
+        })
         syncTabLinks();
     })(); // end IIFE
 
@@ -857,6 +875,7 @@ $noGoals     = ($goalsCount === 0);
         }
     });
 </script>
+
 
 
 
