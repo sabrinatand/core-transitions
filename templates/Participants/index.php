@@ -384,9 +384,6 @@ echo $this->element('assign_support_worker_modal', [
                 if (id === 'pvModal') closePVModalViaHistory(); else hide(id);
             }
         });
-        document.addEventListener('keydown', function(e){
-            if (e.key === 'Escape'){ closePVModalViaHistory(); }
-        });
 
         // Guardian modal bridge (main-compatible)
         (function(){
@@ -445,39 +442,67 @@ echo $this->element('assign_support_worker_modal', [
                 window.SWCombo?.openInitialListForParticipant?.(pid);
             });
         })();
-
         // Accept an optional tab and forward it to the server (and fallback-click if needed)
-        function openPVById(pid, tab){
-            const body = document.getElementById('pvModalBody');
-            if (!body) return;
+        let pvFetchCtl = null; // abort controller for PV fetch
+        function openPVById(pid, tab) {
+            const body  = document.getElementById('pvModalBody');
+            const shell = document.getElementById('pvModal');
+            if (!body || !shell) return;
+
+            // cancel any prior request
+            try { pvFetchCtl?.abort(); } catch {}
 
             let url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
                 .replace('__ID__', String(pid)) + '?modal=1';
             if (tab) url += '&tab=' + encodeURIComponent(tab);
 
+            // show loader and open shell
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
-            document.getElementById('pvModal').style.display = 'flex';
+            window.ModalStack.show(shell);
 
+            // keep hash in sync so back button works
             const targetHash = '#pv/' + pid + (tab ? '/' + tab : '');
-            if (location.hash !== targetHash) history.pushState({ pvId: String(pid) }, '', targetHash);
+            if (location.hash !== targetHash) {
+                history.pushState({ pvId: String(pid) }, '', targetHash);
+            }
 
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(r => r.text())
-                .then(html => {
+            // fetch with abort support
+            pvFetchCtl = new AbortController();
+            const curCtl = pvFetchCtl;
+
+            fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                signal: curCtl.signal,
+                credentials: 'same-origin'
+            })
+                .then(async (r) => {
+                    if (curCtl !== pvFetchCtl) return; // superseded
+                    if (!r.ok) {
+                        const raw = await r.text().catch(()=>'');
+                        throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' — ' + raw.slice(0,400));
+                    }
+                    return r.text();
+                })
+                .then((html) => {
+                    if (curCtl !== pvFetchCtl) return; // superseded
+                    if (!html || !/<\w+/i.test(html)) throw new Error('Empty response for PV.');
+
                     body.innerHTML = html;
-                    // If your PV view doesn't read ?tab=goals, simulate the tab click:
+
+                    // if PV content doesn't auto-switch tabs, nudge it
                     if (tab) {
                         body.querySelector('[data-pv-tab="'+tab+'"]')?.click?.();
-                        body.querySelector('[data-tab="'+tab+'"]')?.click?.(); // fallback
+                        body.querySelector('[data-tab="'+tab+'"]')?.click?.();
                     }
                 })
-                .catch(() => {
+                .catch((err) => {
+                    if (curCtl !== pvFetchCtl) return; // aborted/superseded is fine
+                    console.error('[PV] load failed:', err);
+                    const fallback = url.replace('?modal=1','');
                     body.innerHTML = '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
-                        '<a href="' + url.replace('?modal=1','') + '"><?= h(__('Open full page')) ?></a></div>';
+                        '<a href="'+fallback+'"><?= h(__('Open full page')) ?></a></div>';
                 });
         }
-        // expose for other scripts already calling it
-        window.openPVById = openPVById;
 
         function closePVModalViaHistory() {
             // Drop any #pv/... hash so we don't immediately reopen via hash listeners
@@ -496,9 +521,7 @@ echo $this->element('assign_support_worker_modal', [
     (() => {
         // Open Add Goal as a full modal returned by /NdisGoals/add?modal=1&participant_id=...
         function openGoalAdd(pid) {
-            // Remove any previous instance to avoid duplicates
-            const existing = document.getElementById('goalCreateModal');
-            if (existing) existing.remove();
+            document.getElementById('goalCreateModal')?.remove(); // de-dup
 
             const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
                 + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
@@ -511,8 +534,11 @@ echo $this->element('assign_support_worker_modal', [
                     const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
                     if (!modal) return;
 
+                    // Remove from DOM when closed so stale forms don’t pile up
+                    modal.setAttribute('data-remove-on-close', 'true');
+
                     document.body.appendChild(modal);
-                    modal.style.display = 'flex';
+                    window.ModalStack.show(modal);
                     if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
                 })
                 .catch(() => console.error('Failed to load Add Goal modal.'));
@@ -527,18 +553,6 @@ echo $this->element('assign_support_worker_modal', [
             openGoalAdd(pid);
         });
 
-        // Minimal close handler for the injected Add Goal modal
-        document.addEventListener('click', (e) => {
-            const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
-            if (!closeBtn) return;
-            document.getElementById('goalCreateModal')?.remove();
-        });
-
-        // Click on overlay closes too
-        document.addEventListener('click', (e) => {
-            const overlay = e.target.closest('#goalCreateModal.modal-overlay');
-            if (overlay && e.target === overlay) overlay.remove();
-        });
     })();
 </script>
 

@@ -136,6 +136,87 @@ if (isset($roleCssMap[$role])) {
 
     <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
 
+    <script>
+        /**
+         * ModalStack: tracks open popovers & modals so ESC closes the top-most first.
+         * - Popovers: must have `.open` class (e.g., .filter-popover.open)
+         * - Modals:   must have `.modal-overlay` and an id (e.g., #goalCreateModal, #pvModal, #assignModal)
+         * - To auto-remove a modal from DOM on close, add: data-remove-on-close="true"
+         */
+        (function () {
+            if (window.ModalStack) return;
+
+            const stack = [];
+
+            function visible(el){ return !!el && getComputedStyle(el).display !== 'none'; }
+            function top(){
+                for (let i = stack.length - 1; i >= 0; i--) {
+                    if (visible(stack[i])) return stack[i];
+                }
+                return null;
+            }
+            function push(el){
+                const i = stack.indexOf(el);
+                if (i !== -1) stack.splice(i, 1);
+                stack.push(el);
+            }
+            function pop(el){
+                const i = stack.indexOf(el);
+                if (i !== -1) stack.splice(i, 1);
+            }
+            function show(el){ if (!el) return; el.style.display = 'flex'; push(el); }
+            function hide(el){
+                if (!el) return;
+                if (el.id === 'pvModal') {
+                    const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
+                    if (pvRe.test(location.hash)) {
+                        const noHash = location.pathname + location.search;
+                        history.replaceState(null, '', noHash);
+                    }
+                }
+                const removeOnClose = el.hasAttribute('data-remove-on-close');
+                if (removeOnClose) el.remove(); else el.style.display = 'none';
+                pop(el);
+            }
+
+            // Popovers: extend selector if you add more types
+            function closeTopPopoverIfAny(){
+                const open = Array.from(document.querySelectorAll('.filter-popover.open,[data-popover].open'));
+                const p = open.pop();
+                if (!p) return false;
+                p.classList.remove('open');
+                return true;
+            }
+
+            // ESC closes: popover → top-most modal
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+
+                if (closeTopPopoverIfAny()) { e.stopPropagation(); return; }
+
+                const t = top();
+                if (t) { hide(t); e.stopPropagation(); }
+            }, true);
+
+            // Close via [data-close-modal]
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-close-modal]');
+                if (!btn) return;
+                const id = btn.getAttribute('data-close-modal');
+                const el = document.getElementById(id);
+                if (el) hide(el);
+            });
+
+            // Overlay click closes that overlay
+            document.addEventListener('click', (e) => {
+                const overlay = e.target.closest('.modal-overlay');
+                if (overlay && e.target === overlay) hide(overlay);
+            });
+
+            window.ModalStack = { show, hide, push, top };
+        })();
+    </script>
+
 
     <script>
         (function () {
