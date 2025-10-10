@@ -20,9 +20,13 @@ $completedActivities  = count(array_filter($ndisGoal->activities ?? [], fn($a) =
 $progressPercent      = $totalActivities > 0 ? (int)round($completedActivities * 100 / $totalActivities) : 0;
 
 $identity    = $this->request->getAttribute('identity');
-$isAdmin     = strtolower((string)($identity?->get('role'))) === 'admin';
-$isGuardian  = strtolower((string)($identity?->get('role'))) === 'guardian';
-$isArchived  = (int)($ndisGoal->is_archived ?? 0) === 1;
+$role        = strtolower((string)($identity?->get('role') ?? ''));
+$isAdmin     = $role === 'admin';
+$isGuardian  = $role === 'guardian';
+
+$isArchived  = ((int)($ndisGoal->is_archived ?? 0) === 1)
+    || strtolower((string)($ndisGoal->status ?? '')) === 'archived'
+    || !empty($ndisGoal->archived_at ?? null);
 
 $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
 ?>
@@ -46,15 +50,15 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         <h1 class="rf-title" id="goalPageTitle"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
-            <?php if (!$isGuardian): ?>
+            <?php
+            ?>
+            <?php if (!$isGuardian && !$isArchived): ?>
                 <?= $this->Html->link(
                     __('Add Activity'),
                     ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
                     ['class' => 'btn rf-btn primary']
                 ) ?>
-                <?php
-                $editUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'edit',$ndisGoal->id,'?' => ['modal'=>1]]);
-                ?>
+                <?php $editUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'edit',$ndisGoal->id,'?' => ['modal'=>1]]); ?>
                 <a href="<?= h($editUrl) ?>"
                    class="btn rf-btn primary js-goal-edit"
                    data-edit-url="<?= h($editUrl) ?>"><?= __('Edit Goal') ?></a>
@@ -69,7 +73,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                     ) ?>
 
                     <?php
-                    // When deleting from the view of an archived goal, go back to Archived list.
                     $redir = $this->Url->build(
                         ['controller' => 'NdisGoals', 'action' => 'archived'],
                         ['fullBase' => true]
@@ -86,13 +89,11 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                         ['controller' => 'NdisGoals', 'action' => 'archive', $ndisGoal->id],
                         ['class' => 'btn rf-btn','confirm' => __('Archive this goal? You can restore it from the Archived tab.')]
                     ) ?>
-                    <!-- No Delete button when not archived -->
                 <?php endif; ?>
             <?php endif; ?>
         </div>
     </header>
 
-    <!-- Shared modal shell (same as index) -->
     <div id="goalEditModal" class="rf-modal" aria-hidden="true">
         <div class="rf-modal__backdrop" data-close-modal="goalEditModal"></div>
         <div class="rf-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="goalEditModalTitle">
@@ -237,7 +238,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 </script>
 
 <style>
-    /* Use the same modal shell styles as index (kept here in case the page loads without the global CSS cache) */
     .rf-modal{position:fixed; inset:0; display:none; z-index:1000;}
     .rf-modal.open{display:block;}
     .rf-modal__backdrop{position:absolute; inset:0; background:rgba(0,0,0,.35);}
@@ -260,3 +260,4 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
     .rf-modal__close:focus-visible{ outline:2px solid rgba(17,24,39,.35); outline-offset:2px; }
     .rf-modal__body{ overflow:auto; padding-right:12px; }
 </style>
+
