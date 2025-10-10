@@ -9,6 +9,7 @@
 <?php
 use Cake\I18n\FrozenDate;
 $today = FrozenDate::today();
+$tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
 
 $this->assign('title', __('Edit NDIS Goal'));
 
@@ -97,7 +98,7 @@ $this->Form->setTemplates([
                     'type'  => 'date',
                     'label' => false,
                     'empty' => true,
-                    // No 'min' on edit
+                    'min'   => $tomorrow,
                     'class' => 'rf-input'
                 ]) ?>
             </div>
