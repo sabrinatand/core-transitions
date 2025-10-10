@@ -4,8 +4,10 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\NdisGoal $ndisGoal
  */
-?>
+use Cake\I18n\FrozenDate;
+$tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
 
+?>
 <div id="goalEditModalContent">
     <?= $this->Form->create($ndisGoal, [
         'url'        => ['action' => 'edit', $ndisGoal->id],
@@ -84,6 +86,7 @@
             'id'    => 'goal-edit-target-date',
             'label' => false,
             'empty' => true,
+            'min'   => $tomorrow,
             'class' => 'rf-input',
         ]) ?>
     </div>
