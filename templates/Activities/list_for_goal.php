@@ -2,11 +2,11 @@
 /**
  * templates/Activities/list_for_goal.php
  *
- * 渲染到 NdisGoals 列表卡片的展开区（AJAX 片段）
+ * Renders the activities list inside a Goal card's expanded area (AJAX fragment).
  *
  * @var \Cake\View\View $this
  * @var iterable<\App\Model\Entity\Activity>|\Cake\Datasource\ResultSetInterface $activities
- * @var int|null $goalId 可选：外部可传入；否则从 activities 首条中推断
+ * @var int|null $goalId
  */
 
 use Cake\Collection\CollectionInterface;
@@ -53,28 +53,17 @@ if (!isset($goalId)) {
 }
 
 $back = (string)($this->getRequest()->getQuery('back') ?? '');
-$viewAllUrlParams = ['controller'=>'Activities','action'=>'index','?' => array_filter([
-    'goal_id' => $goalId,
-    'back'    => $back ?: null,
-])];
-$newUrlParams = ['controller'=>'Activities','action'=>'add','?' => array_filter([
-    'goal_id' => $goalId,
-    'back'    => $back ?: null,
-])];
 ?>
 
 <div class="goal-acts-head">
     <h4 class="sub-title"><?= __('Recent activities') ?></h4>
-    <div class="goal-acts-actions">
-        <?= $this->Html->link(__('New Activity'), $newUrlParams, ['class'=>'btn rf-btn primary']) ?>
-        <?= $this->Html->link(__('View'),    $viewAllUrlParams, ['class'=>'btn rf-btn']) ?>
-    </div>
+    <!-- Intentionally no "New Activity" or "View All" buttons, to ensure only the activity title is clickable -->
 </div>
 
 <?php if (!$hasAny): ?>
     <div class="muted"><?= __('No activities yet for this goal.') ?></div>
 <?php else: ?>
-    <ul class="goal-acts-ul">
+    <ul class="goal-acts-ul" data-goal-id="<?= (int)$goalId ?>">
         <?php foreach ($activities as $a): ?>
             <?php
             $title = trim((string)($a->title ?? ''));
@@ -100,14 +89,23 @@ $newUrlParams = ['controller'=>'Activities','action'=>'add','?' => array_filter(
                 foreach ($a->assignees as $acc) $assignees[] = $assigneeName($acc);
             }
 
-            $viewUrl = ['controller' => 'Activities', 'action' => 'view', $a->id, '?' => array_filter(['back'=>$back ?: null])];
+            // Only the title is a link.
+            $viewUrl = [
+                'controller' => 'Activities',
+                'action' => 'view',
+                $a->id,
+                '?' => array_filter(['back' => $back ?: null]),
+            ];
             ?>
-            <li class="goal-acts-li">
+            <li class="goal-acts-li" data-activity-id="<?= (int)$a->id ?>">
                 <span class="marker" aria-hidden="true">•</span>
 
                 <div class="mid">
                     <h5 class="act-title">
-                        <?= $this->Html->link($title, $viewUrl) ?>
+                        <?= $this->Html->link($title, $viewUrl, [
+                            'data-activity-link' => '1',
+                            'data-goal-id' => (int)$goalId,
+                        ]) ?>
                     </h5>
 
                     <div class="act-sub muted">
@@ -141,7 +139,6 @@ $newUrlParams = ['controller'=>'Activities','action'=>'add','?' => array_filter(
     .goal-acts-head{
         display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;
     }
-    .goal-acts-actions .btn{ margin-left:6px; }
 
     .goal-acts-ul{ list-style:none; padding:0; margin:0; }
     .goal-acts-li{ display:flex; gap:10px; align-items:flex-start; padding:8px 0; }
@@ -164,4 +161,52 @@ $newUrlParams = ['controller'=>'Activities','action'=>'add','?' => array_filter(
         white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     }
 </style>
+
+<script>
+    /**
+     * Preserve the expanded dropdown after returning from an Activity view.
+     * We store the current goal id before navigating, and re-open the card on pageshow.
+     */
+    (function(){
+        var list = document.querySelector('.goal-acts-ul[data-goal-id]');
+        if (!list) return;
+        var goalId = list.getAttribute('data-goal-id');
+
+        // Only the title link navigates. Before leaving, remember which goal should stay open.
+        list.addEventListener('click', function(e){
+            var a = e.target.closest('a[data-activity-link="1"]');
+            if (!a) return; // ignore clicks outside the title link
+            try { sessionStorage.setItem('keep-open-goal', String(goalId)); } catch(_) {}
+        });
+
+        // When the page is shown again (including bfcache), reopen the same goal card if needed.
+        function reopenIfNeeded(){
+            var keepId = null;
+            try { keepId = sessionStorage.getItem('keep-open-goal'); } catch(_) {}
+            if (!keepId || keepId !== String(goalId)) return;
+
+            var card = document.querySelector('article.goal-card[data-goal-id="'+ goalId +'"]');
+            if (!card) return;
+
+            var expander = card.querySelector('.card-foot .expander');
+            var details  = card.querySelector('.details');
+            if (!expander || !details) return;
+
+            var isOpen = expander.getAttribute('aria-expanded') === 'true';
+            if (!isOpen) {
+                expander.setAttribute('aria-expanded', 'true');
+                details.classList.add('open');
+                details.setAttribute('aria-hidden', 'false');
+            }
+
+            try { sessionStorage.removeItem('keep-open-goal'); } catch(_) {}
+        }
+
+        // Run on initial load of this fragment (covers hard reload)…
+        reopenIfNeeded();
+        // …and again when navigating back from another page (bfcache restores then fires pageshow).
+        window.addEventListener('pageshow', reopenIfNeeded);
+    })();
+</script>
+
 

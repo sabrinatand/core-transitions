@@ -196,7 +196,6 @@ $noGoals     = ($goalsCount === 0);
 
                 $actsUrl = $this->Url->build(['controller'=>'Activities','action'=>'listForGoal',$g->id,'?' => ['limit'=>20]]);
 
-                // ---- 是否为归档目标（多重兜底）----
                 $isArchivedEntity = $inArchived
                     || (string)($g->status ?? '') === 'archived'
                     || !empty($g->archived)
@@ -395,7 +394,10 @@ $noGoals     = ($goalsCount === 0);
             });
         }
 
-        // Debounced search + xhr replace
+        const OPEN_KEY   = 'ndisGoals.openGoalId';
+        const SCROLL_KEY = 'ndisGoals.scrollY';
+
+        // ---- Debounced search + xhr replace ----
         let debounceTimer = null, composing = false, inFlight = null;
         function queueSearch(delay){
             if (debounceTimer) clearTimeout(debounceTimer);
@@ -432,6 +434,9 @@ $noGoals     = ($goalsCount === 0);
 
                     history.replaceState(null, '', url);
                     syncTabLinks();
+
+                    bindCards();
+                    restoreOpenCard();
                 })
                 .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
         }
@@ -444,7 +449,7 @@ $noGoals     = ($goalsCount === 0);
             });
         }
 
-        // Filter popover
+        // ---- Filter popover ----
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -464,7 +469,7 @@ $noGoals     = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply/Clear
+        // ---- Apply/Clear ----
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const pid =
@@ -492,7 +497,6 @@ $noGoals     = ($goalsCount === 0);
             syncTabLinks();
         });
 
-        // Kebab menus
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -508,43 +512,122 @@ $noGoals     = ($goalsCount === 0);
             if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open'));
         });
 
-        // Expander + lazy-load activities
-        document.querySelectorAll('.goal-card').forEach(card => {
+        function openCardDetails(card, opts={remember:true}) {
             const expander = card.querySelector('.expander');
             const details  = card.querySelector('.details');
             const body     = card.querySelector('[data-activities]');
-            let loaded = !!body?.children?.length;
+            if (!expander || !details) return;
 
-            expander?.addEventListener('click', () => {
-                const open = expander.getAttribute('aria-expanded') === 'true';
-                expander.setAttribute('aria-expanded', String(!open));
-                details.classList.toggle('open', !open);
-                details.setAttribute('aria-hidden', String(open));
-
-                if (!loaded && body){
-                    const url = card.dataset.activitiesUrl || '';
-                    if (!url) {
-                        body.innerHTML = '<div style="color:#b91c1c">No activities URL</div>';
-                        loaded = true;
-                        return;
-                    }
+            const isOpen = expander.getAttribute('aria-expanded') === 'true';
+            if (!isOpen) {
+                expander.setAttribute('aria-expanded', 'true');
+                details.classList.add('open');
+                details.setAttribute('aria-hidden', 'false');
+            }
+            if (body && !body.dataset.loaded) {
+                const url = card.dataset.activitiesUrl || '';
+                if (!url) {
+                    body.innerHTML = '<div style="color:#b91c1c">No activities URL</div>';
+                    body.dataset.loaded = '1';
+                } else {
                     fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} })
                         .then(async r => {
                             const html = await r.text();
                             if (!r.ok) throw new Error(`${r.status} ${r.statusText}\n${html.slice(0, 300)}`);
                             body.innerHTML = html;
-                            loaded = true;
+                            body.dataset.loaded = '1';
+                            wireActivityLinks(card, body);
                         })
                         .catch(err => {
                             console.error('[listForGoal] fetch failed:', err);
                             body.innerHTML = `<pre style="white-space:pre-wrap;color:#b91c1c">${String(err)}</pre>`;
-                            loaded = true;
+                            body.dataset.loaded = '1';
                         });
                 }
-            });
-        });
+            }
 
-        // Dashboard toggle with CSRF
+            if (opts.remember) {
+                const id = card.getAttribute('data-goal-id');
+                if (id) sessionStorage.setItem(OPEN_KEY, String(id));
+            }
+        }
+
+        function closeCardDetails(card, opts={forget:true}) {
+            const expander = card.querySelector('.expander');
+            const details  = card.querySelector('.details');
+            if (!expander || !details) return;
+            expander.setAttribute('aria-expanded', 'false');
+            details.classList.remove('open');
+            details.setAttribute('aria-hidden', 'true');
+
+            if (opts.forget) {
+                const id = card.getAttribute('data-goal-id');
+                const saved = sessionStorage.getItem(OPEN_KEY);
+                if (id && saved === String(id)) {
+                    sessionStorage.removeItem(OPEN_KEY);
+                }
+            }
+        }
+
+        function wireActivityLinks(card, body) {
+            body.querySelectorAll('a[href]').forEach(a => {
+                try {
+                    const href = a.getAttribute('href') || '';
+                    if (/\/activities\/view\/\d+/i.test(href)) {
+                        a.addEventListener('click', () => {
+                            const id = card.getAttribute('data-goal-id');
+                            if (id) {
+                                sessionStorage.setItem(OPEN_KEY, String(id));
+                                sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || 0));
+                            }
+                        });
+                    }
+                } catch(_) {}
+            });
+        }
+
+        function bindCards() {
+            document.querySelectorAll('.goal-card').forEach(card => {
+                const expander = card.querySelector('.expander');
+                const details  = card.querySelector('.details');
+                const body     = card.querySelector('[data-activities]');
+                if (!expander || !details) return;
+
+                let loaded = !!(body && body.children && body.children.length);
+                if (loaded && body) body.dataset.loaded = '1';
+
+                expander.addEventListener('click', () => {
+                    const open = expander.getAttribute('aria-expanded') === 'true';
+                    if (open) {
+                        closeCardDetails(card, {forget:true});
+                    } else {
+                        openCardDetails(card, {remember:true});
+                    }
+                });
+            });
+        }
+
+        function restoreOpenCard() {
+            const id = sessionStorage.getItem(OPEN_KEY);
+            if (!id) return;
+
+            const esc = window.CSS && CSS.escape ? CSS.escape(id) : id.replace(/"/g, '\\"');
+            const card = document.querySelector(`.goal-card[data-goal-id="${esc}"]`);
+            if (!card) return;
+
+            openCardDetails(card, {remember:false});
+
+            const y = parseInt(sessionStorage.getItem(SCROLL_KEY) || '0', 10);
+            if (!Number.isNaN(y) && y >= 0) {
+                setTimeout(() => window.scrollTo(0, y), 0);
+            }
+        }
+
+        bindCards();
+        window.addEventListener('pageshow', restoreOpenCard);
+        document.addEventListener('DOMContentLoaded', restoreOpenCard);
+
+        // ---- Dashboard toggle with CSRF ----
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
@@ -569,7 +652,8 @@ $noGoals     = ($goalsCount === 0);
                         e.target.checked = !checked;
                     });
             }
-        })
+        });
+
         syncTabLinks();
     })(); // end IIFE
 
@@ -875,6 +959,7 @@ $noGoals     = ($goalsCount === 0);
         }
     });
 </script>
+
 
 
 
