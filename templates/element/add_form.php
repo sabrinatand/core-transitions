@@ -130,13 +130,13 @@ $this->Form->setTemplates([
             </div>
 
             <div class="rf-actions">
-                <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
-
                 <?php if ($isModal): ?>
                     <button type="button" class="btn rf-btn" data-close-modal="goalCreateModal"><?= __('Cancel') ?></button>
                 <?php else: ?>
                     <a href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'index']) ?>" class="btn rf-btn"><?= __('Cancel') ?></a>
                 <?php endif; ?>
+
+                <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
             </div>
 
             <?= $this->Form->end() ?>
