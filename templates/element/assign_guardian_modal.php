@@ -25,7 +25,7 @@ $csrf = $csrf ?? '';
                 <div class="muted" id="am_participant_label" style="margin-bottom:10px;"></div>
 
                 <!-- Searchable combobox with clear (×) -->
-                <label class="rf-label" for="gcombo_input"><?= __('Guardian') ?></label>
+                <label class="rf-label" for="gcombo_input"><?= __('Guardian*') ?></label>
                 <div class="combo" id="gcombo">
                     <input class="rf-input" id="gcombo_input" type="text"
                            placeholder="<?= __('Type a name or email…') ?>" autocomplete="off"
@@ -38,9 +38,9 @@ $csrf = $csrf ?? '';
                 </div>
 
                 <!-- Relationship dropdown (+ Other) -->
-                <label class="rf-label" for="am_relationship_select" style="margin-top:30px;"><?= __('Relationship') ?></label>
-                <select class="rf-input" id="am_relationship_select" name="relationship">
-                    <option value=""><?= __('Select…') ?></option>
+                <label class="rf-label" for="am_relationship_select" style="margin-top:30px;"><?= __('Relationship*') ?></label>
+                <select class="rf-input" id="am_relationship_select" name="relationship" required aria-required="true">
+                <option value=""><?= __('Select…') ?></option>
                     <option value="Dad"><?= __('Dad') ?></option>
                     <option value="Mum"><?= __('Mum') ?></option>
                     <option value="Parent"><?= __('Parent') ?></option>
@@ -64,6 +64,7 @@ $csrf = $csrf ?? '';
                         pattern="^[^<>]{0,32}$"
                         placeholder="<?= __('Enter relationship') ?>"
                         aria-describedby="am_rel_hint am_rel_error"
+                        required aria-required="true"
                     >
                     <small id="am_rel_hint" class="char-hint"></small>
                     <small id="am_rel_error" class="rf-error" style="display:none;"></small>
@@ -162,6 +163,24 @@ $csrf = $csrf ?? '';
         const REL_MAX       = 32;
         const REL_ALLOWED   = /^[\p{L}\p{N}\s\.,;&\-()'\/]{0,32}$/u;
 
+        function canSubmit(){
+            const hasGuardian = !!document.querySelector('#am_account_id')?.value;
+            let rel = '';
+            if (relSelect?.value === '_other') {
+                rel = (relOtherInput?.value || '').trim();
+                if (!validateOther()) return false;
+            } else {
+                rel = relSelect?.value || '';
+            }
+            return hasGuardian && !!rel;
+        }
+        function updateSubmitBtn(){
+            const btn = document.querySelector('#am_submit');
+            if (!btn) return;
+            if (canSubmit()) btn.removeAttribute('disabled');
+            else btn.setAttribute('disabled','disabled');
+        }
+
         function resetRelationshipUI(){
             if (relSelect) relSelect.value = '';
             if (relOtherInput) relOtherInput.value = '';
@@ -202,8 +221,10 @@ $csrf = $csrf ?? '';
             if (relSelect.value === '_other') return (relOtherInput?.value || '').trim();
             return relSelect.value || '';
         }
-        relSelect?.addEventListener('change', toggleOther);
-        ['input','change','blur','paste'].forEach(ev => relOtherInput?.addEventListener(ev, validateOther));
+        relSelect?.addEventListener('change', () => { toggleOther(); updateSubmitBtn(); });
+        ['input','change','blur','paste'].forEach(ev => {
+            relOtherInput?.addEventListener(ev, () => { validateOther(); updateSubmitBtn(); });
+        });
         resetRelationshipUI();
         // ------- /Relationship -------
 
@@ -318,18 +339,19 @@ $csrf = $csrf ?? '';
                 const it = items[i];
                 input.value = it.label;
                 hidden.value = it.id;
-                $('#am_submit')?.removeAttribute('disabled');
+                updateSubmitBtn();
                 showClear(true);
                 closeList();
             }
             function clearSelection(){
                 hidden.value = '';
                 input.value  = '';
-                $('#am_submit')?.setAttribute('disabled','disabled');
+                updateSubmitBtn();
                 showClear(false);
                 const pid = String($('#am_participant_id')?.value || '');
                 bootstrapList(pid);
                 input.focus();
+                updateSubmitBtn();
             }
 
             window.GuardianCombo = {
@@ -487,6 +509,7 @@ $csrf = $csrf ?? '';
             const pid = $('#am_participant_id').value;
             const gid = $('#am_account_id').value;
             const rel = getRelationship();
+            if (!rel) { relSelect?.focus(); return; }
 
             if (relSelect?.value === '_other') {
                 if (!validateOther() || !rel) { relOtherInput?.focus(); return; }

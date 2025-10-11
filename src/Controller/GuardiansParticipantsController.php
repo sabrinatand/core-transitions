@@ -293,6 +293,14 @@ class GuardiansParticipantsController extends AppController
             'participant_id' => $pid,
             'relationship'   => $rel,
         ]);
+        if ($link->getErrors()) {
+            return $this->response->withType('application/json')
+                ->withStatus(422)
+                ->withStringBody(json_encode([
+                    'ok' => false,
+                    'errors' => $link->getErrors(), // e.g. ['relationship' => ['_empty' => 'Relationship is required.']]
+                ]));
+        }
 
         if ($this->GuardiansParticipants->save($link)) {
             $Accounts = $this->fetchTable('Accounts');

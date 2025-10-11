@@ -38,19 +38,15 @@ class GuardiansParticipantsTable extends Table
             ->integer('participant_id')->greaterThanOrEqual('participant_id', 1)
             ->requirePresence('participant_id', 'create')->notEmptyString('participant_id');
 
-        // Keep maxlength + allow empty
+        // Relationship: required, max 32, whitelist
         $validator
             ->scalar('relationship')
-            ->maxLength('relationship', 32)
-            ->allowEmptyString('relationship');
+            ->requirePresence('relationship', 'create')
+            ->notEmptyString('relationship', __('Relationship is required.'))
+            ->maxLength('relationship', 32, __('Max 32 characters.'));
 
-        // NEW: server-side character whitelist (only when non-empty)
         $validator->add('relationship', 'validChars', [
             'rule' => ['custom', '/^[\p{L}\p{N}\s\.,;&\-()\'\/]{1,32}$/u'],
-            'on' => function ($context) {
-                $v = (string)($context['data']['relationship'] ?? '');
-                return $v !== '';
-            },
             'message' => __('Use letters, numbers, spaces, and . , ; & - ( ) \' / only (max 32).'),
         ]);
 
