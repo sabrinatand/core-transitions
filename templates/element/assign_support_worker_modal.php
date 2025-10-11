@@ -14,8 +14,9 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 ?>
 
 <div class="modal-overlay" id="assignSWModal" style="display:none;">
-    <div class="modal-content" style="max-width:560px;">
-        <header class="modal-header">
+    <div class="modal-content" style="max-width:640px;">
+
+    <header class="modal-header">
             <h2 class="modal-title"><?= __('Assign Support Worker') ?></h2>
             <button type="button" class="modal-close" data-close-modal="assignSWModal" aria-label="<?= h(__('Close')) ?>">×</button>
         </header>
@@ -61,7 +62,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                         <small class="field-error" id="psw_start_err" hidden></small>
                     </div>
                     <div>
-                        <label class="rf-label" for="psw_end">
+                        <label class="rf-label rf-label--nowrap" for="psw_end">
                             <?= __('End date') ?>
                             <span class="rf-optional">(<?= __('optional') ?>)</span>
                         </label>
@@ -102,7 +103,19 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
     .combo{ position:relative; }
     .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
     .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
-    .combo-list{ position:absolute; left:0; right:0; top:calc(100% + 6px); list-style:none; margin:0; padding:6px 0; max-height:260px; overflow:auto; background:#fff; border:1px solid #e5e7eb; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.06); z-index:1010; }
+    .combo-list{ position:absolute; left:0; right:0; top:calc(100% + 1px); list-style:none; margin:0; padding:6px 0; max-height:260px; overflow:auto; background:#fff; border:1px solid #e5e7eb; border-radius:10px; box-shadow:0 6px 18px rgba(0,0,0,.06); z-index:1010; }
+    /* Match Guardian modal spacing/behavior */
+    .combo{ padding-bottom:0 !important; margin-bottom:30px; } /* 30px space before Dates */
+    .combo .rf-input{ margin:0 !important; display:block; }
+    .combo.is-open .rf-input{
+        border-bottom-left-radius:0;
+        border-bottom-right-radius:0;
+        border-bottom-color:transparent;   /* remove double-border seam */
+    }
+    .combo.is-open .combo-list{
+        border-top-left-radius:0;
+        border-top-right-radius:0;
+    }
     /* item container – no divider, default normal weight */
     .combo-list li{
         padding:10px 12px;
@@ -134,7 +147,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
     /* keep "(optional)" on the same line */
     .rf-label--nowrap{
         white-space: nowrap;          /* never wrap the end-date label */
-        display: inline-block;        /* makes nowrap more predictable in grid cells */
+        display: block;        /* makes nowrap more predictable in grid cells */
         max-width: 100%;              /* avoid overflowing the grid cell */
         overflow: hidden;             /* if it still can’t fit, clip instead of wrapping */
         text-overflow: ellipsis;      /* show … instead of wrapping */

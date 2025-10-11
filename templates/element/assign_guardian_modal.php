@@ -38,7 +38,7 @@ $csrf = $csrf ?? '';
                 </div>
 
                 <!-- Relationship dropdown (+ Other) -->
-                <label class="rf-label" for="am_relationship_select" style="margin-top:12px;"><?= __('Relationship') ?></label>
+                <label class="rf-label" for="am_relationship_select" style="margin-top:30px;"><?= __('Relationship') ?></label>
                 <select class="rf-input" id="am_relationship_select" name="relationship">
                     <option value=""><?= __('Select…') ?></option>
                     <option value="Dad"><?= __('Dad') ?></option>
@@ -96,7 +96,10 @@ $csrf = $csrf ?? '';
     .combo { position: relative; }
     .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
     .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
-    .combo-list{ position: absolute; left: 0; right: 0; top: calc(100% + 6px); list-style: none; margin: 0; padding: 6px 0; max-height: 260px; overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 1010; }
+    .combo-list{ position: absolute; left: 0; right: 0; top: calc(100% + 1px); list-style: none; margin: 0; padding: 6px 0; max-height: 260px; overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 1010; }
+    /* Kill margins/padding that can create a visual gap */
+    .combo{ position:relative; padding-bottom:0 !important; }
+    .combo .rf-input{ margin:0 !important; display:block; }
     .combo-list li{ padding:10px 12px; cursor:pointer; display:block; border:0 !important; font-weight:400; }
     .combo-list li .opt{ display:flex; flex-direction:column; gap:2px; }
     .combo-list li .name{ font-weight:600; line-height:1.25; }
@@ -106,7 +109,20 @@ $csrf = $csrf ?? '';
     .combo-empty, .combo-loading{ padding: 8px 10px; color: #6b7280; }
     .combo-hint{ margin-top: 6px; font-size: .9em; }
     .combo mark{ background: #ffe08a; border-radius: 3px; padding: 0 2px; }
+    /* Kill margins/padding that can create a visual gap */
+    .combo{ position:relative; padding-bottom:0 !important; }
+    .combo .rf-input{ margin:0 !important; display:block; }
 
+    /* When the list is open, hide the double-border seam and square shared corners */
+    .combo.is-open .rf-input{
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+        border-bottom-color: transparent;
+    }
+    .combo.is-open .combo-list{
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+    }
     .char-hint{ display:block; margin-top:4px; color:#6b7280; }
     .rf-error{ display:block; margin-top:4px; color:#b91c1c; }
     .rf-input.is-invalid{ border-color:#ef4444; }
@@ -127,9 +143,6 @@ $csrf = $csrf ?? '';
         const T_NONE_YET        = <?= json_encode(__('No guardians yet.')) ?>;
         const T_CONNECT_ANOTHER = <?= json_encode(__('Connect another guardian')) ?>;
 
-        const T_HINT_TYPE       = <?= json_encode(__('Type to search. ↑/↓ to navigate, Enter to select.')) ?>;
-        const T_HINT_SHOWING    = <?= json_encode(__('Showing all available guardians. Type to filter.')) ?>;
-        const T_HINT_NONE_AVAIL = <?= json_encode(__('No available guardians to connect for this participant.')) ?>;
 
         const T_EMPTY_NO_MATCH  = <?= json_encode(__('No matches. Try another search.')) ?>;
         const T_EMPTY_NONE_AVAIL= <?= json_encode(__('No available guardians to connect.')) ?>;
@@ -242,12 +255,7 @@ $csrf = $csrf ?? '';
                 return arr.map(x => ({ id: Number(x.id||0), label: String(x.label||''), email: String(x.email||'') }));
             }
 
-            function setHintForState(){
-                if (baseCount === 0)       hint.textContent = T_HINT_NONE_AVAIL;
-                else if (!lastQuery)       hint.textContent = T_HINT_SHOWING;
-                else                       hint.textContent = T_HINT_TYPE;
-                hint.style.display = 'block';
-            }
+
 
             function render(q, { open = false } = {}){
                 list.innerHTML = '';
@@ -286,7 +294,6 @@ $csrf = $csrf ?? '';
                     baseCount = baseItems.length;
                     active = items.length ? 0 : -1;
                     lastQuery = '';
-                    setHintForState();
                     render('', { open: false });
                 } else {
                     const linked = linkedIdsFor(pid);
@@ -295,7 +302,6 @@ $csrf = $csrf ?? '';
                     items = results.filter(g => linked.indexOf(g.id) === -1).slice(0,50);
                     active = items.length ? 0 : -1;
                     lastQuery = '';
-                    setHintForState();
                     render('', { open: false });
                 }
             }
@@ -340,7 +346,6 @@ $csrf = $csrf ?? '';
                     hidden.value = '';
                     input.value  = '';
                     lastQuery = '';
-                    setHintForState();
                     $('#am_submit')?.setAttribute('disabled','disabled');
                     showClear(false);
                 },
@@ -370,7 +375,6 @@ $csrf = $csrf ?? '';
                     }).slice(0,50);
                     active = items.length ? 0 : -1;
                     lastQuery = ql;
-                    setHintForState();
                     render(q);
                     openList();
                 } else {
@@ -383,7 +387,6 @@ $csrf = $csrf ?? '';
                         items = results.filter(g => linked.indexOf(g.id) === -1).slice(0,50);
                         active = items.length ? 0 : -1;
                         lastQuery = (q||'').trim().toLowerCase();
-                        setHintForState();
                         render(q);
                         openList();
                     }, 150);
