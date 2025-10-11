@@ -28,7 +28,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 <div class="muted" id="psw_participant_label" style="margin-bottom:10px;"></div>
 
                 <!-- Searchable combobox -->
-                <label class="rf-label" for="swcombo_input"><?= __('Support Worker') ?></label>
+                <label class="rf-label" for="swcombo_input"><?= __('Support Worker*') ?></label>
                 <div class="combo" id="swcombo">
                     <input
                         class="rf-input"
@@ -49,7 +49,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 <!-- Dates with inline validation messages -->
                 <div class="grid-2" style="margin-top:12px;">
                     <div>
-                        <label class="rf-label" for="psw_start"><?= __('Start date') ?></label>
+                        <label class="rf-label" for="psw_start"><?= __('Start date*') ?></label>
                         <?php /* Enforce 4-digit year in browsers via max */ ?>
                         <input
                             class="rf-input"
