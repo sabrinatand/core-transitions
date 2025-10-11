@@ -142,6 +142,51 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
     .combo-hint{ margin-top:6px; font-size:.9em; }
     .combo mark{ background:#ffe08a; border-radius:3px; padding:0 2px; }
 
+    /* --- SW combobox: same caret/spacing as Guardian --- */
+    #assignSWModal #swcombo { position: relative; }
+
+    /* solid caret, same size/position as Guardian */
+    #assignSWModal #swcombo::after{
+        content:"";
+        position:absolute;
+        right:17px;             /* aligns with Relationship select */
+        top:50%;
+        margin-top:-4px;        /* centers 8px high triangle */
+        width:0; height:0;
+        border-left:7px solid transparent;
+        border-right:7px solid transparent;
+        border-top:8px solid #6b7280;
+        pointer-events:none;
+        z-index:1;
+    }
+
+    /* purple caret while focused/open (parity with select) */
+    #assignSWModal #swcombo:focus-within::after,
+    #assignSWModal #swcombo.is-open::after{
+        border-top-color:#7c3aed;
+    }
+
+    /* input padding to leave room for caret/× */
+    #assignSWModal #swcombo .rf-input{ padding-right:36px; }
+
+    /* when a value is selected, hide caret so the × "replaces" it */
+    #assignSWModal #swcombo.has-value::after{ display:none; }
+
+    /* position the × exactly where the caret sits */
+    #assignSWModal #swcombo .combo-clear{
+        right:17px;            /* same as caret */
+        top:50%;
+        transform:translateY(-50%);
+    }
+
+    /* match Guardian focus ring */
+    #assignSWModal #swcombo .rf-input:focus,
+    #assignSWModal #swcombo.is-open .rf-input{
+        outline:none;
+        border-color:#7c3aed;
+        box-shadow:0 0 0 3px rgba(124,58,237,.15);
+    }
+
     /* Inline error styling */
     .field-error{ color:#b91c1c; display:block; margin-top:4px; font-size:.85rem; }
     /* keep "(optional)" on the same line */
@@ -349,6 +394,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         function showClear(show){
             clearBtn.hidden = !show;
             input.classList.toggle('has-value', !!show);
+            // also toggle on the wrapper so CSS can hide the caret
+            document.getElementById('swcombo')?.classList.toggle('has-value', !!show);
         }
 
         // ---- Date validation helpers ----
