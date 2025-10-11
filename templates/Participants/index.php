@@ -524,16 +524,75 @@ echo $this->element('assign_support_worker_modal', [
                 });
         }
 
-        function closePVModalViaHistory() {
-            // Drop any #pv/... hash so we don't immediately reopen via hash listeners
+        // --- ESC handling for PV modal ---
+// Close in this order: any open popover inside PV → PV modal (and clear the #pv/... hash)
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+
+            const pv = document.getElementById('pvModal');
+            if (!pv) return;
+
+            // Only handle if PV is currently visible
+            const pvVisible = getComputedStyle(pv).display !== 'none';
+            if (!pvVisible) return;
+
+            // 1) If PV has an open popover/dropdown, close that first and stop here
+            //    (covers things like comboboxes/lists inside PV content)
+            const openPop = pv.querySelector('[data-popover].open, .combo-list:not([hidden])');
+            if (openPop) {
+                // If it's one of our combobox lists, fully hide + fix aria-expanded
+                if (openPop.classList.contains('combo-list')) {
+                    openPop.hidden = true;
+                    const combo = openPop.closest('.combo')?.querySelector('[role="combobox"]');
+                    combo?.setAttribute('aria-expanded', 'false');
+                } else {
+                    // Generic popover: remove .open; ModalStack (if present) will respect that
+                    openPop.classList.remove('open');
+                    openPop.removeAttribute('data-popover');
+                }
+                e.stopPropagation(); // don't let ESC bubble to the stack yet
+                return;
+            }
+
+            // 2) No popover open → clear the hash and close the PV
+            //    Clearing the hash first avoids a hash listener reopening it.
             const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
             if (pvRe.test(location.hash)) {
-                const noHash = location.pathname + location.search;
-                history.replaceState(null, '', noHash); // no popstate/hashchange fired
+                history.replaceState(null, '', location.pathname + location.search);
             }
-            const el = document.getElementById('pvModal');
-            msClose(el);
-        }
+
+            // Let ModalStack close it if available; otherwise fall back
+            const MS = window.ModalStack || {};
+            if (typeof MS.close === 'function') {
+                MS.close(pv);
+            } else if (typeof MS.hide === 'function') {
+                MS.hide(pv);
+            } else {
+                pv.style.display = 'none';
+            }
+
+            e.stopPropagation(); // we handled it
+        });
+        // --- Safety net: if PV becomes hidden by anything (stack/scripts), drop the #pv/... hash
+        (function(){
+            const pv = document.getElementById('pvModal');
+            if (!pv) return;
+
+            const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
+
+            const clearHashIfHidden = () => {
+                const isHidden = getComputedStyle(pv).display === 'none';
+                if (isHidden && pvRe.test(location.hash)) {
+                    history.replaceState(null, '', location.pathname + location.search);
+                }
+            };
+
+            // Observe style/class changes that may hide the modal
+            new MutationObserver(clearHashIfHidden).observe(pv, {
+                attributes: true,
+                attributeFilter: ['style', 'class']
+            });
+        })();
 
     })();
 </script>
