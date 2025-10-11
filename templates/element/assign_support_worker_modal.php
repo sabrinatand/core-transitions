@@ -153,9 +153,9 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         top:50%;
         margin-top:-4px;        /* centers 8px high triangle */
         width:0; height:0;
-        border-left:7px solid transparent;
+        border-left:6px solid transparent;
         border-right:7px solid transparent;
-        border-top:8px solid #6b7280;
+        border-top:8px solid #d1d1d1;
         pointer-events:none;
         z-index:1;
     }

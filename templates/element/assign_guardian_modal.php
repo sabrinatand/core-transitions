@@ -173,7 +173,7 @@ $csrf = $csrf ?? '';
         width:100%;
         min-height:38px;
         border-radius:10px;
-        border:1px solid #e5e7eb;
+        border:1px solid #d1d1d1;
         background:#fff;
 
         appearance:none; -webkit-appearance:none; -moz-appearance:none;
@@ -212,9 +212,9 @@ $csrf = $csrf ?? '';
         top:50%;
         margin-top:-4px;         /* centers an 8px tall triangle */
         width:0; height:0;
-        border-left:7px solid transparent;
+        border-left:6px solid transparent;
         border-right:7px solid transparent;
-        border-top:8px solid #6b7280;
+        border-top:8px solid #d1d1d1;
         pointer-events:none;
         z-index:1;
     }
