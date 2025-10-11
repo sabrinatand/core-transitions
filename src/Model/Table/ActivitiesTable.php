@@ -167,9 +167,17 @@ class ActivitiesTable extends Table
             ]);
 
 
-        // times
-        $validator->time('start_time')->allowEmptyTime('start_time');
-        $validator->time('finish_time')->allowEmptyTime('finish_time');
+        $validator
+            ->time('start_time')
+            ->requirePresence('start_time', 'create')
+            ->requirePresence('start_time', 'update')
+            ->notEmptyTime('start_time', __('Start time is required.'));
+
+        $validator
+            ->time('finish_time')
+            ->requirePresence('finish_time', 'create')
+            ->requirePresence('finish_time', 'update')
+            ->notEmptyTime('finish_time', __('Finish time is required.'));
 
         // finish_time >= start_time
         $validator->add('finish_time', 'afterOrEqualStart', [
