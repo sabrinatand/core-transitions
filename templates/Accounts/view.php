@@ -262,7 +262,16 @@ $fmtDate = function ($v, string $fallback = '—') {
     .accv-sep{ border:none; border-top:1px solid #eee; margin:12px 0; }
     .block-title{ font-weight:700; margin-bottom:8px; }
 
-    .accv-note{ background:#f9fafb; border-left:3px solid #e5e7eb; padding:8px 10px; border-radius:6px; }
+    .accv-note{
+        background:#f9fafb;
+        border-left:3px solid #e5e7eb;
+        padding:8px 10px;
+        border-radius:6px;
+
+        /* ensure wrapping */
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
 
     .chip{ display:inline-flex; align-items:center; gap:6px; padding:2px 8px; border-radius:999px; background:#f3f4f6; }
     .chip-blue{ background:#dbeafe; }
