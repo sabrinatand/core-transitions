@@ -156,7 +156,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
                                 <?php if (!empty($p->date_of_birth)): ?>
                                     <span class="chip chip-grey">
-                    <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
+                    <?= __('Dob: {0}',$this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy')) ?>
                   </span>
                                 <?php endif; ?>
                             </div>
