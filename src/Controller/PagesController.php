@@ -200,7 +200,36 @@ class PagesController extends AppController
             return $this->render('home_participants');
         }
 
+        // support worker dashboard
+        if ($page === 'home_support_workers') {
+            $identity = $this->request->getAttribute('identity');
+            $swId     = (int)$identity->get('id');
 
+            $Accounts = $this->fetchTable('Accounts');
+
+            $supportWorker = $Accounts->find()
+                ->where(['Accounts.id' => $swId, 'Accounts.role' => 'supportworker'])
+                ->first();
+
+            $access = new \App\Service\Access\AssignmentAccess();
+            $pids   = $access->assignedParticipantIdsForTodayByAccount($swId);
+
+            $assignedParticipants = [];
+            if (!empty($pids)) {
+                $assignedParticipants = $Accounts->find()
+                    ->where([
+                        'Accounts.id IN' => $pids,
+                        'Accounts.role'  => 'participant',
+                    ])
+                    ->orderByAsc('Accounts.first_name')
+                    ->orderByAsc('Accounts.last_name')
+                    ->all()
+                    ->toList();
+            }
+
+            $this->set(compact('supportWorker', 'assignedParticipants'));
+            return $this->render('home_support_workers');
+        }
 // ============ Guardian Dashboard ============
         if ($page === 'home_guardians') {
             $identity = $this->request->getAttribute('identity');
