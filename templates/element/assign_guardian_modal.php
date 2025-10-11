@@ -27,7 +27,7 @@ $csrf = $csrf ?? '';
                 <!-- Searchable combobox with clear (×) -->
                 <label class="rf-label" for="gcombo_input"><?= __('Guardian*') ?></label>
                 <div class="combo" id="gcombo">
-                    <input class="rf-input" id="gcombo_input" type="text"
+                    <input class="form-select gcombo-input" id="gcombo_input" type="text"
                            placeholder="<?= __('Type a name or email…') ?>" autocomplete="off"
                            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-owns="gcombo_list" />
                     <!-- CLEAR BUTTON -->
@@ -39,7 +39,7 @@ $csrf = $csrf ?? '';
 
                 <!-- Relationship dropdown (+ Other) -->
                 <label class="rf-label" for="am_relationship_select" style="margin-top:30px;"><?= __('Relationship*') ?></label>
-                <select class="rf-input" id="am_relationship_select" name="relationship" required aria-required="true">
+                <select class="form-select" id="am_relationship_select" name="relationship" required aria-required="true">
                 <option value=""><?= __('Select…') ?></option>
                     <option value="Dad"><?= __('Dad') ?></option>
                     <option value="Mum"><?= __('Mum') ?></option>
@@ -95,8 +95,47 @@ $csrf = $csrf ?? '';
     .muted{ color:#6b7280; }
 
     .combo { position: relative; }
-    .combo-clear{ position:absolute; right:8px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
+    .combo-clear{ position:absolute; right:36px; top:25%; transform:translateY(-50%); width:24px; height:24px; border:0; border-radius:999px; background:transparent; color:#9ca3af; font-size:18px; line-height:1; cursor:pointer; }
     .combo-clear:hover{ color:#6b7280; background:#f3f4f6; }
+    /* Make the guardian input look like the same "select" used elsewhere */
+    #assignModal .combo .rf-input{
+        width:100%;
+        border:1px solid #e5e7eb;
+        border-radius:10px;
+        min-height:38px;
+
+        /* match .form-select chevrons */
+        appearance:none; -webkit-appearance:none; -moz-appearance:none;
+        background:#fff;
+
+        /* base padding leaves room for chevrons; clear button will expand it */
+        padding:8px 36px 8px 10px;
+    }
+    /* When a value is chosen and the clear (×) shows, add more right padding */
+    #assignModal .combo .rf-input.has-value{
+        padding-right:68px; /* chevrons + clear */
+    }
+    /* Keep the clear button to the left of the chevrons */
+    #assignModal .combo .combo-clear{
+        right:36px; /* leaves the last ~28px for the chevrons area */
+    }
+    /* Focus ring parity with form-select */
+    #assignModal .combo .rf-input:focus{
+        outline:none;
+        border-color:#cbd5e1;
+    }
+    /* Open-state seam fix: same as before (hides the bottom border so list connects) */
+    .combo.is-open .rf-input{
+        border-bottom-left-radius:0;
+        border-bottom-right-radius:0;
+        border-bottom-color:transparent;
+    }
+    .combo.is-open .combo-list{
+        border-top-left-radius:0;
+        border-top-right-radius:0;
+    }
+    /* Make the text input visually consistent with selects (height/shape) */
+    #assignModal .combo .rf-input{ border-radius:10px; min-height:38px; }
     .combo-list{ position: absolute; left: 0; right: 0; top: calc(100% + 1px); list-style: none; margin: 0; padding: 6px 0; max-height: 260px; overflow: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 1010; }
     /* Kill margins/padding that can create a visual gap */
     .combo{ position:relative; padding-bottom:0 !important; }
@@ -127,6 +166,108 @@ $csrf = $csrf ?? '';
     .char-hint{ display:block; margin-top:4px; color:#6b7280; }
     .rf-error{ display:block; margin-top:4px; color:#b91c1c; }
     .rf-input.is-invalid{ border-color:#ef4444; }
+
+    /* Guardian input should look exactly like a select */
+    #assignModal .combo .gcombo-input{
+        display:block;
+        width:100%;
+        min-height:38px;
+        border-radius:10px;
+        border:1px solid #e5e7eb;
+        background:#fff;
+
+        appearance:none; -webkit-appearance:none; -moz-appearance:none;
+        background-image:none !important;   /* remove hollow chevron */
+
+        padding:8px 36px 8px 10px;          /* keep space for caret */
+        font:inherit;
+        color:inherit;
+    }
+
+    /* Purple focus ring (same as Relationship select) */
+    #assignModal .combo .gcombo-input:focus,
+    #assignModal .combo.is-open .gcombo-input{
+        outline:none;
+        border-color:#7c3aed;
+        box-shadow:0 0 0 3px rgba(124,58,237,.15);
+    }
+
+    /* Seamless corners when open */
+    #assignModal .combo.is-open .gcombo-input{
+        border-bottom-left-radius:0;
+        border-bottom-right-radius:0;
+        border-bottom-color:transparent;
+    }
+    #assignModal .combo.is-open .combo-list{
+        border-top-left-radius:0;
+        border-top-right-radius:0;
+    }
+    /* Solid down-arrow caret for Guardian input */
+    #assignModal #gcombo{ position:relative; }
+
+    #assignModal #gcombo::after{
+        content:"";
+        position:absolute;
+        right:17px;              /* was 12px */
+        top:50%;
+        margin-top:-4px;         /* centers an 8px tall triangle */
+        width:0; height:0;
+        border-left:7px solid transparent;
+        border-right:7px solid transparent;
+        border-top:8px solid #6b7280;
+        pointer-events:none;
+        z-index:1;
+    }
+
+    /* Purple caret while focused/open (parity with select) */
+    #assignModal #gcombo:focus-within::after,
+    #assignModal #gcombo.is-open::after{
+        border-top-color:#7c3aed;
+    }
+
+    /* Clear button stays left of caret */
+    #assignModal .combo .combo-clear{ right:36px; }
+
+    /* When there is a value, keep extra room for the clear button */
+    #assignModal .combo .gcombo-input.has-value{ padding-right:68px; }
+
+
+    /* Put × in the exact caret position */
+    #assignModal .combo .combo-clear{
+        right:12px;                 /* same as caret */
+        top:50%;
+        transform:translateY(-50%);
+    }
+
+    /* Default padding for caret */
+    #assignModal .combo .gcombo-input{ padding-right:36px; }
+
+    /* When there is a value, keep extra room for the clear button */
+    #assignModal .combo .gcombo-input.has-value { padding-right:68px; }
+
+    /* Purple focus ring — match Relationship select focus */
+    #assignModal .combo .gcombo-input:focus,
+    #assignModal .combo.is-open .gcombo-input {
+        outline: none;
+        border-color: #7c3aed;                         /* purple border */
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, .15); /* same glow */
+    }
+
+    /* Seamless connection to dropdown when open */
+    #assignModal .combo.is-open .gcombo-input {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+        border-bottom-color: transparent;
+    }
+    #assignModal .combo.is-open .combo-list {
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+    }
+
+    /* Keep your existing combo-list visuals */
+    /* Hide the caret when a value is selected so we never show two icons */
+    #assignModal #gcombo.has-value::after{ display:none; }
+
 </style>
 
 <script>
@@ -251,8 +392,17 @@ $csrf = $csrf ?? '';
                 const re = new RegExp('('+q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&')+')','ig');
                 return escapeHtml(text).replace(re,'<mark>$1</mark>');
             }
-            function openList(){ list.hidden = false; input.setAttribute('aria-expanded','true'); }
-            function closeList(){ list.hidden = true; input.setAttribute('aria-expanded','false'); }
+            const wrapper = document.getElementById('gcombo');
+            function openList(){
+                list.hidden = false;
+                input.setAttribute('aria-expanded','true');
+                wrapper?.classList.add('is-open');
+            }
+            function closeList(){
+                list.hidden = true;
+                input.setAttribute('aria-expanded','false');
+                wrapper?.classList.remove('is-open');
+            }
             function highlight(){
                 $$('#gcombo_list li').forEach((li,i)=>li.classList.toggle('is-active', i===active));
                 $('#gcombo_list li.is-active')?.scrollIntoView({block:'nearest'});
@@ -333,7 +483,10 @@ $csrf = $csrf ?? '';
             function showClear(show){
                 clear.hidden = !show;
                 input.classList.toggle('has-value', !!show);
+                // toggle on the wrapper so CSS can hide the caret
+                document.getElementById('gcombo')?.classList.toggle('has-value', !!show);
             }
+
             function pick(i){
                 if (i<0 || !items[i]) return;
                 const it = items[i];
@@ -353,7 +506,6 @@ $csrf = $csrf ?? '';
                 input.focus();
                 updateSubmitBtn();
             }
-
             window.GuardianCombo = {
                 resetForParticipant(pid){
                     const pidStr = String(pid || '');
@@ -377,10 +529,12 @@ $csrf = $csrf ?? '';
                     setTimeout(()=>{ input.focus(); }, 0);
                 }
             };
-
-            input.addEventListener('click', () => {
+            // Click to toggle like a native select
+            input.addEventListener('click', (e) => {
+                e.stopPropagation();
                 if (list.hidden) openFullOrCurrent(); else closeList();
             });
+
 
             input.addEventListener('input', () => {
                 if (hidden.value) {
