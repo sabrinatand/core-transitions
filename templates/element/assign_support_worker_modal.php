@@ -209,8 +209,31 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             $$('#swcombo_list li', modal).forEach((li,i)=>li.classList.toggle('is-active', i===active));
             const el = $('#swcombo_list li.is-active', modal); el && el.scrollIntoView({block:'nearest'});
         }
-        function openList(){ list.hidden=false; input.setAttribute('aria-expanded','true'); }
-        function closeList(){ list.hidden=true;  input.setAttribute('aria-expanded','false'); }
+        function openList(){
+            list.hidden = false;
+            input.setAttribute('aria-expanded','true');
+            // mark as a popover so ModalStack closes it first on ESC
+            list.classList.add('open');
+            list.setAttribute('data-popover', '');
+        }
+
+        function closeList(){
+            // fully close + de-mark as popover
+            list.hidden = true;
+            input.setAttribute('aria-expanded','false');
+            list.classList.remove('open');
+            list.removeAttribute('data-popover');
+        }
+
+        // If ModalStack removes `.open` on ESC, finish the close (hidden/aria cleanup)
+        new MutationObserver(() => {
+            if (!list.classList.contains('open') && !list.hidden) {
+                // ModalStack took the "popover" away; complete the close
+                list.hidden = true;
+                input.setAttribute('aria-expanded','false');
+                list.removeAttribute('data-popover');
+            }
+        }).observe(list, { attributes: true, attributeFilter: ['class'] });
 
         function openFullOrCurrent(){
             const q = (input.value || '').trim();
@@ -231,8 +254,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                         listEl.hidden = true;
                         inputEl?.setAttribute('aria-expanded','false');
                     }
-                    // then close the modal
-                    modal.style.display = 'none';
+                    // then close the modal via stack
+                    msClose(modal);
                 }
             });
         }
@@ -608,32 +631,14 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 if (hdrBtn) { hdrBtn.textContent = <?= json_encode(__('Connect another support worker')) ?>; hdrBtn.style.marginTop = '8px'; }
             }
 
-            // Close modal
-            modal.style.display = 'none';
+            // then close the modal via stack
+            msClose(modal);
         });
 
-        // Close modal buttons
+        // Close modal buttons (use stack)
         document.addEventListener('click', e => {
             const btn = e.target.closest('[data-close-modal="assignSWModal"]');
-            if (btn) modal.style.display = 'none';
+            if (btn) msClose(modal);
         });
     })();
-    // ESC behavior: close dropdown first; if already closed, close the modal
-    const swOverlay = document.getElementById('assignSWModal');
-    document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        const listEl  = document.getElementById('swcombo_list');
-        const inputEl = document.getElementById('swcombo_input');
-        const isListOpen = listEl && !listEl.hidden;
-
-        if (isListOpen) {
-            listEl.hidden = true;
-            inputEl?.setAttribute('aria-expanded','false');
-            e.stopPropagation();
-            return;
-        }
-        if (swOverlay && swOverlay.style.display !== 'none') {
-            swOverlay.style.display = 'none';
-        }
-    });
 </script>

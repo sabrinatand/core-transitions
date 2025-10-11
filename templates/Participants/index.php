@@ -184,7 +184,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 </section>
 
 <!-- Participant View Modal -->
-<div id="pvModal" class="modal-overlay" style="display:none;">
+<div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
     <div class="modal-content modal-xl">
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
@@ -214,6 +214,27 @@ echo $this->element('assign_support_worker_modal', [
 
 <script>
     (() => {
+        var pvFetchCtl = null; // abort controller for PV fetch (var avoids TDZ)
+
+        // --- modal stack helpers (support show/hide or show/close; fallback to style) ---
+        function msOpen(el){
+            if (!el) return;
+            const MS = window.ModalStack || {};
+            if (typeof MS.show === 'function') { MS.show(el); return; }
+            if (typeof MS.open === 'function') { MS.open(el); return; } // in case you add it later
+            el.style.display = 'flex';
+        }
+        function msClose(el){
+            if (!el) return;
+            const MS = window.ModalStack || {};
+            if (typeof MS.close === 'function') { MS.close(el); return; }
+            if (typeof MS.hide  === 'function') { MS.hide(el);  return; }
+            el.style.display = 'none';
+        }
+        // make helpers available to other script blocks on the page
+        window.msOpen  = msOpen;
+        window.msClose = msClose;
+
         // ----- Elements -----
         const searchForm  = document.getElementById('pl-search-form');
         const searchInput = document.getElementById('plSearchInput');
@@ -410,7 +431,7 @@ echo $this->element('assign_support_worker_modal', [
                 window.GuardianCombo?.openInitialListForParticipant?.(pid);
 
                 const m = document.getElementById('assignModal');
-                if (m) m.style.display = 'flex';
+                if (m) msOpen(m);
             });
         })();
 
@@ -437,13 +458,12 @@ echo $this->element('assign_support_worker_modal', [
                 window.SWCombo?.resetForParticipant?.(pid);
 
                 const m = document.getElementById('assignSWModal');
-                if (m) m.style.display = 'flex';
+                if (m) msOpen(m);
 
                 window.SWCombo?.openInitialListForParticipant?.(pid);
             });
         })();
         // Accept an optional tab and forward it to the server (and fallback-click if needed)
-        let pvFetchCtl = null; // abort controller for PV fetch
         function openPVById(pid, tab) {
             const body  = document.getElementById('pvModalBody');
             const shell = document.getElementById('pvModal');
@@ -458,7 +478,7 @@ echo $this->element('assign_support_worker_modal', [
 
             // show loader and open shell
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
-            window.ModalStack.show(shell);
+            msOpen(shell);
 
             // keep hash in sync so back button works
             const targetHash = '#pv/' + pid + (tab ? '/' + tab : '');
@@ -512,7 +532,7 @@ echo $this->element('assign_support_worker_modal', [
                 history.replaceState(null, '', noHash); // no popstate/hashchange fired
             }
             const el = document.getElementById('pvModal');
-            if (el) el.style.display = 'none';
+            msClose(el);
         }
 
     })();
@@ -526,22 +546,37 @@ echo $this->element('assign_support_worker_modal', [
             const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
                 + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
 
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(r => r.text())
-                .then(html => {
+            fetch(url, {
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html'
+                }
+            })
+                .then(async (r) => {
+                    const txt = await r.text().catch(() => '');
+                    if (!r.ok) {
+                        console.error('[AddGoal] HTTP', r.status, r.statusText, 'Body:', txt.slice(0, 400));
+                        throw new Error('http_' + r.status);
+                    }
+                    return txt;
+                })
+                .then((html) => {
                     const tmp = document.createElement('div');
                     tmp.innerHTML = html.trim();
-                    const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
-                    if (!modal) return;
-
-                    // Remove from DOM when closed so stale forms don’t pile up
+                    const modal = tmp.querySelector('#goalCreateModal');
+                    if (!modal) {
+                        console.error('[AddGoal] #goalCreateModal not found in response. First 200 chars:', html.slice(0,200));
+                        throw new Error('no_modal');
+                    }
                     modal.setAttribute('data-remove-on-close', 'true');
-
                     document.body.appendChild(modal);
-                    window.ModalStack.show(modal);
+                    msOpen(modal);
                     if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
                 })
-                .catch(() => console.error('Failed to load Add Goal modal.'));
+                .catch((err) => {
+                    console.error('Failed to load Add Goal modal.', err);
+                });
         }
 
         // Catch clicks from inside the Participant modal content (which is injected)
