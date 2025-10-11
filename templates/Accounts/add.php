@@ -61,8 +61,23 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'placeholder' => __('At least 8 characters'),
             'autocomplete' => 'new-password',
             'maxlength' => 100,
-            'class' => 'rf-input'
+            'class' => 'rf-input',
+            'id' => 'pw1'
         ]) ?>
+        <div id="pwStrength" class="pw-box is-hidden" aria-live="polite">
+            <div class="pw-meter" aria-hidden="true">
+                <div class="pw-meter-fill"></div>
+            </div>
+            <ul class="pw-reqs">
+                <li data-req="len"><?= __('At least 8 characters') ?></li>
+                <li data-req="upper"><?= __('Contains an uppercase letter') ?></li>
+                <li data-req="lower"><?= __('Contains a lowercase letter') ?></li>
+                <li data-req="num"><?= __('Contains a number') ?></li>
+                <li data-req="spec"><?= __('Contains a special character') ?></li>
+                <li data-req="space"><?= __('No spaces') ?></li>
+            </ul>
+            <div class="pw-label muted"></div>
+        </div>
 
         <?= $this->Form->control('confirm_password', [
             'label' => __('Confirm Password *'),
@@ -70,8 +85,10 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             'placeholder' => __('Re-enter your password'),
             'autocomplete' => 'new-password',
             'maxlength' => 100,
-            'class' => 'rf-input'
+            'class' => 'rf-input',
+            'id' => 'pw2'
         ]) ?>
+        <div id="pwMatch" class="pw-match muted is-hidden" aria-live="polite"></div>
 
         <?php if ($fromParticipants): ?>
             <!-- LOCKED ROLE (Participant) when coming from Participants index -->
@@ -213,6 +230,125 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         const confirmText = document.getElementById('confirmText');
         let pendingSubmit = false;
 
+        // ===== Live password strength + match =====
+        const p1 = document.getElementById('pw1');
+        const p2 = document.getElementById('pw2');
+        const box = document.getElementById('pwStrength');
+        const fill = box?.querySelector('.pw-meter-fill');
+        const label = box?.querySelector('.pw-label');
+        const reqEls = box ? {
+            len:   box.querySelector('[data-req="len"]'),
+            upper: box.querySelector('[data-req="upper"]'),
+            lower: box.querySelector('[data-req="lower"]'),
+            num:   box.querySelector('[data-req="num"]'),
+            spec:  box.querySelector('[data-req="spec"]'),
+            space: box.querySelector('[data-req="space"]'),
+        } : {};
+        const matchEl = document.getElementById('pwMatch');
+
+        // ---- Show/hide widgets only after user starts typing ----
+        function show(el, on) { if (!el) return; el.classList.toggle('is-hidden', !on); }
+
+// Reveal strength after first keystroke in password (and hide again if cleared)
+        p1?.addEventListener('input', () => {
+            const hasValue = (p1.value || '').length > 0;
+            show(box, hasValue);
+            validatePasswords();
+        });
+
+// Reveal match only after user types in confirm (hide again if cleared)
+        p2?.addEventListener('input', () => {
+            const hasValue = (p2.value || '').length > 0;
+            show(matchEl, hasValue);
+            validatePasswords();
+        });
+        p2?.addEventListener('change', () => {
+            if (!(p2.value || '').length) show(matchEl, false);
+        });
+
+        function reqClass(ok, el){ if (!el) return; el.classList.toggle('ok', ok); el.classList.toggle('fail', !ok); }
+        function scorePassword(s) {
+            const tests = {
+                len:   s.length >= 8,
+                upper: /[A-Z]/.test(s),
+                lower: /[a-z]/.test(s),
+                num:   /\d/.test(s),
+                spec:  /[^A-Za-z0-9]/.test(s),
+                space: !/\s/.test(s), // no spaces
+            };
+
+            // update tick/cross UI
+            Object.keys(tests).forEach(k => reqClass(tests[k], reqEls[k]));
+
+            // score out of 6 (count *all* criteria, including no-spaces)
+            let score = 0;
+            if (tests.len)   score++;
+            if (tests.upper) score++;
+            if (tests.lower) score++;
+            if (tests.num)   score++;
+            if (tests.spec)  score++;
+            if (tests.space) score++;
+
+            // meter %
+            const pct = Math.round((score / 6) * 100);
+
+            // label + color (only 6/6 is “Good”)
+            let txt = '<?= addslashes(__('Very weak')) ?>';
+            if (score <= 1) txt = '<?= addslashes(__('Very weak')) ?>';
+            else if (score === 2) txt = '<?= addslashes(__('Weak')) ?>';
+            else if (score === 3 || score === 4) txt = '<?= addslashes(__('Fair')) ?>';
+            else if (score === 5) txt = '<?= addslashes(__('Almost there')) ?>';
+            else if (score === 6) txt = '<?= addslashes(__('Good')) ?>';
+
+            if (fill) {
+                fill.style.width = pct + '%';
+                // red for 0–2, amber for 3–5, green for 6
+                fill.style.background = (score === 6) ? '#16a34a' : (score >= 3 ? '#f59e0b' : '#ef4444');
+            }
+            if (label) label.textContent = txt;
+
+            return { tests, score };
+        }
+
+        function showMatch() {
+            const a = p1?.value || '';
+            const b = p2?.value || '';
+
+            if (!b.length) {
+                if (matchEl) { matchEl.textContent = ''; matchEl.classList.remove('ok','fail'); }
+                return false;
+            }
+            const ok = b.length > 0 && a === b;
+
+            if (matchEl) {
+                matchEl.textContent = ok
+                    ? '<?= addslashes(__('Passwords match')) ?>'
+                    : (b ? '<?= addslashes(__('Passwords do not match')) ?>' : '');
+                matchEl.classList.toggle('ok', ok);
+                matchEl.classList.toggle('fail', !ok && b.length > 0);
+            }
+            return ok;
+        }
+
+        function validatePasswords({ enforce = false } = {}) {
+            const { score } = scorePassword(p1?.value || '');
+            const strongEnough = (score === 6);
+            const okMatch = showMatch();
+
+            if (!enforce) {
+                return strongEnough && okMatch;
+            }
+
+            if (!strongEnough) { p1?.focus(); return false; }
+            if (!okMatch)      { p2?.focus(); return false; }
+            return true;
+        }
+        p1?.addEventListener('input', () => validatePasswords());
+        p2?.addEventListener('input', () => validatePasswords());
+        validatePasswords();
+
+
+
         function validateDob(){
             if (!dobEl || !dobEl.value) { if (dobErr) dobErr.style.display='none'; return true; }
             const today = new Date(); today.setHours(0,0,0,0);
@@ -242,6 +378,8 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             if (pendingSubmit) return;
             e.preventDefault();
             if (!validateDob()) return;
+            if (!validatePasswords()) return;
+
 
             const email = (form.querySelector('input[name="email"]')?.value || '').trim();
             const roleText = fromParticipants
@@ -263,6 +401,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 </script>
 
 <style>
+    .is-hidden { display: none; }
     .rf-form input,
     .rf-form textarea,
     .rf-form select { background:#fff; }
@@ -298,4 +437,16 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         padding:8px 12px; color:#374151;
     }
     .rf-locked .muted{ color:#6b7280; font-size:.95rem; }
+
+    .pw-box{margin:.35rem 0 0}
+    .pw-meter{height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+    .pw-meter-fill{height:100%;width:0%;background:#ef4444;transition:width .2s ease}
+    .pw-reqs{list-style:none;margin:.35rem 0 0;padding:0;display:grid;gap:4px}
+    .pw-reqs li{font-size:.9rem;color:#6b7280}
+    .pw-reqs li.ok{color:#16a34a}
+    .pw-reqs li.fail{color:#b91c1c}
+    .pw-label{margin-top:.25rem;font-size:.9rem}
+    .pw-match{margin-top:.25rem;font-size:.95rem}
+    .pw-match.ok{color:#16a34a}
+    .pw-match.fail{color:#b91c1c}
 </style>
