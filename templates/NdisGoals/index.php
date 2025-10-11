@@ -31,7 +31,6 @@ $noGoals     = ($goalsCount === 0);
 <?= $this->Html->script('goal-edit-form', ['block' => true]) ?>
 
 <section class="goals-shell container">
-    <!-- 这里放 csrfToken（不需要一定在 <head>） -->
     <meta name="csrfToken" content="<?= h($this->request->getAttribute('csrfToken')) ?>">
 
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
@@ -40,14 +39,13 @@ $noGoals     = ($goalsCount === 0);
             <h1 class="topbar__title">
                 <?= __('NDIS Goals') ?>
                 <span class="muted" style="font-size:1.1rem;" data-goals-counter>
-        <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-      </span>
+                    <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+                </span>
             </h1>
             <?php $this->end(); ?>
         </div>
     </header>
     <?php
-    // --- Tabs like Accounts (left) + tools (right) ---
     $goalTabs = [
         'active'   => __('Active Goals'),
     ];
@@ -55,19 +53,17 @@ $noGoals     = ($goalsCount === 0);
         $goalTabs['archived'] = __('Archived Goals');
     }
 
-    // Which tab is active?
     $activeKey = $inArchived ? 'archived' : 'active';
 
-    // Keep existing filters when switching tabs
     $keep = [
-        'q'             => $this->request->getQuery('q'),
-        'status'        => $this->request->getQuery('status'),
-        'difficulty'    => $this->request->getQuery('difficulty'),
-        'participant_id'=> $this->request->getQuery('participant_id'),
+        'q'              => $this->request->getQuery('q'),
+        'status'         => $this->request->getQuery('status'),
+        'difficulty'     => $this->request->getQuery('difficulty'),
+        'participant_id' => $this->request->getQuery('participant_id'),
     ];
     ?>
 
-    <div class="acct-toolbar"><!-- reuse Accounts toolbar CSS -->
+    <div class="acct-toolbar">
         <nav class="tabs-nav" role="tablist" aria-label="<?= __('Goal filters') ?>">
             <?php foreach ($goalTabs as $key => $label):
                 $isActive = ($activeKey === $key);
@@ -84,7 +80,6 @@ $noGoals     = ($goalsCount === 0);
             endforeach; ?>
         </nav>
         <div class="tools-right">
-            <!-- Search (keeps participant/status/difficulty via hidden inputs) -->
             <?= $this->Form->create(null, [
                 'type' => 'get',
                 'class' => 'search-form',
@@ -111,7 +106,6 @@ $noGoals     = ($goalsCount === 0);
             </div>
             <?= $this->Form->end() ?>
 
-            <!-- Filters popover (unchanged markup, just moved here) -->
             <div class="filters-wrap">
                 <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
                 <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true">
@@ -182,7 +176,6 @@ $noGoals     = ($goalsCount === 0);
                 $pName   = trim((($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))) ?: __('Participant');
                 $initials = mb_strtoupper(mb_substr($p->first_name ?? '',0,1) . mb_substr($p->last_name ?? '',0,1)) ?: 'P';
 
-                // Prefer live activities; fall back to precomputed counts
                 $acts   = is_iterable($g->activities ?? null) ? $g->activities : [];
                 $totalA = 0; $doneA = 0;
                 foreach ($acts as $a) { $totalA++; if (($a->status ?? null) === 'done') $doneA++; }
@@ -202,6 +195,11 @@ $noGoals     = ($goalsCount === 0);
                 $status  = $chipForStatus((string)$g->status);
 
                 $actsUrl = $this->Url->build(['controller'=>'Activities','action'=>'listForGoal',$g->id,'?' => ['limit'=>20]]);
+
+                $isArchivedEntity = $inArchived
+                    || (string)($g->status ?? '') === 'archived'
+                    || !empty($g->archived)
+                    || !empty($g->archived_at);
                 ?>
                 <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
                     <div class="goal-main">
@@ -224,7 +222,8 @@ $noGoals     = ($goalsCount === 0);
                                     <div class="menu-pop" role="menu" tabindex="-1">
                                         <div class="menu-list">
                                             <?= $this->Html->link(__('Open'), ['action'=>'view',$g->id], ['class'=>'menu-item','role'=>'menuitem']) ?>
-                                            <?php if (!empty($g->can_edit)): ?>
+
+                                            <?php if (!empty($g->can_edit) && !$isArchivedEntity): ?>
                                                 <?= $this->Html->link(
                                                     __('Edit'),
                                                     ['action' => 'edit', $g->id, '?' => ['modal' => 1]],
@@ -234,16 +233,29 @@ $noGoals     = ($goalsCount === 0);
                                                         'data-edit-url' => $this->Url->build(['action' => 'edit', $g->id, '?' => ['modal' => 1]])
                                                     ]
                                                 ) ?>
-                                                <?= $this->Html->link(__('Add Activity'), ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]], ['class'=>'menu-item','role'=>'menuitem']) ?>
-                                                <?php if (!$inArchived && in_array($role, ['admin','supportworker'], true)): ?>
-                                                    <?= $this->Form->postLink(__('Archive'), ['action'=>'archive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]) ?>
-                                                <?php elseif ($inArchived): ?>
-                                                    <?= $this->Form->postLink(__('Unarchive'), ['action'=>'unarchive',$g->id], ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]) ?>
-                                                <?php endif; ?>
+                                                <?= $this->Html->link(
+                                                    __('Add Activity'),
+                                                    ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]],
+                                                    ['class'=>'menu-item','role'=>'menuitem']
+                                                ) ?>
                                             <?php endif; ?>
+
+                                            <?php if (!$isArchivedEntity && in_array($role, ['admin','supportworker'], true)): ?>
+                                                <?= $this->Form->postLink(
+                                                    __('Archive'),
+                                                    ['action'=>'archive',$g->id],
+                                                    ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]
+                                                ) ?>
+                                            <?php elseif ($isArchivedEntity): ?>
+                                                <?= $this->Form->postLink(
+                                                    __('Unarchive'),
+                                                    ['action'=>'unarchive',$g->id],
+                                                    ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]
+                                                ) ?>
+                                            <?php endif; ?>
+
                                             <?php if ($role === 'admin' && $inArchived): ?>
                                                 <?php
-                                                // Build a FULL url so the controller can safely redirect.
                                                 $redir = $this->Url->build(
                                                     ['controller' => 'NdisGoals', 'action' => 'archived', '?' => $this->request->getQueryParams()],
                                                     ['fullBase' => true]
@@ -332,7 +344,6 @@ $noGoals     = ($goalsCount === 0);
         </ul>
     </div>
 
-    <!-- Modal (from ui_v2) -->
     <div id="goalEditModal" class="rf-modal" aria-hidden="true">
         <div class="rf-modal__backdrop" data-close-modal="goalEditModal"></div>
         <div class="rf-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="goalEditModalTitle">
@@ -367,7 +378,26 @@ $noGoals     = ($goalsCount === 0);
         }
         ['participant_id','status','difficulty','q'].forEach(ensureHidden);
 
-        // Debounced search + xhr replace
+        function syncTabLinks() {
+            const params = new URLSearchParams(window.location.search);
+            params.delete('page');
+            document.querySelectorAll('.tabs-nav a.tab-link').forEach(a => {
+                try {
+                    const u = new URL(a.href, window.location.origin);
+                    const p = new URLSearchParams(params.toString());
+                    u.search = p.toString();
+                    const p2 = new URLSearchParams(u.search);
+                    p2.set('page', '1');
+                    u.search = p2.toString();
+                    a.href = u.toString();
+                } catch (_) {}
+            });
+        }
+
+        const OPEN_KEY   = 'ndisGoals.openGoalId';
+        const SCROLL_KEY = 'ndisGoals.scrollY';
+
+        // ---- Debounced search + xhr replace ----
         let debounceTimer = null, composing = false, inFlight = null;
         function queueSearch(delay){
             if (debounceTimer) clearTimeout(debounceTimer);
@@ -403,6 +433,10 @@ $noGoals     = ($goalsCount === 0);
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
 
                     history.replaceState(null, '', url);
+                    syncTabLinks();
+
+                    bindCards();
+                    restoreOpenCard();
                 })
                 .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
         }
@@ -415,7 +449,7 @@ $noGoals     = ($goalsCount === 0);
             });
         }
 
-        // Filter popover
+        // ---- Filter popover ----
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -435,10 +469,13 @@ $noGoals     = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // Apply/Clear (from MAIN)
+        // ---- Apply/Clear ----
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
-            const pid = filterForm.querySelector('[name="participant_id"]')?.value ?? '';
+            const pid =
+                filterForm.querySelector('[name="participant_id"]')?.value
+                ?? searchForm.querySelector('[name="participant_id"]')?.value
+                ?? '';
             const st  = filterForm.querySelector('[name="status"]')?.value ?? '';
             const df  = filterForm.querySelector('[name="difficulty"]')?.value ?? '';
             ensureHidden('participant_id').value = pid;
@@ -446,6 +483,7 @@ $noGoals     = ($goalsCount === 0);
             ensureHidden('difficulty').value     = df;
             openPopover();
             queueSearch(0);
+            syncTabLinks();
         });
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
@@ -456,9 +494,9 @@ $noGoals     = ($goalsCount === 0);
             });
             openPopover();
             queueSearch(0);
+            syncTabLinks();
         });
 
-        // Kebab menus
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -474,43 +512,122 @@ $noGoals     = ($goalsCount === 0);
             if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open'));
         });
 
-        // Expander + lazy-load activities（不再依赖 baseUrl）
-        document.querySelectorAll('.goal-card').forEach(card => {
+        function openCardDetails(card, opts={remember:true}) {
             const expander = card.querySelector('.expander');
             const details  = card.querySelector('.details');
             const body     = card.querySelector('[data-activities]');
-            let loaded = !!body?.children?.length;
+            if (!expander || !details) return;
 
-            expander?.addEventListener('click', () => {
-                const open = expander.getAttribute('aria-expanded') === 'true';
-                expander.setAttribute('aria-expanded', String(!open));
-                details.classList.toggle('open', !open);
-                details.setAttribute('aria-hidden', String(open));
-
-                if (!loaded && body){
-                    const url = card.dataset.activitiesUrl || '';
-                    if (!url) {
-                        body.innerHTML = '<div style="color:#b91c1c">No activities URL</div>';
-                        loaded = true;
-                        return;
-                    }
+            const isOpen = expander.getAttribute('aria-expanded') === 'true';
+            if (!isOpen) {
+                expander.setAttribute('aria-expanded', 'true');
+                details.classList.add('open');
+                details.setAttribute('aria-hidden', 'false');
+            }
+            if (body && !body.dataset.loaded) {
+                const url = card.dataset.activitiesUrl || '';
+                if (!url) {
+                    body.innerHTML = '<div style="color:#b91c1c">No activities URL</div>';
+                    body.dataset.loaded = '1';
+                } else {
                     fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} })
                         .then(async r => {
                             const html = await r.text();
                             if (!r.ok) throw new Error(`${r.status} ${r.statusText}\n${html.slice(0, 300)}`);
                             body.innerHTML = html;
-                            loaded = true;
+                            body.dataset.loaded = '1';
+                            wireActivityLinks(card, body);
                         })
                         .catch(err => {
                             console.error('[listForGoal] fetch failed:', err);
                             body.innerHTML = `<pre style="white-space:pre-wrap;color:#b91c1c">${String(err)}</pre>`;
-                            loaded = true;
+                            body.dataset.loaded = '1';
                         });
                 }
-            });
-        });
+            }
 
-        // Dashboard toggle with CSRF
+            if (opts.remember) {
+                const id = card.getAttribute('data-goal-id');
+                if (id) sessionStorage.setItem(OPEN_KEY, String(id));
+            }
+        }
+
+        function closeCardDetails(card, opts={forget:true}) {
+            const expander = card.querySelector('.expander');
+            const details  = card.querySelector('.details');
+            if (!expander || !details) return;
+            expander.setAttribute('aria-expanded', 'false');
+            details.classList.remove('open');
+            details.setAttribute('aria-hidden', 'true');
+
+            if (opts.forget) {
+                const id = card.getAttribute('data-goal-id');
+                const saved = sessionStorage.getItem(OPEN_KEY);
+                if (id && saved === String(id)) {
+                    sessionStorage.removeItem(OPEN_KEY);
+                }
+            }
+        }
+
+        function wireActivityLinks(card, body) {
+            body.querySelectorAll('a[href]').forEach(a => {
+                try {
+                    const href = a.getAttribute('href') || '';
+                    if (/\/activities\/view\/\d+/i.test(href)) {
+                        a.addEventListener('click', () => {
+                            const id = card.getAttribute('data-goal-id');
+                            if (id) {
+                                sessionStorage.setItem(OPEN_KEY, String(id));
+                                sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || 0));
+                            }
+                        });
+                    }
+                } catch(_) {}
+            });
+        }
+
+        function bindCards() {
+            document.querySelectorAll('.goal-card').forEach(card => {
+                const expander = card.querySelector('.expander');
+                const details  = card.querySelector('.details');
+                const body     = card.querySelector('[data-activities]');
+                if (!expander || !details) return;
+
+                let loaded = !!(body && body.children && body.children.length);
+                if (loaded && body) body.dataset.loaded = '1';
+
+                expander.addEventListener('click', () => {
+                    const open = expander.getAttribute('aria-expanded') === 'true';
+                    if (open) {
+                        closeCardDetails(card, {forget:true});
+                    } else {
+                        openCardDetails(card, {remember:true});
+                    }
+                });
+            });
+        }
+
+        function restoreOpenCard() {
+            const id = sessionStorage.getItem(OPEN_KEY);
+            if (!id) return;
+
+            const esc = window.CSS && CSS.escape ? CSS.escape(id) : id.replace(/"/g, '\\"');
+            const card = document.querySelector(`.goal-card[data-goal-id="${esc}"]`);
+            if (!card) return;
+
+            openCardDetails(card, {remember:false});
+
+            const y = parseInt(sessionStorage.getItem(SCROLL_KEY) || '0', 10);
+            if (!Number.isNaN(y) && y >= 0) {
+                setTimeout(() => window.scrollTo(0, y), 0);
+            }
+        }
+
+        bindCards();
+        window.addEventListener('pageshow', restoreOpenCard);
+        document.addEventListener('DOMContentLoaded', restoreOpenCard);
+
+        // ---- Dashboard toggle with CSRF ----
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
@@ -536,9 +653,10 @@ $noGoals     = ($goalsCount === 0);
                     });
             }
         });
+
+        syncTabLinks();
     })(); // end IIFE
 
-    // Modal helpers (ui_v2)
     function openGoalEditModal(){ document.getElementById('goalEditModal')?.classList.add('open'); }
     function closeGoalEditModal(){
         const m = document.getElementById('goalEditModal');
@@ -580,7 +698,6 @@ $noGoals     = ($goalsCount === 0);
         }
     }
 
-    // Load edit form into modal (ui_v2)
     document.addEventListener('click', async (e) => {
         const a = e.target.closest('.js-goal-edit');
         if (!a) return;
@@ -604,21 +721,18 @@ $noGoals     = ($goalsCount === 0);
         }
     });
 
-    // Close modal
     document.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-close-modal="goalEditModal"]');
         if (btn) closeGoalEditModal();
     });
 </script>
 
-<!-- INIT for Add Goal modal: counters + 4-digit year guard -->
 <script>
     window.initGoalCreateForm = function initGoalCreateForm(root){
         const host = root || document;
         const form = host.querySelector('#goalCreateForm');
         if (!form) return;
 
-        // ---- Live counters (Title 50, Description 200) ----
         const titleInput = form.querySelector('#goal-create-title');
         const descInput  = form.querySelector('#goal-create-description');
 
@@ -652,7 +766,6 @@ $noGoals     = ($goalsCount === 0);
         wireCounter(titleInput);
         wireCounter(descInput);
 
-        // ---- Target date: clamp year to 4 digits ----
         const dateInput = form.querySelector('input[name="target_date"]');
         if (dateInput && !dateInput.hasAttribute('max')) {
             dateInput.setAttribute('max', '9999-12-31');
@@ -699,12 +812,9 @@ $noGoals     = ($goalsCount === 0);
     .char-hint{display:block;margin-top:4px;font-size:.85rem;color:#6b7280;}
 </style>
 
-
 <script>
     (() => {
-        // Open Add Goal modal (no participant prefill)
         function openGoalAdd() {
-            // Remove any previous instance to avoid duplicates
             const existing = document.getElementById('goalCreateModal');
             if (existing) existing.remove();
 
@@ -724,7 +834,6 @@ $noGoals     = ($goalsCount === 0);
                 .catch(() => console.error('Failed to load Add Goal modal.'));
         }
 
-        // Intercept clicks on the New goal button
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.js-open-goal-add');
             if (!btn) return;
@@ -732,7 +841,6 @@ $noGoals     = ($goalsCount === 0);
             openGoalAdd();
         });
 
-        // Close button inside injected modal
         document.addEventListener('click', (e) => {
             const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
             if (!closeBtn) return;
@@ -740,7 +848,6 @@ $noGoals     = ($goalsCount === 0);
             if (el) el.remove();
         });
 
-        // Click on overlay closes too
         document.addEventListener('click', (e) => {
             const overlay = e.target.closest('#goalCreateModal.modal-overlay');
             if (!overlay) return;
@@ -748,7 +855,6 @@ $noGoals     = ($goalsCount === 0);
         });
     })();
 </script>
-
 
 <style>
     .details{display:none;padding:10px 12px 4px;border-top:1px dashed #eee;}
@@ -776,7 +882,6 @@ $noGoals     = ($goalsCount === 0);
     #goalToast.open{ opacity:1; transform: translateY(0); }
 </style>
 <style>
-    /* compact inline error summary (Carbon-like) */
     .rf-error-summary{
         margin: 12px 0 0;
         padding: 10px 12px;
@@ -798,13 +903,11 @@ $noGoals     = ($goalsCount === 0);
         if (!form) return;
         e.preventDefault();
 
-        // helpers
         const clearErrors = () => {
             form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
             form.querySelectorAll('.rf-error').forEach(el => el.remove());
             const bar = form.querySelector('#goalCreateErrorBar');
             if (bar) bar.remove();
-            // hide any top banner that might exist in the form markup
             form.querySelectorAll('.rf-alert,[data-top-msg]').forEach(el => el.style.display = 'none');
         };
         const applyErrors = (errs) => {
@@ -827,7 +930,6 @@ $noGoals     = ($goalsCount === 0);
             bar.className = 'rf-error-summary';
             bar.setAttribute('role', 'alert');
             bar.innerHTML = `<span class="icon" aria-hidden="true">!</span> ${msg}`;
-            // try to insert just above the actions row; otherwise at end
             const actions = form.querySelector('.form-actions') || form.lastElementChild;
             (actions?.parentNode || form).insertBefore(bar, actions || null);
         };
@@ -840,21 +942,15 @@ $noGoals     = ($goalsCount === 0);
             const data = type.includes('application/json') ? await res.json() : {};
 
             if (!res.ok || !data.success) {
-                // draw field errors (participant in our max-cap case)
                 if (data?.errors) applyErrors(data.errors);
-
-                // friendly summary (Carbon-like) instead of a top banner
                 const msg = data?.message || '<?= h(__('There was a problem creating the goal.')) ?>';
                 showSummary(msg);
-
-                // focus participant when cap is hit
                 if (data?.code === 'max_active_goals') {
                     form.querySelector('[name="participant_id"]')?.focus();
                 }
                 return;
             }
 
-            // success → close modal & reload so default Flash shows on index
             document.getElementById('goalCreateModal')?.remove();
             window.location.reload();
 
@@ -863,6 +959,9 @@ $noGoals     = ($goalsCount === 0);
         }
     });
 </script>
+
+
+
 
 
 
