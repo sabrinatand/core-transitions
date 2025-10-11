@@ -71,16 +71,15 @@ class PagesController extends AppController
             $identity  = $this->Authentication->getIdentity();
             $accountId = (int)$identity->get('id');
 
-            // participants are Accounts (role = participant)
             $Accounts = $this->fetchTable('Accounts');
+
             $participant = $Accounts->find()
-                ->select(['id', 'first_name', 'last_name'])
+                ->select(['Accounts.id', 'Accounts.first_name', 'Accounts.last_name'])
                 ->where([
                     'Accounts.id'        => $accountId,
                     'Accounts.role'      => 'participant',
                     'Accounts.is_active' => 1,
                 ])
-                ->contain(['SupportWorkers'])
                 ->first();
 
             if (!$participant) {
@@ -88,17 +87,17 @@ class PagesController extends AppController
                 return $this->redirect('/');
             }
 
-            // ---- Goals (basic fields only) ----
             $NdisGoals = $this->fetchTable('NdisGoals');
             $goals = $NdisGoals->find('active')
                 ->select([
                     'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
                     'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
+                    'NdisGoals.is_archived', 'NdisGoals.show_on_dashboard',
                 ])
                 ->where([
-                    'NdisGoals.participant_id' => $participant->id,
-                    'NdisGoals.status IN'      => ['planned', 'in_progress', 'on_hold','completed'],
-                    'NdisGoals.show_on_dashboard'=> true,
+                    'NdisGoals.participant_id'    => $participant->id,
+                    'NdisGoals.status IN'         => ['planned', 'in_progress', 'on_hold', 'completed'],
+                    'NdisGoals.show_on_dashboard' => true,
                 ])
                 ->orderBy([
                     'NdisGoals.created' => 'ASC',
@@ -107,21 +106,17 @@ class PagesController extends AppController
                 ->limit(5)
                 ->all();
 
-            // ---- Derive milestone progress from Activities (is_milestone = 1) ----
             $Activities = $this->fetchTable('Activities');
-
             foreach ($goals as $g) {
-                // total milestone-activities for this goal
                 $total = $Activities->find()
                     ->where(['goal_id' => $g->id, 'is_milestone' => 1])
                     ->count();
 
-                // completed milestone-activities (status value depends on your enum; using 'done')
                 $done = $Activities->find()
                     ->where([
-                        'goal_id'       => $g->id,
-                        'is_milestone'  => 1,
-                        'status'        => 'done',   // use 'completed' if that’s your status string
+                        'goal_id'      => $g->id,
+                        'is_milestone' => 1,
+                        'status'       => 'done',
                     ])
                     ->count();
 
@@ -129,51 +124,82 @@ class PagesController extends AppController
                 $g->set('completed_milestones', $done);
             }
 
-            // ---- Recent activities (participant_id points to accounts.id) ----
-            $A = $Activities->getAlias();
+            $A       = $Activities->getAlias(); // 'Activities'
+            $today   = \Cake\I18n\FrozenDate::today();
+            $nowTime = \Cake\I18n\FrozenTime::now()->format('H:i:s');
+
             $activities = $Activities->find()
                 ->where([$A . '.participant_id' => $participant->id])
-                ->contain([
-                    'NdisGoals'      => fn($q) => $q->select(['id', 'title']),
+                ->where([
+                    'OR' => [
+                        [$A . '.activity_date >' => $today],
+                        [
+                            $A . '.activity_date' => $today,
+                            $A . '.start_time >=' => $nowTime,
+                        ],
+                        [
+                            $A . '.activity_date' => $today,
+                            $A . '.start_time IS' => null,
+                        ],
+                    ],
                 ])
-                ->orderByDesc($A . '.activity_date')
-                ->orderByDesc($A . '.created')
+                ->contain([
+                    'NdisGoals' => fn($q) => $q->select(['id', 'title']),
+                ])
+                ->orderBy([
+                    $A . '.activity_date'      => 'ASC',
+                    $A . '.start_time IS NULL' => 'ASC',
+                    $A . '.start_time'         => 'ASC',
+                    $A . '.created'            => 'ASC',
+                ])
                 ->limit(5)
                 ->all();
 
-            $this->set(compact('participant', 'goals', 'activities'));
-            return $this->render('home_participants');
-        }
-        // support worker dashboard
-        if ($page === 'home_support_workers') {
-            $identity = $this->request->getAttribute('identity');
-            $swId     = (int)$identity->get('id');
+            $PSW = $this->fetchTable('ParticipantSupportWorkers');
 
-            $Accounts = $this->fetchTable('Accounts');
 
-            $supportWorker = $Accounts->find()
-                ->where(['Accounts.id' => $swId, 'Accounts.role' => 'supportworker'])
-                ->first();
+            $swIdRows = $PSW->find()
+                ->select(['account_id'])
+                ->where(['participant_id' => $participant->id])
+                ->andWhere(['start_date <=' => $today])
+                ->andWhere([
+                    'OR' => [
+                        ['end_date IS' => null],
+                        ['end_date >=' => $today],
+                    ],
+                ])
+                ->distinct()
+                ->enableHydration(false)
+                ->all();
 
-            $access = new \App\Service\Access\AssignmentAccess();
-            $pids   = $access->assignedParticipantIdsForTodayByAccount($swId);
+            $swIds = [];
+            foreach ($swIdRows as $r) {
+                if (!empty($r['account_id'])) {
+                    $swIds[] = (int)$r['account_id'];
+                }
+            }
 
-            $assignedParticipants = [];
-            if (!empty($pids)) {
-                $assignedParticipants = $Accounts->find()
+            $supportTeam = [];
+            if (!empty($swIds)) {
+                $supportTeam = $Accounts->find()
+                    ->select(['id', 'first_name', 'last_name', 'email'])
                     ->where([
-                        'Accounts.id IN' => $pids,
-                        'Accounts.role'  => 'participant',
+                        'id IN'      => $swIds,
+                        'role'       => 'supportworker',
+                        'is_active'  => 1,
                     ])
-                    ->orderAsc('Accounts.first_name')
-                    ->orderAsc('Accounts.last_name')
+                    ->orderBy([
+                        'first_name' => 'ASC',
+                        'last_name'  => 'ASC',
+                    ])
                     ->all()
                     ->toList();
             }
 
-            $this->set(compact('supportWorker', 'assignedParticipants'));
-            return $this->render('home_support_workers');
+            $this->set(compact('participant', 'goals', 'activities', 'supportTeam'));
+            return $this->render('home_participants');
         }
+
 
 // ============ Guardian Dashboard ============
         if ($page === 'home_guardians') {
@@ -468,7 +494,7 @@ class PagesController extends AppController
                     'created'
                 ])
             ])
-            ->order([
+            ->orderBy([
                 $A . '.finish_time'   => 'DESC',
                 $A . '.start_time'    => 'DESC',
                 $A . '.activity_date' => 'DESC',

@@ -4,8 +4,10 @@
  * @var \App\Model\Entity\Participant $participant
  * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\NdisGoal[] $goals
  * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Activity[] $activities
+ * @var array|\Cake\Collection\CollectionInterface $supportTeam
  */
 $this->assign('title', 'Dashboard');
+
 
 $label = function(string $status): string {
     return match ($status) {
@@ -19,29 +21,23 @@ $label = function(string $status): string {
 
 $goals = $goals ?? [];
 
-/** Filter out archived goals (if the flag exists) */
 $visibleGoals = [];
 foreach ($goals as $g) {
-    $archived = property_exists($g, 'is_archived') ? (int)$g->is_archived === 1 : false;
+    $archived = property_exists($g, 'is_archived') ? ((int)($g->is_archived ?? 0) === 1) : false;
     if (!$archived) $visibleGoals[] = $g;
 }
-
-/** Keep a copy of all non-archived for stats */
 $allNonArchivedGoals = $visibleGoals;
 
-
-/** Participant + counts */
 $first   = (string)($participant->first_name ?? '');
 $initial = strtoupper(mb_substr($first !== '' ? $first : (string)($participant->last_name ?? 'P'), 0, 1));
 
 $goalsAchieved = 0;
 $milestonesCompleted = 0;
-foreach ($allNonArchivedGoals as $g) {           // <-- use the non-archived copy for stats
+foreach ($allNonArchivedGoals as $g) {
     if (($g->status ?? null) === 'completed') $goalsAchieved++;
     $milestonesCompleted += (int)($g->completed_milestones ?? 0);
 }
 
-/** Limit the UI to up to 5 *active* goals (planned/in_progress) */
 $visibleGoals = array_slice(
     array_values(array_filter(
         $allNonArchivedGoals,
@@ -51,35 +47,22 @@ $visibleGoals = array_slice(
     5
 );
 
-/** Support team */
-$supportTeam = [];
-if (!empty($participant->support_workers)) {
-    $supportTeam = $participant->support_workers;
-} elseif (!empty($participant->activities)) {
-    $seen = [];
-    foreach ((array)$participant->activities as $a) {
-        $sw = $a->support_worker ?? null;
-        $sid = $sw->id ?? null;
-        if ($sw && $sid !== null && !isset($seen[$sid])) { $supportTeam[] = $sw; $seen[$sid] = true; }
-    }
-}
+$supportTeam = isset($supportTeam)
+    ? (is_array($supportTeam) ? $supportTeam : (($supportTeam instanceof \Cake\Collection\CollectionInterface) ? $supportTeam->toList() : []))
+    : [];
 
-/** NEW: icon URLs */
+/** icons */
 $goalsIcon      = $this->Url->image('goals.png');
 $milestonesIcon = $this->Url->image('milestones.png');
 ?>
 <section class="pdb-shell">
     <div class="pdb-grid container">
-        <!-- LEFT: Profile -->
-        <aside class="pdb-profile card">
+        <aside class="pdb-profile card" style="grid-area: profile;">
             <div class="profile-header">
-                <div class="avatar">
-                    <div class="av-sq" aria-hidden="true"><?= h($initial) ?></div>
-                </div>
+                <div class="avatar"><div class="av-sq" aria-hidden="true"><?= h($initial) ?></div></div>
                 <h2 class="name"><?= h($participant->first_name ?? __('Participant')) ?></h2>
             </div>
 
-            <!-- Stat pills with your PNG icons -->
             <div class="stats">
                 <div class="stat pill">
                     <img src="<?= $milestonesIcon ?>" alt="" class="ico-img" />
@@ -106,7 +89,7 @@ $milestonesIcon = $this->Url->image('milestones.png');
                 <?php if (!empty($supportTeam)): ?>
                     <?php foreach ($supportTeam as $u):
                         $nm  = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: ($u->email ?? ('#' . (int)($u->id ?? 0)));
-                        $ini = strtoupper(mb_substr($u->first_name ?: $nm, 0, 1));
+                        $ini = strtoupper(mb_substr(($u->first_name ?? $nm), 0, 1));
                         $url = $this->Url->build(['controller'=>'Accounts','action'=>'view',$u->id]);
                         ?>
                         <a class="chip" href="<?= $url ?>">
@@ -120,12 +103,11 @@ $milestonesIcon = $this->Url->image('milestones.png');
             </div>
         </aside>
 
-        <!-- RIGHT: Your Progress -->
-        <main class="pdb-main">
-            <div class="section-title"><h2><?= __('Your Progress') ?></h2></div>
+        <section class="card goals-panel" style="grid-area: goals;">
+            <div class="section-title"><h2 style="margin:0"><?= __('Your Progress') ?></h2></div>
 
             <?php if (empty($visibleGoals)): ?>
-                <section class="card"><strong><?= __('No goals assigned yet. Please check back soon!') ?></strong></section>
+                <section class="card soft" style="margin:0"><strong><?= __('No goals assigned yet. Please check back soon!') ?></strong></section>
             <?php else: ?>
                 <!-- Tabs -->
                 <div class="goal-tabs" role="tablist" style="margin-bottom:8px;">
@@ -148,19 +130,27 @@ $milestonesIcon = $this->Url->image('milestones.png');
             $steps = [];
             $stepsCount = max(5, $totalMil, 5);
             for ($s = 1; $s <= $stepsCount; $s++) $steps[] = ['done' => ($s <= $doneMil)];
+
+            $safeTarget = '';
+            if (!empty($g->target_date)) {
+                if ($g->target_date instanceof \Cake\I18n\FrozenTime || $g->target_date instanceof \Cake\I18n\FrozenDate) {
+                    $safeTarget = $this->Time->i18nFormat($g->target_date, 'MMM d, y');
+                } else {
+                    $safeTarget = (string)$g->target_date;
+                }
+            }
             ?>
-                <article id="g<?= (int)$g->id ?>" class="goal-card card" role="tabpanel" aria-labelledby="tab-g<?= (int)$g->id ?>">
+                <article id="g<?= (int)$g->id ?>" class="goal-card" role="tabpanel" aria-labelledby="tab-g<?= (int)$g->id ?>">
                     <header class="goal-header">
                         <div class="goal-title">
-                            <!-- Use goals.png as the header icon -->
                             <img src="<?= $goalsIcon ?>" alt="" class="ico-img" />
-                            <h3><?= __('GOAL {0} – {1}', $i++, h($g->title)) ?></h3>
+                            <h3><?= __('GOAL {0} – {1}', $i++, h((string)$g->title)) ?></h3>
                         </div>
                         <span class="muted"><?= $label((string)$g->status) ?></span>
                     </header>
 
                     <?php if (!empty($g->description)): ?>
-                        <p class="muted"><?= h($g->description) ?></p>
+                        <p class="muted"><?= h((string)$g->description) ?></p>
                     <?php endif; ?>
 
                     <div class="steps">
@@ -179,7 +169,7 @@ $milestonesIcon = $this->Url->image('milestones.png');
                                 'title'       => (string)$g->title,
                                 'description' => (string)($g->description ?? ''),
                                 'status'      => $label((string)$g->status),
-                                'target'      => $g->target_date ? $this->Time->i18nFormat($g->target_date, 'MMM d, y') : '',
+                                'target'      => $safeTarget,
                             ], JSON_UNESCAPED_UNICODE)) ?>'
                             onclick="openGoalModal(this)"><?= __('View Details') ?></button>
                     </div>
@@ -236,112 +226,169 @@ $milestonesIcon = $this->Url->image('milestones.png');
                     function closeGoalModal(){ document.getElementById('goalModal').style.display = 'none'; }
                 </script>
             <?php endif; ?>
-        </main>
+        </section>
 
-        <?php
-        $activities = $activities ?? [];
-        $activityStatus = function (?string $s): string {
-            return match ((string)$s) {
-                'scheduled'   => __('Scheduled'),
-                'in_progress' => __('In Progress'),
-                'done'        => __('Completed'),
-                'cancelled'   => __('Cancelled'),
-                default       => (string)$s,
+        <section class="card upcoming-panel" style="grid-area: upcoming;">
+            <div class="section-title" style="margin:0 0 8px;">
+                <h2 style="margin:0"><?= __('Upcoming Activities') ?></h2>
+                <?= $this->Html->link(
+                    __('View All'),
+                    ['controller' => 'Activities', 'action' => 'index'],
+                    ['class' => 'btn-sm outline']
+                ) ?>
+            </div>
+
+            <?php
+            $activities = $activities ?? [];
+            $activityStatus = function (?string $s): string {
+                return match ((string)$s) {
+                    'scheduled'   => __('Scheduled'),
+                    'in_progress' => __('In Progress'),
+                    'done'        => __('Completed'),
+                    'cancelled'   => __('Cancelled'),
+                    default       => (string)$s,
+                };
             };
-        };
-        $activityStatusClass = fn (?string $s) => 'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
-        ?>
-        <div class="section-title" style="margin-top:18px;">
-            <h2><?= __('Recent Activities') ?></h2>
-            <?= $this->Html->link(__('View All'), ['controller' => 'Activities', 'action' => 'index'], ['class' => 'btn-sm outline']) ?>
-        </div>
+            $activityStatusClass = fn (?string $s) => 'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
+            ?>
 
-        <?php if (empty($activities) || (is_countable($activities) ? count($activities) : $activities->count()) === 0): ?>
-            <section class="card"><strong><?= __('No recent activities found.') ?></strong></section>
-        <?php else: ?>
-            <?php $shown = 0; foreach ($activities as $a): if ($shown++ >= 5) break;
-                $title = $a->milestone->title ?? $a->goal->title ?? ($a->title ?? __('Activity #{0}', (int)$a->id));
-                $when = ($a->activity_date instanceof \Cake\I18n\FrozenTime)
-                    ? $a->activity_date->i18nFormat('d MMM y, h:mm a')
-                    : (string)($a->activity_date ?? '');
-                ?>
-                <article class="card" style="margin-bottom:.75rem;">
-                    <header class="goal-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                        <div class="goal-title" style="display:flex;align-items:center;gap:8px;">
-                            <img src="<?= $milestonesIcon ?>" alt="" class="ico-img" />
-                            <h3 style="margin:0"><?= h($title) ?></h3>
-                        </div>
-                        <?php if (!empty($a->status)): ?>
-                            <span class="pill <?= $activityStatusClass($a->status) ?>"><?= $activityStatus($a->status) ?></span>
-                        <?php endif; ?>
-                    </header>
-                    <div class="muted" style="margin:.25rem 0">
-                        <?= h($when) ?>
-                        <?php if (!empty($a->goal?->title)): ?> • <?= __('Goal: {0}', h($a->goal->title)) ?><?php endif; ?>
-                        <?php if (!empty($a->location)): ?> • <?= __('Location: {0}', h($a->location)) ?><?php endif; ?>
-                    </div>
-                    <?php if (!empty($a->description)): ?>
-                        <p style="margin:.35rem 0 0; white-space:pre-wrap;"><?= nl2br(h($a->description)) ?></p>
-                    <?php endif; ?>
-                </article>
-            <?php endforeach; ?>
-        <?php endif; ?>
+            <?php if (empty($activities) || (is_countable($activities) ? count($activities) : $activities->count()) === 0): ?>
+                <section class="card soft" style="margin:0"><strong><?= __('No upcoming activities.') ?></strong></section>
+            <?php else: ?>
+                <div class="upcoming-list">
+                    <?php foreach ($activities as $a):
+                        $title =
+                            ($a->title ?? null)
+                                ?: ($a->ndis_goal->title ?? null)
+                                ?: ($a->goal->title ?? null)
+                                    ?: __('Activity #{0}', (int)($a->id ?? 0));
 
-        <style>
-            .pill { font-size:.85rem; border:1px solid #ddd; border-radius:999px; padding:.15rem .6rem }
-            .pill.st-scheduled   { background:#fff8e5; border-color:#e0c77a }
-            .pill.st-in-progress { background:#eef5ff; border-color:#7aa7e0 }
-            .pill.st-done        { background:#eaf7ea; border-color:#7ac27a }
-            .pill.st-cancelled   { background:#fdeaea; border-color:#e07a7a }
-        </style>
+                        $whenParts = [];
+                        if (!empty($a->activity_date)) {
+                            if ($a->activity_date instanceof \Cake\I18n\FrozenDate || $a->activity_date instanceof \Cake\I18n\FrozenTime) {
+                                $whenParts[] = $a->activity_date->i18nFormat('d MMM y');
+                            } else {
+                                $whenParts[] = (string)$a->activity_date;
+                            }
+                        }
+                        if (!empty($a->start_time)) {
+                            if ($a->start_time instanceof \Cake\I18n\FrozenTime) {
+                                $whenParts[] = $a->start_time->i18nFormat('h:mm a');
+                            } else {
+                                $whenParts[] = (string)$a->start_time;
+                            }
+                        }
+                        $when = implode(', ', $whenParts);
+                        ?>
+                        <article class="up-card">
+                            <header class="up-header">
+                                <div class="goal-title">
+                                    <img src="<?= $milestonesIcon ?>" alt="" class="ico-img" />
+                                    <h3><?= h($title) ?></h3>
+                                </div>
+                                <?php if (!empty($a->status)): ?>
+                                    <span class="pill <?= $activityStatusClass($a->status) ?>"><?= $activityStatus($a->status) ?></span>
+                                <?php endif; ?>
+                            </header>
+                            <div class="muted">
+                                <?= h($when) ?>
+                                <?php if (!empty($a->ndis_goal?->title)): ?> • <?= __('Goal: {0}', h($a->ndis_goal->title)) ?><?php endif; ?>
+                                <?php if (!empty($a->goal?->title)): ?>     • <?= __('Goal: {0}', h($a->goal->title)) ?><?php endif; ?>
+                                <?php if (!empty($a->location)): ?>        • <?= __('Location: {0}', h((string)$a->location)) ?><?php endif; ?>
+                            </div>
+                            <?php if (!empty($a->description)): ?>
+                                <p class="up-desc"><?= nl2br(h((string)$a->description)) ?></p>
+                            <?php endif; ?>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </section>
     </div>
 </section>
 
 <style>
     .container{max-width:1200px;margin-inline:auto;padding-inline:clamp(16px,4vw,24px);}
     .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;}
+    .card.soft{background:transparent;border-style:dashed}
+
 
     .pdb-shell{background:var(--paper);min-height:100vh;}
-    .pdb-grid{display:grid;grid-template-columns: 320px 1fr;gap:24px;padding-block:24px;}
-    @media (max-width: 980px){ .pdb-grid{grid-template-columns:1fr;} }
+    .pdb-grid{
+        display:grid;
+        grid-template-columns: 320px 1fr;
+        grid-template-rows: auto auto;
+        grid-template-areas:
+            "profile goals"
+            ".        upcoming";
+        gap:24px;
+        padding-block:24px;
+    }
+    @media (max-width: 980px){
+        .pdb-grid{
+            grid-template-columns:1fr;
+            grid-template-rows:auto auto auto;
+            grid-template-areas:
+                "profile"
+                "goals"
+                "upcoming";
+        }
+    }
 
     .pdb-profile{display:flex;flex-direction:column;gap:16px}
     .profile-header{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
     .pdb-profile .name{margin:0;font:700 20px/1.2 "Poppins", system-ui, sans-serif}
 
-    /* Initial avatars */
-    .av-sq{width:72px;height:72px;border-radius:16px;background:#f3efe6;display:grid;place-items:center;font-weight:800;font-size:32px;color:#2f3b2f;letter-spacing:.5px}
+    .av-sq{width:72px;height:72px;border-radius:16px;background:#f3efe6;display:grid;place-items:center;
+        font-weight:800;font-size:32px;color:#2f3b2f;letter-spacing:.5px}
     .av-circle{width:40px;height:40px;border-radius:50%;background:#e8eefc;display:grid;place-items:center;font-weight:700;color:#334155}
 
-    .badges .section-title,
-    .pdb-main .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 10px}
     .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
     .pill{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:#FCFAF6}
     .pill .value{font-weight:700}
     .pill .label{font-size:12px;color:var(--muted)}
-
-    /* New: image icon style */
+    .muted{color:var(--muted)}
     .ico-img{width:20px;height:20px;object-fit:contain;display:block}
 
-    .pdb-main{display:flex;flex-direction:column;gap:16px}
+    .team{display:flex;gap:12px;flex-wrap:wrap}
+    .chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:16px;
+        padding:8px 10px;text-decoration:none;color:inherit}
+    .chip-txt{font-weight:600}
+
+    .goals-panel{display:flex;flex-direction:column;gap:12px;max-height:560px;overflow:auto}
     .goal-tabs{display:flex;gap:16px;border-bottom:2px solid var(--line);padding-bottom:6px}
     .goal-tabs .tab{background:none;border:0;padding:8px 6px;font-weight:700;color:var(--muted);cursor:pointer}
-
-    .goal-card .goal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+    .goal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
     .goal-title{display:flex;align-items:center;gap:10px}
-    .goal-card .muted{color:var(--muted);margin:0 0 8px}
+    .goal-card .muted{margin:0 0 8px}
+
     .steps{position:relative;display:flex;align-items:center;gap:24px;margin:8px 0 12px}
     .step{width:28px;height:28px;border-radius:999px;border:2px solid var(--brand);background:#F2E7D6}
     .step.done{background:var(--brand);border-color:var(--brand)}
     .steps::before{content:"";position:absolute;left:14px;right:42px;height:2px;background:var(--line);z-index:-1}
     .finish-flag{margin-left:auto;font-size:20px}
-
-    .team{display:flex;gap:12px;flex-wrap:wrap}
-    .chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:8px 10px;text-decoration:none;color:inherit}
-    .chip-txt{font-weight:600}
+    .act-count{font-weight:700;font-size:20px;margin:4px 0 0}
 
     .btn-sm{background:var(--brand);color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
     .btn-sm.outline{background:transparent;color:var(--brand);border:2px solid var(--brand)}
-    .link-sm{font-weight:700;color:var(--brand);text-decoration:none}
-    .link-sm:hover{text-decoration:underline}
+
+    .upcoming-panel{display:flex;flex-direction:column;gap:10px}
+    .upcoming-list{display:flex;flex-direction:column;gap:.75rem}
+    .up-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+    .up-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:.25rem}
+    .up-header .goal-title{display:flex;align-items:center;gap:8px}
+    .up-desc{margin:.35rem 0 0; white-space:pre-wrap}
+
+    .pill.st-scheduled   { background:#fff8e5; border-color:#e0c77a }
+    .pill.st-in-progress { background:#eef5ff; border-color:#7aa7e0 }
+    .pill.st-done        { background:#eaf7ea; border-color:#7ac27a }
+    .pill.st-cancelled   { background:#fdeaea; border-color:#e07a7a }
 </style>
+
+
+
+
+
+
+
+
