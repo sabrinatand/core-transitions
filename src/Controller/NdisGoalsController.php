@@ -46,6 +46,14 @@ class NdisGoalsController extends AppController
             $event->stopPropagation();
             return;
         }
+
+        // Admin-only: archiving and archived listing
+        if (in_array($action, ['archive','unarchive','archived'], true) && $role !== 'admin') {
+            $this->Flash->error(__('Only admins can archive goals or view archived goals.'));
+            $this->redirect($this->referer(['action' => 'index'], true));
+            $event->stopPropagation();
+            return;
+        }
     }
 
     /**
@@ -241,6 +249,8 @@ class NdisGoalsController extends AppController
      */
     public function archived(?int $participantId = null)
     {
+        $this->Authorization->authorize($this->NdisGoals, 'archived'); // table-level check → admin only
+
         if ($participantId !== null) {
             $this->request = $this->request->withQueryParams(
                 ['participant_id' => $participantId] + $this->request->getQueryParams()

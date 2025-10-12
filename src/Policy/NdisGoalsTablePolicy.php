@@ -24,6 +24,10 @@ class NdisGoalsTablePolicy
     {
         return $this->scopeByRole($user, $query);
     }
+    public function canArchived(IdentityInterface $user): bool
+    {
+        return strtolower((string)$user->get('role')) === 'admin';
+    }
 
     private function scopeByRole(IdentityInterface $user, Query $query): Query
     {

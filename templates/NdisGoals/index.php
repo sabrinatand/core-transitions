@@ -46,10 +46,8 @@ $noGoals     = ($goalsCount === 0);
         </div>
     </header>
     <?php
-    $goalTabs = [
-        'active'   => __('Active Goals'),
-    ];
-    if (in_array($role, ['admin','supportworker'], true)) {
+    $goalTabs = ['active' => __('Active Goals')];
+    if ($role === 'admin') {
         $goalTabs['archived'] = __('Archived Goals');
     }
 
@@ -240,13 +238,13 @@ $noGoals     = ($goalsCount === 0);
                                                 ) ?>
                                             <?php endif; ?>
 
-                                            <?php if (!$isArchivedEntity && in_array($role, ['admin','supportworker'], true)): ?>
+                                            <?php if ($role === 'admin' && !$isArchivedEntity): ?>
                                                 <?= $this->Form->postLink(
                                                     __('Archive'),
                                                     ['action'=>'archive',$g->id],
                                                     ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]
                                                 ) ?>
-                                            <?php elseif ($isArchivedEntity): ?>
+                                            <?php elseif ($role === 'admin' && $isArchivedEntity): ?>
                                                 <?= $this->Form->postLink(
                                                     __('Unarchive'),
                                                     ['action'=>'unarchive',$g->id],
