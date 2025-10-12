@@ -31,9 +31,9 @@ class ActivitiesController extends AppController
         if ($this->components()->has('Security')) {
             $this->Security->setConfig('unlockedActions', ['updateStatus']);
         }
-        if ($this->components()->has('Authentication')) {
-            $this->Authentication->allowUnauthenticated(['updateStatus']);
-        }
+//        if ($this->components()->has('Authentication')) {
+//            $this->Authentication->allowUnauthenticated(['updateStatus']);
+//        }
     }
     private function isGoalActive(object $goal = null): bool
     {
@@ -384,10 +384,6 @@ class ActivitiesController extends AppController
 
     public function updateStatus($id = null)
     {
-        if ($this->components()->has('Authorization')) {
-            $this->Authorization->skipAuthorization();
-        }
-
         $this->request->allowMethod(['post']);
         $this->autoRender = false;
         $this->viewBuilder()->disableAutoLayout();
@@ -410,9 +406,12 @@ class ActivitiesController extends AppController
                     ->withStringBody(json_encode(['success' => false, 'message' => 'Invalid request.']));
             }
 
-            $activity = $this->Activities->get((int)$id);
-            $activity->set('status', $newStatus);
+            $activity = $this->Activities->get((int)$id, contain: ['Participants']);
 
+            // Only admin or the owning support worker (per ActivityPolicy::canEdit) may change status.
+            $this->Authorization->authorize($activity, 'edit');
+
+            $activity->set('status', $newStatus);
             if (!$this->Activities->save($activity)) {
                 return $res->withStatus(422)->withStringBody(json_encode([
                     'success' => false,
@@ -577,7 +576,7 @@ class ActivitiesController extends AppController
             $activity->status       = $activity->status ?: 'scheduled';
             $activity->is_milestone = 0;
         }
-
+        $this->Authorization->authorize($activity, 'add');
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
@@ -610,8 +609,6 @@ class ActivitiesController extends AppController
                     return $this->redirect($this->request->getRequestTarget());
                 }
             }
-
-            $this->Authorization->authorize($activity, 'add');
 
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
@@ -1093,7 +1090,10 @@ class ActivitiesController extends AppController
     public function listForGoal(int $goalId)
     {
         $this->request->allowMethod(['get']);
-        $this->Authorization->skipAuthorization();
+
+        // Authorize against the goal itself (uses NdisGoalPolicy::canView)
+        $goal = $this->Activities->NdisGoals->get($goalId, contain: ['Participants']);
+        $this->Authorization->authorize($goal, 'view');
 
         $limit = (int)$this->request->getQuery('limit', 10);
 
