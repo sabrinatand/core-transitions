@@ -9,13 +9,11 @@ $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
 $activityCode = 'ACT-' . (string)$activity->id;
 
-
 $authz    = $this->request->getAttribute('authorization');
 $identity = $this->request->getAttribute('identity');
 $can = function (string $ability) use ($authz, $identity, $activity): bool {
     return $authz && $identity ? (bool)$authz->can($identity, $ability, $activity) : false;
 };
-
 
 $prettyStatus = fn(?string $s): string => match ((string)$s) {
     'scheduled'   => __('Scheduled'),
@@ -48,7 +46,7 @@ $fmtDate = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
-            return $v->i18nFormat('dd MMM yyyy', $AU_TZ); // 07 Oct 2025
+            return $v->i18nFormat('dd MMM yyyy', $AU_TZ);
         }
         $t = strtotime((string)$v);
         return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('dd MMM yyyy', $AU_TZ) : (string)$v;
@@ -60,7 +58,7 @@ $fmtTime = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
-            return $v->i18nFormat('h:mm a', $AU_TZ); // 8:17 am
+            return $v->i18nFormat('h:mm a', $AU_TZ);
         }
         $t = strtotime((string)$v);
         return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('h:mm a', $AU_TZ) : (string)$v;
@@ -72,7 +70,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
-            return $v->i18nFormat('dd MMM yyyy, h:mm a', $AU_TZ); // 07 Oct 2025, 3:42 pm
+            return $v->i18nFormat('dd MMM yyyy, h:mm a', $AU_TZ);
         }
         $t = strtotime((string)$v);
         return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('dd MMM yyyy, h:mm a', $AU_TZ) : (string)$v;
@@ -282,27 +280,64 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         font-size:0.75rem;
         line-height:1.2;
     }
-    .chip-blue {
-        background:#e0f2ff;
-        color:#0366d6;
-    }
-    .chip-green {
-        background:#dcfce7;
-        color:#166534;
-    }
-    .chip-grey {
-        background:#f3f4f6;
-        color:#374151;
-    }
+    .chip-blue { background:#e0f2ff; color:#0366d6; }
+    .chip-green { background:#dcfce7; color:#166534; }
+    .chip-grey { background:#f3f4f6; color:#374151; }
 </style>
+
 <script>
     (function(){
-        // Ensure ModalStack helpers exist (your layout already provides it)
-        function msOpen(el){ const MS = window.ModalStack||{}; if (typeof MS.show==='function') MS.show(el); else if (el) el.style.display='flex'; }
+        function msOpen(el){
+            const MS = window.ModalStack||{};
+            if (typeof MS.show==='function') MS.show(el);
+            else if (typeof MS.open==='function') MS.open(el);
+            else if (el) el.style.display='flex';
+        }
+
+        // --- define BEFORE use ---
+        /** Wire “characters remaining” for any [id][maxlength] field inside `scope`. */
+        function wireCharHints(scope){
+            if (!scope) return;
+            scope.querySelectorAll('[id][maxlength]').forEach((el) => {
+                const hint = scope.querySelector(`.char-hint[data-for="${el.id}"]`);
+                if (!hint) return;
+
+                const max = parseInt(el.getAttribute('maxlength') || '0', 10) || 0;
+                const paint = () => {
+                    const used = (el.value || '').length;
+                    const left = Math.max(0, max - used);
+                    hint.textContent = left + ' <?= h(__('characters remaining')) ?>';
+                    hint.style.display = 'block';
+                };
+
+                let composing = false;
+                el.addEventListener('compositionstart', () => composing = true);
+                el.addEventListener('compositionend',   () => { composing = false; paint(); });
+                el.addEventListener('input',            () => { if (!composing) paint(); });
+
+                paint(); // initial
+            });
+        }
+        // --------------------------
+
+        // Runs inline and external <script> tags inside a container, in order
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) {
+                    s.src = old.src;
+                    s.async = false;
+                } else {
+                    s.text = old.textContent || '';
+                }
+                document.body.appendChild(s); // ensure execution
+            });
+        }
 
         async function openActivityEditModal(activityId){
-            // remove old instance (if any)
-            document.getElementById('activityEditModal')?.remove();
+            document.getElementById('activityEditModal')?.remove(); // de-dup previous
 
             const url = '<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'
                 .replace('__ID__', String(activityId)) + '?modal=1';
@@ -315,16 +350,36 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 const html = await r.text();
                 if (!r.ok || !html) throw new Error('HTTP ' + r.status);
 
+                // parse the HTML off-DOM
                 const tmp = document.createElement('div');
                 tmp.innerHTML = html.trim();
+
                 const modal = tmp.querySelector('#activityEditModal');
-                if (!modal) throw new Error('Modal HTML not found');
+                if (!modal) throw new Error('Modal HTML not found (#activityEditModal)');
+
+                modal.setAttribute('data-remove-on-close', 'true');
+
+                // append to DOM first so queries work
                 document.body.appendChild(modal);
+
+                // wire counters immediately (helper already defined above)
+                wireCharHints(modal);
+
+                // run any scripts from the fragment (outside & inside modal)
+                runScripts(tmp);
+                runScripts(modal);
+
+                // call initializer if provided by fragment
+                if (typeof window.initActivityEditModal === 'function') {
+                    try { window.initActivityEditModal(modal); } catch (e) { console.warn(e); }
+                }
+
                 msOpen(modal);
             }catch(err){
                 console.error('[EditActivityModal] load failed:', err);
-                // graceful fallback: go to full edit page
-                window.location.assign('<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'.replace('__ID__', String(activityId)));
+                // fallback: open full edit page
+                window.location.assign('<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'
+                    .replace('__ID__', String(activityId)));
             }
         }
 
@@ -337,4 +392,3 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         });
     })();
 </script>
-
