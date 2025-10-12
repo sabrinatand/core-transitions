@@ -82,12 +82,23 @@ $csrf = $csrf ?? '';
 </div>
 
 <style>
-    .modal-overlay{ position:fixed; inset:0; background:rgba(17,24,39,.45); display:flex; align-items:center; justify-content:center; z-index:1000; }
-    .modal-content{ background:#fff; border-radius:14px; width:92%; max-width:640px; box-shadow:0 10px 40px rgba(0,0,0,.15); }
-    .modal-header, .modal-footer{ padding:12px 14px; border-bottom:1px solid #eee; }
-    .modal-footer{ border-top:1px solid #eee; border-bottom:0; display:flex; gap:8px; justify-content:flex-end; }
-    .modal-body{ padding:14px; }
-    .modal-close{ background:none; border:0; font-size:1.4rem; cursor:pointer; }
+    #assignModal.modal-overlay{
+        position:fixed; inset:0; background:rgba(17,24,39,.45);
+        display:flex; align-items:center; justify-content:center;
+        z-index:1000;
+    }
+    #assignModal .modal-content{
+        background:#fff; border-radius:14px; width:92%; max-width:640px;
+        box-shadow:0 10px 40px rgba(0,0,0,.15);
+    }
+    #assignModal .modal-header, #assignModal .modal-footer{
+        padding:12px 14px; border-bottom:1px solid #eee;
+    }
+    #assignModal .modal-footer{
+        border-top:1px solid #eee; border-bottom:0; display:flex; gap:8px; justify-content:flex-end;
+    }
+    #assignModal .modal-body{ padding:14px; }
+    #assignModal .modal-close{ background:none; border:0; font-size:1.4rem; cursor:pointer; }
 
     .rf-input{ width:100%; border:1px solid #e5e7eb; border-radius:10px; padding:8px 36px 8px 10px; }
     .rf-input.has-value{ padding-right:36px; }
@@ -268,6 +279,10 @@ $csrf = $csrf ?? '';
     /* Hide the caret when a value is selected so we never show two icons */
     #assignModal #gcombo.has-value::after{ display:none; }
 
+    /* Confirm modal must always be on top of nested modals */
+    #appConfirmModal.modal-overlay { z-index: 2147483647 !important; }
+
+
 </style>
 
 <script>
@@ -294,6 +309,153 @@ $csrf = $csrf ?? '';
 
         function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
         function parseJsonSafe(txt){try{return JSON.parse(txt);}catch{return {};}}
+
+        // Force confirm modal to the very top (out of any parent stacking contexts)
+        function ensureConfirmOnTop(){
+            const m = document.getElementById('appConfirmModal');
+            if (!m) return;
+            // Move it to <body> once so it can always sit above nested modals
+            if (!m.__portedToBody) {
+                document.body.appendChild(m);
+                m.__portedToBody = true;
+            }
+            // Make absolutely sure it wins the stacking order
+            m.style.position = 'fixed';
+            m.style.zIndex = '2147483647'; // max-ish
+        }
+
+        // Use confirm_modal if present, otherwise native confirm (supports title)
+        async function confirmViaAppModal(
+            message,
+            {
+                title = <?= json_encode(__('Confirm assignment')) ?>,
+                okText = <?= json_encode(__('Assign')) ?>,
+                cancelText = <?= json_encode(__('Cancel')) ?>
+            } = {}
+        ){
+            const modal  = document.getElementById('appConfirmModal');
+            const textEl = document.getElementById('appConfirmText');
+            const okBtn  = document.getElementById('appConfirmOk');
+
+            if (!modal || !textEl || !okBtn) return window.confirm(message);
+
+            // ensure title element exists, then set it
+            let titleEl =
+                modal.querySelector('.modal-header .modal-title') ||
+                modal.querySelector('.modal-title') ||
+                modal.querySelector('#appConfirmTitle');
+            if (!titleEl) {
+                const header = modal.querySelector('.modal-header') || modal;
+                titleEl = document.createElement('h3');
+                titleEl.id = 'appConfirmTitle';
+                titleEl.className = 'modal-title';
+                header.prepend(titleEl);
+            }
+            titleEl.textContent = String(title || '');
+
+            try {
+                const header = modal.querySelector('.modal-header') || modal;
+                const titles = Array.from(header.querySelectorAll('.modal-title, h2, h3'));
+                titles.forEach(el => {
+                    if (el !== titleEl) el.style.display = 'none';   // hide any extra headings (e.g., "Please confirm")
+                });
+            } catch {}
+
+            // keep on top
+            (function ensureConfirmOnTop(){
+                if (!modal.__portedToBody) { document.body.appendChild(modal); modal.__portedToBody = true; }
+                modal.style.position = 'fixed';
+                modal.style.zIndex = '2147483647';
+            })();
+
+            textEl.textContent = String(message ?? '');
+            okBtn.textContent  = okText;
+            modal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
+                if (btn !== okBtn) btn.textContent = cancelText;
+            });
+
+            const show = () => (window.ModalStack ? window.ModalStack.show(modal) : (modal.style.display = 'flex'));
+            const hide = () => (window.ModalStack ? window.ModalStack.hide(modal) : (modal.style.display = 'none'));
+
+            return new Promise(resolve => {
+                const onOk      = () => close(true);
+                const onCancel  = () => close(false);
+                const onOverlay = e => { if (e.target === modal) close(false); };
+                const onKey     = e => {
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
+                    if (e.key === 'Enter')  { e.preventDefault(); close(true); }
+                };
+                const cleanup = () => {
+                    okBtn.removeEventListener('click', onOk);
+                    modal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
+                        if (btn !== okBtn) btn.removeEventListener('click', onCancel);
+                    });
+                    modal.removeEventListener('click', onOverlay);
+                    document.removeEventListener('keydown', onKey, true);
+                };
+                const close = ans => { cleanup(); hide(); resolve(!!ans); };
+
+                okBtn.addEventListener('click', onOk, { once:true });
+                modal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
+                    if (btn !== okBtn) btn.addEventListener('click', onCancel, { once:true });
+                });
+                modal.addEventListener('click', onOverlay);
+                document.addEventListener('keydown', onKey, true);
+
+                show();
+                setTimeout(() => { try { titleEl.textContent = String(title || ''); okBtn.focus(); } catch {} }, 0);
+            });
+        }
+
+        // Use the global confirm modal if ui-confirm.js didn't already expose one.
+// (No changes to confirm_modal.php needed.)
+        if (!window.appConfirm) {
+            (function () {
+                const modal  = document.getElementById('appConfirmModal');
+                const textEl = document.getElementById('appConfirmText');
+                const okBtn  = document.getElementById('appConfirmOk');
+                if (!modal || !textEl || !okBtn) return; // fallback: native confirm will be used
+
+                window.appConfirm = function (message, opts = {}) {
+                    const okText     = opts.okText     ?? <?= json_encode(__('OK')) ?>;
+                    const cancelText = opts.cancelText ?? <?= json_encode(__('Cancel')) ?>;
+
+                    textEl.textContent = String(message ?? '');
+                    okBtn.textContent  = okText;
+                    modal.querySelectorAll('[data-close-modal="appConfirmModal"]:not(#appConfirmOk)')
+                        .forEach(btn => btn.textContent = cancelText);
+
+                    try { window.ModalStack ? window.ModalStack.show(modal) : (modal.style.display = 'flex'); }
+                    catch { modal.style.display = 'flex'; }
+
+                    return new Promise((resolve) => {
+                        const onOverlay = (e) => { if (e.target === modal) close(false); };
+                        const onKey = (e) => {
+                            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
+                            if (e.key === 'Enter')  { e.preventDefault(); close(true); }
+                        };
+                        const cleanup = () => {
+                            document.removeEventListener('keydown', onKey, true);
+                            modal.removeEventListener('click', onOverlay);
+                        };
+                        const close = (ans) => {
+                            cleanup();
+                            try { window.ModalStack ? window.ModalStack.hide(modal) : (modal.style.display = 'none'); }
+                            catch { modal.style.display = 'none'; }
+                            resolve(!!ans);
+                        };
+
+                        modal.addEventListener('click', onOverlay);
+                        document.addEventListener('keydown', onKey, true);
+                        okBtn.addEventListener('click', () => close(true), { once: true });
+                        modal.querySelectorAll('[data-close-modal="appConfirmModal"]:not(#appConfirmOk)')
+                            .forEach(btn => btn.addEventListener('click', () => close(false), { once: true }));
+
+                        setTimeout(() => { try { okBtn.focus(); } catch {} }, 0);
+                    });
+                };
+            })();
+        }
 
         // ------- Relationship dropdown (+ Other) -------
         const relSelect     = $('#am_relationship_select');
@@ -669,17 +831,43 @@ $csrf = $csrf ?? '';
                 if (!validateOther() || !rel) { relOtherInput?.focus(); return; }
             }
 
-            const guardianName    = ($('#gcombo_input')?.value || '').trim();
+            // Build "Name (email)" like the Support Worker confirm
+            const gidStr = String(gid);
+            let gDisplay = '';
+            try {
+                const pool = (window.ALL_GUARDIANS || []);
+                const f = pool.find(x => String(x.id) === gidStr);
+                if (f) {
+                    const rawLabel = String(f.label || '');
+                    const parsedEmail = (rawLabel.match(/—\s*([^\s<>@]+@[^\s<>@]+)/) || [])[1] || '';
+                    const email = String(f.email || parsedEmail || '');
+                    const name  = rawLabel.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim() || rawLabel.trim();
+                    gDisplay = email ? `${name} (${email})` : name;
+                }
+            } catch {}
+
+            // Fallback: parse from input text
+            if (!gDisplay) {
+                const raw = ($('#gcombo_input')?.value || '').trim();
+                const email = (raw.match(/—\s*([^\s<>@]+@[^\s<>@]+)/) || [])[1] || '';
+                const name  = raw.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim() || raw;
+                gDisplay   = email ? `${name} (${email})` : name;
+            }
+
             const participantName = ($('#am_participant_label')?.dataset?.name || '').trim();
             const relSuffix = rel ? ' ' + <?= json_encode(__('as')) ?> + ' ' + rel : '';
 
-            const msg = <?= json_encode(__('Link {0} to {1}{2}?')) ?>
-                .replace('{0}', guardianName || <?= json_encode(__('the selected guardian')) ?>)
+            const msg = <?= json_encode(__('Assign {0} to {1}{2}?')) ?>
+                .replace('{0}', gDisplay || <?= json_encode(__('the selected guardian')) ?>)
                 .replace('{1}', participantName || <?= json_encode(__('this participant')) ?>)
                 .replace('{2}', relSuffix);
 
-            // Prefer your app confirm modal if present
-            const ok = window.appConfirm ? await window.appConfirm(msg) : window.confirm(msg);
+            // Use the same heading/OK text as Support Worker
+            const ok = await confirmViaAppModal(msg, {
+                title: <?= json_encode(__('Confirm assignment')) ?>,
+                okText: <?= json_encode(__('Assign')) ?>,
+                cancelText: <?= json_encode(__('Cancel')) ?>
+            });
             if (!ok) return;
 
             const body = new URLSearchParams({account_id:gid,participant_id:pid,relationship:rel});
@@ -771,7 +959,11 @@ $csrf = $csrf ?? '';
         document.addEventListener('click', async (e) => {
             const btn = e.target.closest('.js-remove');
             if (!btn) return;
-            if (!confirm(T_REMOVE_LINK_Q)) return;
+            const okRm = await confirmViaAppModal(T_REMOVE_LINK_Q, {
+                okText: <?= json_encode(__('Remove')) ?>,
+                cancelText: <?= json_encode(__('Cancel')) ?>
+            });
+            if (!okRm) return;
 
             const gid = btn.dataset.accountId;
             const pid = btn.dataset.participantId;

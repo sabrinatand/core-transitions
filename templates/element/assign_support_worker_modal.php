@@ -202,6 +202,10 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         font-weight: 400;
         white-space: nowrap;          /* ensure the parentheses themselves never break */
     }
+
+    /* Confirm modal must always be on top of nested modals */
+    #appConfirmModal.modal-overlay { z-index: 2147483647 !important; }
+
 </style>
 
 <script>
@@ -232,6 +236,11 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         const $  = (s,r=document)=>r.querySelector(s);
         const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
         const escapeHtml = s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        // Format "YYYY-MM-DD" -> "DD/MM/YYYY" for display
+        const toDMY = (val) => {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(val || '').trim());
+            return m ? `${m[3]}/${m[2]}/${m[1]}` : (val || '');
+        };
 
         // ----- Elements -----
         const modal    = $('#assignSWModal');
@@ -247,6 +256,110 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         const startErr = $('#psw_start_err', modal);
         const endErr   = $('#psw_end_err', modal);
         const labelEl  = $('#psw_participant_label', modal);
+
+        // --- Confirm modal: portal to <body> + topmost z-index ---
+        function ensureConfirmOnTop(){
+            const m = document.getElementById('appConfirmModal');
+            if (!m) return;
+            if (!m.__portedToBody) {
+                document.body.appendChild(m);
+                m.__portedToBody = true;
+            }
+            m.style.position = 'fixed';
+            m.style.zIndex = '2147483647';
+        }
+
+        // Use confirm_modal if present, otherwise native confirm
+        async function confirmViaAppModal(
+            message,
+            {
+                title = <?= json_encode(__('Confirm support worker assignment')) ?>,
+                okText = <?= json_encode(__('OK')) ?>,
+                cancelText = <?= json_encode(__('Cancel')) ?>
+            } = {}
+        ){
+            const cModal = document.getElementById('appConfirmModal');
+            const textEl = document.getElementById('appConfirmText');
+            const okBtn  = document.getElementById('appConfirmOk');
+
+            if (!cModal || !textEl || !okBtn) return window.confirm(message);
+
+            // ----- find or create a title element -----
+            const titleSelectors = [
+                '.modal-header .modal-title',
+                '.modal-title',
+                '#appConfirmTitle',
+                '[data-confirm-title]',
+                '.dialog-title',
+                '.rf-modal-title',
+                'h2', 'h3'
+            ];
+            let titleEl = null;
+            for (const sel of titleSelectors) {
+                const el = cModal.querySelector(sel);
+                if (el) { titleEl = el; break; }
+            }
+            if (!titleEl) {
+                // Create a header/title if your confirm modal doesn't have one
+                const header = cModal.querySelector('.modal-header') || cModal.querySelector('.modal-body') || cModal;
+                titleEl = document.createElement('h3');
+                titleEl.id = 'appConfirmTitle';
+                titleEl.className = 'modal-title';
+                header.prepend(titleEl);
+            }
+            titleEl.textContent = String(title || '');
+
+            // ----- standard setup -----
+            textEl.textContent = String(message ?? '');
+            okBtn.textContent  = okText;
+            cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
+                if (btn !== okBtn) btn.textContent = cancelText;
+            });
+
+            // make sure confirm sits on top
+            (function ensureConfirmOnTop(){
+                if (!cModal.__portedToBody) {
+                    document.body.appendChild(cModal);
+                    cModal.__portedToBody = true;
+                }
+                cModal.style.position = 'fixed';
+                cModal.style.zIndex = '2147483647';
+            })();
+
+            const show = () => (window.ModalStack ? window.ModalStack.show(cModal) : (cModal.style.display = 'flex'));
+            const hide = () => (window.ModalStack ? window.ModalStack.hide(cModal) : (cModal.style.display = 'none'));
+
+            return new Promise(resolve => {
+                const onOk      = () => close(true);
+                const onCancel  = () => close(false);
+                const onOverlay = e => { if (e.target === cModal) close(false); };
+                const onKey     = e => {
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
+                    if (e.key === 'Enter')  { e.preventDefault(); close(true); }
+                };
+                const cleanup = () => {
+                    okBtn.removeEventListener('click', onOk);
+                    cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
+                        if (btn !== okBtn) btn.removeEventListener('click', onCancel);
+                    });
+                    cModal.removeEventListener('click', onOverlay);
+                    document.removeEventListener('keydown', onKey, true);
+                };
+                const close = ans => { cleanup(); hide(); resolve(!!ans); };
+
+                okBtn.addEventListener('click', onOk, { once:true });
+                cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
+                    if (btn !== okBtn) btn.addEventListener('click', onCancel, { once:true });
+                });
+                cModal.addEventListener('click', onOverlay);
+                document.addEventListener('keydown', onKey, true);
+
+                show();
+
+                // In case your modal script rewrites the header on show, set once more.
+                setTimeout(() => { try { titleEl.textContent = String(title || ''); okBtn.focus(); } catch {} }, 0);
+            });
+        }
 
 
         let preload   = window.ALL_SUPPORT_WORKERS || [];
@@ -587,6 +700,56 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             if (!aid || !pid) { alert(T_PLEASE_PICK); return; }
             if (!start){ start = '<?= h($todayYmd) ?>'; if (startEl) startEl.value = start; }
 
+            // --- Confirm before assigning (format "Name (email)") ---
+            const aidStr = String(aid);
+
+            // Build display as "Name (email)" using known pools first; fall back to parsing input label
+            let swDisplay = '';
+            try {
+                const pools = [items, baseItems, preload].filter(Boolean);
+                for (const pool of pools) {
+                    const f = pool.find(x => String(x.id) === aidStr);
+                    if (f) {
+                        const rawLabel = String(f.label || '');
+                        const parsedEmail = (rawLabel.match(/—\s*([^\s<>@]+@[^\s<>@]+)/) || [])[1] || '';
+                        const email = String(f.email || parsedEmail || '');
+                        const name  = rawLabel.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim() || rawLabel.trim();
+                        swDisplay = email ? `${name} (${email})` : name;
+                        break;
+                    }
+                }
+            } catch {}
+
+            // Fallback: parse the input field value "Name — email ..."
+            if (!swDisplay) {
+                const raw = (input?.value || '').trim();
+                const email = (raw.match(/—\s*([^\s<>@]+@[^\s<>@]+)/) || [])[1] || '';
+                const name  = raw.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim() || raw;
+                swDisplay   = email ? `${name} (${email})` : name;
+            }
+
+            // Participant label (strip leading "Participant:")
+            const partLabel = (labelEl?.textContent || '').trim().replace(/^<?= preg_quote(__('Participant:'), '/') ?>\s*/i, '');
+            const startDMY = toDMY(start);
+            const endDMY   = toDMY(end);
+
+            const datePart = end
+                ? ' <?= __('from') ?> ' + startDMY + ' <?= __('to') ?> ' + endDMY
+                : ' <?= __('starting') ?> ' + startDMY;
+
+            const msg = <?= json_encode(__('Assign {0} to {1}{2}?')) ?>
+                .replace('{0}', swDisplay || <?= json_encode(__('the selected support worker')) ?>)
+                .replace('{1}', partLabel || <?= json_encode(__('this participant')) ?>)
+                .replace('{2}', datePart);
+
+
+            const ok = await confirmViaAppModal(msg, {
+                title: <?= json_encode(__('Confirm assignment')) ?>,
+                okText: <?= json_encode(__('Assign')) ?>,
+                cancelText: <?= json_encode(__('Cancel')) ?>
+            });
+            if (!ok) return;
+
             const body = new URLSearchParams({ account_id: aid, participant_id: pid, start_date: start, end_date: end });
 
             let res, raw='';
@@ -610,10 +773,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 
             let payload={}; try{ payload=JSON.parse(raw);}catch{}
             if (!(res.ok && payload && payload.ok)) {
-                // Try to surface detailed validation errors from Cake
                 let messages = [];
-
-                // payload.message (generic) or errors[field] arrays
                 if (payload && payload.errors){
                     const errs = payload.errors;
                     if (errs.start_date?.length){ showErr(startErr, errs.start_date[0]); messages.push('Start date: ' + errs.start_date[0]); }
@@ -621,12 +781,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                     if (errs.account_id?.length){ messages.push('Support worker: ' + errs.account_id[0]); }
                     if (errs.participant_id?.length){ messages.push('Participant: ' + errs.participant_id[0]); }
                 }
-
                 if (!messages.length && payload && payload.message) messages.push(String(payload.message));
-
-                // Fallback to HTTP status line if nothing else
                 if (!messages.length) messages.push(`Server error (HTTP ${res.status})`);
-
                 alert(messages.join('\n'));
                 updateSubmitState();
                 return;
@@ -636,10 +792,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             const L  = payload.link || {};
             const ul = document.getElementById('swlist-' + pid);
             if (ul){
-                // Remove placeholder if present
                 ul.querySelector('.pvm-note, .psv-note')?.remove();
 
-                // Build display
                 const fullName = ((L.first_name || '') + ' ' + (L.last_name || '')).trim();
                 const display  = fullName || L.email || ('#' + L.account_id);
 
@@ -654,10 +808,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                     (L.email ? '<span class="pvm-person-email">'+escapeHtml(L.email)+'</span>' : '') +
                     '</a>';
 
-                // Compute status chip only for index context
                 let indexRight = '';
                 if (ctx === 'index') {
-                    // status chips (Active/Ended) based on end_date vs today
                     let isActive = true;
                     try {
                         if (L.end_date) {
@@ -681,17 +833,15 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 
                 li.innerHTML = (ctx === 'index')
                     ? (`<div class="sw-left">${profileMarkup}</div>${indexRight}`)
-                    : (profileMarkup); // profile page: name/email only
+                    : (profileMarkup);
 
                 ul.appendChild(li);
 
-                // Ensure header button text changes to "Assign another support worker" if applicable
                 const card = ul.closest('.gp-card') || ul.closest('.pvm-field');
                 const hdrBtn = card?.querySelector('.psv-connect-btn, .pvm-connect-btn.js-open-assign-sw');
                 if (hdrBtn) { hdrBtn.textContent = <?= json_encode(__('Connect another support worker')) ?>; hdrBtn.style.marginTop = '8px'; }
             }
 
-            // then close the modal via stack
             msClose(modal);
         });
 
