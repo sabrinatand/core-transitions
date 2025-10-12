@@ -597,6 +597,43 @@ echo $this->element('assign_support_worker_modal', [
     })();
 </script>
 <script>
+    window.initGoalCreateForm = window.initGoalCreateForm || function initGoalCreateForm(root){
+        const form = (root || document).querySelector('#goalCreateForm');
+        if (!form) return;
+
+        const fields = [
+            form.querySelector('#goal-create-title'),
+            form.querySelector('#goal-create-description')
+        ].filter(Boolean);
+
+        function hintFor(input){ return form.querySelector(`.char-hint[data-for="${input.id}"]`); }
+        function hardCapToMax(el){
+            const max = parseInt(el.getAttribute('maxlength')||'0',10);
+            if(!max || el.value.length <= max) return;
+            const pos = Math.min(max, el.selectionStart ?? el.value.length);
+            el.value = el.value.slice(0, max);
+            try { el.setSelectionRange(pos, pos); } catch(_) {}
+        }
+        function updateHint(el){
+            const max = parseInt(el.getAttribute('maxlength')||'0',10);
+            const hint = hintFor(el);
+            if (!max || !hint) return;
+            const left = Math.max(0, max - el.value.length);
+            hint.textContent = `${left} ${left === 1 ? 'character' : 'characters'} remaining`;
+        }
+        function attach(el){
+            let composing = false;
+            el.addEventListener('compositionstart', () => composing = true);
+            el.addEventListener('compositionend',   () => { composing=false; hardCapToMax(el); updateHint(el); });
+            el.addEventListener('input',            () => { if (!composing) { hardCapToMax(el); updateHint(el); } });
+            updateHint(el);
+        }
+
+        fields.forEach(attach);
+    };
+</script>
+
+<script>
     (() => {
         // Open Add Goal as a full modal returned by /NdisGoals/add?modal=1&participant_id=...
         function openGoalAdd(pid) {

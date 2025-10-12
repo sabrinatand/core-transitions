@@ -318,6 +318,7 @@ class NdisGoalsController extends AppController
             ])
             ->firstOrFail();
 
+
         $this->Authorization->authorize($ndisGoal, 'view');
 
         $activities = $ndisGoal->activities ?? [];

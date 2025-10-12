@@ -31,7 +31,7 @@ $this->Form->setTemplates([
     <!-- Modal shell when loaded via ?modal=1 -->
 <div id="goalCreateModal" class="modal-overlay" style="display:none;" data-remove-on-close="true">
     <div class="modal-content modal-lg" style="max-width: 800px; width: 96%;">
-    <header class="modal-header center-title">
+        <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Add Goal') ?></h2>
             <button
                 type="button"
@@ -51,6 +51,7 @@ $this->Form->setTemplates([
             ]) ?>
             <div id="goalCreateAlert" class="rf-alert" style="display:none"></div>
 
+            <!-- Title -->
             <div class="rf-row">
                 <div class="rf-col rf-col-12">
                     <?= $this->Form->label('title', __('Title*'), ['class' => 'rf-label']) ?>
@@ -58,14 +59,18 @@ $this->Form->setTemplates([
                         'type'        => 'text',
                         'label'       => false,
                         'id'          => 'goal-create-title',
-                        'maxlength'   => 50, // 50-char limit
+                        'maxlength'   => 50,                  // enforce 50 chars
                         'required'    => true,
-                        'placeholder' => __('E.g. Improve swimming skills')
+                        'pattern'     => '^[^<>]*$',          // disallow angle brackets
+                        'title'       => __('Angle brackets are not allowed.'),
+                        'spellcheck'  => 'true',
+                        'placeholder' => __('E.g. Improve swimming skills'),
                     ]) ?>
                     <small class="char-hint" data-for="goal-create-title"></small>
                 </div>
             </div>
 
+            <!-- Description -->
             <div class="rf-row">
                 <div class="rf-col rf-col-12">
                     <?= $this->Form->label('description', __('Description'), ['class' => 'rf-label']) ?>
@@ -74,8 +79,8 @@ $this->Form->setTemplates([
                         'label'       => false,
                         'id'          => 'goal-create-description',
                         'rows'        => 4,
-                        'maxlength'   => 200, // 200-char limit
-                        'placeholder' => __('Add more details…')
+                        'maxlength'   => 200,                 // 200-char limit
+                        'placeholder' => __('Add more details…'),
                     ]) ?>
                     <small class="char-hint" data-for="goal-create-description"></small>
                 </div>
@@ -85,9 +90,14 @@ $this->Form->setTemplates([
                 <div class="rf-col rf-col-4">
                     <?= $this->Form->label('status', __('Status*'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('status', [
-                        'type'=>'select','label'=>false,'required'=>true,'options'=>[
-                            'planned'=>__('Not Started'),'in_progress'=>__('In Progress'),
-                            'on_hold'=>__('On Hold'),'completed'=>__('Completed'),
+                        'type'     => 'select',
+                        'label'    => false,
+                        'required' => true,
+                        'options'  => [
+                            'planned'     => __('Not Started'),
+                            'in_progress' => __('In Progress'),
+                            'on_hold'     => __('On Hold'),
+                            'completed'   => __('Completed'),
                         ]
                     ]) ?>
                 </div>
@@ -98,32 +108,34 @@ $this->Form->setTemplates([
                         'label' => false,
                         'empty' => true,
                         'min'   => $today->format('Y-m-d'),
-                        'max'   => '9999-12-31', // hint 4-digit year to the browser
+                        'max'   => '9999-12-31',
                     ]) ?>
                 </div>
                 <div class="rf-col rf-col-4">
                     <?= $this->Form->label('difficulty', __('Difficulty*'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->select('difficulty', [
-                        'easy'=>__('Easy'),'medium'=>__('Medium'),'hard'=>__('Hard'),
-                    ], ['required'=>true]) ?>
+                        'easy'   => __('Easy'),
+                        'medium' => __('Medium'),
+                        'hard'   => __('Hard'),
+                    ], ['required' => true]) ?>
                 </div>
             </div>
 
             <div class="rf-row rf-gap">
                 <div class="rf-col rf-col-12">
-                    <!-- Always show the heading/label even when participant is locked -->
                     <?= $this->Form->label('participant_id', __('Participant*'), ['class' => 'rf-label']) ?>
-
                     <?php if (!empty($lockedParticipant)): ?>
-                        <?= $this->Form->hidden('participant_id', ['value'=>$lockedParticipant->id]) ?>
+                        <?= $this->Form->hidden('participant_id', ['value' => $lockedParticipant->id]) ?>
                         <div class="rf-locked">
-                            <!-- No #ID displayed per requirement -->
                             <strong><?= h($lockedParticipant->first_name . ' ' . $lockedParticipant->last_name) ?></strong>
                         </div>
                     <?php else: ?>
                         <?= $this->Form->control('participant_id', [
-                            'type'=>'select','label'=>false,'required'=>true,'empty'=>__('Select participant'),
-                            'options'=>$participants
+                            'type'     => 'select',
+                            'label'    => false,
+                            'required' => true,
+                            'empty'    => __('Select participant'),
+                            'options'  => $participants
                         ]) ?>
                     <?php endif; ?>
                 </div>
@@ -135,152 +147,130 @@ $this->Form->setTemplates([
                 <?php else: ?>
                     <a href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'index']) ?>" class="btn rf-btn"><?= __('Cancel') ?></a>
                 <?php endif; ?>
-
                 <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
             </div>
 
             <?= $this->Form->end() ?>
 
+            <!-- Hint styling -->
+            <style>
+                .char-hint{display:block;margin-top:4px;font-size:12px;color:#6b7280;}
+            </style>
+
+            <!-- Robust, modal-safe character counters -->
             <script>
                 (function () {
-                    const form = document.getElementById('goalCreateForm');
-                    if (!form) return;
-
-                    // Fields
-                    const titleInput = document.getElementById('goal-create-title');
-                    const descInput  = document.getElementById('goal-create-description');
-
-                    // Helper: get <small class="char-hint" data-for="...">
-                    function hintFor(input) {
-                        return input ? form.querySelector(`.char-hint[data-for="${input.id}"]`) : null;
-                    }
-
-                    // Ensure trimming to maxlength (keeps caret position)
-                    function hardCapToMax(el) {
-                        const max = parseInt(el.getAttribute('maxlength') || '0', 10);
-                        if (!max || el.value.length <= max) return;
-
-                        const selStart = el.selectionStart, selEnd = el.selectionEnd;
+                    function hintFor(root, el){ return root.querySelector(`.char-hint[data-for="${el.id}"]`); }
+                    function hardCapToMax(el){
+                        const max = parseInt(el.getAttribute('maxlength')||'0',10);
+                        if(!max || el.value.length <= max) return;
+                        const pos = Math.min(max, el.selectionStart ?? max);
                         el.value = el.value.slice(0, max);
-
-                        // restore caret sensibly
-                        const pos = Math.min(max, selStart ?? max);
-                        try { el.setSelectionRange(pos, pos); } catch(_) {}
+                        try{ el.setSelectionRange(pos, pos); }catch(_){}
                     }
-
-                    // Update a single hint
-                    function updateHint(el) {
-                        if (!el) return;
-                        const max = parseInt(el.getAttribute('maxlength') || '0', 10);
-                        const hint = hintFor(el);
-                        if (!hint || !max) return;
-
-                        const used = el.value.length;
-                        const left = Math.max(0, max - used);
-                        hint.textContent = `${left} ${left === 1 ? 'character' : 'characters'} remaining`;
+                    function updateHint(root, el){
+                        const max = parseInt(el.getAttribute('maxlength')||'0',10);
+                        const hint = hintFor(root, el);
+                        if(!max || !hint) return;
+                        const left = Math.max(0, max - el.value.length);
+                        hint.textContent = `${left} ${left===1?'character':'characters'} remaining`;
                     }
-
-                    // Wire an input with IME-safe listeners
-                    function attachCounters(el) {
-                        if (!el) return;
-
+                    function attachOne(root, el){
+                        if(!el || el.__charCounterAttached) return;
+                        el.__charCounterAttached = true;
                         let composing = false;
-
-                        el.addEventListener('compositionstart', () => { composing = true; });
-                        el.addEventListener('compositionend',   () => {
-                            composing = false;
-                            hardCapToMax(el);
-                            updateHint(el);
-                        });
-
-                        el.addEventListener('input', () => {
-                            if (composing) return;
-                            hardCapToMax(el);
-                            updateHint(el);
-                        });
-
-                        // Initialize on load
-                        updateHint(el);
+                        el.addEventListener('compositionstart', () => composing = true);
+                        el.addEventListener('compositionend',   () => { composing=false; hardCapToMax(el); updateHint(root, el); });
+                        el.addEventListener('input',            () => { if(composing) return; hardCapToMax(el); updateHint(root, el); });
+                        updateHint(root, el);
+                    }
+                    function initIn(root){
+                        root = root || document;
+                        const form = root.querySelector('#goalCreateForm') || root;
+                        if (!form || form.dataset.charCountersInit === '1') return;
+                        const title = form.querySelector('#goal-create-title');
+                        const desc  = form.querySelector('#goal-create-description');
+                        attachOne(form, title);
+                        attachOne(form, desc);
+                        form.dataset.charCountersInit = '1';
                     }
 
-                    attachCounters(titleInput);
-                    attachCounters(descInput);
+                    function tryInit(){
+                        initIn(document.getElementById('goalCreateModal') || document);
+                    }
 
-                    // Also refresh on form reset (if you ever add one)
-                    form.addEventListener('reset', () => {
-                        requestAnimationFrame(() => {
-                            updateHint(titleInput);
-                            updateHint(descInput);
-                        });
+                    // Expose a helper in case HTML is injected via AJAX without script execution
+                    window.attachGoalCreateCharCounters = initIn;
+
+                    // Attempt now and on key lifecycle events
+                    tryInit();
+                    if (document.readyState === 'loading') {
+                        document.addEventListener('DOMContentLoaded', tryInit, { once:true });
+                    } else {
+                        // run again very soon to catch late DOM tweaks
+                        setTimeout(tryInit, 0);
+                    }
+                    window.addEventListener('load', tryInit, { once:true });
+
+                    // As a fallback, observe for the form being added dynamically
+                    const mo = new MutationObserver(() => {
+                        const form = document.querySelector('#goalCreateForm');
+                        if (form && form.dataset.charCountersInit === '1') { mo.disconnect(); return; }
+                        tryInit();
                     });
+                    mo.observe(document.body, { childList:true, subtree:true });
                 })();
             </script>
 
+            <!-- Date input guard -->
             <script>
                 (function () {
                     const form = document.getElementById('goalCreateForm');
                     if (!form) return;
-
                     const dateInput = form.querySelector('input[name="target_date"]');
                     if (!dateInput) return;
 
-                    // Hint to the browser that years > 4 digits are not expected
                     if (!dateInput.hasAttribute('max')) {
                         dateInput.setAttribute('max', '9999-12-31');
                     }
 
-                    // Trims year to 4 digits if the control exposes a value (ISO: YYYY-MM-DD)
                     function clampYear() {
                         const v = String(dateInput.value || '');
-                        // Only act if the browser has produced an ISO-like value
-                        // Examples we handle: "202555-09-01", "20255-01", "202555"
                         const m = v.match(/^(\d{4,})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
                         if (!m) return;
-
-                        const y = m[1].slice(0, 4);
+                        const y  = m[1].slice(0, 4);
                         const mm = (m[2] || '').padStart(2, '0').slice(0, 2);
                         const dd = (m[3] || '').padStart(2, '0').slice(0, 2);
-
                         if (mm && dd)       dateInput.value = `${y}-${mm}-${dd}`;
                         else if (mm)        dateInput.value = `${y}-${mm}`;
-                        else                dateInput.value = y; // browser will normalize once full date is picked
+                        else                dateInput.value = y;
                     }
 
-                    // Final check: require exactly YYYY-MM-DD if a value exists, with a 4-digit year
                     function validateYear() {
                         const v = String(dateInput.value || '');
-                        if (!v) { dateInput.setCustomValidity(''); return true; } // empty allowed
-
-                        // If year has more than 4 digits anywhere, reject
-                        const tooLongYear = /^(\d{5,})/.test(v);
-                        if (tooLongYear) {
+                        if (!v) { dateInput.setCustomValidity(''); return true; }
+                        if (/^(\d{5,})/.test(v)) {
                             dateInput.setCustomValidity('Please enter a 4-digit year (YYYY-MM-DD).');
                             dateInput.reportValidity();
                             return false;
                         }
-
-                        // Accept only proper ISO date with 4-digit year
                         const ok = /^\d{4}-\d{2}-\d{2}$/.test(v);
                         if (!ok) {
                             dateInput.setCustomValidity('Please enter a valid date with a 4-digit year (YYYY-MM-DD).');
                             dateInput.reportValidity();
                             return false;
                         }
-
                         dateInput.setCustomValidity('');
                         return true;
                     }
 
-                    // Some browsers only populate .value on "change", not "input"
                     dateInput.addEventListener('input',  () => { clampYear(); dateInput.setCustomValidity(''); });
                     dateInput.addEventListener('change', () => { clampYear(); validateYear(); });
                     dateInput.addEventListener('blur',   () => { clampYear(); validateYear(); });
 
                     form.addEventListener('submit', (e) => {
                         clampYear();
-                        if (!validateYear() || !form.checkValidity()) {
-                            e.preventDefault();
-                        }
+                        if (!validateYear() || !form.checkValidity()) e.preventDefault();
                     });
                 })();
             </script>

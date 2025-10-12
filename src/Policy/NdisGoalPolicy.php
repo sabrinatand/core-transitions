@@ -24,9 +24,8 @@ class NdisGoalPolicy
         if ($pid <= 0) return false;
 
         if ($role === 'participant') {
-            $accId = (int)$u->get('id');
-            $Participants = TableRegistry::getTableLocator()->get('Participants');
-            return $Participants->exists(['id' => $pid, 'account_id' => $accId]);
+            // Participant’s identity id is the same as Accounts.id stored in NdisGoals.participant_id
+            return (int)$u->get('id') === $pid;
         }
 
         if ($role === 'supportworker') {
@@ -39,7 +38,6 @@ class NdisGoalPolicy
 
         return false;
     }
-
     // --- WRITE gate: who can EDIT/DELETE/ARCHIVE? ---
     private function canManage(IdentityInterface $u, NdisGoal $g): bool
     {
