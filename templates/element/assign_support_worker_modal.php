@@ -81,8 +81,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         </div>
 
         <footer class="modal-footer">
-            <button class="btn rf-btn" id="psw_submit" type="button" disabled><?= __('Assign') ?></button>
             <button class="btn rf-btn" data-close-modal="assignSWModal" type="button"><?= __('Cancel') ?></button>
+            <button class="btn rf-btn" id="psw_submit" type="button" disabled><?= __('Assign') ?></button>
         </footer>
     </div>
 </div>

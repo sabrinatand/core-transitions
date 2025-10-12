@@ -11,7 +11,7 @@ $csrf = $this->request->getAttribute('csrfToken');
     <section class="container">
         <header class="rf-header" style="margin-bottom:12px;">
             <?php $this->start('page_heading'); ?>
-            <h1 class="topbar__title">Assign Guardian<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+            <h1 class="topbar__title">Connect Guardian<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
         <?php $this->end(); ?>
         </header>
 

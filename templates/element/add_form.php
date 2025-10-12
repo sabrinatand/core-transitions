@@ -136,7 +136,7 @@ $this->Form->setTemplates([
                     <a href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'index']) ?>" class="btn rf-btn"><?= __('Cancel') ?></a>
                 <?php endif; ?>
 
-                <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
+                <button type="submit" class="btn rf-btn primary"><?= __('Create Goal') ?></button>
             </div>
 
             <?= $this->Form->end() ?>

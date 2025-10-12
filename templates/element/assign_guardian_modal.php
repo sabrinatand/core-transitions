@@ -15,7 +15,7 @@ $csrf = $csrf ?? '';
 <div class="modal-overlay" id="assignModal" style="display:none;">
     <div class="modal-content" style="max-width:520px;">
         <header class="modal-header">
-            <h2 class="modal-title"><?= __('Assign Guardian') ?></h2>
+            <h2 class="modal-title"><?= __('Connect Guardian') ?></h2>
             <button type="button" class="modal-close" data-close-modal="assignModal">×</button>
         </header>
 
@@ -73,10 +73,10 @@ $csrf = $csrf ?? '';
         </div>
 
         <footer class="modal-footer">
-            <button class="btn rf-btn" id="am_submit" type="button" disabled><?= __('Add link') ?></button>
             <button class="btn rf-btn" data-close-modal="assignModal" type="button">
                 <?= __('Cancel') ?>
             </button>
+            <button class="btn rf-btn" id="am_submit" type="button" disabled><?= __('Add link') ?></button>
         </footer>
     </div>
 </div>

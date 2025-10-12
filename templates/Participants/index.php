@@ -60,7 +60,21 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                 <?= $this->Form->end() ?>
 
                 <div class="filters-wrap">
-                    <button id="plFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
+                    <button
+                        id="plFiltersBtn"
+                        class="btn-icon-filter"
+                        type="button"
+                        aria-label="<?= h(__('Filters')) ?>"
+                        title="<?= h(__('Filters')) ?>"
+                    >
+                        <img
+                            src="<?= $this->Url->image('icons/sort.png') ?>"
+                        alt=""
+                        width="18"
+                        height="18"
+                        />
+                    </button>
+
                     <div id="plFilterPopover" class="filter-popover" aria-hidden="true">
                         <?= $this->Form->create(null, [
                             'type' => 'get',
@@ -100,16 +114,16 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                         </div>
 
                         <div class="filter-pop-actions">
-                            <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit', 'id'=>'plFilterApply']) ?>
                             <button class="btn rf-btn" type="button" id="plFilterClear"><?= __('Clear') ?></button>
-                        </div>
+                            <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit', 'id'=>'plFilterApply']) ?>
+                            </div>
                         <?= $this->Form->end() ?>
                     </div>
                 </div>
 
                 <?php if ($role === 'admin'): ?>
                     <?= $this->Html->link(
-                        __('Add participant'),
+                        __('+ New participant'),
                         ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
                         ['class' => 'btn rf-btn primary', 'id' => 'newActivityBtn']
                     ) ?>

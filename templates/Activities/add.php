@@ -67,7 +67,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             ]
         ) ?>
         <h1 class="rf-title"><?= __('New activity') ?></h1>
-        <button type="submit" form="activityForm" class="btn rf-btn primary"><?= __('Create') ?></button>
+        <button type="submit" form="activityForm" class="btn rf-btn primary"><?= __('Create Activity') ?></button>
     </header>
 
     <div class="rf-card">
@@ -285,7 +285,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 $backUrl,
                 ['class' => 'btn rf-btn']
             ) ?>
-            <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
+            <button type="submit" class="btn rf-btn primary"><?= __('Create Activity') ?></button>
         </div>
 
         <?= $this->Form->end() ?>

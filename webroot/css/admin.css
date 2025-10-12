@@ -287,6 +287,39 @@
 }
 
 /* Assigned Participants list */
+.btn-icon-filter{
+    --_size:  40px;
+    width: var(--_size);
+    height: var(--_size);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-color: #82540c;
+    border-width: 2px;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #fff;
+    transition: transform .06s ease, box-shadow .2s ease, background .2s ease;
+    vertical-align: middle;
+}
+.btn-icon-filter:hover { background: #f8f0e1; box-shadow:0 4px 10px rgb(129, 108, 68); border-color: #614e34; }
+.btn-icon-filter:active { transform: translateY(1px); background: #fff; filter: none;}
+.btn-icon-filter:focus .btn-icon-filter:focus-visible {  background: #fff;
+    box-shadow: 0 0 0 3px rgba(201, 174, 122, .35); }
+
+.btn-icon-filter img{
+    display: block;
+    width: 20px; height: 20px;
+}
+
+@media (max-width: 920px){
+    .btn-icon-filter{ --_size: 36px; }
+}
+@media (max-width: 740px){
+    .btn-icon-filter{ --_size: 32px; }
+}
+
 .pl-empty-page{
     list-style: none;
     width: 100%;
@@ -619,12 +652,6 @@
 .meta .title { font-weight: 600; }
 .meta .time { font-size: 12px; }
 
-.btn-pill {
-    display: inline-block; padding: 8px 16px; border-radius: 999px; font-weight: 700;
-    background: #fff; border: 2px solid #b08b57; color: #6b4f1c; box-shadow: 0 3px 0 rgba(0,0,0,.08);
-}
-.btn-pill:hover { filter: brightness(1.05); }
-
 /* Quick actions */
 .quick { position: sticky; top: 16px; align-self: start; }
 .qa-btn {
@@ -639,7 +666,6 @@
 
 /* Reuse */
 .muted { color: var(--muted); }
-
 
 /** Add NDIS Goals **/
 
