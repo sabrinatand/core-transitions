@@ -138,11 +138,10 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
                             <?php
 
                             $dob = $account->date_of_birth;
-
                             if ($dob instanceof \DateTimeInterface) {
                                 $dob = new FrozenDate($dob->format('Y-m-d'));
                             } elseif (is_string($dob) && $dob !== '') {
-                                try { $dob = new FrozenDate($dob); } catch (\Throwable $e) {}
+                                try { $dob = new FrozenDate($dob); } catch (\Throwable $e) { }
                             }
 
                             echo h($dob instanceof FrozenDate ? $dob->format('jS F Y') : (string)$account->date_of_birth);
