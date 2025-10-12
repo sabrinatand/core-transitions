@@ -61,7 +61,7 @@ $csrf = $csrf ?? '';
                         type="text"
                         maxlength="32"
                         inputmode="text"
-                        pattern="^[^<>]{0,32}$"
+                        pattern="^[^<>]{3,32}$"
                         placeholder="<?= __('Enter relationship') ?>"
                         aria-describedby="am_rel_hint am_rel_error"
                         required aria-required="true"
@@ -463,8 +463,57 @@ $csrf = $csrf ?? '';
         const relOtherInput = $('#am_relationship_other');
         const relHint       = $('#am_rel_hint');
         const relErr        = $('#am_rel_error');
-        const REL_MAX       = 32;
-        const REL_ALLOWED   = /^[\p{L}\p{N}\s\.,;&\-()'\/]{0,32}$/u;
+        const REL_MAX     = 32;
+        const REL_MIN     = 3;
+        // allow letters/digits/space and mild punctuation; we’ll also enforce “>=2 letters” later
+        const REL_ALLOWED = /^[\p{L}\p{N}\s\.,;&\-()'\/]{0,32}$/u;
+
+        // exact menu options (must match your <select> except "_other")
+        const REL_ENUM = new Set([
+            'Dad','Mum','Parent','Guardian','Grandparent','Sibling','Relative','Support Coordinator','GP'
+        ]);
+
+        // obvious junk to reject when Other is used
+        const REL_BANNED = new Set(['n/a','na','none','nil','unknown','test','asdf','qwerty','???','???','zzz']);
+
+        // helper: compact spaces, trim, and light title-case (keeps “GP” uppercased)
+        function sanitiseRelationshipRaw(v){
+            if (!v) return '';
+            // normalise whitespace
+            v = v.replace(/\s+/gu,' ').trim();
+
+            // trim leading/trailing mild punctuation
+            v = v.replace(/^[\s\.,;&\-()'\/]+|[\s\.,;&\-()'\/]+$/gu, '');
+
+            // quick title-case that’s friendly to Unicode (words split on space or hyphen or slash)
+            const ACRONYMS = new Set(['GP','NDIS']);
+            const SMALL = new Set(['of','and','the','for','to','a','an','in','on','at','by','or']);
+            v = v.split(/([\/\-]|\s)/u).map((tok, i) => {
+                if (/^[\/\-]|\s$/u.test(tok)) return tok;               // keep delimiters
+                const upper = tok.toUpperCase();
+                if (ACRONYMS.has(upper)) return upper;                  // GP, NDIS
+                // basic title case per token
+                const lower = tok.toLowerCase();
+                if (i > 0 && SMALL.has(lower)) return lower;
+                // keep first char upper, rest lower
+                return lower.charAt(0).toUpperCase() + lower.slice(1);
+            }).join('');
+
+            return v;
+        }
+
+        // run full sanitisation and optionally write back into the field
+        function sanitiseOther(writeBack = false){
+            if (!relOtherInput) return '';
+            let v = sanitiseRelationshipRaw(relOtherInput.value || '');
+
+            // collapse runs of the same char (e.g., “aaaaa”) down to max 3
+            v = v.replace(/(.)\1{3,}/gu, '$1$1$1');
+
+            if (writeBack && relOtherInput.value !== v) relOtherInput.value = v;
+            return v;
+        }
+
 
         function canSubmit(){
             const hasGuardian = !!document.querySelector('#am_account_id')?.value;
@@ -507,21 +556,65 @@ $csrf = $csrf ?? '';
         }
         function validateOther(){
             if (!relOtherInput || relOtherWrap?.style.display === 'none') return true;
-            let v = relOtherInput.value || '';
-            if (v.length > REL_MAX) v = relOtherInput.value = v.slice(0, REL_MAX);
-            if (relHint) relHint.textContent = `${REL_MAX - v.length} <?= __('characters remaining') ?>`;
+
+            // sanitise & count
+            let v = sanitiseOther(true);
+            if (v.length > REL_MAX) {
+                v = v.slice(0, REL_MAX);
+                relOtherInput.value = v;
+            }
+            if (relHint) relHint.textContent = `${Math.max(0, REL_MAX - v.length)} <?= __('characters remaining') ?>`;
+
+            // rules
             let msg = '';
-            if (v && !REL_ALLOWED.test(v)) {
+            const vLower = v.toLowerCase();
+
+            // min length
+            if (v.length < REL_MIN) {
+                <?= json_encode(__('Please enter at least {0} characters.'), JSON_UNESCAPED_UNICODE) ?>.replace('{0}', String(REL_MIN));
+            }
+
+            // allowed characters
+            if (!msg && v && !REL_ALLOWED.test(v)) {
                 msg = <?= json_encode(__('Use letters, numbers, spaces, and . , ; & - ( ) \' / only.')) ?>;
             }
-            relErr && (relErr.textContent = msg, relErr.style.display = msg ? 'block' : 'none');
+
+            // at least two letters
+            if (!msg) {
+                const letters = (v.match(/\p{L}/gu) || []).length;
+                if (letters < 2) {
+                    msg = <?= json_encode(__('Include at least two letters.')) ?>;
+                }
+            }
+
+            // not numeric-only
+            if (!msg && /^\d+$/u.test(v)) {
+                msg = <?= json_encode(__('Relationship cannot be numbers only.')) ?>;
+            }
+
+            // not in banned junk list
+            if (!msg && REL_BANNED.has(vLower)) {
+                msg = <?= json_encode(__('Please enter a clearer relationship.')) ?>;
+            }
+
+            // no leading/trailing punctuation after sanitise
+            if (!msg && /^[\.,;&\-()'\/]|[\.,;&\-()'\/]$/u.test(v)) {
+                msg = <?= json_encode(__('Remove leading or trailing punctuation.')) ?>;
+            }
+
+            // surface
+            if (relErr) { relErr.textContent = msg; relErr.style.display = msg ? 'block' : 'none'; }
             relOtherInput.classList.toggle('is-invalid', !!msg);
             relOtherInput.setCustomValidity?.(msg);
+
             return !msg;
         }
         function getRelationship(){
             if (!relSelect) return '';
-            if (relSelect.value === '_other') return (relOtherInput?.value || '').trim();
+            if (relSelect.value === '_other') {
+                // return sanitised, title-cased value
+                return sanitiseOther(false);
+            }
             return relSelect.value || '';
         }
         relSelect?.addEventListener('change', () => { toggleOther(); updateSubmitBtn(); });
