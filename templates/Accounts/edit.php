@@ -64,7 +64,7 @@ $isSuper = !empty($account->is_super_admin); // ← add
                     'participant'   => __('Participant'),
                     'supportworker' => __('Support Worker'),
                 ],
-                'label' => __('Role'),
+                'label' => __('Role*'),
                 'class' => 'rf-input',
                 'id' => 'roleSelect',
                 'disabled' => true,
@@ -76,19 +76,21 @@ $isSuper = !empty($account->is_super_admin); // ← add
 
         <!-- Name (now stored directly on accounts) -->
         <?= $this->Form->control('first_name', [
-            'label' => __('First name'),
+            'label' => __('First name *'),
             'maxlength' => 30,
             'autocomplete' => 'given-name',
             'class' => 'rf-input',
-            'placeholder' => __('Enter first name')
+            'placeholder' => __('Enter first name'),
+            'required' => true
         ]) ?>
 
         <?= $this->Form->control('last_name', [
-            'label' => __('Last name'),
+            'label' => __('Last name *'),
             'maxlength' => 30,
             'autocomplete' => 'family-name',
             'class' => 'rf-input',
-            'placeholder' => __('Enter last name')
+            'placeholder' => __('Enter last name'),
+            'required' => true
         ]) ?>
 
         <!-- Active -->
@@ -144,6 +146,7 @@ $isSuper = !empty($account->is_super_admin); // ← add
         </div>
 
         <?= $this->Form->end() ?>
+        <?= $this->element('confirm_modal') ?>
     </div>
 </section>
 
@@ -220,18 +223,86 @@ $isSuper = !empty($account->is_super_admin); // ← add
         toggleDeleteByRole();
         sel?.addEventListener('change', toggleDeleteByRole);
 
-        // Confirmation
-        const form = document.getElementById('accountForm');
-        if (form){
-            form.addEventListener('submit', function(e){
-                const email = (form.querySelector('input[name="email"]').value || '').trim();
-                const msg = email ? `<?= __('Save changes to') ?> "${email}"?` : `<?= __('Save your changes?') ?>`;
-                if (!window.confirm(msg)) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
+        // Use shared confirm_modal.php instead of window.confirm
+        (() => {
+            const form        = document.getElementById('accountForm');
+            const modal       = document.getElementById('appConfirmModal');
+            const msgEl       = document.getElementById('appConfirmText');
+            const okBtn       = document.getElementById('appConfirmOk');
+            let pendingSubmit = false;
+
+            if (!form) return;
+
+            function openConfirm(message) {
+                if (!modal || !msgEl) return true; // fallback: allow submit
+                msgEl.textContent = message;
+                modal.style.display = 'flex';
+                return false;
+            }
+            function closeConfirm() {
+                if (!modal) return;
+                modal.style.display = 'none';
+            }
+
+            // Close via [x], Cancel, overlay click, Esc (handled by data-close-modal in your element)
+            document.addEventListener('click', (e) => {
+                if (e.target.closest('[data-close-modal="appConfirmModal"]')) { e.preventDefault(); closeConfirm(); }
+                if (e.target === modal) closeConfirm();
             });
-        }
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeConfirm(); });
+
+            // Intercept submit -> open shared confirm with better wording
+            form.addEventListener('submit', (e) => {
+                if (pendingSubmit) return; // already confirmed
+                e.preventDefault();
+
+                const fn    = (form.querySelector('input[name="first_name"]')?.value || '').trim();
+                const ln    = (form.querySelector('input[name="last_name"]')?.value  || '').trim();
+                const email = (form.querySelector('input[name="email"]')?.value      || '').trim();
+
+                const name = [fn, ln].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                const who  = (name && email)
+                    ? `${name} (${email})`
+                    : (name || email || '<?= addslashes(__('this account')) ?>');
+
+                const titleEl   = modal?.querySelector('.modal-header h3');
+                const prevTitle = titleEl?.textContent;
+                if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm account update')) ?>';
+
+                const prevOkTxt = okBtn?.textContent;
+                if (okBtn) okBtn.textContent = '<?= addslashes(__('Save Changes')) ?>';
+
+                const message = `<?= addslashes(__('Update account for')) ?> ${who}?`;
+                openConfirm(message);
+
+                // Restore labels when modal is closed by any means
+                const restoreLabels = () => {
+                    if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
+                    if (okBtn && typeof prevOkTxt === 'string') okBtn.textContent = prevOkTxt;
+                    document.removeEventListener('click', onCloseHandlers);
+                    document.removeEventListener('keydown', onEscHandler);
+                };
+
+                // Wire once for this open
+                const onCloseHandlers = (ev) => {
+                    if (ev.target === modal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
+                        restoreLabels();
+                    }
+                };
+                const onEscHandler = (ev) => { if (ev.key === 'Escape') restoreLabels(); };
+
+                document.addEventListener('click', onCloseHandlers);
+                document.addEventListener('keydown', onEscHandler);
+            });
+
+            // OK in modal -> proceed
+            okBtn?.addEventListener('click', () => {
+                pendingSubmit = true;
+                // Close first to ensure labels are restored (click handler above handles it)
+                modal && (modal.style.display = 'none');
+                form.submit();
+            });
+        })();
     })();
 </script>
 

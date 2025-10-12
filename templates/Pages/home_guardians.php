@@ -261,7 +261,7 @@ $getProp = function($obj, string $path, $fallback = null) {
         <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
             <h3 style="margin:0;"><?= __('Recent Updates') ?></h3>
             <?= $this->Html->link(
-                __('Open Recent Updates'),
+                __('Show All Updates'),
                 ['controller' => 'Pages', 'action' => 'recentUpdates'],
                 ['class' => 'btn btn-sm']
             ) ?>

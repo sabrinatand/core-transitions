@@ -49,6 +49,18 @@ class NdisGoalsController extends AppController
     }
 
     /**
+     * 统一判断是否归档（兼容多字段）
+     */
+    private function isArchivedGoal($goal): bool
+    {
+        if (!$goal) return false;
+        $byFlag   = (int)($goal->is_archived ?? 0) === 1;
+        $byStatus = strtolower((string)($goal->status ?? '')) === 'archived';
+        $byTs     = !empty($goal->archived_at ?? null);
+        return $byFlag || $byStatus || $byTs;
+    }
+
+    /**
      * Build the base query for goals (active or archived) and apply UI search/filters.
      * Adds guardian scoping, plus participant/status/difficulty/q filters.
      *
@@ -442,15 +454,32 @@ class NdisGoalsController extends AppController
         }
     }
 
-
-
     /**
      * Edit
+     * - 禁止编辑已归档目标：普通请求→Flash并跳回；AJAX/Modal→返回一段错误HTML（插入弹窗）
      */
     public function edit($id = null)
     {
         $ndisGoal = $this->NdisGoals->get($id, contain: ['Participants']);
         $this->Authorization->authorize($ndisGoal, 'edit');
+
+        // === 归档拦截开始 ===
+        if ($this->isArchivedGoal($ndisGoal)) {
+            $msg = __('Archived goals cannot be edited.');
+            // AJAX/Modal：返回一小段错误HTML，供前端直接塞入弹窗体
+            if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+                $this->viewBuilder()->disableAutoLayout();
+                $html = '<div class="rf-error-summary" role="alert" style="margin:12px 0;padding:10px 12px;border:1px solid #ef4444;background:#fef2f2;border-radius:10px;">'
+                    . '<span class="icon" aria-hidden="true" style="font-weight:700;margin-right:8px;">!</span>'
+                    . h($msg)
+                    . '</div>';
+                return $this->response->withStatus(403)->withType('html')->withStringBody($html);
+            }
+            // 普通请求：Flash + 跳回
+            $this->Flash->error($msg);
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+        // === 归档拦截结束 ===
 
         // Provide participants list (from MAIN) for forms that need it
         $Participants = $this->NdisGoals->Participants;
@@ -555,22 +584,57 @@ class NdisGoalsController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post','delete']);
-        $ndisGoal = $this->NdisGoals->get($id);
-        $this->Authorization->authorize($ndisGoal, 'delete');
 
-        // HARD GUARD: only allow delete if archived
-        if ((int)$ndisGoal->get('is_archived') !== 1) {
-            $this->Flash->error(__('Active goals cannot be deleted. Please archive the goal first.'));
-            return $this->redirect($this->referer(['action' => 'index'], true));
+        $goal = $this->NdisGoals->get($id);
+        $this->Authorization->authorize($goal, 'delete');
+
+        // Only allow delete if archived
+        if ((int)$goal->get('is_archived') !== 1) {
+            $msg = __('Active goals cannot be deleted. Please archive the goal first.');
+            if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                return $this->response->withType('application/json')
+                    ->withStatus(422)
+                    ->withStringBody(json_encode(['success' => false, 'message' => $msg]));
+            }
+            $this->Flash->error($msg);
+            return $this->redirect(['action' => 'index']);
         }
 
-        if ($this->NdisGoals->delete($ndisGoal)) {
-            $this->Flash->success(__('The goal has been deleted.'));
-        } else {
-            $this->Flash->error(__('The goal could not be deleted. Please, try again.'));
+        $ok  = (bool)$this->NdisGoals->delete($goal);
+        $msg = $ok ? __('The goal has been deleted.')
+            : __('The goal could not be deleted. Please, try again.');
+
+        if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+            return $this->response->withType('application/json')
+                ->withStringBody(json_encode(['success' => $ok, 'message' => $msg]));
         }
 
-        return $this->redirect(['action' => 'index']);
+        $ok ? $this->Flash->success($msg) : $this->Flash->error($msg);
+
+        // Read redirect from query/body, then normalize to a safe URL.
+        $redirect = (string)($this->request->getQuery('redirect')
+            ?? $this->request->getData('redirect') ?? '');
+
+        // If it’s URL-encoded (because it came in as a query param), decode once.
+        if ($redirect !== '') {
+            $decoded = urldecode($redirect);
+
+            // Normalize to absolute URL using Router (works for absolute or app-relative).
+            // Router::url(string|array, true) returns fullBase URL.
+            try {
+                $normalized = \Cake\Routing\Router::url($decoded, true);
+            } catch (\Throwable $e) {
+                $normalized = '';
+            }
+
+            if ($normalized !== '') {
+                return $this->redirect($normalized);
+            }
+        }
+
+        // Fallback: always go back to Archived (only archived goals can be deleted)
+        return $this->redirect(['controller' => 'NdisGoals', 'action' => 'archived']);
+
     }
 
     public function archive($id = null)
@@ -632,3 +696,4 @@ class NdisGoalsController extends AppController
         return $this->redirect($this->referer(['action' => 'archived'], true));
     }
 }
+

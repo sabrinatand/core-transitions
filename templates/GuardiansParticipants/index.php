@@ -29,7 +29,6 @@ $csrf = $this->request->getAttribute('csrfToken');
                     <div class="gp-card-head">
                         <div>
                             <h3 class="gp-title"><?= h($participantLabel) ?></h3>
-                            <div class="muted">#<?= (int)$p->id ?></div>
                         </div>
 
                         <button

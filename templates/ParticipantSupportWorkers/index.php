@@ -184,6 +184,29 @@ $fmtDT = static function (? \DateTimeImmutable $d): string {
     .link.danger { color:#b91c1c; background:transparent; border:0; cursor:pointer; }
     .btn.small { padding:6px 10px; font-size:.95rem; }
 </style>
+<script>
+    // ---- Local ModalStack helpers (no-op if already defined globally) ----
+    (() => {
+        if (!window.msOpen) {
+            window.msOpen = function(el){
+                if (!el) return;
+                const MS = window.ModalStack || {};
+                if (typeof MS.show  === 'function') return MS.show(el);
+                if (typeof MS.open  === 'function') return MS.open(el);
+                el.style.display = 'flex';
+            };
+        }
+        if (!window.msClose) {
+            window.msClose = function(el){
+                if (!el) return;
+                const MS = window.ModalStack || {};
+                if (typeof MS.close === 'function') return MS.close(el);
+                if (typeof MS.hide  === 'function') return MS.hide(el);
+                el.style.display = 'none';
+            };
+        }
+    })();
+</script>
 
 <script>
     (function(){
@@ -212,6 +235,7 @@ $fmtDT = static function (? \DateTimeImmutable $d): string {
 
             window.SWCombo?.resetForParticipant?.(String(pid || ''), 'index');
             modal.style.display = 'flex';
+            msOpen(modal);
             window.SWCombo?.openInitialListForParticipant?.(String(pid || ''));
         });
 
@@ -272,5 +296,30 @@ $fmtDT = static function (? \DateTimeImmutable $d): string {
         });
     })();
 </script>
+<script>
+    // ESC fallback for this page: close the SW dropdown first; if not open, close the SW modal.
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const modal = document.getElementById('assignSWModal');
+        if (!modal || getComputedStyle(modal).display === 'none') return; // <- short-circuit if closed
+
+        const list  = document.getElementById('swcombo_list');
+        const input = document.getElementById('swcombo_input');
+        const listOpen = !!(list && !list.hidden);
+
+        if (listOpen) {
+            list.hidden = true;
+            input?.setAttribute('aria-expanded','false');
+            e.stopPropagation();
+            return;
+        }
+
+        // Let ModalStack close it; if none, fall back:
+        setTimeout(() => {
+            if (getComputedStyle(modal).display !== 'none') msClose(modal);
+        }, 0);
+    });
+</script>
+
 
 

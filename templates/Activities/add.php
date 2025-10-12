@@ -255,22 +255,24 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             </div>
 
             <div class="rf-col rf-col-2">
-                <?= $this->Form->label('start_time', __('Start Time'), ['class' => 'rf-label']) ?>
-                <?= $this->Form->control('start_time', [
+                <?= $this->Form->label('start_time', __('Start Time*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('start_time*', [
                     'type'  => 'time',
                     'label' => false,
                     'class' => 'rf-input',
                     'id'    => 'startTime',
+                    'required' => true,
                 ]) ?>
             </div>
 
             <div class="rf-col rf-col-2">
-                <?= $this->Form->label('finish_time', __('Finish Time'), ['class' => 'rf-label']) ?>
-                <?= $this->Form->control('finish_time', [
+                <?= $this->Form->label('finish_time', __('Finish Time*'), ['class' => 'rf-label']) ?>
+                <?= $this->Form->control('finish_time*', [
                     'type'  => 'time',
                     'label' => false,
                     'class' => 'rf-input',
                     'id'    => 'finishTime',
+                    'required' => true,
                 ]) ?>
                 <small id="timeError" class="rf-error" style="display:none;color:#b91c1c;margin-top:4px;"></small>
             </div>

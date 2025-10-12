@@ -785,10 +785,6 @@ class ActivitiesController extends AppController
             'participantGoalsMap'
         ));
     }
-
-    /**
-     * Edit method
-     */
     public function edit($id = null)
     {
         $activity = $this->Activities->get($id, contain: ['SupportWorkers']);
@@ -806,21 +802,19 @@ class ActivitiesController extends AppController
         $participants = $this->fetchTable('Accounts')->find('list', [
             'keyField'   => 'id',
             'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
-        ])
-            ->where(['id' => (int)$activity->participant_id, 'role' => 'participant'])
-            ->toArray();
+        ])->where([
+            'id' => (int)$activity->participant_id,
+            'role' => 'participant'
+        ])->toArray();
 
         $activeGoals = $this->Activities->NdisGoals->find('list', [
             'keyField'   => 'id',
             'valueField' => 'title'
-        ])
-            ->where([
-                'participant_id' => (int)$activity->participant_id,
-                'is_archived' => 0,
-                'status IN' => ['planned','in_progress','on_hold'],
-            ])
-            ->orderByAsc('title')
-            ->toArray();
+        ])->where([
+            'participant_id' => (int)$activity->participant_id,
+            'is_archived' => 0,
+            'status IN' => ['planned','in_progress','on_hold'],
+        ])->orderByAsc('title')->toArray();
 
         $goals = $activeGoals;
         $currentGoalInactive = false;
@@ -832,34 +826,28 @@ class ActivitiesController extends AppController
                 ->first();
 
             if ($current) {
-                $currentGoalInactive = !$this->isGoalActive($current);
+                $currentGoalInactive = !($current->is_archived == 0 && in_array($current->status, ['planned','in_progress','on_hold'], true));
                 $goals[(int)$current->id] = (string)$current->title . ' ' . __('(inactive)');
             }
         }
 
         $PSW = $this->fetchTable('ParticipantSupportWorkers');
-        $swIds = $PSW->find()
-            ->select(['account_id'])
+        $swIds = $PSW->find()->select(['account_id'])
             ->where(['participant_id' => (int)$activity->participant_id])
-            ->enableHydration(false)
-            ->all()
-            ->extract('account_id')
-            ->toList();
+            ->enableHydration(false)->all()->extract('account_id')->toList();
 
         $assignedSw = [];
         if (!empty($swIds)) {
             $assignedSw = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
-            ])
-                ->where([
-                    'Accounts.role' => 'supportworker',
-                    'Accounts.id IN' => $swIds,
-                ])
-                ->orderByAsc('first_name')
-                ->toArray();
+            ])->where([
+                'Accounts.role' => 'supportworker',
+                'Accounts.id IN' => $swIds,
+            ])->orderByAsc('first_name')->toArray();
         }
 
+        // Handle save (HTML or AJAX JSON)
         if ($this->request->is(['patch', 'post', 'put'])) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
@@ -868,53 +856,72 @@ class ActivitiesController extends AppController
                 $activity->account_id     = $accountId ?: $originalAccountId;
             } else {
                 if (!empty($activity->account_id) && !array_key_exists((int)$activity->account_id, $assignedSw)) {
-                    $this->Flash->error(__('Selected support worker is not assigned to this participant.'));
+                    $msg = __('Selected support worker is not assigned to this participant.');
+                    if ($this->request->accepts('application/json')) {
+                        $payload = ['success' => false, 'message' => $msg, 'errors' => ['account_id' => [$msg]]];
+                        return $this->response->withType('application/json')->withStringBody(json_encode($payload));
+                    }
+                    $this->Flash->error($msg);
                     return $this->redirect($this->request->getRequestTarget());
                 }
             }
 
+            // Keep original goal
             $activity->goal_id = $originalGoalId;
             $activity->setDirty('goal_id', false);
-
+            // Normalise boolean-ish select
             $activity->is_milestone = (int)!!($activity->is_milestone ?? 0);
 
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
+                // where to go after save
                 $backUrl = $this->request->getQuery('back');
-                if (!empty($backUrl)) {
-                    return $this->redirect($backUrl);
+                $redirect = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
+
+                if ($this->request->accepts('application/json')) {
+                    return $this->response->withType('application/json')->withStringBody(json_encode([
+                        'success'  => true,
+                        'redirect' => is_array($redirect) ? $this->Url->build($redirect) : (string)$redirect,
+                    ]));
                 }
 
-                $ref = $this->referer(null, true);
-                if (!empty($ref) && $ref !== $this->request->getRequestTarget()) {
-                    return $this->redirect($ref);
-                }
-
-                return $this->redirect(['action' => 'index', '?' => ['view' => $viewMode]]);
+                return $this->redirect($redirect);
             }
 
-            $this->Flash->error(__('The activity could not be saved. Please, try again.'));
+            $errorMsg = __('The activity could not be saved. Please, try again.');
+            if ($this->request->accepts('application/json')) {
+                return $this->response->withType('application/json')->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => (string)$errorMsg,
+                    'errors'  => $activity->getErrors(),
+                ]));
+            }
+            $this->Flash->error($errorMsg);
         }
 
-        $backUrl = $this->request->getQuery('back') ??
-            $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
+        // Render modal element when ?modal=1
+        if ((int)$this->request->getQuery('modal') === 1) {
+            $this->viewBuilder()->setLayout('ajax');
+            $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
+            $isAdmin = ($role === 'admin');
+            $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'view', $activity->id], true);
+            $this->set(compact(
+                'activity','goals','participants','assignedSw','currentSupportWorkerName','currentGoalInactive','isAdmin','backUrl'
+            ));
+            return $this->render('/element/edit_activity_modal');
+        }
 
+        // Normal full-page edit fallback (rarely used after modal)
+        $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
         $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
         $isAdmin = ($role === 'admin');
 
         $this->set(compact(
-            'activity',
-            'backUrl',
-            'goals',
-            'participants',
-            'viewMode',
-            'currentGoalInactive',
-            'assignedSw',
-            'isAdmin',
-            'currentSupportWorkerName'
+            'activity','backUrl','goals','participants','viewMode','currentGoalInactive','assignedSw','isAdmin','currentSupportWorkerName'
         ));
     }
+
 
     /**
      * Delete method

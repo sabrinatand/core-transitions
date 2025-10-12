@@ -471,6 +471,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         </ul>
     </div>
 </section>
+<?= $this->element('confirm_modal') ?>
 
 <style>
     .chip { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.75rem; line-height:1.2; }
@@ -507,6 +508,12 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
 
         const csrf = <?= json_encode($csrfToken, JSON_UNESCAPED_SLASHES) ?>;
         const updateBase = <?= json_encode($updateUrlBase, JSON_UNESCAPED_SLASHES) ?>;
+
+        // Shared confirmation modal elements
+        const appModal = document.getElementById('appConfirmModal');
+        const appMsg   = document.getElementById('appConfirmText');
+        const appOk    = document.getElementById('appConfirmOk');
+
 
         function ensureHidden(name){
             if (!searchForm) return null;
@@ -880,8 +887,128 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     const original  = this.getAttribute('data-original') || '';
                     const label = this.options[this.selectedIndex]?.text || newStatus;
 
-                    const ok = window.confirm(`<?= addslashes(__('Change status to')) ?> "${label}"?`);
-                    if (!ok) { this.value = original; return; }
+                    // Build a friendlier confirm message using the context (title/code if available)
+                    const getActivityLabel = (sel) => {
+                        // 1) From aria-label on the select (table view sets this)
+                        const aria = sel.getAttribute('aria-label');
+                        if (aria) {
+                            // "Change status for XYZ" -> "XYZ"
+                            return aria.replace(/^<?= addslashes(__('Change status for')) ?>\s*/i, '').trim();
+                        }
+                        // 2) Card view: read the card title
+                        const card = sel.closest('.act-card');
+                        const cardTitle = card?.querySelector('.act-card__title')?.textContent?.trim();
+                        if (cardTitle) return cardTitle;
+
+                        // 3) Table row: read the main title/code cell
+                        const row = sel.closest('tr');
+                        const rowTitle = row?.querySelector('.txt-strong')?.textContent?.trim();
+                        if (rowTitle) return rowTitle;
+
+                        return '';
+                    };
+
+                    const subject = getActivityLabel(this);
+                    const message = subject
+                        ? `<?= addslashes(__('Change status for')) ?> ${subject} <?= addslashes(__('to')) ?> "${label}"?`
+                        : `<?= addslashes(__('Change status to')) ?> "${label}"?`;
+
+// If modal isn’t present for any reason, fall back gracefully
+                    if (!appModal || !appMsg || !appOk) {
+                        if (!window.confirm(message)) { this.value = original; }
+                        else proceed();
+                        return;
+                    }
+
+// Open shared modal
+                    appMsg.textContent = message;
+
+// Temporarily tweak header + button text, then restore on close
+                    const titleEl   = appModal.querySelector('.modal-header h3');
+                    const prevTitle = titleEl?.textContent;
+                    const prevOkTxt = appOk?.textContent;
+                    if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm status update')) ?>';
+                    if (appOk)   appOk.textContent   = '<?= addslashes(__('Update')) ?>';
+
+                    const closeModal = () => { appModal.style.display = 'none'; };
+                    const openModal  = () => { appModal.style.display = 'flex'; };
+
+// Restore labels when modal is dismissed (by cancel, X, overlay, or Esc)
+                    const restore = () => {
+                        if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
+                        if (appOk   && typeof prevOkTxt === 'string') appOk.textContent   = prevOkTxt;
+                        document.removeEventListener('click', onClose);
+                        document.removeEventListener('keydown', onEsc);
+                        appOk?.removeEventListener('click', onOk);
+                    };
+
+                    const onClose = (ev) => {
+                        if (ev.target === appModal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
+                            this.value = original; // rollback on cancel/close
+                            restore();
+                            closeModal();
+                        }
+                    };
+                    const onEsc = (ev) => {
+                        if (ev.key === 'Escape') {
+                            this.value = original; // rollback on Esc
+                            restore();
+                            closeModal();
+                        }
+                    };
+
+                    const proceed = async () => {
+                        try {
+                            const res = await fetch(url, {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    'X-CSRF-Token': csrf
+                                },
+                                body: JSON.stringify({ status: newStatus })
+                            });
+
+                            const ct = res.headers.get('content-type') || '';
+                            if (!ct.includes('application/json')) {
+                                const text = await res.text();
+                                throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
+                            }
+                            const data = await res.json();
+                            if (!res.ok || !data?.success) {
+                                throw new Error(data?.message || `HTTP ${res.status}`);
+                            }
+
+                            // Commit new value and update the pill
+                            this.setAttribute('data-original', newStatus);
+                            const scope = this.closest('td, article') || this.parentElement;
+                            const pill  = scope?.querySelector('.pill.status');
+                            if (pill) {
+                                pill.textContent = label;
+                                pill.className = 'pill status ' + ('st-' + newStatus.replace(/[^a-z0-9]+/g,'-'));
+                            }
+                        } catch (err) {
+                            alert('<?= addslashes(__('Update failed:')) ?> ' + (err?.message || 'Unknown'));
+                            this.value = original; // rollback on failure
+                        }
+                    };
+
+                    const onOk = async () => {
+                        // Confirm -> proceed with save
+                        document.removeEventListener('click', onClose);
+                        document.removeEventListener('keydown', onEsc);
+                        restore();
+                        closeModal();
+                        await proceed();
+                    };
+
+                    document.addEventListener('click', onClose);
+                    document.addEventListener('keydown', onEsc);
+                    appOk?.addEventListener('click', onOk, { once: true });
+
+                    openModal();
 
                     try {
                         const res = await fetch(url, {

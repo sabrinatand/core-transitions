@@ -127,9 +127,14 @@ class AccountsTable extends Table
             ->inList('role', ['admin','guardian','participant','supportworker'], 'Invalid role selected.');
 
         $validator->boolean('is_active')->notEmptyString('is_active');
-        $validator->scalar('first_name')->maxLength('first_name', 50)->allowEmptyString('first_name');
-        $validator->scalar('last_name')->maxLength('last_name', 50)->allowEmptyString('last_name');
-
+        $validator
+            ->scalar('first_name')->maxLength('first_name', 50)
+            ->requirePresence('first_name', function ($context) { return true; }) // both create & update
+            ->notEmptyString('first_name', __('First name is required.'));
+        $validator
+            ->scalar('last_name')->maxLength('last_name', 50)
+            ->requirePresence('last_name', function ($context) { return true; })  // both create & update
+            ->notEmptyString('last_name', __('Last name is required.'));
         return $validator;
     }
 

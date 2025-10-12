@@ -101,7 +101,11 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
         <div class="rf-actions" style="display:flex;gap:10px;">
             <?php if ($can('edit')): ?>
-                <?= $this->Html->link(__('Edit Activity'), ['action' => 'edit', $activity->id], ['class'=>'btn rf-btn primary']) ?>
+                <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>"
+                   class="btn rf-btn primary js-open-activity-edit"
+                   data-activity-id="<?= (int)$activity->id ?>">
+                    <?= __('Edit Activity') ?>
+                </a>
             <?php endif; ?>
 
             <?php if ($can('delete')): ?>
@@ -291,4 +295,46 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         color:#374151;
     }
 </style>
+<script>
+    (function(){
+        // Ensure ModalStack helpers exist (your layout already provides it)
+        function msOpen(el){ const MS = window.ModalStack||{}; if (typeof MS.show==='function') MS.show(el); else if (el) el.style.display='flex'; }
+
+        async function openActivityEditModal(activityId){
+            // remove old instance (if any)
+            document.getElementById('activityEditModal')?.remove();
+
+            const url = '<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'
+                .replace('__ID__', String(activityId)) + '?modal=1';
+
+            try{
+                const r = await fetch(url, {
+                    headers: { 'X-Requested-With':'XMLHttpRequest', 'Accept':'text/html' },
+                    credentials: 'same-origin'
+                });
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+                const modal = tmp.querySelector('#activityEditModal');
+                if (!modal) throw new Error('Modal HTML not found');
+                document.body.appendChild(modal);
+                msOpen(modal);
+            }catch(err){
+                console.error('[EditActivityModal] load failed:', err);
+                // graceful fallback: go to full edit page
+                window.location.assign('<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'.replace('__ID__', String(activityId)));
+            }
+        }
+
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.js-open-activity-edit');
+            if (!btn) return;
+            e.preventDefault();
+            const id = btn.getAttribute('data-activity-id');
+            if (id) openActivityEditModal(id);
+        });
+    })();
+</script>
 

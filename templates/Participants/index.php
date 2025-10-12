@@ -24,8 +24,8 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
             <h1 class="topbar__title">
                 <?= __('Participants') ?>
                 <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-            <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-          </span>
+                    <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+                </span>
             </h1>
             <?php $this->end(); ?>
         </div>
@@ -135,10 +135,8 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
             <?php foreach ($participants as $p): ?>
                 <?php
                 $name   = $fullName($p);
-                // support either eager ‘ndis_goals’ or aggregated ‘goals_count’
                 $goalsN = isset($p->ndis_goals) ? count($p->ndis_goals) : (int)($p->goals_count ?? 0);
                 $tag    = $goalsN > 0 ? 'has-goals' : 'no-goals';
-                // email may come from joined account or be on the same row
                 $email  = $p->hasValue('account') ? ($p->account->email ?? '—') : ($p->email ?? '—');
                 $firstInitial = strtoupper(mb_substr($p->first_name ?: ($name ?: 'P'), 0, 1));
                 ?>
@@ -156,8 +154,8 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
                                 <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
                                 <?php if (!empty($p->date_of_birth)): ?>
                                     <span class="chip chip-grey">
-                    <?= $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy') ?>
-                  </span>
+                                        <?= __('Dob: {0}', $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy')) ?>
+                                    </span>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -184,7 +182,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 </section>
 
 <!-- Participant View Modal -->
-<div id="pvModal" class="modal-overlay" style="display:none;">
+<div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
     <div class="modal-content modal-xl">
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
@@ -209,30 +207,30 @@ echo $this->element('assign_support_worker_modal', [
     'allSupportWorkers' => $allSupportWorkers ?? [],
     'csrf'              => (string)($this->request->getAttribute('csrfToken') ?? ''),
 ]);
-
 ?>
+
 <script>
     (() => {
-        /* -------------------- Modal helpers (use everywhere) -------------------- */
-        function mountToBody(el){
-            if (el && el.parentElement !== document.body) document.body.appendChild(el);
-        }
-        function openOverlay(el){
-            if (!el) return;
-            mountToBody(el);
-            el.style.display = 'flex';
-            document.body.classList.add('modal-open');      // lock page scroll
-        }
-        function closeOverlay(el){
-            if (!el) return;
-            el.style.display = 'none';
-            // unlock only if no other modals are visible
-            if (!document.querySelector('.modal-overlay[style*="display: flex"]')) {
-                document.body.classList.remove('modal-open');
-            }
-        }
+        var pvFetchCtl = null;
 
-        /* -------------------- Search + Filters (unchanged) -------------------- */
+        // ModalStack-compatible open/close with graceful fallback
+        function msOpen(el){
+            if (!el) return;
+            const MS = window.ModalStack || {};
+            if (typeof MS.show === 'function') return MS.show(el);
+            if (typeof MS.open === 'function') return MS.open(el);
+            el.style.display = 'flex';
+        }
+        function msClose(el){
+            if (!el) return;
+            const MS = window.ModalStack || {};
+            if (typeof MS.close === 'function') return MS.close(el);
+            if (typeof MS.hide  === 'function') return MS.hide(el);
+            el.style.display = 'none';
+        }
+        window.msOpen = msOpen; window.msClose = msClose;
+
+        // ---- Elements ----
         const searchForm  = document.getElementById('pl-search-form');
         const searchInput = document.getElementById('plSearchInput');
 
@@ -255,6 +253,7 @@ echo $this->element('assign_support_worker_modal', [
         ensureHidden('goal_filter');
         ensureHidden('sort');
 
+        // ---- Debounced live search ----
         let debounceTimer = null;
         let composing = false;
         let inFlight = null;
@@ -263,6 +262,7 @@ echo $this->element('assign_support_worker_modal', [
             if (debounceTimer) clearTimeout(debounceTimer);
             debounceTimer = setTimeout(runSearch, delay);
         }
+
         function runSearch(){
             if (!searchForm) return;
             const params = new URLSearchParams(window.location.search);
@@ -302,6 +302,7 @@ echo $this->element('assign_support_worker_modal', [
             });
         }
 
+        // ---- Filters popover ----
         function openPopover(){
             if (!popover) return;
             popover.classList.add('open');
@@ -313,6 +314,7 @@ echo $this->element('assign_support_worker_modal', [
             popover.classList.remove('open');
             filtersBtn?.setAttribute('aria-expanded', 'false');
         }
+
         filtersBtn?.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -331,7 +333,7 @@ echo $this->element('assign_support_worker_modal', [
             const sort   = filterForm.querySelector('select[name="sort"]')?.value || '';
             ensureHidden('goal_filter').value = status;
             ensureHidden('sort').value        = sort;
-            openPopover(); // keep open
+            openPopover(); // keep open UX
             queueSearch(0);
         });
 
@@ -343,85 +345,172 @@ echo $this->element('assign_support_worker_modal', [
             if (selSort)   selSort.value   = '';
             ensureHidden('goal_filter').value = 'all';
             ensureHidden('sort').value        = '';
-            openPopover(); // keep open
+            openPopover(); // keep open UX
             queueSearch(0);
         });
 
-        /* -------------------- Participant View (PV) modal -------------------- */
-        const pv = document.getElementById('pvModal');
-        mountToBody(pv);
-
-        function openPVById(pid) {
-            const body = document.getElementById('pvModalBody');
-            if (!body || !pv) return;
-
-            const url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
-                .replace('__ID__', String(pid)) + '?modal=1';
-
-            body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
-            openOverlay(pv);
-
-            if (location.hash !== '#pv/' + pid) {
-                history.pushState({ pvId: String(pid) }, '', '#pv/' + pid);
-            }
-
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then(r => r.text())
-                .then(html => { body.innerHTML = html; })
-                .catch(() => {
-                    body.innerHTML =
-                        '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
-                        '<a href="' + url.replace('?modal=1','') + '"><?= h(__('Open full page')) ?></a></div>';
-                });
+        // ===== PV modal with hash/tab support =====
+        function parsePvHash() {
+            const m = location.hash.match(/^#pv\/(\d+)(?:\/([a-z]+)|\?tab=([a-z]+))?$/i);
+            return m ? { id: m[1], tab: (m[2] || m[3] || '').toLowerCase() } : null;
         }
 
-        function closePVModalViaHistory() {
-            if (/^#pv\/\d+$/i.test(location.hash)) { history.back(); return; }
-            closeOverlay(pv);
-        }
-
-        // Open from card click
         document.addEventListener('click', function(e){
             const a = e.target.closest('.js-open-pv');
             if (!a) return;
             e.preventDefault();
+
             const href = a.getAttribute('href') || '';
             const m = href.match(/\/(\d+)(?:$|\?)/);
             const pid = m ? m[1] : a.getAttribute('data-id') || '';
             if (pid) openPVById(pid);
         });
 
-        // Boot from hash
         (function bootFromHash() {
-            const m = location.hash.match(/^#pv\/(\d+)$/i);
-            if (m) openPVById(m[1]);
+            const h = parsePvHash();
+            if (h) openPVById(h.id, h.tab);
         })();
+
         window.addEventListener('popstate', () => {
-            const m = location.hash.match(/^#pv\/(\d+)$/i);
-            if (m) {
-                if (pv.style.display === 'none') openPVById(m[1]);
-            } else {
-                closeOverlay(pv);
+            const h = parsePvHash();
+            const pv = document.getElementById('pvModal');
+            if (h) { if (!pv || pv.style.display === 'none') openPVById(h.id, h.tab); }
+            else if (pv) pv.style.display = 'none';
+        });
+
+        window.addEventListener('hashchange', () => {
+            const h = parsePvHash();
+            const pv = document.getElementById('pvModal');
+            if (h) openPVById(h.id, h.tab);
+            else if (pv) pv.style.display = 'none';
+        });
+
+        document.addEventListener('click', function(e){
+            const closeBtn = e.target.closest('[data-close-modal]');
+            if (closeBtn) {
+                const id = closeBtn.getAttribute('data-close-modal');
+                if (id === 'pvModal') closePVModalViaHistory(); else msClose(document.getElementById(id));
+            }
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+                const id = e.target.id;
+                if (id === 'pvModal') closePVModalViaHistory(); else msClose(e.target);
             }
         });
-        window.addEventListener('hashchange', () => {
-            const m = location.hash.match(/^#pv\/(\d+)$/i);
-            if (m) openPVById(m[1]); else closeOverlay(pv);
+
+        function openPVById(pid, tab) {
+            const body  = document.getElementById('pvModalBody');
+            const shell = document.getElementById('pvModal');
+            if (!body || !shell) return;
+
+            try { pvFetchCtl?.abort(); } catch {}
+
+            let url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
+                .replace('__ID__', String(pid)) + '?modal=1';
+            if (tab) url += '&tab=' + encodeURIComponent(tab);
+
+            body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
+            msOpen(shell);
+
+            const targetHash = '#pv/' + pid + (tab ? '/' + tab : '');
+            if (location.hash !== targetHash) {
+                history.pushState({ pvId: String(pid) }, '', targetHash);
+            }
+
+            pvFetchCtl = new AbortController();
+            const curCtl = pvFetchCtl;
+
+            fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                signal: curCtl.signal,
+                credentials: 'same-origin'
+            })
+                .then(async (r) => {
+                    if (curCtl !== pvFetchCtl) return;
+                    if (!r.ok) {
+                        const raw = await r.text().catch(()=>'');
+                        throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' — ' + raw.slice(0,400));
+                    }
+                    return r.text();
+                })
+                .then((html) => {
+                    if (curCtl !== pvFetchCtl) return;
+                    if (!html || !/<\w+/i.test(html)) throw new Error('Empty response for PV.');
+                    body.innerHTML = html;
+
+                    if (tab) {
+                        body.querySelector('[data-pv-tab="'+tab+'"]')?.click?.();
+                        body.querySelector('[data-tab="'+tab+'"]')?.click?.();
+                    }
+                })
+                .catch((err) => {
+                    if (curCtl !== pvFetchCtl) return;
+                    console.error('[PV] load failed:', err);
+                    const fallback = url.replace('?modal=1','');
+                    body.innerHTML = '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
+                        '<a href="'+fallback+'"><?= h(__('Open full page')) ?></a></div>';
+                });
+        }
+
+        function closePVModalViaHistory() {
+            const pv = document.getElementById('pvModal');
+            if (!pv) return;
+            const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
+            if (pvRe.test(location.hash)) {
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+            msClose(pv);
+        }
+
+        // ESC handling inside PV: close inner popovers first, then PV + clear hash
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            const pv = document.getElementById('pvModal');
+            if (!pv || getComputedStyle(pv).display === 'none') return;
+
+            const openPop = pv.querySelector('[data-popover].open, .combo-list:not([hidden])');
+            if (openPop) {
+                if (openPop.classList.contains('combo-list')) {
+                    openPop.hidden = true;
+                    const combo = openPop.closest('.combo')?.querySelector('[role="combobox"]');
+                    combo?.setAttribute('aria-expanded', 'false');
+                } else {
+                    openPop.classList.remove('open');
+                    openPop.removeAttribute('data-popover');
+                }
+                e.stopPropagation();
+                return;
+            }
+
+            const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
+            if (pvRe.test(location.hash)) {
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+            msClose(pv);
+            e.stopPropagation();
         });
 
-        // Close PV via buttons / overlay / Esc
-        document.addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-close-modal="pvModal"]');
-            if (btn) { closePVModalViaHistory(); return; }
-            if (e.target === pv) closePVModalViaHistory();
-        });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePVModalViaHistory(); });
+        // Keep hash clean if PV is hidden by any other script
+        (function(){
+            const pv = document.getElementById('pvModal');
+            if (!pv) return;
+            const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
+            const clearHashIfHidden = () => {
+                const isHidden = getComputedStyle(pv).display === 'none';
+                if (isHidden && pvRe.test(location.hash)) {
+                    history.replaceState(null, '', location.pathname + location.search);
+                }
+            };
+            new MutationObserver(clearHashIfHidden).observe(pv, {
+                attributes: true,
+                attributeFilter: ['style', 'class']
+            });
+        })();
 
-        /* -------------------- Assign Guardian modal -------------------- */
+        // ----- Assign Guardian (ModalStack bridge) -----
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
             const assign = $('#assignModal');
-            mountToBody(assign);
+            if (assign && assign.parentElement !== document.body) document.body.appendChild(assign);
 
             document.addEventListener('click', (e)=>{
                 const btn = e.target.closest('.js-open-assign-guardian');
@@ -433,29 +522,23 @@ echo $this->element('assign_support_worker_modal', [
                 const pidInput = document.getElementById('am_participant_id');
                 const label    = document.getElementById('am_participant_label');
                 const relInput = document.getElementById('am_relationship');
+
                 if (pidInput) pidInput.value = pid;
-                if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? pname + ' ' : '') + (pid ? '(#'+pid+')' : '');
+                if (label)    label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname || '');
                 if (relInput) relInput.value = '';
 
                 window.GuardianCombo?.resetForParticipant?.(pid);
                 window.GuardianCombo?.openInitialListForParticipant?.(pid);
 
-                openOverlay(assign);
-            });
-
-            // Close
-            document.addEventListener('click', (e)=>{
-                if (e.target === assign) closeOverlay(assign);
-                const c = e.target.closest('[data-close-modal="assignModal"]');
-                if (c) closeOverlay(assign);
+                if (assign) msOpen(assign);
             });
         })();
 
-        /* -------------------- Assign Support Worker modal -------------------- */
+        // ----- Assign Support Worker (ModalStack bridge) -----
         (function(){
             const $ = (sel, root=document)=>root.querySelector(sel);
             const swModal = $('#assignSWModal');
-            mountToBody(swModal);
+            if (swModal && swModal.parentElement !== document.body) document.body.appendChild(swModal);
 
             document.addEventListener('click', (e)=>{
                 const btn = e.target.closest('.js-open-assign-sw');
@@ -470,60 +553,158 @@ echo $this->element('assign_support_worker_modal', [
                 if (label) label.textContent = '<?= addslashes(__('Participant:')) ?> ' + (pname ? (pname + ' ') : '') + (pid ? '(#' + pid + ')' : '');
 
                 window.SWCombo?.resetForParticipant?.(pid);
-                openOverlay(swModal);
+                if (swModal) msOpen(swModal);
                 window.SWCombo?.openInitialListForParticipant?.(pid);
             });
-
-            // Close
-            document.addEventListener('click', (e)=>{
-                if (e.target === swModal) closeOverlay(swModal);
-                const c = e.target.closest('[data-close-modal="assignSWModal"]');
-                if (c) closeOverlay(swModal);
-            });
         })();
 
-        /* -------------------- Injected Add Goal modal -------------------- */
-        (function(){
-            function openGoalAdd(pid) {
-                const existing = document.getElementById('goalCreateModal');
-                if (existing) existing.remove();
+    })();
+</script>
 
-                const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
-                    + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
+<script>
+    (() => {
+        // Load Add Goal modal from /NdisGoals/add?modal=1&participant_id=...
+        function openGoalAdd(pid) {
+            document.getElementById('goalCreateModal')?.remove(); // de-dup
 
-                fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                    .then(r => r.text())
-                    .then(html => {
-                        const tmp = document.createElement('div');
-                        tmp.innerHTML = html.trim();
-                        const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
-                        if (!modal) return;
-                        document.body.appendChild(modal);
-                        openOverlay(modal);
-                    })
-                    .catch(() => { console.error('Failed to load Add Goal modal.'); });
-            }
+            const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
+                + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
 
-            // Open from inside PV content
-            document.addEventListener('click', (e) => {
-                const btn = e.target.closest('.js-open-goal-add');
-                if (!btn) return;
-                e.preventDefault();
-                const pid = btn.getAttribute('data-participant-id') || '';
-                openGoalAdd(pid);
-            });
+            fetch(url, {
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' }
+            })
+                .then(async (r) => {
+                    const txt = await r.text().catch(() => '');
+                    if (!r.ok) {
+                        console.error('[AddGoal] HTTP', r.status, r.statusText, 'Body:', txt.slice(0, 400));
+                        throw new Error('http_' + r.status);
+                    }
+                    return txt;
+                })
+                .then((html) => {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = html.trim();
+                    const modal = tmp.querySelector('#goalCreateModal');
+                    if (!modal) {
+                        console.error('[AddGoal] #goalCreateModal not found in response. First 200 chars:', html.slice(0,200));
+                        throw new Error('no_modal');
+                    }
+                    modal.setAttribute('data-remove-on-close', 'true');
+                    document.body.appendChild(modal);
+                    msOpen(modal);
+                    if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
+                })
+                .catch((err) => { console.error('Failed to load Add Goal modal.', err); });
+        }
 
-            // Close handlers for injected modal
-            document.addEventListener('click', (e) => {
-                const closeBtn = e.target.closest('[data-close-modal="goalCreateModal"]');
-                if (closeBtn) {
-                    const el = document.getElementById('goalCreateModal');
-                    if (el) { closeOverlay(el); el.remove(); }
+        // Delegate clicks coming from PV content
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.js-open-goal-add');
+            if (!btn) return;
+            e.preventDefault();
+            const pid = btn.getAttribute('data-participant-id') || '';
+            openGoalAdd(pid);
+        });
+    })();
+</script>
+
+<style>
+    .rf-error-summary{ margin:12px 0 0; padding:10px 12px; border:1px solid #ef4444; background:#fef2f2; border-radius:10px; display:flex; align-items:center; gap:8px; font-size:.95rem; }
+    .rf-error-summary .icon{ font-weight:700; line-height:1; }
+    .rf-error{ margin-top:6px; color:#b91c1c; font-size:.9rem; }
+</style>
+
+<script>
+    (function(){
+        if (window.__goalCreateHandlerBound) return;
+        window.__goalCreateHandlerBound = true;
+
+        document.addEventListener('submit', async (e) => {
+            const form = e.target.closest('#goalCreateForm');
+            if (!form) return;
+
+            e.preventDefault();
+
+            const clearErrors = () => {
+                form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
+                form.querySelectorAll('.rf-error').forEach(el => el.remove());
+                form.querySelector('#goalCreateErrorBar')?.remove();
+                form.querySelectorAll('.rf-alert,[data-top-msg]').forEach(el => el.style.display = 'none');
+            };
+            const applyErrors = (errs) => {
+                if (!errs) return;
+                Object.entries(errs).forEach(([field, msgs]) => {
+                    const input = form.querySelector(`[name="${field}"]`);
+                    if (!input) return;
+                    const wrap = input.closest('.rf-field') || input.parentElement;
+                    if (!wrap) return;
+                    wrap.classList.add('error');
+                    const div = document.createElement('div');
+                    div.className = 'rf-error';
+                    div.textContent = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
+                    wrap.appendChild(div);
+                });
+            };
+            const showSummary = (msg) => {
+                const bar = document.createElement('div');
+                bar.id = 'goalCreateErrorBar';
+                bar.className = 'rf-error-summary';
+                bar.setAttribute('role', 'alert');
+                bar.innerHTML = `<span class="icon" aria-hidden="true">!</span> ${msg}`;
+                const actions = form.querySelector('.rf-actions') || form.lastElementChild;
+                (actions?.parentNode || form).insertBefore(bar, actions || null);
+            };
+
+            clearErrors();
+
+            try {
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: new FormData(form)
+                });
+
+                let data = {};
+                let raw = '';
+                try {
+                    raw = await res.text();
+                    data = JSON.parse(raw);
+                } catch (_) {
+                    data = {};
+                    console.error('[goalCreate] Non-JSON response:', raw.slice(0, 500));
                 }
-                const overlay = e.target.closest('#goalCreateModal.modal-overlay');
-                if (overlay && e.target === overlay) { closeOverlay(overlay); overlay.remove(); }
-            });
-        })();
 
+                if (!res.ok || !data.success) {
+                    if (data?.errors) applyErrors(data.errors);
+
+                    const locked = !!form.querySelector('input[name="participant_id"][type="hidden"]');
+                    const defaultMsg = '<?= h(__('There was a problem creating the goal.')) ?>';
+                    let msg = data?.message || defaultMsg;
+
+                    if (data?.code === 'max_active_goals') {
+                        msg = locked
+                            ? '<?= h(__('This participant already has 5 active goals. Please archive an existing goal before creating a new one.')) ?>'
+                            : '<?= h(__('This participant already has 5 active goals. Please archive an existing goal or select a different participant.')) ?>';
+                        form.querySelector('[name="participant_id"]')?.focus();
+                    }
+                    showSummary(msg);
+                    return;
+                }
+
+                const pid  = (form.querySelector('[name="participant_id"]')?.value || '').trim();
+                const base = '<?= $this->Url->build(['controller' => 'Participants', 'action' => 'index']) ?>' + window.location.search;
+                const hash = pid ? '#pv/' + encodeURIComponent(pid) + '/goals' : '';
+                const sep  = base.includes('?') ? '&' : '?';
+                const bust = sep + '_r=' + Date.now();
+                const dest = base + bust + hash;
+
+                document.getElementById('goalCreateModal')?.remove();
+                window.location.assign(dest);
+
+            } catch {
+                showSummary('<?= h(__('Network error. Please try again.')) ?>');
+            }
+        });
     })();
 </script>
