@@ -14,7 +14,7 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 ?>
 
 <div class="modal-overlay" id="assignSWModal" style="display:none;">
-    <div class="modal-content" style="max-width:640px;">
+    <div class="modal-content">
 
     <header class="modal-header">
             <h2 class="modal-title"><?= __('Assign Support Worker') ?></h2>
@@ -88,8 +88,18 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 </div>
 
 <style>
-    .modal-overlay{ position:fixed; inset:0; background:rgba(17,24,39,.45); display:flex; align-items:center; justify-content:center; z-index:1000; }
-    .modal-content{ background:#fff; border-radius:14px; width:92%; max-width:640px; box-shadow:0 10px 40px rgba(0,0,0,.15); }
+    /* after (scoped to this modal only) */
+    #assignSWModal.modal-overlay{
+        position:fixed; inset:0; background:rgba(17,24,39,.45);
+        display:flex; align-items:center; justify-content:center; z-index:1000;
+    }
+    /* exact same visual width as Assign Guardian */
+    #assignSWModal .modal-content{
+        background:#fff; border-radius:14px;
+        width:92%;                /* fluid until it hits the cap */
+        max-width:520px;          /* match Guardian */
+        box-shadow:0 10px 40px rgba(0,0,0,.15);
+    }
     .modal-header, .modal-footer{ padding:12px 14px; border-bottom:1px solid #eee; }
     .modal-footer{ border-top:1px solid #eee; border-bottom:0; display:flex; gap:8px; justify-content:flex-end; }
     .modal-body{ padding:14px; }

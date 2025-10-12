@@ -55,7 +55,7 @@ $fmtDT = static function (? \DateTimeImmutable $d): string {
 };
 ?>
 
-<section class="gp container">
+<section class="gp container psw-page">
     <header class="gp-head">
         <?php $this->start('page_heading'); ?>
         <h1 class="topbar__title">Assign Support Worker<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
@@ -183,6 +183,24 @@ $fmtDT = static function (? \DateTimeImmutable $d): string {
     .chip-grey{ background:#e5e7eb; }
     .link.danger { color:#b91c1c; background:transparent; border:0; cursor:pointer; }
     .btn.small { padding:6px 10px; font-size:.95rem; }
+
+    /* PSW index: desktop = 3 cards per row, then 2, then 1 */
+    .psw-page .gp-grid{
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @media (max-width: 1100px){
+        .psw-page .gp-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px){
+        .psw-page .gp-grid{ grid-template-columns: 1fr; }
+    }
+
+    /* Lift the overall type scale to match Guardians page */
+    .psw-page .gp-card-title{ font-size:1.15rem; }
+    .psw-page .btn.small{ font-size:1rem; padding:8px 12px; }
+    .psw-page .pvm-person-name{ font-size:1rem; }
+    .psw-page .pvm-person-email{ font-size:.95rem; }
+    .psw-page .chip{ font-size:.95rem; padding:6px 12px; }
 </style>
 <script>
     // ---- Local ModalStack helpers (no-op if already defined globally) ----
