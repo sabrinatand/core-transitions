@@ -33,7 +33,7 @@ return [
 //            'index' => ['admin','participant'],
 //        ],
         'ndisgoals' => [
-            'index' => ['admin','supportworker','guardian'],
+            'index' => ['admin','supportworker'],
             'add' => ['admin', 'supportworker'],
             'edit' => ['admin', 'supportworker'],
             'delete' => ['admin', 'supportworker'],
