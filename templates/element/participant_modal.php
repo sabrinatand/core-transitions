@@ -200,13 +200,6 @@ echo $this->Html->css('support');
                                         ['controller'=>'Activities','action'=>'index','?' => ['goal_id'=>$gid,'view'=>'cards']],
                                         ['class'=>'btn rf-btn', 'aria-label'=>__('View activities for this goal')]
                                     ) ?>
-                                <?php else: ?>
-                                    <span class="btn rf-btn is-disabled"
-                                          aria-disabled="true"
-                                          tabindex="-1"
-                                          title="<?= h(__('No activities yet')) ?>">
-                                        <?= __('View') ?>
-                                    </span>
                                 <?php endif; ?>
                             </div>
                         </div>
