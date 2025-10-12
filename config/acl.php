@@ -33,7 +33,7 @@ return [
 //            'index' => ['admin','participant'],
 //        ],
         'ndisgoals' => [
-            'index' => ['admin','supportworker','guardian'],
+            'index' => ['admin','supportworker'],
             'add' => ['admin', 'supportworker'],
             'edit' => ['admin', 'supportworker'],
             'delete' => ['admin', 'supportworker'],
@@ -67,10 +67,10 @@ return [
 
         'participants' => [
             'index' => ['admin','supportworker','guardian'],
-            'add' => ['admin','supportworker'],
-            'edit' => ['admin','supportworker'],
-            'delete' => ['admin','supportworker'],
-            'toggleactive' => ['admin','supportworker'],
+            'add' => ['admin'],
+            'edit' => ['admin'],
+            'delete' => ['admin'],
+            'toggleactive' => ['admin'],
             'view' => ['admin','guardian','supportworker'],
         ],
         'supportworkers' => [
@@ -129,10 +129,10 @@ return [
         ],
         'progressupdates' => [
             'index' => ['admin','supportworker','guardian','participant'],
-            'add' => ['admin','supportworker','guardian','participant'],
-            'edit' => ['admin','supportworker','guardian','participant'],
-            'delete' => ['admin','supportworker','guardian','participant'],
-            'toggleactive' => ['admin','supportworker','guardian'],
+            'add' => ['admin','supportworker'],
+            'edit' => ['admin','supportworker'],
+            'delete' => ['admin','supportworker'],
+            'toggleactive' => ['admin'],
             'view' => ['admin','supportworker','guardian','participant'],
         ],
 //        'rewards' => [

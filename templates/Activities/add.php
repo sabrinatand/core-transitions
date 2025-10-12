@@ -93,9 +93,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'empty'    => __('Select support worker'),
                     'class'    => 'rf-input',
                     'disabled' => $supportWorkerLocked,
-                    'id'       => 'accountSelect', // id only on the SELECT
+                    'id'       => 'accountSelect', // keep id on the SELECT
                 ]) ?>
-
                 <small id="swHint" class="muted" style="display:block;margin-top:4px;"></small>
                 <?php if ($supportWorkerLocked): ?>
                     <small class="muted"><?= __('Locked to your account.') ?></small>
@@ -109,7 +108,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     <label class="rf-label"><?= __('Participant*') ?></label>
                     <div class="rf-locked">
                         <strong><?= h($lockedPname) ?></strong>
-                        <span class="muted">#<?= $lockedPid ?></span>
+                        <!-- removed the #id -->
                     </div>
                 <?php else: ?>
                     <?= $this->Form->label('participant_id', __('Participant*'), ['class' => 'rf-label']) ?>
@@ -136,7 +135,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     <label class="rf-label"><?= __('Goal*') ?></label>
                     <div class="rf-locked">
                         <strong><?= h($contextGoal->title) ?></strong>
-                        <span class="muted">#<?= (int)$contextGoal->id ?></span>
                     </div>
                 <?php else: ?>
                     <?= $this->Form->label('goal_id', __('Goal*'), ['class' => 'rf-label']) ?>

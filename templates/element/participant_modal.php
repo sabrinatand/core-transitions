@@ -15,6 +15,9 @@ $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_na
 $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
 
+$identity = $this->request->getAttribute('identity');
+$role = strtolower((string)($identity?->get('role') ?? ''));
+
 $statusClass = function($s){
     return match($s){
         'completed'   => 'chip chip-green',
@@ -88,10 +91,12 @@ echo $this->Html->css('support');
             <?= __('Goals') ?>
         </button>
 
-        <button id="tab-connections" type="button" class="pvm-tab"
-                data-tab="connections" aria-controls="pv-connections" aria-selected="false">
-            <?= __('Connections') ?>
-        </button>
+        <?php if ($role !== 'guardian'): ?>
+            <button id="tab-connections" type="button" class="pvm-tab"
+                    data-tab="connections" aria-controls="pv-connections" aria-selected="false">
+                <?= __('Connections') ?>
+            </button>
+        <?php endif; ?>
     </aside>
 
     <!-- RIGHT: panels -->
@@ -181,11 +186,13 @@ echo $this->Html->css('support');
                             $hasActs = $actCount > 0;
                             ?>
                             <div class="goal-actions">
-                                <?= $this->Html->link(
-                                    __('New Activity'),
-                                    ['controller'=>'Activities','action'=>'add','?' => ['goal_id'=>$gid,'view'=>'cards']],
-                                    ['class'=>'btn rf-btn primary']
-                                ) ?>
+                                <?php if ($role !== 'guardian'): ?>
+                                    <?= $this->Html->link(
+                                        __('New Activity'),
+                                        ['controller'=>'Activities','action'=>'add','?' => ['goal_id'=>$gid,'view'=>'cards']],
+                                        ['class'=>'btn rf-btn primary']
+                                    ) ?>
+                                <?php endif; ?>
 
                                 <?php if ($hasActs): ?>
                                     <?= $this->Html->link(
@@ -198,11 +205,10 @@ echo $this->Html->css('support');
                                           aria-disabled="true"
                                           tabindex="-1"
                                           title="<?= h(__('No activities yet')) ?>">
-                                <?= __('View') ?>
-                            </span>
+                                        <?= __('View') ?>
+                                    </span>
                                 <?php endif; ?>
                             </div>
-
                         </div>
 
                         <?php if (count($acts) === 0): ?>
@@ -242,7 +248,7 @@ echo $this->Html->css('support');
                 <?php endforeach; ?>
             <?php endif; ?>
         </section>
-
+        <?php if ($role !== 'guardian'): ?>
         <!-- Connections -->
         <section id="pv-connections" class="pvm-panel" role="tabpanel" aria-labelledby="tab-connections" hidden>
             <!-- Guardians -->
@@ -313,6 +319,7 @@ echo $this->Html->css('support');
                 </button>
             <?php endif; ?>
         </section>
+        <?php endif; ?>
     </main>
 </div>
 

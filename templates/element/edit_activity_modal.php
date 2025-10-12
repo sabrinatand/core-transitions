@@ -20,11 +20,15 @@ $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
     'label'               => '<label class="rf-label"{{attrs}}>{{text}}</label>',
-    'input'               => '<input class="rf-input{{class}}" type="{{type}}" name="{{name}}" id="{{id}}"{{attrs}}/>',
-    'textarea'            => '<textarea class="rf-textarea{{class}}" name="{{name}}" id="{{id}}"{{attrs}}>{{value}}</textarea>',
-    'select'              => '<select class="rf-input{{class}}" name="{{name}}" id="{{id}}"{{attrs}}>{{content}}</select>',
+    'input'    => '<input class="rf-input {{class}}" type="{{type}}" name="{{name}}" id="{{id}}"{{attrs}}/>',
+    'textarea' => '<textarea class="rf-textarea {{class}}" name="{{name}}" id="{{id}}"{{attrs}}>{{value}}</textarea>',
+    'select'   => '<select class="rf-input {{class}}" name="{{name}}" id="{{id}}"{{attrs}}>{{content}}</select>',
     'error'               => '<div class="rf-error">{{content}}</div>',
+
+    'hidden'              => '<input type="hidden" name="{{name}}" id="{{id}}" value="{{value}}"{{attrs}}/>',
+    'hiddenBlock'         => '<input type="hidden" name="{{name}}" id="{{id}}" value="{{value}}"{{attrs}}/>',
 ]);
+
 
 $statusOptions = [
     'scheduled'   => __('Scheduled'),
@@ -186,43 +190,72 @@ $this->Form->unlockField('account_id');
                 </div>
             </div>
 
-            <div class="rf-row rf-gap">
-                <div class="rf-col rf-col-4">
+            <section
+                class="rf-schedule-grid"
+                style="display:grid;grid-template-columns:minmax(220px,1fr) minmax(160px,.8fr) minmax(160px,.8fr);gap:16px 20px;align-items:end;margin-top:12px;"
+            >
+                <div>
                     <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                     <?= $this->Form->control('activity_date', [
-                        'type'     => 'date',
-                        'id'       => 'activity_date_modal',
-                        'label'    => false,
-                        'required' => true,
-                        'class'    => 'rf-input',
-                        'max'      => '9999-12-31',
+                        'type'=>'date','id'=>'activity_date_modal','label'=>false,
+                        'required'=>true,'class'=>'rf-input','max'=>'9999-12-31',
                     ]) ?>
                 </div>
 
-                <div class="rf-col rf-col-2">
+                <div>
                     <?= $this->Form->label('start_time', __('Start Time')) ?>
-                    <?= $this->Form->control('start_time', ['type'=>'time','label'=>false,'class'=>'rf-input']) ?>
-                </div>
-                <div class="rf-col rf-col-2">
-                    <?= $this->Form->label('finish_time', __('Finish Time')) ?>
-                    <?= $this->Form->control('finish_time', ['type'=>'time','label'=>false,'class'=>'rf-input']) ?>
+                    <?= $this->Form->control('start_time', [
+                        'type'      => 'time',
+                        'label'     => false,
+                        'class'     => 'time-input',
+                        'step'      => 60,                 // minutes only
+                        'inputmode' => 'numeric',
+                        // force HH:MM (no seconds) when populating from entity
+                        'value'     => $activity->start_time ? $activity->start_time->format('H:i') : null,
+                    ]) ?>
                 </div>
 
-                <div class="rf-col rf-col-4">
+                <div>
+                    <?= $this->Form->label('finish_time', __('Finish Time')) ?>
+                    <?= $this->Form->control('finish_time', [
+                        'type'      => 'time',
+                        'label'     => false,
+                        'class'     => 'time-input',
+                        'step'      => 60,                 // minutes only
+                        'inputmode' => 'numeric',
+                        // force HH:MM (no seconds) when populating from entity
+                        'value'     => $activity->finish_time ? $activity->finish_time->format('H:i') : null,
+                    ]) ?>
+                </div>
+
+                <div class="loc" style="grid-column:1 / -1 !important;">
                     <?= $this->Form->label('location', __('Location')) ?>
                     <?= $this->Form->control('location', [
                         'type'        => 'text',
                         'label'       => false,
                         'placeholder' => __('e.g., Community Pool, Home visit'),
-                        'class'       => 'rf-input',
                         'maxlength'   => 60,
                         'pattern'     => '^[^<>]*$',
                         'title'       => __('Angle brackets are not allowed.'),
                         'spellcheck'  => 'true',
+
+                        // give the input a hard id so our debug JS can grab it
+                        'id'          => 'activity_location_input',
+
+                        // force the Cake wrapper to be full width
+                        'templates'   => [
+                            'inputContainer' =>
+                                '<div class="rf-field rf-field--wide" ' .
+                                'style="max-width:none!important;width:100%!important;display:block!important;border:0;">' .
+                                '{{content}}</div>'
+                        ],
+
+                        // let the input fill the wrapper as well
+                        'style'       => 'width:100%;',
                     ]) ?>
                     <small class="char-hint" data-for="location"></small>
                 </div>
-            </div>
+            </section>
 
             <div class="rf-actions">
                 <button type="button" class="btn rf-btn" data-close-modal="activityEditModal"><?= __('Cancel') ?></button>
@@ -278,6 +311,17 @@ $this->Form->unlockField('account_id');
             ad.addEventListener('change', ()=>clampYearTo4(ad));
             clampYearTo4(ad);
         })();
+
+        // Normalize time inputs: enforce step=60 and strip :ss if present
+        document.querySelectorAll('#activityEditModal input[type="time"]').forEach(el => {
+            el.setAttribute('step', '60');
+            const trimSeconds = () => {
+                if (/^\d{2}:\d{2}:\d{2}/.test(el.value)) el.value = el.value.slice(0, 5);
+            };
+            trimSeconds();
+            el.addEventListener('change', trimSeconds);
+            el.addEventListener('input', trimSeconds);
+        });
 
         // submit via AJAX -> JSON
         const form = document.getElementById('activityEditForm');
@@ -344,5 +388,61 @@ $this->Form->unlockField('account_id');
             }
         });
     })();
+
 </script>
+<style>
+    /* 3-up row for date/start/finish, location spans full row below */
+    #activityEditModal .rf-schedule-grid{
+        display: grid !important;
+        grid-template-columns: minmax(220px,1fr) minmax(160px,.8fr) minmax(160px,.8fr);
+        gap: 16px 20px;
+        align-items: end;
+        margin-top: 12px;
+    }
+    #activityEditModal .rf-schedule-grid .loc{ grid-column: 1 / -1; }
+
+    /* Time inputs match other inputs and are full width */
+    #activityEditModal input[type="time"].time-input{
+        width: 100%;
+        min-height: 42px;
+        padding: 8px 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background-color: #fff;
+        font-size: 1rem;
+        line-height: 1.25;
+    }
+    #activityEditModal input[type="time"].time-input:hover{ border-color:#d1d5db; }
+    #activityEditModal input[type="time"].time-input:focus,
+    #activityEditModal input[type="time"].time-input:focus-visible{
+        outline: none;
+        border-color:#7c3aed;
+        box-shadow:0 0 0 3px rgba(124,58,237,.15);
+    }
+
+    /* Responsive collapse */
+    @media (max-width: 900px){
+        #activityEditModal .rf-schedule-grid{ grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 640px){
+        #activityEditModal .rf-schedule-grid{ grid-template-columns: 1fr; }
+    }
+    #activityEditModal .rf-schedule-grid .loc { grid-column: 1 / -1 !important; }
+
+    /* Hard-override the global rf-field cap for Location */
+    #activityEditModal .rf-schedule-grid .loc.loc--wide .rf-field {
+        max-width: none !important;
+        width: 100% !important;
+        flex: 1 1 auto !important;
+    }
+
+    /* And make the actual input fill the wrapper */
+    #activityEditModal .rf-schedule-grid .loc.loc--wide .rf-field .rf-input {
+        max-width: none !important;
+        width: 100% !important;
+    }
+
+</style>
+
+
 

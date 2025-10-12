@@ -210,6 +210,15 @@ class ParticipantsController extends AppController
         }
 
         $this->enforceCanViewParticipantAccount($participant);
+        // Guardians should not land on the 'connections' tab even if requested.
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+        if ($role === 'guardian' && strtolower((string)$this->request->getQuery('tab')) === 'connections') {
+            $params = $this->request->getQueryParams();
+            $params['tab'] = 'overview'; // or unset($params['tab']);
+            return $this->redirect(['action' => 'view', $participant->id, '?' => $params]);
+        }
+
 
         $links = $PSW->find()
             ->select([

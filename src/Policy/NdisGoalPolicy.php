@@ -43,15 +43,8 @@ class NdisGoalPolicy
     // --- WRITE gate: who can EDIT/DELETE/ARCHIVE? ---
     private function canManage(IdentityInterface $u, NdisGoal $g): bool
     {
-        $role = $this->roleOf($u);
-        if ($role === 'admin') return true;
-
-        if ($role === 'supportworker') {
-            $pid = (int)($g->participant_id ?? 0);
-            return $pid > 0 && $this->access->isAssignedTodayByAccount((int)$u->get('id'), $pid);
-        }
-
-        return false;
+        // Manage = destructive actions (archive/unarchive/delete) → admin only
+        return $this->roleOf($u) === 'admin';
     }
 
     // entity-level
@@ -63,7 +56,10 @@ class NdisGoalPolicy
 
 
 
-    public function canDelete(IdentityInterface $u, NdisGoal $g): bool    { return $this->canManage($u, $g); }
+    public function canDelete(IdentityInterface $u, NdisGoal $g): bool
+    {
+        return $this->roleOf($u) === 'admin';
+    }
     public function canArchive(IdentityInterface $u, NdisGoal $g): bool   { return $this->canManage($u, $g); }
     public function canUnarchive(IdentityInterface $u, NdisGoal $g): bool { return $this->canManage($u, $g); }
 
