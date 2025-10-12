@@ -8,6 +8,7 @@
  * @var \App\Model\Entity\Participant|null $linkParticipant
  * @var bool|null $linkIsActive
  */
+use Cake\I18n\FrozenDate;
 
 $this->assign('title', __('Account'));
 
@@ -50,6 +51,19 @@ $fmtDate = function ($v, string $fallback = '—') {
     }
     $s = trim((string)$v);
     return $s !== '' ? h($s) : $fallback;
+};
+
+$fmtDateOrdinal = function ($v, string $fallback = '—') {
+    if ($v instanceof \DateTimeInterface) {
+        return h((new FrozenDate($v->format('Y-m-d')))->format('jS F Y')); // e.g. 22nd March 2026
+    }
+    $s = trim((string)$v);
+    if ($s === '') return $fallback;
+    try {
+        return h((new FrozenDate($s))->format('jS F Y'));
+    } catch (\Throwable $e) {
+        return h($s);
+    }
 };
 ?>
 
@@ -121,12 +135,22 @@ $fmtDate = function ($v, string $fallback = '—') {
                     <div class="field">
                         <div class="label"><?= __('Date of Birth') ?></div>
                         <div class="value">
-                            <?= h($account->date_of_birth instanceof \Cake\I18n\DateInterface
-                                ? $account->date_of_birth->format('Y-m-d')
-                                : $account->date_of_birth) ?>
+                            <?php
+
+                            $dob = $account->date_of_birth;
+
+                            if ($dob instanceof \DateTimeInterface) {
+                                $dob = new FrozenDate($dob->format('Y-m-d'));
+                            } elseif (is_string($dob) && $dob !== '') {
+                                try { $dob = new FrozenDate($dob); } catch (\Throwable $e) {}
+                            }
+
+                            echo h($dob instanceof FrozenDate ? $dob->format('jS F Y') : (string)$account->date_of_birth);
+                            ?>
                         </div>
                     </div>
                 <?php endif; ?>
+
 
                 <?php if ($displayName !== ''): ?>
                     <div class="field">
