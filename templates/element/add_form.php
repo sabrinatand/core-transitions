@@ -59,7 +59,7 @@ $this->Form->setTemplates([
                         'type'        => 'text',
                         'label'       => false,
                         'id'          => 'goal-create-title',
-                        'maxlength'   => 50,                  // enforce 50 chars
+                        'maxlength'   => 50, // 50-char limit
                         'required'    => true,
                         'pattern'     => '^[^<>]*$',          // disallow angle brackets
                         'title'       => __('Angle brackets are not allowed.'),
@@ -108,7 +108,7 @@ $this->Form->setTemplates([
                         'label' => false,
                         'empty' => true,
                         'min'   => $today->format('Y-m-d'),
-                        'max'   => '9999-12-31',
+                        'max'   => '9999-12-31', // hint 4-digit year to the browser
                     ]) ?>
                 </div>
                 <div class="rf-col rf-col-4">
@@ -147,7 +147,8 @@ $this->Form->setTemplates([
                 <?php else: ?>
                     <a href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'index']) ?>" class="btn rf-btn"><?= __('Cancel') ?></a>
                 <?php endif; ?>
-                <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
+
+                <button type="submit" class="btn rf-btn primary"><?= __('Create Goal') ?></button>
             </div>
 
             <?= $this->Form->end() ?>
@@ -227,25 +228,32 @@ $this->Form->setTemplates([
                 (function () {
                     const form = document.getElementById('goalCreateForm');
                     if (!form) return;
+
                     const dateInput = form.querySelector('input[name="target_date"]');
                     if (!dateInput) return;
 
+                    // Hint to the browser that years > 4 digits are not expected
                     if (!dateInput.hasAttribute('max')) {
                         dateInput.setAttribute('max', '9999-12-31');
                     }
 
+                    // Trims year to 4 digits if the control exposes a value (ISO: YYYY-MM-DD)
                     function clampYear() {
                         const v = String(dateInput.value || '');
+                        // Only act if the browser has produced an ISO-like value
+                        // Examples we handle: "202555-09-01", "20255-01", "202555"
                         const m = v.match(/^(\d{4,})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
                         if (!m) return;
                         const y  = m[1].slice(0, 4);
                         const mm = (m[2] || '').padStart(2, '0').slice(0, 2);
                         const dd = (m[3] || '').padStart(2, '0').slice(0, 2);
+
                         if (mm && dd)       dateInput.value = `${y}-${mm}-${dd}`;
                         else if (mm)        dateInput.value = `${y}-${mm}`;
                         else                dateInput.value = y;
                     }
 
+                    // Final check: require exactly YYYY-MM-DD if a value exists, with a 4-digit year
                     function validateYear() {
                         const v = String(dateInput.value || '');
                         if (!v) { dateInput.setCustomValidity(''); return true; }
@@ -264,6 +272,7 @@ $this->Form->setTemplates([
                         return true;
                     }
 
+                    // Some browsers only populate .value on "change", not "input"
                     dateInput.addEventListener('input',  () => { clampYear(); dateInput.setCustomValidity(''); });
                     dateInput.addEventListener('change', () => { clampYear(); validateYear(); });
                     dateInput.addEventListener('blur',   () => { clampYear(); validateYear(); });

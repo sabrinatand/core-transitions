@@ -7,7 +7,7 @@
  * For full copyright and license information, please see the LICENSE.txt
  * Redistributions of files must retain the above copyright notice.
  *
- * @copyright     Copyright (c) Cake Software Foundation, Inc. (https://cakefoundation.org)
+ * @copyright     Copyright (c) Cake Software Foundation, Inc.
  * @link          https://cakephp.org CakePHP(tm) Project
  * @since         0.10.0
  * @license       https://opensource.org/licenses/mit-license.php MIT License
@@ -16,52 +16,54 @@
 
 $this->Html->css(
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css',
-    ['block' => true]);
+    ['block' => true]
+);
 $this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', 'forms'], ['block' => true]);
 $this->Html->script(['navbar', 'show-password.js?v=eye2'], ['block' => true]);
+
 $cakeDescription = 'Core Transitions - Align with your CORE, navigate transitions with confidence';
 
 $isLoggedIn = $this->Identity->isLoggedIn();
-$role = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
-$isLogin = (bool)($this->fetch('isLoginPage') ?? false);
+$role      = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
+$isLogin   = (bool)($this->fetch('isLoginPage') ?? false);
 
 $menus = [
     'admin' => [
-        ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
+        ['label' => 'Home',     'url' => '/', 'match' => ['Pages', 'home']],
         ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
-        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
+        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],              'match' => ['Participants', null]],
         ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
-        ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],
-        ['label' => 'Assign support worker',    'url' => ['controller' => 'ParticipantSupportWorkers',  'action' => 'index'],                  'match' => ['ParticipantSupportWorkers', null]],
-        ['label' => 'Assign Guardian',    'url' => ['controller' => 'GuardiansParticipants', 'action' => 'index'],                 'match' => ['GuardiansParticipants', null]],
-//        ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
-//        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
+        ['label' => 'Activities','url' => ['controller' => 'Activities','action' => 'index'],                  'match' => ['Activities', null]],
+        ['label' => 'Assign support worker','url' => ['controller' => 'ParticipantSupportWorkers','action' => 'index'],'match' => ['ParticipantSupportWorkers', null]],
+        ['label' => 'Connect Guardian','url' => ['controller' => 'GuardiansParticipants','action' => 'index'],  'match' => ['GuardiansParticipants', null]],
+//      ['label' => 'Photos',   'url' => ['controller' => 'Photos',     'action' => 'index'],                  'match' => ['Photos', null]],
+//      ['label' => 'Progress Updates','url' => ['controller' => 'ProgressUpdates','action' => 'index'],       'match' => ['ProgressUpdates', null]],
     ],
     'guardian' => [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
-        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
-//        ['label' => 'Messages',   'url' => ['controller' => 'Messages',     'action' => 'index'],                   'match' => ['Messages', null]],
+        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],               'match' => ['Participants', null]],
+//      ['label' => 'Messages','url' => ['controller' => 'Messages','action' => 'index'],                       'match' => ['Messages', null]],
     ],
     'participant' => [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
-//        ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
-//        ['label' => 'Photos',  'url' => ['controller' => 'Photos', 'action' => 'index'],                          'match' => ['Photos', null]],
-        ['label' => 'Activities',  'url' => ['controller' => 'Activities', 'action' => 'index'],                  'match' => ['Activities', null]],
-//        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates', 'action' => 'index'],                  'match' => ['ProgressUpdates', null]],
-//        ['label' => 'Rewards','url' => ['controller' => 'Rewards',   'action' => 'index'],                        'match' => ['Rewards', null]],
+//      ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                    'match' => ['NdisGoals', null]],
+//      ['label' => 'Photos',   'url' => ['controller' => 'Photos',    'action' => 'index'],                    'match' => ['Photos', null]],
+        ['label' => 'Activities','url' => ['controller' => 'Activities','action' => 'index'],                  'match' => ['Activities', null]],
+//      ['label' => 'Progress Updates','url' => ['controller' => 'ProgressUpdates','action' => 'index'],        'match' => ['ProgressUpdates', null]],
+//      ['label' => 'Rewards',  'url' => ['controller' => 'Rewards',   'action' => 'index'],                    'match' => ['Rewards', null]],
     ],
     'supportworker' => [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
-        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],                   'match' => ['Participants', null]],
-        ['label' => 'Activities', 'url' => ['controller' => 'Activities',  'action' => 'index'],                        'match' => ['Activities', null]],
-        ['label' => 'Goals',  'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                        'match' => ['NdisGoals', null]],
-//        ['label' => 'Progress Updates',  'url' => ['controller' => 'ProgressUpdates','action' => 'index'],                    'match' => ['ProgressUpdates', null]],
-//        ['label' => 'Milestones',   'url' => ['controller' => 'Milestones','action' => 'index'],                    'match' => ['Milestones', null]],
+        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],               'match' => ['Participants', null]],
+        ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals', 'action' => 'index'],                   'match' => ['NdisGoals', null]],
+        ['label' => 'Activities','url' => ['controller' => 'Activities','action' => 'index'],                  'match' => ['Activities', null]],
+//      ['label' => 'Progress Updates','url' => ['controller' => 'ProgressUpdates','action' => 'index'],        'match' => ['ProgressUpdates', null]],
+//      ['label' => 'Milestones','url' => ['controller' => 'Milestones','action' => 'index'],                   'match' => ['Milestones', null]],
     ],
     'public' => [
-        ['label' => 'Home',            'url' => ['controller' => 'Pages',    'action' => 'display', 'home'], 'match' => ['Pages', null]],
-//        ['label' => 'Login',           'url' => ['controller' => 'Accounts', 'action' => 'login'],            'match' => ['Accounts', 'login']],
-//        ['label' => 'Forgot Password', 'url' => ['controller' => 'Accounts', 'action' => 'forgotPassword'],   'match' => ['Accounts', 'forgotPassword']],
+        ['label' => 'Home', 'url' => ['controller' => 'Pages','action' => 'display','home'], 'match' => ['Pages', null]],
+//      ['label' => 'Login',           'url' => ['controller' => 'Accounts', 'action' => 'login'],            'match' => ['Accounts', 'login']],
+//      ['label' => 'Forgot Password', 'url' => ['controller' => 'Accounts', 'action' => 'forgotPassword'],   'match' => ['Accounts', 'forgotPassword']],
     ],
 ];
 
@@ -124,12 +126,13 @@ if (isset($roleCssMap[$role])) {
     ]) ?>
 <?php endif; ?>
 
-
 <main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
     <div id="toast-stack" aria-live="polite" aria-atomic="true">
         <?= $this->Flash->render() ?>
     </div>
+
     <?= $this->fetch('content') ?>
+
     <?php if (!$isLogin): ?>
         <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
     <?php endif; ?>
@@ -138,10 +141,10 @@ if (isset($roleCssMap[$role])) {
 
     <script>
         /**
-         * ModalStack: tracks open popovers & modals so ESC closes the top-most first.
+         * ModalStack: track open popovers & modals so ESC closes the top-most first.
          * - Popovers: must have `.open` class (e.g., .filter-popover.open)
-         * - Modals:   must have `.modal-overlay` and an id (e.g., #goalCreateModal, #pvModal, #assignModal)
-         * - To auto-remove a modal from DOM on close, add: data-remove-on-close="true"
+         * - Modals:   must have `.modal-overlay` and an id
+         * - Add data-remove-on-close="true" on overlays you want removed when closed
          */
         (function () {
             if (window.ModalStack) return;
@@ -167,6 +170,7 @@ if (isset($roleCssMap[$role])) {
             function show(el){ if (!el) return; el.style.display = 'flex'; push(el); }
             function hide(el){
                 if (!el) return;
+                // Special case: clearing #pvModal hash if used
                 if (el.id === 'pvModal') {
                     const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
                     if (pvRe.test(location.hash)) {
@@ -179,7 +183,6 @@ if (isset($roleCssMap[$role])) {
                 pop(el);
             }
 
-            // Popovers: extend selector if you add more types
             function closeTopPopoverIfAny(){
                 const open = Array.from(document.querySelectorAll('.filter-popover.open,[data-popover].open'));
                 const p = open.pop();
@@ -188,7 +191,6 @@ if (isset($roleCssMap[$role])) {
                 return true;
             }
 
-            // ESC closes: popover → top-most modal
             document.addEventListener('keydown', (e) => {
                 if (e.key !== 'Escape') return;
 
@@ -198,7 +200,6 @@ if (isset($roleCssMap[$role])) {
                 if (t) { hide(t); e.stopPropagation(); }
             }, true);
 
-            // Close via [data-close-modal]
             document.addEventListener('click', (e) => {
                 const btn = e.target.closest('[data-close-modal]');
                 if (!btn) return;
@@ -207,7 +208,6 @@ if (isset($roleCssMap[$role])) {
                 if (el) hide(el);
             });
 
-            // Overlay click closes that overlay
             document.addEventListener('click', (e) => {
                 const overlay = e.target.closest('.modal-overlay');
                 if (overlay && e.target === overlay) hide(overlay);
@@ -216,7 +216,6 @@ if (isset($roleCssMap[$role])) {
             window.ModalStack = { show, hide, push, top };
         })();
     </script>
-
 
     <script>
         (function () {
@@ -247,13 +246,20 @@ if (isset($roleCssMap[$role])) {
     </script>
 
     <style>
-        /* ========== Toast base ========== */
+        /* ===== Toast styles (unified) ===== */
         #toast-stack{
-            position:fixed; top:18px; left:50%; transform:translateX(-50%);
-            z-index:9999; display:flex; flex-direction:column; gap:14px;
-            pointer-events:none; width:min(96vw, 500px);
+            position: fixed;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            pointer-events: none;
+            width: min(96vw, 500px);
         }
-        #toast-stack .toast{ pointer-events:auto; }
+        #toast-stack .toast{ pointer-events: auto; }
 
         .toast{
             --accent: #9ca3af;
@@ -292,13 +298,13 @@ if (isset($roleCssMap[$role])) {
 
         .toast > img.toast-icon{ width:var(--icon-size); height:var(--icon-size); display:block; }
         .toast .toast__close img{ width:var(--close-size); height:var(--close-size); display:block; }
+
         #toast-stack .toast > img.toast-icon{
             filter: none;
             -webkit-filter: none;
             mix-blend-mode: normal;
             opacity: 1;
             background: transparent;
-
             -webkit-mask: none;
             mask: none;
         }
@@ -323,7 +329,6 @@ if (isset($roleCssMap[$role])) {
             outline: none;
             filter: none;
         }
-
 
         .toast::before{ content:none; }
 
@@ -355,10 +360,9 @@ if (isset($roleCssMap[$role])) {
             --title-col: #7f1d1d;
             --text-col:  #7f1d1d;
         }
-
     </style>
 </main>
+
 <?= $this->fetch('script') ?>
 </body>
 </html>
-

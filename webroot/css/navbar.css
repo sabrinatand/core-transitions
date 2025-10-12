@@ -484,3 +484,20 @@ button, input, select, textarea, .sidebar__link, .btn {
 }
 .userpanel__logout:hover{ background:#fff4f4; }
 .userchip__menu{ display:none !important; }
+
+/* Breadcrumbs */
+.crumbs{
+    display:flex; align-items:center; gap:8px;
+    margin-top:4px; /* tucks under the H1 */
+    font-size: .95rem; color: var(--muted, #6B7280);
+    flex-wrap: wrap;
+}
+.crumb a{
+    color: inherit; text-decoration: none;
+}
+.crumb a:hover{ text-decoration: underline; }
+.crumb.is-current{ color: #2B2B2B; font-weight: 600; }
+.crumb-sep{ opacity:.5; }
+@media (max-width: 640px){
+    .crumbs{ font-size: .9rem; gap:6px; }
+}

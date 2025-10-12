@@ -65,6 +65,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
         </button>
         <?= $this->fetch('page_heading')
             ?: $this->Html->tag('h1', h($this->fetch('title')), ['class' => 'topbar__title']); ?>
+        <?= $this->element('breadcrumbs');?>
     </div>
 
     <div class="topbar__right">

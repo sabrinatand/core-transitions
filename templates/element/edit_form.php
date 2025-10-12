@@ -72,6 +72,7 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
                     'completed'   => __('Completed'),
                 ],
             ]) ?>
+            <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
         </div>
     </div>
 
@@ -104,6 +105,7 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
                 'required' => true,
                 'options'  => ['easy' => __('Easy'), 'medium' => __('Medium'), 'hard' => __('Hard')],
             ]) ?>
+            <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
         </div>
     </div>
 
