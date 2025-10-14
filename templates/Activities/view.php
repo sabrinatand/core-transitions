@@ -7,7 +7,9 @@
 
 $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
-$activityCode = 'ACT-' . (string)$activity->id;
+$activityCode  = 'ACT-' . (string)$activity->id;
+$activityTitle = (string)($activity->title ?? '');
+$activityLabel = $activityTitle !== '' ? ($activityTitle . ' (' . $activityCode . ')') : $activityCode;
 
 $authz    = $this->request->getAttribute('authorization');
 $identity = $this->request->getAttribute('identity');
@@ -110,10 +112,13 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 <?= $this->Form->postLink(
                     __('Delete'),
                     ['action' => 'delete', $activity->id],
-                    ['class'=>'btn rf-btn',
-                        'confirm'=>__('Delete activity {0}?', $activityCode)]
+                    [
+                        'class'   => 'btn rf-btn',
+                        'confirm' => __('Are you sure you want to delete activity {0}?', $activityLabel)
+                    ]
                 ) ?>
             <?php endif; ?>
+
         </div>
     </header>
 
