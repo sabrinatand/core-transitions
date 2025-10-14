@@ -283,6 +283,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 $backUrl,
                 ['class' => 'btn rf-btn']
             ) ?>
+            <?= $this->Form->hidden('back', ['value' => $backUrl]) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Create Activity') ?></button>
         </div>
 

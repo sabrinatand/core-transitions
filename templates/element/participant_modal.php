@@ -186,20 +186,20 @@ echo $this->Html->css('support');
                                     };
                                     ?>
                                     <li class="pvm-act-li">
-                                    <span class="pill st-<?= h(preg_replace('/[^a-z0-9]+/','-', strtolower((string)$a->status))) ?>">
-                                        <?= h($label) ?>
-                                    </span>
+                                        <span class="pill st-<?= h(preg_replace('/[^a-z0-9]+/','-', strtolower((string)$a->status))) ?>">
+                                            <?= h($label) ?>
+                                        </span>
                                         <span class="date">
-                                        <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
-                                    </span>
-                                        <a class="title" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
+                                            <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
+                                        </span>
+                                        <a class="title js-activity-view" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
                                             <?= h($a->title ?: ('ACT-'.$a->id)) ?>
                                         </a>
                                         <span class="time">
-                                        <?php if ($a->start_time || $a->finish_time): ?>
-                                            (<?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>)
-                                        <?php endif; ?>
-                                    </span>
+                                            <?php if ($a->start_time || $a->finish_time): ?>
+                                                (<?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>)
+                                            <?php endif; ?>
+                                        </span>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
@@ -288,6 +288,7 @@ echo $this->Html->css('support');
 </style>
 
 <script>
+    /* tabs: keep last tab per participant + sync hash */
     (function(){
         const shell  = document.querySelector('.pvm-shell');
         const pid    = shell?.getAttribute('data-participant-id') || '';
@@ -338,19 +339,39 @@ echo $this->Html->css('support');
 
 <script>
     (function(){
-        document.addEventListener('click', function(e){
-            const a = e.target.closest('a.js-new-activity');
-            if (!a) return;
-            e.preventDefault();
-
-            const shell = document.querySelector('.pvm-shell');
-            const pid   = a.getAttribute('data-participant-id') || shell?.getAttribute('data-participant-id') || '';
-            if (pid) {
-                const want = '#pv/' + pid + '/goals';
-                history.pushState({ pvId:String(pid), tab:'goals' }, '', want);
-                try{ sessionStorage.setItem(`pvm:lastTab:${pid}`, 'goals'); }catch(e){}
+        function buildBack(){
+            return location.pathname + location.search + location.hash;
+        }
+        function withBack(href){
+            const u = new URL(href, window.location.origin);
+            if (!u.origin || u.origin === window.location.origin) {
+                u.searchParams.set('back', buildBack());
             }
-            window.location.assign(a.href);
+            return u.toString();
+        }
+
+        document.addEventListener('click', function(e){
+            // New Activity
+            const newBtn = e.target.closest('a.js-new-activity');
+            if (newBtn) {
+                e.preventDefault();
+                const shell = document.querySelector('.pvm-shell');
+                const pid   = newBtn.getAttribute('data-participant-id') || shell?.getAttribute('data-participant-id') || '';
+                if (pid) {
+                    const want = '#pv/' + pid + '/goals';
+                    history.replaceState({ pvId:String(pid), tab:'goals' }, '', want);
+                    try{ sessionStorage.setItem(`pvm:lastTab:${pid}`, 'goals'); }catch(e){}
+                }
+                window.location.assign(withBack(newBtn.href));
+                return;
+            }
+
+            // Activity 标题
+            const a = e.target.closest('a.js-activity-view');
+            if (a) {
+                e.preventDefault();
+                window.location.assign(withBack(a.href));
+            }
         });
     })();
 </script>
@@ -400,6 +421,7 @@ echo $this->Html->css('support');
         });
     })();
 </script>
+
 
 
 
