@@ -39,8 +39,16 @@ $sName = $activity->support_worker
     ? trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''))
     : null;
 
-$backSafe    = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'Activities', 'action' => 'index'];
+
+$fallbackIndex = $this->Url->build(['controller' => 'Activities', 'action' => 'index']);
+
+
+$explicitBack = (string)($this->getRequest()->getQuery('back') ?? '');
+$backSafe     = $fallbackIndex;
+
 $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
+
+$selfUrl = $this->Url->build(['controller'=>'Activities','action'=>'view',$activity->id, '?' => array_filter(['back'=>$explicitBack])]);
 
 $AU_TZ = 'Australia/Melbourne';
 
@@ -85,12 +93,17 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
     <!-- Header -->
     <header class="rf-header">
-        <?= $this->Html->link(
-            $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
-            $backSafe,
-            ['escape'=>false,'class'=>'rf-back-link','aria-label'=>__('Back'),
-                'onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
-        ) ?>
+        <a
+            href="<?= h($backSafe) ?>"
+            class="rf-back-link"
+            aria-label="<?= h(__('Back')) ?>"
+            id="actSmartBackTop"
+            data-smart-back="1"
+            data-fallback="<?= h($fallbackIndex) ?>"
+            data-explicit-back="<?= h($explicitBack) ?>"
+        >
+            <?= $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']) ?>
+        </a>
 
         <h1 class="rf-title">
             <?= h($activity->title ?: $activityCode) ?>
@@ -101,7 +114,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
         <div class="rf-actions" style="display:flex;gap:10px;">
             <?php if ($can('edit')): ?>
-                <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>"
+                <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>?back=<?= urlencode($selfUrl) ?>"
                    class="btn rf-btn primary js-open-activity-edit"
                    data-activity-id="<?= (int)$activity->id ?>">
                     <?= __('Edit Activity') ?>
@@ -150,14 +163,15 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                         'controller' => 'ProgressUpdates',
                         'action' => 'view',
                         $update->id,
-                        '?' => ['redirect' => $this->request->getRequestTarget()]
+                        '?' => ['back' => $selfUrl]
                     ], ['class'=>'btn rf-btn small']) ?>
 
                     <?php if ($can('edit')): ?>
                         <?= $this->Html->link(__('Edit'), [
                             'controller' => 'ProgressUpdates',
                             'action' => 'edit',
-                            $update->id
+                            $update->id,
+                            '?' => ['back' => $selfUrl]
                         ], ['class'=>'btn rf-btn small']) ?>
                     <?php endif; ?>
 
@@ -179,7 +193,11 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 <div style="margin-top:10px;">
                     <?= $this->Html->link(
                         __('Add Shift Note'),
-                        ['controller' => 'ProgressUpdates', 'action' => 'add', '?' => ['activity_id' => $activity->id]],
+                        [
+                            'controller' => 'ProgressUpdates',
+                            'action' => 'add',
+                            '?' => ['activity_id' => $activity->id, 'back' => $selfUrl]
+                        ],
                         ['class'=>'btn rf-btn primary']
                     ) ?>
                 </div>
@@ -269,11 +287,14 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
     </div>
 
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
-        <?= $this->Html->link(
-            __('Back'),
-            $backSafe,
-            ['class'=>'btn rf-btn','onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
-        ) ?>
+        <a
+            href="<?= h($backSafe) ?>"
+            class="btn rf-btn"
+            id="actSmartBackBottom"
+            data-smart-back="1"
+            data-fallback="<?= h($fallbackIndex) ?>"
+            data-explicit-back="<?= h($explicitBack) ?>"
+        ><?= h(__('Back')) ?></a>
     </div>
 </section>
 
@@ -292,6 +313,57 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
 <script>
     (function(){
+        function isSameOriginUrl(u){
+            try{
+                const url = new URL(u, location.origin);
+                return url.origin === location.origin;
+            }catch(e){ return false; }
+        }
+        function isChildPage(u){
+            try{
+                const url = new URL(u, location.origin);
+                const p = url.pathname.toLowerCase();
+                return /(progress[-_]updates|shift[-_]notes|activities\/(add|edit))/.test(p);
+            }catch(e){ return false; }
+        }
+
+        // 进入详情页：如果来源像“列表/上级”，则记忆
+        (function rememberListLikeReferrer(){
+            const key = 'ACT:lastList';
+            if (document.referrer && isSameOriginUrl(document.referrer) && !isChildPage(document.referrer)) {
+                try { sessionStorage.setItem(key, document.referrer); } catch(_) {}
+            }
+        })();
+
+        document.addEventListener('click', function(e){
+            const a = e.target.closest('a[data-smart-back="1"]');
+            if (!a) return;
+
+            e.preventDefault();
+
+            const fallback   = a.getAttribute('data-fallback') || '/';
+            const explicit   = a.getAttribute('data-explicit-back') || '';
+            let   stored     = '';
+            try { stored = sessionStorage.getItem('ACT:lastList') || ''; } catch(_) {}
+
+            const ref = document.referrer || '';
+
+            const candidates = [
+                explicit,
+                stored,
+                (ref && isSameOriginUrl(ref) && !isChildPage(ref)) ? ref : '',
+                fallback
+            ].filter(Boolean);
+
+            const dest = candidates.find(isSameOriginUrl) || fallback;
+
+            location.assign(dest);
+        });
+    })();
+</script>
+
+<script>
+    (function(){
         function msOpen(el){
             const MS = window.ModalStack||{};
             if (typeof MS.show==='function') MS.show(el);
@@ -299,7 +371,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             else if (el) el.style.display='flex';
         }
 
-        // --- define BEFORE use ---
         /** Wire “characters remaining” for any [id][maxlength] field inside `scope`. */
         function wireCharHints(scope){
             if (!scope) return;
@@ -323,7 +394,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 paint(); // initial
             });
         }
-        // --------------------------
 
         // Runs inline and external <script> tags inside a container, in order
         function runScripts(container){
@@ -331,13 +401,8 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             scripts.forEach((old) => {
                 const s = document.createElement('script');
                 for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
-                if (old.src) {
-                    s.src = old.src;
-                    s.async = false;
-                } else {
-                    s.text = old.textContent || '';
-                }
-                document.body.appendChild(s); // ensure execution
+                if (old.src) { s.src = old.src; s.async = false; } else { s.text = old.textContent || ''; }
+                document.body.appendChild(s);
             });
         }
 
@@ -345,7 +410,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             document.getElementById('activityEditModal')?.remove(); // de-dup previous
 
             const url = '<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'
-                .replace('__ID__', String(activityId)) + '?modal=1';
+                .replace('__ID__', String(activityId)) + '?modal=1&back=<?= urlencode($selfUrl) ?>';
 
             try{
                 const r = await fetch(url, {
@@ -355,7 +420,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 const html = await r.text();
                 if (!r.ok || !html) throw new Error('HTTP ' + r.status);
 
-                // parse the HTML off-DOM
                 const tmp = document.createElement('div');
                 tmp.innerHTML = html.trim();
 
@@ -363,18 +427,12 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 if (!modal) throw new Error('Modal HTML not found (#activityEditModal)');
 
                 modal.setAttribute('data-remove-on-close', 'true');
-
-                // append to DOM first so queries work
                 document.body.appendChild(modal);
 
-                // wire counters immediately (helper already defined above)
                 wireCharHints(modal);
-
-                // run any scripts from the fragment (outside & inside modal)
                 runScripts(tmp);
                 runScripts(modal);
 
-                // call initializer if provided by fragment
                 if (typeof window.initActivityEditModal === 'function') {
                     try { window.initActivityEditModal(modal); } catch (e) { console.warn(e); }
                 }
@@ -382,9 +440,8 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 msOpen(modal);
             }catch(err){
                 console.error('[EditActivityModal] load failed:', err);
-                // fallback: open full edit page
                 window.location.assign('<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'
-                    .replace('__ID__', String(activityId)));
+                    .replace('__ID__', String(activityId)) + '?back=<?= urlencode($selfUrl) ?>');
             }
         }
 
@@ -397,3 +454,4 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         });
     })();
 </script>
+
