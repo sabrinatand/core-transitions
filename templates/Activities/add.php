@@ -108,7 +108,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     <label class="rf-label"><?= __('Participant*') ?></label>
                     <div class="rf-locked">
                         <strong><?= h($lockedPname) ?></strong>
-                        <!-- removed the #id -->
                     </div>
                 <?php else: ?>
                     <?= $this->Form->label('participant_id', __('Participant*'), ['class' => 'rf-label']) ?>
@@ -255,22 +254,28 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             <div class="rf-col rf-col-2">
                 <?= $this->Form->label('start_time', __('Start Time*'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('start_time', [
-                    'type'  => 'time',
-                    'label' => false,
-                    'class' => 'rf-input',
-                    'id'    => 'startTime',
-                    'required' => true,
+                    'type'      => 'time',
+                    'label'     => false,
+                    'class'     => 'rf-input time-input',
+                    'id'        => 'startTime',
+                    'required'  => true,
+                    'step'      => 60,              // 分钟粒度
+                    'inputmode' => 'numeric',
+                    'value'     => !empty($activity->start_time) ? $activity->start_time->format('H:i') : null,
                 ]) ?>
             </div>
 
             <div class="rf-col rf-col-2">
                 <?= $this->Form->label('finish_time', __('Finish Time*'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('finish_time', [
-                    'type'  => 'time',
-                    'label' => false,
-                    'class' => 'rf-input',
-                    'id'    => 'finishTime',
-                    'required' => true,
+                    'type'      => 'time',
+                    'label'     => false,
+                    'class'     => 'rf-input time-input',
+                    'id'        => 'finishTime',
+                    'required'  => true,
+                    'step'      => 60,              // 分钟粒度
+                    'inputmode' => 'numeric',
+                    'value'     => !empty($activity->finish_time) ? $activity->finish_time->format('H:i') : null,
                 ]) ?>
                 <small id="timeError" class="rf-error" style="display:none;color:#b91c1c;margin-top:4px;"></small>
             </div>
@@ -304,6 +309,25 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     .rf-col-12{ flex-basis: 100%; }
     .rf-input, .rf-textarea { width:100%; }
     .muted { color:#6b7280; }
+
+    /* 让 time 输入与其它输入风格一致（与 modal 保持一致） */
+    input[type="time"].time-input{
+        width: 100%;
+        min-height: 42px;
+        padding: 8px 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background-color: #fff;
+        font-size: 1rem;
+        line-height: 1.25;
+    }
+    input[type="time"].time-input:hover{ border-color:#d1d5db; }
+    input[type="time"].time-input:focus,
+    input[type="time"].time-input:focus-visible{
+        outline: none;
+        border-color:#7c3aed;
+        box-shadow:0 0 0 3px rgba(124,58,237,.15);
+    }
 </style>
 
 <!-- Char counter -->
@@ -577,6 +601,26 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     })();
 </script>
 
+<!-- Time: 统一为 HH:mm（强制 step=60，并裁掉 :ss）；并在校验前先规范化 -->
+<script>
+    (function () {
+        function trimSeconds(el){
+            if (!el) return;
+            if (/^\d{2}:\d{2}:\d{2}$/.test(el.value)) {
+                el.value = el.value.slice(0,5);
+            }
+        }
+
+        var timeInputs = document.querySelectorAll('input[type="time"]');
+        timeInputs.forEach(function (el) {
+            el.setAttribute('step', '60');
+            trimSeconds(el);                    // 页面载入时修正
+            el.addEventListener('input',  function(){ trimSeconds(el); });
+            el.addEventListener('change', function(){ trimSeconds(el); });
+        });
+    })();
+</script>
+
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const form   = document.getElementById('activityForm');
@@ -586,9 +630,17 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
 
         if (!start || !finish) return;
 
+        function trimSeconds(el){
+            if (/^\d{2}:\d{2}:\d{2}$/.test(el.value)) el.value = el.value.slice(0,5);
+        }
+
         function syncAndValidate() {
+            // 先统一裁掉秒
+            trimSeconds(start);
+            trimSeconds(finish);
+
             if (start.value) {
-                finish.min = start.value;
+                finish.min = start.value;       // 浏览器原生校验
             } else {
                 finish.removeAttribute('min');
             }
@@ -616,4 +668,5 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         });
     });
 </script>
+
 
