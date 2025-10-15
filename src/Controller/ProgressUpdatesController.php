@@ -3,23 +3,14 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-/**
- * ProgressUpdates Controller
- *
- * @property \App\Model\Table\ProgressUpdatesTable $ProgressUpdates
- */
+use Cake\I18n\FrozenTime;
+
 class ProgressUpdatesController extends AppController
 {
-    /**
-     * Index method
-     *
-     * @return \Cake\Http\Response|null|void Renders view
-     */
     public function index()
     {
         $order = $this->request->getQuery('order', 'latest');
         $dir = ($order === 'oldest') ? 'ASC' : 'DESC';
-
 
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
@@ -28,7 +19,6 @@ class ProgressUpdatesController extends AppController
             $this->Flash->error(__('You are not allowed to access shift note.'));
             return $this->redirect('/');
         }
-
 
         $query = $this->ProgressUpdates
             ->find()
@@ -39,20 +29,11 @@ class ProgressUpdatesController extends AppController
             ])
             ->orderBy(['ProgressUpdates.created' => $dir]);
 
-
         $query = $this->Authorization->applyScope($query, 'index');
         $progressUpdates = $this->paginate($query);
         $this->set(compact('progressUpdates', 'order'));
     }
 
-
-    /**
-     * View method
-     *
-     * @param string|null $id Progress Update id.
-     * @return \Cake\Http\Response|null|void Renders view
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
-     */
     public function view($id = null)
     {
         $progressUpdate = $this->ProgressUpdates->get($id, [
@@ -70,11 +51,6 @@ class ProgressUpdatesController extends AppController
         $this->set(compact('progressUpdate', 'redirect'));
     }
 
-    /**
-     * Add method
-     *
-     * @return \Cake\Http\Response|null|void Redirects on successful add, renders view otherwise.
-     */
     public function add()
     {
         $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
@@ -88,7 +64,7 @@ class ProgressUpdatesController extends AppController
 
         if ($activityId) {
             $activity = $this->ProgressUpdates->Activities->get($activityId, [
-                'contain' => ['Participants', 'SupportWorkers']
+                'contain' => ['Participants', 'SupportWorkers', 'NdisGoals', 'ProgressUpdates']
             ]);
 
             if (!empty($activity->progress_updates)) {
@@ -115,11 +91,20 @@ class ProgressUpdatesController extends AppController
             }
 
             if ($activity) {
+                // Ensure IDs from activity
                 $data['activity_id']    = $activity->id;
                 $data['participant_id'] = $activity->participant_id;
                 $data['account_id']     = $activity->account_id;
-                $data['start_time']     = $activity->start_time;
-                $data['finish_time']    = $activity->finish_time;
+
+                // Coerce start/finish to H:i:s because DB columns are TIME
+                $toHms = function ($val): ?string {
+                    if ($val instanceof \DateTimeInterface) return (new FrozenTime($val))->format('H:i:s');
+                    $raw = trim((string)$val);
+                    if ($raw === '') return null;
+                    try { return (new FrozenTime('1970-01-01 ' . $raw))->format('H:i:s'); } catch (\Throwable) { return null; }
+                };
+                $data['start_time']  = $toHms($activity->start_time);
+                $data['finish_time'] = $toHms($activity->finish_time);
             }
 
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $data);
@@ -128,6 +113,11 @@ class ProgressUpdatesController extends AppController
             if ($this->ProgressUpdates->save($progressUpdate)) {
                 $this->Flash->success(__('The shift note has been saved.'));
                 return $this->redirect(['controller' => 'Activities', 'action' => 'view', $progressUpdate->activity_id]);
+            }
+
+            $errs = $progressUpdate->getErrors();
+            if ($errs) {
+                $this->log('ProgressUpdates save failed: ' . print_r($errs, true), 'error');
             }
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
@@ -158,19 +148,10 @@ class ProgressUpdatesController extends AppController
         $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities', 'activity', 'locked'));
     }
 
-
-    /**
-     * Edit method
-     *
-     * @param string|null $id Progress Update id.
-     * @return \Cake\Http\Response|null|void Redirects on successful edit, renders view otherwise.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
-     */
     public function edit($id = null)
     {
         $progressUpdate = $this->ProgressUpdates->get($id, contain: []);
         $this->Authorization->authorize($progressUpdate, 'edit');
-
 
         if ($this->request->is(['patch', 'post', 'put'])) {
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
@@ -181,33 +162,22 @@ class ProgressUpdatesController extends AppController
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
-
         $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
         $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
         $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
-
 
         $participants = $participants ?? [];
         $accounts = $accounts ?? [];
         $activities = $activities ?? [];
 
-
         $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
     }
 
-    /**
-     * Delete method
-     *
-     * @param string|null $id Progress Update id.
-     * @return \Cake\Http\Response|null Redirects to index.
-     * @throws \Cake\Datasource\Exception\RecordNotFoundException When record not found.
-     */
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
         $progressUpdate = $this->ProgressUpdates->get($id);
         $this->Authorization->authorize($progressUpdate, 'delete');
-
 
         if ($this->ProgressUpdates->delete($progressUpdate)) {
             $this->Flash->success(__('The shift note has been deleted.'));
