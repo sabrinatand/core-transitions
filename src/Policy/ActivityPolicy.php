@@ -11,37 +11,27 @@ class ActivityPolicy
     public function __construct() { $this->access = new AssignmentAccess(); }
 
     private function roleOf(IdentityInterface $u): string
-    {
-        return strtolower((string)($u->get('role') ?? ''));
-    }
+    { return strtolower((string)($u->get('role') ?? '')); }
 
     public function canView(IdentityInterface $u, Activity $a): bool
     {
         $role = $this->roleOf($u);
 
-        if ($role === 'admin') {
-            return true;
-        }
+        if ($role === 'admin') return true;
 
         if ($role === 'participant') {
             return (int)$a->participant_id === (int)$u->get('id');
         }
 
         if ($role === 'supportworker') {
-            // Allow if:
-            //   - this SW created the activity, OR
-            //   - the activity belongs to a participant they are actively assigned to today
             $selfId = (int)$u->get('id');
-            if ((int)$a->account_id === $selfId) {
-                return true;
-            }
+            if ((int)$a->account_id === $selfId) return true;
 
             $assignedPids = $this->access->assignedParticipantIdsForTodayByAccount($selfId);
             return in_array((int)$a->participant_id, $assignedPids, true);
         }
 
         if ($role === 'guardian') {
-            // Guardian can view if they are linked to the participant on this activity
             return $this->access->isGuardianOfByAccount(
                 (int)$u->get('id'),
                 (int)$a->participant_id
@@ -54,12 +44,10 @@ class ActivityPolicy
     public function canAdd(IdentityInterface $u, Activity $a): bool
     {
         $role = $this->roleOf($u);
-
-        if ($role === 'admin') {
-            return true;
-        }
+        if ($role === 'admin') return true;
 
         if ($role === 'supportworker') {
+            // SW creates activities as themselves; build rules already verify assignment.
             return (int)$a->account_id === (int)$u->get('id');
         }
 
@@ -68,30 +56,40 @@ class ActivityPolicy
 
     public function canEdit(IdentityInterface $u, Activity $a): bool
     {
-        return $this->canAdd($u, $a);
+        $role = $this->roleOf($u);
+        if ($role === 'admin') return true;
+
+        if ($role === 'supportworker') {
+            $selfId = (int)$u->get('id');
+            if ((int)$a->account_id === $selfId) return true; // owner
+
+            // NEW: allow edit when SW is assigned to this participant
+            $assignedPids = $this->access->assignedParticipantIdsForTodayByAccount($selfId);
+            return in_array((int)$a->participant_id, $assignedPids, true);
+        }
+
+        return false;
     }
 
     public function canDelete(IdentityInterface $u, Activity $a): bool
     {
-        return $this->canAdd($u, $a);
+        // Mirror canEdit so SWs assigned to the participant may also delete
+        return $this->canEdit($u, $a);
     }
 
-    // Kept for completeness; Authorization::applyScope() uses the TablePolicy above.
+    // Keep scopeIndex for completeness; table policy already handles it.
     public function scopeIndex(IdentityInterface $u, $query, array $options)
     {
         $role = $this->roleOf($u);
         $id   = (int)$u->get('id');
 
-        if ($role === 'admin') {
-            return $query;
-        }
+        if ($role === 'admin') return $query;
 
         if ($role === 'participant') {
             return $query->where(['Activities.participant_id' => $id]);
         }
 
         if ($role === 'supportworker') {
-            // Mirror ActivitiesTablePolicy: own activities OR assigned participant activities
             $pids = $this->access->assignedParticipantIdsForTodayByAccount($id);
             return $query->where([
                 'OR' => [

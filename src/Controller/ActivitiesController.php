@@ -928,20 +928,7 @@ class ActivitiesController extends AppController
         $this->request->allowMethod(['post', 'delete']);
         $activity = $this->Activities->get($id);
 
-        $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
-
-        if ($role === 'supportworker') {
-            if ((int)$identity->get('id') !== (int)$activity->account_id) {
-                $this->Flash->error(__('You cannot delete activities that are not yours.'));
-                return $this->redirect([
-                    'action' => 'view',
-                    $activity->id,
-                    '?' => $this->request->getQueryParams()
-                ]);
-            }
-        }
-
+        // Single source of truth: defer to policy (admin OR SW owner OR SW assigned)
         $this->Authorization->authorize($activity, 'delete');
 
         if ($this->Activities->delete($activity)) {
@@ -953,7 +940,6 @@ class ActivitiesController extends AppController
         $queryParams = $this->request->getQueryParams();
         return $this->redirect(['action' => 'index', '?' => $queryParams]);
     }
-
 
     public function feed()
     {
