@@ -576,7 +576,12 @@ class ActivitiesController extends AppController
             $activity->status       = $activity->status ?: 'scheduled';
             $activity->is_milestone = 0;
         }
+
+        $backUrl = $this->request->getQuery('back')
+            ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
+
         $this->Authorization->authorize($activity, 'add');
+
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
@@ -613,23 +618,8 @@ class ActivitiesController extends AppController
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
-                if ($contextGoal) {
-                    return $this->redirect([
-                        'controller' => 'NdisGoals',
-                        'action' => 'view',
-                        $contextGoal->id,
-                        '?' => ['view' => $viewMode]
-                    ]);
-                }
-                if ($contextParticipant) {
-                    return $this->redirect([
-                        'controller' => 'Accounts',
-                        'action' => 'view',
-                        $contextParticipant->id,
-                        '?' => ['view' => $viewMode]
-                    ]);
-                }
-                return $this->redirect(['action' => 'index', '?' => ['view' => $viewMode]]);
+                $back = $this->resolveBackAfterSave($contextGoal, $contextParticipant, $viewMode);
+                return $this->redirect($back);
             }
 
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
@@ -690,6 +680,7 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
         }
+
         // --- FORCE FILTER SW LIST WHEN CONTEXT IS LOCKED (Goal or Participant) ---
         if (($contextGoal || $contextParticipant) && $role !== 'supportworker') {
             $pidToRestrict = $contextGoal
@@ -720,8 +711,6 @@ class ActivitiesController extends AppController
                 $supportWorkers = []; // none assigned
             }
         }
-
-
 
         $swParticipantsMap = [];
         try {
@@ -763,9 +752,6 @@ class ActivitiesController extends AppController
             $participantGoalsMap[$pid][] = $gid;
         }
 
-        $backUrl = $this->request->getQuery('back')
-            ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
-
         $this->set(compact(
             'activity',
             'backUrl',
@@ -782,6 +768,47 @@ class ActivitiesController extends AppController
             'participantGoalsMap'
         ));
     }
+    private function sanitizeBackUrl(?string $back): ?string
+    {
+        $back = trim((string)$back);
+        if ($back === '') {
+            return null;
+        }
+
+        if (!preg_match('~^/[^/].*~', $back)) {
+            return null;
+        }
+        if (preg_match('~^/activities/add(?:\?|$)~i', $back)) {
+            return null;
+        }
+        return $back;
+    }
+
+    private function resolveBackAfterSave($contextGoal, $contextParticipant, string $viewMode): string
+    {
+        $rawBack = (string)($this->request->getData('back')
+            ?? $this->request->getQuery('back')
+            ?? $this->request->referer(true)
+            ?? '');
+        $back = $this->sanitizeBackUrl($rawBack);
+
+        if ($back) {
+            return $back;
+        }
+
+        if ($contextGoal) {
+            return $this->Url->build(['controller' => 'Participants', 'action' => 'index'])
+                . '#pv/' . (int)$contextGoal->participant_id . '/goals';
+        }
+        if ($contextParticipant) {
+            return $this->Url->build(['controller' => 'Participants', 'action' => 'index'])
+                . '#pv/' . (int)$contextParticipant->id . '/goals';
+        }
+
+        return $this->Url->build(['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]]);
+    }
+
+
     public function edit($id = null)
     {
         $activity = $this->Activities->get($id, contain: ['SupportWorkers']);

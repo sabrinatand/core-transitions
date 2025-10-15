@@ -11,6 +11,10 @@
 
 $identity = $this->Identity->get();
 $role = strtolower((string)($identity?->get('role') ?? ''));
+
+$backParam = (string)($this->getRequest()->getQuery('back') ?? '');
+$backArray = ['controller'=>'Activities','action'=>'index'];
+$backResolved = $backParam !== '' ? $backParam : ($this->request->referer(true) ?: $this->Url->build($backArray));
 ?>
 <div class="row">
     <div class="column column-80">
@@ -40,9 +44,7 @@ $role = strtolower((string)($identity?->get('role') ?? ''));
                     ]) ?>
 
                     <?php if ($role === 'supportworker'): ?>
-                        <?= $this->Form->hidden('account_id', [
-                            'value' => $identity->get('id')
-                        ]) ?>
+                        <?= $this->Form->hidden('account_id', ['value' => $identity->get('id')]) ?>
                         <p><strong><?= __('Support Worker: ') ?></strong>
                             <?= h($identity->get('first_name') . ' ' . $identity->get('last_name')) ?>
                             (<?= h($identity->get('email')) ?>)
@@ -82,12 +84,21 @@ $role = strtolower((string)($identity?->get('role') ?? ''));
             </fieldset>
 
             <?= $this->Form->button(__('Submit')) ?>
-            <?= $this->Html->link(
-                __('Back'),
-                $this->request->referer(true) ?: ['action' => 'index'],
-                ['class' => 'button']
-            ) ?>
+
+            <!-- 取消返回：用 replace，避免把“Add”留在历史里 -->
+            <a href="<?= h($backResolved) ?>" class="button" data-replace-back="1"><?= __('Back') ?></a>
+
             <?= $this->Form->end() ?>
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('click', function(e){
+        const a = e.target.closest('a[data-replace-back="1"]');
+        if (!a) return;
+        e.preventDefault();
+        const href = a.getAttribute('href') || '/';
+        location.replace(href);
+    });
+</script>

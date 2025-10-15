@@ -3,6 +3,12 @@
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\ProgressUpdate $progressUpdate
  */
+
+$backParam   = (string)($this->getRequest()->getQuery('back') ?? '');
+$backArray   = ['controller'=>'Activities','action'=>'index'];
+$backResolved = $backParam !== '' ? $backParam : ($this->request->referer(true) ?: $this->Url->build($backArray));
+
+$selfUrl = $this->Url->build(['action'=>'edit', $progressUpdate->id, '?' => array_filter(['back'=>$backParam])]);
 ?>
 <div class="row">
     <div class="column column-80">
@@ -36,8 +42,21 @@
                 echo $this->Form->control('next_steps', ['type' => 'textarea']);
                 ?>
             </fieldset>
+
             <?= $this->Form->button(__('Save Changes')) ?>
+            <a href="<?= h($backResolved) ?>" class="button" data-replace-back="1"><?= __('Back') ?></a>
+
             <?= $this->Form->end() ?>
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('click', function(e){
+        const a = e.target.closest('a[data-replace-back="1"]');
+        if (!a) return;
+        e.preventDefault();
+        const href = a.getAttribute('href') || '/';
+        location.replace(href);
+    });
+</script>
