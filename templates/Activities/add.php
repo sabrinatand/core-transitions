@@ -7,12 +7,13 @@
  * @var array<int,string> $participants
  * @var \App\Model\Entity\NdisGoal|null $contextGoal
  * @var \App\Model\Entity\Account|null $contextParticipant
- * @var array $backUrl
- * @var array<int,int[]> $swParticipantsMap    // support worker id => [participant ids...]
- * @var array<int,int[]> $participantGoalsMap  // participant id  => [goal ids...]
+ * @var array|string $backUrl
+ * @var array<int,int[]> $swParticipantsMap
+ * @var array<int,int[]> $participantGoalsMap
  */
 
 use Cake\I18n\FrozenDate;
+
 $today = FrozenDate::today();
 
 $identity = $this->request->getAttribute('identity');
@@ -27,6 +28,11 @@ $backSafe = $backUrl
         : ($contextParticipant
             ? ['controller' => 'Accounts', 'action' => 'view', $contextParticipant->id]
             : ['controller' => 'Activities', 'action' => 'index'])) ;
+
+// NEW: build an absolute URL for the hidden "back" field so the controller can safely use it.
+$backForHidden = is_array($backSafe)
+    ? $this->Url->build($backSafe, ['fullBase' => true])
+    : (string)$backSafe;
 
 $this->assign('title', __('Add Activity'));
 
@@ -80,7 +86,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
 
         <!-- Support Worker / Participant -->
         <div class="rf-row rf-gap">
-            <!-- Support Worker -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('account_id', __('Support Worker*'), ['class' => 'rf-label']) ?>
                 <?php if ($supportWorkerLocked): ?>
@@ -93,7 +98,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'empty'    => __('Select support worker'),
                     'class'    => 'rf-input',
                     'disabled' => $supportWorkerLocked,
-                    'id'       => 'accountSelect', // keep id on the SELECT
+                    'id'       => 'accountSelect',
                 ]) ?>
                 <small id="swHint" class="muted" style="display:block;margin-top:4px;"></small>
                 <?php if ($supportWorkerLocked): ?>
@@ -101,7 +106,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 <?php endif; ?>
             </div>
 
-            <!-- Participant -->
             <div class="rf-col rf-col-6">
                 <?php if ($lockedPid): ?>
                     <?= $this->Form->hidden('participant_id', ['value' => $lockedPid, 'id' => 'participantSelect']) ?>
@@ -127,14 +131,11 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
 
         <!-- Goal / Title -->
         <div class="rf-row rf-gap">
-            <!-- Goal -->
             <div class="rf-col rf-col-6">
                 <?php if ($contextGoal): ?>
                     <?= $this->Form->hidden('goal_id', ['value' => (int)$contextGoal->id, 'id' => 'goalSelect']) ?>
                     <label class="rf-label"><?= __('Goal*') ?></label>
-                    <div class="rf-locked">
-                        <strong><?= h($contextGoal->title) ?></strong>
-                    </div>
+                    <div class="rf-locked"><strong><?= h($contextGoal->title) ?></strong></div>
                 <?php else: ?>
                     <?= $this->Form->label('goal_id', __('Goal*'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('goal_id', [
@@ -151,7 +152,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                 <?php endif; ?>
             </div>
 
-            <!-- Title -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('title', __('Title*'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('title', [
@@ -176,7 +176,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             'cancelled'   => __('Cancelled'),
         ]; ?>
 
-        <!-- Status / Is Milestone -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->label('status', __('Status*'), ['class' => 'rf-label']) ?>
@@ -204,7 +203,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             </div>
         </div>
 
-        <!-- Description -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
                 <?= $this->Form->label('description', __('Description*'), ['class' => 'rf-label']) ?>
@@ -221,7 +219,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             </div>
         </div>
 
-        <!-- Date / Times / Location -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-4">
                 <?= $this->Form->label('location', __('Location'), ['class' => 'rf-label']) ?>
@@ -247,7 +244,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'class'    => 'rf-input',
                     'required' => true,
                     'min'      => $today->addDays(1)->format('Y-m-d'),
-                    'max'      => '9999-12-31', // keeps native input sane
+                    'max'      => '9999-12-31',
                 ]) ?>
             </div>
 
@@ -259,7 +256,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'class'     => 'rf-input time-input',
                     'id'        => 'startTime',
                     'required'  => true,
-                    'step'      => 60,              // 分钟粒度
+                    'step'      => 60,
                     'inputmode' => 'numeric',
                     'value'     => !empty($activity->start_time) ? $activity->start_time->format('H:i') : null,
                 ]) ?>
@@ -273,7 +270,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
                     'class'     => 'rf-input time-input',
                     'id'        => 'finishTime',
                     'required'  => true,
-                    'step'      => 60,              // 分钟粒度
+                    'step'      => 60,
                     'inputmode' => 'numeric',
                     'value'     => !empty($activity->finish_time) ? $activity->finish_time->format('H:i') : null,
                 ]) ?>
@@ -283,12 +280,8 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
 
         <!-- Footer actions -->
         <div class="rf-actions">
-            <?= $this->Html->link(
-                __('Cancel'),
-                $backUrl,
-                ['class' => 'btn rf-btn']
-            ) ?>
-            <?= $this->Form->hidden('back', ['value' => $backUrl]) ?>
+            <?= $this->Html->link(__('Cancel'), $backSafe, ['class' => 'btn rf-btn']) ?>
+            <?= $this->Form->hidden('back', ['value' => $backForHidden]) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Create Activity') ?></button>
         </div>
 
@@ -309,8 +302,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     .rf-col-12{ flex-basis: 100%; }
     .rf-input, .rf-textarea { width:100%; }
     .muted { color:#6b7280; }
-
-    /* 让 time 输入与其它输入风格一致（与 modal 保持一致） */
     input[type="time"].time-input{
         width: 100%;
         min-height: 42px;
@@ -352,12 +343,12 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     })();
 </script>
 
-<!-- Filtering + hints -->
+<!-- Filtering + hints (unchanged) -->
 <script>
     (() => {
-        const swSel   = document.querySelector('select#accountSelect'); // select only
-        const partSel = document.getElementById('participantSelect'); // participant (maybe hidden+locked)
-        const goalSel = document.getElementById('goalSelect');        // goal (maybe hidden+locked)
+        const swSel   = document.querySelector('select#accountSelect');
+        const partSel = document.getElementById('participantSelect');
+        const goalSel = document.getElementById('goalSelect');
 
         const swHint   = document.getElementById('swHint');
         const partHint = document.getElementById('participantHint');
@@ -438,25 +429,20 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             disableSelect(goalSel);
             if (reset) {
                 rebuildOptions(
-                    goalSel,
-                    {},
-                    '<?= addslashes(__('Select goal')) ?>',
+                    goalSel, {}, '<?= addslashes(__('Select goal')) ?>',
                     '<?= addslashes(__('Select a participant first')) ?>'
                 );
             }
             setHint(goalHint, '');
         }
 
-        // --- Support worker change → filter participants; goal reset only if participant actually changes.
         function onSupportWorkerChange(){
             const swId = swSel.value;
             const prevPart = partSel.value;
 
             if (!swId) {
                 rebuildOptions(
-                    partSel,
-                    ALL_PARTS,
-                    '<?= addslashes(__('Select participant')) ?>',
+                    partSel, ALL_PARTS, '<?= addslashes(__('Select participant')) ?>',
                     '<?= addslashes(__('No participants available')) ?>'
                 );
                 setHint(partHint, '');
@@ -473,9 +459,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             const partsSubset = subsetMap(ALL_PARTS, allowedPids);
 
             rebuildOptions(
-                partSel,
-                partsSubset,
-                '<?= addslashes(__('Select participant')) ?>',
+                partSel, partsSubset, '<?= addslashes(__('Select participant')) ?>',
                 '<?= addslashes(__('No participants for this support worker')) ?>'
             );
 
@@ -494,7 +478,6 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             }
         }
 
-        // --- Participant change → filter goals only.
         function onParticipantChange(){
             const pid = partSel.value;
 
@@ -507,9 +490,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             const goalSubset = subsetMap(ALL_GOALS, allowedGoalIds);
 
             rebuildOptions(
-                goalSel,
-                goalSubset,
-                '<?= addslashes(__('Select goal')) ?>',
+                goalSel, goalSubset, '<?= addslashes(__('Select goal')) ?>',
                 '<?= addslashes(__('No goals for this participant')) ?>'
             );
 
@@ -521,10 +502,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             enableSelect(goalSel);
         }
 
-        // --- When participant/goal are locked by context, filter the SW list to ONLY SWs assigned to that participant.
         function filterSupportWorkersForLockedParticipant(){
             const participantLocked = !!<?= $lockedPid ? 'true' : 'false' ?>;
-            const swLocked = swSel.disabled; // supportWorkerLocked uses disabled + hidden input
+            const swLocked = swSel.disabled;
             if (!participantLocked || swLocked) return;
 
             const pid = String(<?= $lockedPid ? (int)$lockedPid : 0 ?>);
@@ -539,9 +519,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             const subset = subsetMap(ALL_SWS, allowedSwIds);
 
             rebuildOptions(
-                swSel,
-                subset,
-                '<?= addslashes(__('Select support worker')) ?>',
+                swSel, subset, '<?= addslashes(__('Select support worker')) ?>',
                 '<?= addslashes(__('No support workers assigned to this participant')) ?>'
             );
 
@@ -552,11 +530,9 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             }
         }
 
-        // Wire up
         swSel.addEventListener('change', onSupportWorkerChange);
         partSel.addEventListener('change', onParticipantChange);
 
-        // Initial state on page load / after validation errors:
         filterSupportWorkersForLockedParticipant();
 
         if (partSel.value) onParticipantChange();
@@ -565,7 +541,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     })();
 </script>
 
-<!-- Activity date: safer normalization (no blocking while typing) -->
+<!-- Date normalization -->
 <script>
     (function(){
         const ad = document.querySelector('input[name="activity_date"]');
@@ -601,7 +577,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
     })();
 </script>
 
-<!-- Time: 统一为 HH:mm（强制 step=60，并裁掉 :ss）；并在校验前先规范化 -->
+<!-- Time normalization + validation -->
 <script>
     (function () {
         function trimSeconds(el){
@@ -614,7 +590,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         var timeInputs = document.querySelectorAll('input[type="time"]');
         timeInputs.forEach(function (el) {
             el.setAttribute('step', '60');
-            trimSeconds(el);                    // 页面载入时修正
+            trimSeconds(el);
             el.addEventListener('input',  function(){ trimSeconds(el); });
             el.addEventListener('change', function(){ trimSeconds(el); });
         });
@@ -635,12 +611,11 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         }
 
         function syncAndValidate() {
-            // 先统一裁掉秒
             trimSeconds(start);
             trimSeconds(finish);
 
             if (start.value) {
-                finish.min = start.value;       // 浏览器原生校验
+                finish.min = start.value;
             } else {
                 finish.removeAttribute('min');
             }
@@ -668,5 +643,3 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
         });
     });
 </script>
-
-

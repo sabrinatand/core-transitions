@@ -6,6 +6,7 @@ namespace App\Controller;
 use Cake\I18n\FrozenDate;
 use Cake\I18n\FrozenTime;
 use App\Service\Access\AssignmentAccess;
+use Cake\Routing\Router;
 
 /**
  * Activities Controller
@@ -17,24 +18,19 @@ class ActivitiesController extends AppController
     public function initialize(): void
     {
         parent::initialize();
-
         $this->loadComponent('FormProtection');
     }
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
-
-        // 如果启用了 FormProtection/Security，需要解锁该动作
         if ($this->components()->has('FormProtection')) {
             $this->FormProtection->setConfig('unlockedActions', ['updateStatus']);
         }
         if ($this->components()->has('Security')) {
             $this->Security->setConfig('unlockedActions', ['updateStatus']);
         }
-//        if ($this->components()->has('Authentication')) {
-//            $this->Authentication->allowUnauthenticated(['updateStatus']);
-//        }
     }
+
     private function isGoalActive(object $goal = null): bool
     {
         if (!$goal) return false;
@@ -771,41 +767,70 @@ class ActivitiesController extends AppController
     private function sanitizeBackUrl(?string $back): ?string
     {
         $back = trim((string)$back);
-        if ($back === '') {
-            return null;
-        }
+        if ($back === '') return null;
 
+        // Only accept app-internal absolute paths like "/activities?x=y"
         if (!preg_match('~^/[^/].*~', $back)) {
             return null;
         }
+        // Never go back to /activities/add
         if (preg_match('~^/activities/add(?:\?|$)~i', $back)) {
             return null;
         }
         return $back;
     }
 
-    private function resolveBackAfterSave($contextGoal, $contextParticipant, string $viewMode): string
+    /**
+     * Important: return arrays for internal fallbacks so Cake adds the base only once.
+     * If the user posted an absolute http(s) URL in the hidden "back" field, return it verbatim.
+     * If we get an app-relative path string ("/something"), strip any duplicated base before returning.
+     */
+    private function resolveBackAfterSave($contextGoal, $contextParticipant, string $viewMode): array|string
     {
         $rawBack = (string)($this->request->getData('back')
             ?? $this->request->getQuery('back')
             ?? $this->request->referer(true)
             ?? '');
-        $back = $this->sanitizeBackUrl($rawBack);
 
-        if ($back) {
-            return $back;
+        // absolute external/internal URL → use as-is
+        if (preg_match('~^https?://~i', $rawBack)) {
+            return $rawBack;
         }
 
+        // app-internal path → sanitize and strip base if it somehow slipped in
+        $back = $this->sanitizeBackUrl($rawBack);
+        if ($back) {
+            $base = (string)($this->request->getAttribute('base') ?? '');
+            if ($base !== '' && str_starts_with($back, $base)) {
+                $back = substr($back, strlen($base));
+                if ($back === '' || $back[0] !== '/') {
+                    $back = '/' . ltrim($back, '/');
+                }
+            }
+            return $back; // e.g. "/activities" or "/activities?view=cards"
+        }
+
+        // --- Internal fallbacks (as route arrays!) ---
         if ($contextGoal) {
-            return $this->Url->build(['controller' => 'Participants', 'action' => 'index'])
-                . '#pv/' . (int)$contextGoal->participant_id . '/goals';
+            return [
+                'controller' => 'Participants',
+                'action'     => 'index',
+                '#'          => 'pv/' . (int)$contextGoal->participant_id . '/goals',
+            ];
         }
         if ($contextParticipant) {
-            return $this->Url->build(['controller' => 'Participants', 'action' => 'index'])
-                . '#pv/' . (int)$contextParticipant->id . '/goals';
+            return [
+                'controller' => 'Participants',
+                'action'     => 'index',
+                '#'          => 'pv/' . (int)$contextParticipant->id . '/goals',
+            ];
         }
 
-        return $this->Url->build(['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]]);
+        // If you want to ALWAYS land on /activities (no view param), keep it simple:
+        return ['controller' => 'Activities', 'action' => 'index'];
+
+        // If you prefer to preserve view mode, use this instead:
+        // return ['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]];
     }
 
 
@@ -906,7 +931,7 @@ class ActivitiesController extends AppController
                 if ($this->request->accepts('application/json')) {
                     return $this->response->withType('application/json')->withStringBody(json_encode([
                         'success'  => true,
-                        'redirect' => is_array($redirect) ? $this->Url->build($redirect) : (string)$redirect,
+                        'redirect' => is_array($redirect) ? Router::url($redirect) : (string)$redirect,
                     ]));
                 }
 
