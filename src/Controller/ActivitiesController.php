@@ -18,17 +18,17 @@ class ActivitiesController extends AppController
     public function initialize(): void
     {
         parent::initialize();
-        $this->loadComponent('FormProtection');
+        //$this->loadComponent('FormProtection');
     }
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
-        if ($this->components()->has('FormProtection')) {
-            $this->FormProtection->setConfig('unlockedActions', ['updateStatus']);
-        }
-        if ($this->components()->has('Security')) {
-            $this->Security->setConfig('unlockedActions', ['updateStatus']);
-        }
+        //if ($this->components()->has('FormProtection')) {
+        //    $this->FormProtection->setConfig('unlockedActions', ['updateStatus']);
+        //}
+        //if ($this->components()->has('Security')) {
+        //    $this->Security->setConfig('unlockedActions', ['updateStatus']);
+        //}
     }
 
     private function isGoalActive(object $goal = null): bool

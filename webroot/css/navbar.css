@@ -47,6 +47,13 @@ body {
     flex-direction: column;
     min-height: 100vh;
 }
+body.is-auth {
+    /* gradient overlay on top of photo for readability */
+    background:
+        linear-gradient(180deg, rgba(0,0,0,.06), rgba(0,0,0,.06)),
+        url('../img/login-bg.png') center / cover no-repeat fixed,
+        #eef3f9; /* fallback color */
+}
 
 h1, h2, h3, h4, h5, h6,
 .heading, .sidebar__brand, .navbar-brand {
@@ -201,21 +208,17 @@ button, input, select, textarea, .sidebar__link, .btn {
 }
 
 /** Login Page **/
+.login-hero { display: none !important; }
+
+
 .login-shell{
-    display:grid;
-    grid-template-columns: minmax(320px, 45%) 1fr;
-    min-height:100vh;
+    grid-template-columns: 1fr !important;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
 }
 
-.login-hero{
-    position:relative;
-    background:#523e19;
-    color:#fff;
-    padding:56px;
-    display:flex;
-    flex-direction:column;
-    justify-content: center;
-}
 
 .login-hero__brand{
     position: absolute;
@@ -260,21 +263,23 @@ button, input, select, textarea, .sidebar__link, .btn {
 .hero-bg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.08;}
 
 .login-panel{
-    background: var(--paper);
-    padding: 40px;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-}
-.panel-title{
-    font:700 36px/1.2 "Poppins", system-ui, sans-serif;
-    color:var(--brand); letter-spacing:.5px; margin:0 0 8px;
-}
+    width: min(92vw, 440px);
+    min-height: initial;
+    align-items: stretch;
+    justify-content: initial;
 
-.login-form{width:min(560px, 100%); display:flex; flex-direction:column; gap:18px}
+
+    background: var(--card, #fff);
+    border: 1px solid var(--line, #E8E0D6);
+    border-radius: 18px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.06);
+    padding: 24px 22px;
+    text-align: left;
+}
+.login-form{ width: 100% !important; }     /* override min(560px,100%) */
+.panel-title{ text-align: center; margin-bottom: 4px; }
+.row-between{ margin-top: 4px; }
+
 .field{display:flex; flex-direction:column; gap:8px}
 .field__label{
     display:flex; align-items:center; gap:10px;
@@ -291,8 +296,14 @@ button, input, select, textarea, .sidebar__link, .btn {
 }
 .input::placeholder{color:#A3927D}
 .input:focus{outline:3px solid var(--focus); outline-offset:2px}
-
-.row-between{display:flex; align-items:center; justify-content:space-between}
+@supports (backdrop-filter: blur(10px)) {
+    .login-panel{
+        background: rgba(255,255,255,.85);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,.7);
+    }
+}
 .link{color:var(--brand); text-decoration:none; font-weight:600}
 .link:hover{text-decoration:underline}
 

@@ -357,11 +357,13 @@ $this->Form->unlockField('account_id');
             clearErrors();
 
             try{
+                const csrfToken = document.querySelector('meta[name="csrfToken"]').getAttribute('content');
                 const res = await fetch(form.action, {
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json'
+                        'Accept': 'application/json',
+                        'X-CSRF-Token': csrfToken
                     },
                     body: new FormData(form),
                     credentials: 'same-origin'

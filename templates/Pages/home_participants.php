@@ -57,50 +57,61 @@ $milestonesIcon = $this->Url->image('milestones.png');
 ?>
 <section class="pdb-shell">
     <div class="pdb-grid container">
-        <aside class="pdb-profile card" style="grid-area: profile;">
-            <div class="profile-header">
-                <div class="avatar"><div class="av-sq" aria-hidden="true"><?= h($initial) ?></div></div>
-                <h2 class="name"><?= h($participant->first_name ?? __('Participant')) ?></h2>
-            </div>
+        <aside class="profile-card card">
+            <header class="profile-head">
+                <div class="avatar-wrap">
+                    <div class="avatar-initials" aria-hidden="true"><?= h($initial) ?></div>
+                </div>
+                <h2 class="profile-name"><?= h($participant->first_name ?? __('Participant')) ?></h2>
+            </header>
 
-            <div class="stats">
-                <div class="stat pill">
-                    <img src="<?= $milestonesIcon ?>" alt="" class="ico-img" />
-                    <div>
-                        <div class="value"><?= (int)$milestonesCompleted ?></div>
-                        <div class="label"><?= __('Milestones Completed') ?></div>
+            <div class="stat-grid" role="group" aria-label="<?= __('Participant stats') ?>">
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <img src="<?= $milestonesIcon ?>" alt="" />
+                    </div>
+                    <div class="stat-meta">
+                        <div class="stat-value"><?= (int)$milestonesCompleted ?></div>
+                        <div class="stat-label"><?= __('Milestones Completed') ?></div>
                     </div>
                 </div>
-                <div class="stat pill">
-                    <img src="<?= $goalsIcon ?>" alt="" class="ico-img" />
-                    <div>
-                        <div class="value"><?= (int)$goalsAchieved ?></div>
-                        <div class="label"><?= __('Goals Achieved') ?></div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <img src="<?= $goalsIcon ?>" alt="" />
+                    </div>
+                    <div class="stat-meta">
+                        <div class="stat-value"><?= (int)$goalsAchieved ?></div>
+                        <div class="stat-label"><?= __('Goals Achieved') ?></div>
                     </div>
                 </div>
             </div>
+        </aside>
 
-            <div class="section-title">
-                <h3 style="margin:0"><?= __('Support Team') ?></h3>
+        <?php
+        $supportTeam = $supportTeam ?? [];
+        ?>
+        <aside class="support-card card">
+            <div class="support-head">
+                <h3 class="support-title"><?= __('Support Team') ?></h3>
                 <span aria-hidden="true" class="muted">›</span>
             </div>
 
-            <div class="team">
-                <?php if (!empty($supportTeam)): ?>
+            <?php if (!empty($supportTeam)): ?>
+                <div class="sw-grid">
                     <?php foreach ($supportTeam as $u):
                         $nm  = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: ($u->email ?? ('#' . (int)($u->id ?? 0)));
                         $ini = strtoupper(mb_substr(($u->first_name ?? $nm), 0, 1));
-                        $url = $this->Url->build(['controller'=>'Accounts','action'=>'view',$u->id]);
                         ?>
-                        <a class="chip" href="<?= $url ?>">
-                            <div class="chip-av"><div class="av-circle" aria-hidden="true"><?= h($ini) ?></div></div>
-                            <div class="chip-txt"><?= h($nm) ?></div>
-                        </a>
+                        <div class="sw-card">
+                            <div class="sw-avatar" aria-hidden="true"><?= h($ini) ?></div>
+                            <div class="sw-name"><?= h($nm) ?></div>
+                        </div>
                     <?php endforeach; ?>
-                <?php else: ?>
-                    <span class="muted"><?= __('No support workers assigned.') ?></span>
-                <?php endif; ?>
-            </div>
+                </div>
+            <?php else: ?>
+                <span class="muted"><?= __('No support workers assigned.') ?></span>
+            <?php endif; ?>
         </aside>
 
         <section class="card goals-panel" style="grid-area: goals;">
@@ -384,11 +395,3 @@ $milestonesIcon = $this->Url->image('milestones.png');
     .pill.st-done        { background:#eaf7ea; border-color:#7ac27a }
     .pill.st-cancelled   { background:#fdeaea; border-color:#e07a7a }
 </style>
-
-
-
-
-
-
-
-
