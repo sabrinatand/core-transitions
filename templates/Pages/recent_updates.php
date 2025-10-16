@@ -239,17 +239,21 @@ $this->Paginator->options([
             </ul>
         <?php endif; ?>
 
-        <?php if ($hasPaging) : ?>
-            <div class="paginator" id="ruPager" style="margin-top:12px;">
-                <ul class="pagination">
-                    <?= $this->Paginator->first('<< ' . __('first')) ?>
-                    <?= $this->Paginator->prev('< ' . __('previous')) ?>
-                    <?= $this->Paginator->numbers() ?>
-                    <?= $this->Paginator->next(__('next') . ' >') ?>
-                    <?= $this->Paginator->last(__('last') . ' >>') ?>
-                </ul>
-            </div>
-        <?php endif; ?>
+        <?php
+        $this->Paginator->options([
+            'url' => ['action' => $this->getRequest()->getParam('action'), '?' => $this->getRequest()->getQueryParams()],
+        ]);
+        ?>
+        <div class="paginator" id="ruPager" style="margin-top:12px;">
+            <ul class="pagination">
+                <?= $this->Paginator->first('<< ' . __('first')) ?>
+                <?= $this->Paginator->prev('< ' . __('previous')) ?>
+                <?= $this->Paginator->numbers() ?>
+                <?= $this->Paginator->next(__('next') . ' >') ?>
+                <?= $this->Paginator->last(__('last') . ' >>') ?>
+            </ul>
+        </div>
+
     </div>
 </section>
 
