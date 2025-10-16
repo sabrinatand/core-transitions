@@ -56,7 +56,10 @@ $this->Form->unlockField('account_id');
 
         <div class="modal-body">
             <!-- inline error/flash area -->
-            <div id="activityEditTopMsg" class="rf-error-summary" style="display:none;"></div>
+            <div id="activityEditTopMsg"
+                 class="rf-error-summary"
+                 style="display:none;color:#b91c1c;font-weight:600;background:transparent;border:0;padding:0;margin:0 0 12px;">
+            </div>
 
             <?= $this->Form->create($activity, [
                 'url'        => ['controller' => 'Activities', 'action' => 'edit', $activity->id, '?' => ['modal' => 1]],
@@ -266,103 +269,136 @@ $this->Form->unlockField('account_id');
         </div>
     </div>
 </div>
-
 <script>
-    (function(){
-        // character counters
-        function updateCharHint(el){
-            const max = parseInt(el.getAttribute('maxlength')||'0',10);
+    (function () {
+        // --- character counters ---
+        function updateCharHint(el) {
+            const max = parseInt(el.getAttribute('maxlength') || '0', 10);
             if (!max) return;
             const name = el.getAttribute('name');
-            const hint = document.querySelector(`#activityEditModal .char-hint[data-for="${name}"]`);
+            const hint = document.querySelector(
+                `#activityEditModal .char-hint[data-for="${name}"]`
+            );
             if (!hint) return;
-            if (el.value.length > max) el.value = el.value.slice(0,max);
+            if (el.value.length > max) el.value = el.value.slice(0, max);
             const remaining = max - el.value.length;
             hint.textContent = `${remaining} <?= __('characters remaining') ?>`;
             hint.classList.toggle('too-long', remaining < 0);
         }
-        document.querySelectorAll('#activityEditModal input[maxlength], #activityEditModal textarea[maxlength]')
-            .forEach(el => {
-                ['input','paste','change'].forEach(evt=>el.addEventListener(evt, ()=>updateCharHint(el)));
+
+        document
+            .querySelectorAll('#activityEditModal input[maxlength], #activityEditModal textarea[maxlength]')
+            .forEach((el) => {
+                ['input', 'paste', 'change'].forEach((evt) =>
+                    el.addEventListener(evt, () => updateCharHint(el))
+                );
                 updateCharHint(el);
             });
 
-        // date safety (cap 4-digit year)
-        (function(){
+        // --- date safety (cap 4-digit year) ---
+        (function () {
             const ad = document.getElementById('activity_date_modal');
             if (!ad) return;
             ad.setAttribute('max', ad.getAttribute('max') || '9999-12-31');
-            function clampYearTo4(el){
+            function clampYearTo4(el) {
                 let v = el.value || '';
                 if (!v) return;
                 if (/[\/.]/.test(v)) {
                     const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
-                    if (m) { el.value = `${String(m[3]).slice(0,4)}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`; return; }
-                    el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2'); return;
+                    if (m) {
+                        el.value = `${String(m[3]).slice(0, 4)}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+                        return;
+                    }
+                    el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
+                    return;
                 }
                 if (v.includes('-')) {
-                    el.value = v.replace(/^(\d{4,})-(\d{1,2})-(\d{1,2})$/, (m,y,mo,d)=>`${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
+                    el.value = v.replace(
+                        /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
+                        (m, y, mo, d) => `${String(y).slice(0, 4)}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+                    );
                     return;
                 }
                 el.value = v.replace(/(\d{4})\d+/, '$1');
             }
-            ad.addEventListener('input',  ()=>clampYearTo4(ad));
-            ad.addEventListener('blur',   ()=>clampYearTo4(ad));
-            ad.addEventListener('change', ()=>clampYearTo4(ad));
+            ad.addEventListener('input', () => clampYearTo4(ad));
+            ad.addEventListener('blur', () => clampYearTo4(ad));
+            ad.addEventListener('change', () => clampYearTo4(ad));
             clampYearTo4(ad);
         })();
 
-        // Normalize time inputs: enforce step=60 and strip :ss if present
-        document.querySelectorAll('#activityEditModal input[type="time"]').forEach(el => {
-            el.setAttribute('step', '60');
-            const trimSeconds = () => {
-                if (/^\d{2}:\d{2}:\d{2}/.test(el.value)) el.value = el.value.slice(0, 5);
-            };
-            trimSeconds();
-            el.addEventListener('change', trimSeconds);
-            el.addEventListener('input', trimSeconds);
-        });
+        // --- normalize time inputs: step=60 and strip :ss if present ---
+        document
+            .querySelectorAll('#activityEditModal input[type="time"]')
+            .forEach((el) => {
+                el.setAttribute('step', '60');
+                const trimSeconds = () => {
+                    if (/^\d{2}:\d{2}:\d{2}/.test(el.value)) el.value = el.value.slice(0, 5);
+                };
+                trimSeconds();
+                el.addEventListener('change', trimSeconds);
+                el.addEventListener('input', trimSeconds);
+            });
 
-        // submit via AJAX -> JSON
+        // --- submit via AJAX -> JSON (tolerant to non-JSON success) ---
         const form = document.getElementById('activityEditForm');
         const topMsg = document.getElementById('activityEditTopMsg');
 
-        function showSummary(msg, kind='error'){
+        function showSummary(msg, kind = 'error') {
             if (!topMsg) return;
-            topMsg.className = 'rf-error-summary' + (kind==='error' ? '' : ' toast--success');
+            topMsg.className = 'rf-error-summary' + (kind === 'error' ? '' : ' toast--success');
             topMsg.style.display = 'block';
             topMsg.textContent = msg;
         }
-        function clearErrors(){
-            topMsg && (topMsg.style.display='none', topMsg.textContent='');
-            form?.querySelectorAll('.rf-field.error').forEach(el=>el.classList.remove('error'));
-            form?.querySelectorAll('.rf-error').forEach(el=>el.remove());
+
+        function clearErrors() {
+            if (topMsg) {
+                topMsg.style.display = 'none';
+                topMsg.textContent = '';
+            }
+            form?.querySelectorAll('.rf-field.error').forEach((el) => el.classList.remove('error'));
+            form?.querySelectorAll('.rf-error').forEach((el) => el.remove());
         }
-        function applyErrors(errs){
+
+        // NEW: flatten any Cake validation error shape into an array of strings
+        function flattenErrorMessages(msgs) {
+            if (msgs == null) return [];
+            if (Array.isArray(msgs)) return msgs.flatMap(flattenErrorMessages);
+            if (typeof msgs === 'object') return Object.values(msgs).flatMap(flattenErrorMessages);
+            return [String(msgs)];
+        }
+
+        function applyErrors(errs) {
             if (!errs) return;
-            Object.entries(errs).forEach(([field, msgs])=>{
+            Object.entries(errs).forEach(([field, msgs]) => {
                 const input = form.querySelector(`[name="${field}"]`);
-                if (!input) return;
-                const wrap = input.closest('.rf-field') || input.parentElement;
+                const target = input || form.querySelector(`#${field}`);
+                if (!target) return;
+
+                const wrap = target.closest('.rf-field') || target.parentElement;
                 wrap?.classList.add('error');
+
                 const div = document.createElement('div');
                 div.className = 'rf-error';
-                div.textContent = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
+
+                const lines = flattenErrorMessages(msgs);
+                div.textContent = lines.length ? lines.join(' ') : '<?= h(__('Please fix this field.')) ?>';
+
                 wrap?.appendChild(div);
             });
         }
 
-        form?.addEventListener('submit', async (e)=>{
+        form?.addEventListener('submit', async (e) => {
             e.preventDefault();
             clearErrors();
 
-            try{
-                const csrfToken = document.querySelector('meta[name="csrfToken"]').getAttribute('content');
+            try {
+                const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
                 const res = await fetch(form.action, {
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json',
+                        'Accept': 'application/json', // prefer JSON; tolerate non-JSON success
                         'X-CSRF-Token': csrfToken
                     },
                     body: new FormData(form),
@@ -370,27 +406,62 @@ $this->Form->unlockField('account_id');
                 });
 
                 const raw = await res.text();
-                let data = {};
-                try { data = JSON.parse(raw); } catch { data = {}; }
 
-                if (!res.ok || !data.success){
+                // 422: validation
+                if (res.status === 422) {
+                    let data = {};
+                    try { data = JSON.parse(raw); } catch {}
                     if (data.errors) applyErrors(data.errors);
-                    showSummary(data.message || '<?= h(__('The activity could not be saved. Please, try again.')) ?>');
+
+                    const msg = data.message
+                        || '<?= h(__('The activity could not be saved. Please, try again.')) ?>';
+                    showSummary(msg);
                     return;
                 }
 
-                // success → close modal and navigate to redirect (triggers normal Flash success)
-                const modal = document.getElementById('activityEditModal');
-                const MS = window.ModalStack || {};
-                if (typeof MS.close === 'function') MS.close(modal); else if (modal) modal.style.display='none';
-                window.location.assign(data.redirect || window.location.href);
+                // 2xx: success → try JSON; if parsing fails, treat as success and reload
+                if (res.ok) {
+                    try {
+                        const data = JSON.parse(raw);
+                        if (data && data.success) {
+                            const modal = document.getElementById('activityEditModal');
+                            const MS = window.ModalStack || {};
+                            if (typeof MS.close === 'function') MS.close(modal);
+                            else if (modal) modal.style.display = 'none';
+                            window.location.assign(data.redirect || window.location.href);
+                            return;
+                        }
+                    } catch {
+                        // Non-JSON body (e.g. warnings printed) → consider it saved
+                        const modal = document.getElementById('activityEditModal');
+                        const MS = window.ModalStack || {};
+                        if (typeof MS.close === 'function') MS.close(modal);
+                        else if (modal) modal.style.display = 'none';
+                        window.location.reload();
+                        return;
+                    }
+                    // JSON parsed but no success flag → fallback to reload
+                    const modal = document.getElementById('activityEditModal');
+                    const MS = window.ModalStack || {};
+                    if (typeof MS.close === 'function') MS.close(modal);
+                    else if (modal) modal.style.display = 'none';
+                    window.location.reload();
+                    return;
+                }
 
-            }catch(_){
+                // Other non-2xx: try to show field + summary messages
+                try {
+                    const data = JSON.parse(raw);
+                    if (data.errors) applyErrors(data.errors);
+                    showSummary(data.message || '<?= h(__('The activity could not be saved. Please, try again.')) ?>');
+                } catch {
+                    showSummary('<?= h(__('The activity could not be saved. Please, try again.')) ?>');
+                }
+            } catch {
                 showSummary('<?= h(__('Network error. Please try again.')) ?>');
             }
         });
     })();
-
 </script>
 <style>
     /* 3-up row for date/start/finish, location spans full row below */
@@ -443,7 +514,6 @@ $this->Form->unlockField('account_id');
         max-width: none !important;
         width: 100% !important;
     }
-
 </style>
 
 
