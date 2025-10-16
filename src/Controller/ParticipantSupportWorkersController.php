@@ -16,12 +16,12 @@ class ParticipantSupportWorkersController extends AppController
     {
         parent::initialize();
 
-        // Unlock AJAX endpoints for FormProtection if present
-        if ($this->components()->has('FormProtection')) {
-            $this->FormProtection->setConfig('unlockedActions', [
-                'addLink', 'unlink', 'typeaheadSupportWorkers', 'supportWorkerOptions', 'participantOptions'
-            ]);
-        }
+//        // Unlock AJAX endpoints for FormProtection if present
+//        if ($this->components()->has('FormProtection')) {
+//            $this->FormProtection->setConfig('unlockedActions', [
+//                'addLink', 'unlink', 'typeaheadSupportWorkers', 'supportWorkerOptions', 'participantOptions'
+//            ]);
+//        }
     }
 
     public function beforeFilter(EventInterface $event): void

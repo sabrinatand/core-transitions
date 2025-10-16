@@ -24,10 +24,12 @@ class AccountsController extends AppController
         parent::initialize();
         $this->Accounts = $this->fetchTable('Accounts');
 
-        if ($this->components()->has('FormProtection')) {
-            $this->FormProtection->setConfig('unlockedFields', ['g-recaptcha-response']);
-            $this->FormProtection->setConfig('unlockedActions', ['login','logout','forgotPassword','resetPassword']);
-        }
+
+        //Disabled FormProtection
+//        if ($this->components()->has('FormProtection')) {
+//            $this->FormProtection->setConfig('unlockedFields', ['g-recaptcha-response']);
+//            $this->FormProtection->setConfig('unlockedActions', ['login','logout','forgotPassword','resetPassword']);
+//        }
 
         $this->loadComponent('Recaptcha');
         $this->loadComponent('Flash');

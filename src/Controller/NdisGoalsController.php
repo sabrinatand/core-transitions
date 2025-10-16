@@ -23,9 +23,9 @@ class NdisGoalsController extends AppController
     {
         parent::beforeFilter($event);
 
-        if ($this->request->getParam('action') === 'toggleDashboard') {
-            $this->getEventManager()->off($this->FormProtection);
-        }
+//        if ($this->request->getParam('action') === 'toggleDashboard') {
+//            $this->getEventManager()->off($this->FormProtection);
+//        }
 
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
