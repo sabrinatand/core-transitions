@@ -154,7 +154,17 @@ class ProgressUpdatesController extends AppController
 
     public function edit($id = null)
     {
-        $progressUpdate = $this->ProgressUpdates->get($id, contain: []);
+        $progressUpdate = $this->ProgressUpdates->get($id, [
+            'contain' => [
+                'Participants',        // PU->participant (Accounts alias)
+                'Accounts',            // PU->account (support worker)
+                'Activities' => [      // Load Activity context like in add()
+                    'Participants',     // Activity->participant
+                    'SupportWorkers',   // Activity->support_worker
+                ],
+            ]
+        ]);
+
         $this->Authorization->authorize($progressUpdate, 'edit');
 
         if ($this->request->is(['patch', 'post', 'put'])) {
@@ -166,16 +176,14 @@ class ProgressUpdatesController extends AppController
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
+        // Lists not required on edit (fields are readonly), but keep if you still render select lists elsewhere
         $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
-        $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
-
-        $participants = $participants ?? [];
-        $accounts = $accounts ?? [];
-        $activities = $activities ?? [];
+        $accounts     = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+        $activities   = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
 
         $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
     }
+
 
     public function delete($id = null)
     {
