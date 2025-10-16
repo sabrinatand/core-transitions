@@ -50,14 +50,15 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         <h1 class="rf-title" id="goalPageTitle"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
-            <?php
-            ?>
             <?php if (!$isGuardian && !$isArchived): ?>
                 <?= $this->Html->link(
                     __('Add Activity'),
                     ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
                     ['class' => 'btn rf-btn primary']
                 ) ?>
+            <?php endif; ?>
+
+            <?php if ($isAdmin && !$isArchived): ?>
                 <?php $editUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'edit',$ndisGoal->id,'?' => ['modal'=>1]]); ?>
                 <a href="<?= h($editUrl) ?>"
                    class="btn rf-btn primary js-goal-edit"

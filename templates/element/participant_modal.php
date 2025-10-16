@@ -106,7 +106,7 @@ echo $this->Html->css('support');
             <div class="pvm-right-head">
                 <h3 class="pvm-sec"><?= __('Goals') ?></h3>
 
-                <?php if ($role !== 'guardian'): ?>
+                <?php if ($role === 'admin'): ?>
                     <button
                         type="button"
                         class="pvm-add js-open-goal-add"

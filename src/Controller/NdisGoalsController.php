@@ -47,6 +47,14 @@ class NdisGoalsController extends AppController
             return;
         }
 
+        // Support workers cannot add/edit/delete
+        if (in_array($action, ['add','edit','delete'], true) && $role === 'supportworker') {
+            $this->Flash->error(__('Support workers are not allowed to modify goals.'));
+            $this->redirect($this->referer(['action' => 'index'], true));
+            $event->stopPropagation();
+            return;
+        }
+
         // Admin-only: archiving and archived listing
         if (in_array($action, ['archive','unarchive','archived'], true) && $role !== 'admin') {
             $this->Flash->error(__('Only admins can archive goals or view archived goals.'));

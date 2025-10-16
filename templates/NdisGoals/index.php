@@ -148,7 +148,7 @@ $noGoals     = ($goalsCount === 0);
                 </div>
             </div>
 
-            <?php if (in_array($role, ['admin','supportworker'], true)): ?>
+            <?php if ($role === 'admin'): ?>
                 <?= $this->Html->link(
                     __('New goal'),
                     ['action' => 'add', '?' => ['modal' => 1]],

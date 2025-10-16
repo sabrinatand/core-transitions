@@ -4,27 +4,41 @@ namespace App\Policy;
 use Authorization\IdentityInterface;
 use App\Model\Entity\NdisGoal;
 use App\Service\Access\AssignmentAccess;
-use Cake\ORM\TableRegistry;
 
 class NdisGoalPolicy
 {
     protected AssignmentAccess $access;
-    public function __construct() { $this->access = new AssignmentAccess(); }
+
+    public function __construct()
+    {
+        $this->access = new AssignmentAccess();
+    }
 
     private function roleOf(IdentityInterface $u): string
-    { return strtolower((string)($u->get('role') ?? '')); }
+    {
+        return strtolower((string)($u->get('role') ?? ''));
+    }
 
-    // --- READ gate: who can VIEW a goal? ---
+    /**
+     * Determine if the user can see a specific goal.
+     * - admin: can see all
+     * - participant: can see own goals (participant_id == identity id)
+     * - supportworker: can see goals for participants they are assigned to (today)
+     * - guardian: can see goals for participants they are guardian of
+     */
     private function canSee(IdentityInterface $u, NdisGoal $g): bool
     {
         $role = $this->roleOf($u);
-        if ($role === 'admin') return true;
+        if ($role === 'admin') {
+            return true;
+        }
 
         $pid = (int)($g->participant_id ?? 0);
-        if ($pid <= 0) return false;
+        if ($pid <= 0) {
+            return false;
+        }
 
         if ($role === 'participant') {
-            // Participant’s identity id is the same as Accounts.id stored in NdisGoals.participant_id
             return (int)$u->get('id') === $pid;
         }
 
@@ -38,56 +52,64 @@ class NdisGoalPolicy
 
         return false;
     }
-    // --- WRITE gate: who can EDIT/DELETE/ARCHIVE? ---
-    private function canManage(IdentityInterface $u, NdisGoal $g): bool
+
+    /** Destructive/manage actions are admin-only. */
+    private function canManage(IdentityInterface $u): bool
     {
-        // Manage = destructive actions (archive/unarchive/delete) → admin only
         return $this->roleOf($u) === 'admin';
     }
 
-    // entity-level
-    public function canView(IdentityInterface $u, NdisGoal $g): bool      { return $this->canSee($u, $g); }
-    public function canEdit($identity, NdisGoal $goal)
+    // ───────────────────────── entity-level ─────────────────────────
+
+    public function canView(IdentityInterface $u, NdisGoal $g): bool
     {
-        return in_array($identity->role, ['admin', 'supportworker']);
+        return $this->canSee($u, $g);
     }
 
-
+    /** Edit is now admin-only. */
+    public function canEdit(IdentityInterface $u, NdisGoal $g): bool
+    {
+        return $this->roleOf($u) === 'admin';
+    }
 
     public function canDelete(IdentityInterface $u, NdisGoal $g): bool
     {
         return $this->roleOf($u) === 'admin';
     }
-    public function canArchive(IdentityInterface $u, NdisGoal $g): bool   { return $this->canManage($u, $g); }
-    public function canUnarchive(IdentityInterface $u, NdisGoal $g): bool { return $this->canManage($u, $g); }
 
+    public function canArchive(IdentityInterface $u, NdisGoal $g): bool
+    {
+        return $this->canManage($u);
+    }
+
+    public function canUnarchive(IdentityInterface $u, NdisGoal $g): bool
+    {
+        return $this->canManage($u);
+    }
+
+    /** Add is now admin-only. */
     public function canAdd(IdentityInterface $u, NdisGoal $g): bool
     {
-        $role = $this->roleOf($u);
-        if ($role === 'admin') return true;
-        if ($role === 'supportworker') {
-            $pid = (int)($g->participant_id ?? 0);
-            return $pid > 0 && $this->access->isAssignedTodayByAccount((int)$u->get('id'), $pid);
-        }
-        return false;
+        return $this->roleOf($u) === 'admin';
     }
 
-    // collection-level (for index/archived pages)
+    // ─────────────────────── collection/table-level ───────────────────────
+
+    /** Anyone with one of these roles can load the index (rows are scoped elsewhere). */
     public function canIndex(IdentityInterface $u): bool
     {
-        $role = $this->roleOf($u);
-        return in_array($role, ['admin','supportworker','guardian','participant']);
+        return in_array($this->roleOf($u), ['admin','supportworker','guardian','participant'], true);
     }
 
+    /** Archived listing is admin-only (read-only for others can be opened later if needed). */
     public function canArchived(IdentityInterface $u): bool
     {
-        $role = $this->roleOf($u);
-        return in_array($role, ['admin','supportworker','guardian']);
+        return $this->roleOf($u) === 'admin';
     }
 
-    // optional duplicate delete (already handled by canDelete)
-    public function delete(IdentityInterface $user, NdisGoal $goal)
+    // Optional duplicate for older checks
+    public function delete(IdentityInterface $u, NdisGoal $g): bool
     {
-        return $user->get('role') === 'admin';
+        return $this->roleOf($u) === 'admin';
     }
 }
