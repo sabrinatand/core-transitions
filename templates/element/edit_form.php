@@ -6,7 +6,6 @@
  */
 use Cake\I18n\FrozenDate;
 $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
-
 ?>
 <div id="goalEditModalContent">
     <?= $this->Form->create($ndisGoal, [
@@ -14,6 +13,10 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
         'class'      => 'rf-form',
         'id'         => 'goalEditForm',
         'novalidate' => true,
+
+        // ✅ Any user change enables the Save button (works after innerHTML injection)
+        'oninput'    => "var b=document.getElementById('goalEditSave'); if(b) b.disabled=false;",
+        'onchange'   => "var b=document.getElementById('goalEditSave'); if(b) b.disabled=false;",
     ]) ?>
 
     <!-- Title -->
@@ -63,7 +66,7 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
                 'type'     => 'select',
                 'id'       => 'goal-edit-status',
                 'label'    => false,
-                'class'    => 'form-select', // same class used in Guardian modal
+                'class'    => 'form-select',
                 'required' => true,
                 'options'  => [
                     'planned'     => __('Not Started'),
@@ -72,7 +75,6 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
                     'completed'   => __('Completed'),
                 ],
             ]) ?>
-            <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
         </div>
     </div>
 
@@ -105,7 +107,6 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
                 'required' => true,
                 'options'  => ['easy' => __('Easy'), 'medium' => __('Medium'), 'hard' => __('Hard')],
             ]) ?>
-            <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" aria-hidden="true" />
         </div>
     </div>
 
@@ -115,16 +116,18 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
                 onclick="if (typeof closeGoalEditModal==='function') closeGoalEditModal();">
             <?= __('Cancel') ?>
         </button>
-        <button type="submit" class="btn rf-btn primary"><?= __('Save Changes') ?></button>
+        <button type="submit" class="btn rf-btn primary" id="goalEditSave" disabled>
+            <?= __('Save Changes') ?>
+        </button>
     </div>
 
     <?= $this->Form->end() ?>
 </div>
+
 <style>
     /* Guardian-style select for the goal edit modal */
     #goalEditModalContent .select-wrap{ position:relative; }
 
-    /* The select itself: same height, radius, focus ring & padding */
     #goalEditModalContent .form-select{
         display:block;
         width:100%;
@@ -132,38 +135,21 @@ $tomorrow = FrozenDate::tomorrow()->format('Y-m-d');
         border:1px solid #e5e7eb;
         border-radius:10px;
         background:#fff;
-        padding:8px 36px 8px 10px; /* leave space for caret on the right */
+        padding:8px 36px 8px 10px;
         font:inherit; color:inherit;
-        appearance:none; -webkit-appearance:none; -moz-appearance:none; /* hide native arrow */
+        appearance:none; -webkit-appearance:none; -moz-appearance:none;
     }
 
-    /* Purple focus ring (matches Guardian Relationship select) */
     #goalEditModalContent .form-select:focus{
         outline:none;
         border-color:#7c3aed;
         box-shadow:0 0 0 3px rgba(124,58,237,.15);
     }
 
-    /* Solid down-arrow caret (same size/position as Guardian) */
-    #goalEditModalContent .select-wrap::after{
-        content:"";
-        position:absolute;
-        right:36px;           /* aligns with Guardian/Relationship caret */
-        top:50%;
-        margin-top:-4px;      /* centers an 8px high triangle */
-        width:0; height:0;
-        border-left:7px solid transparent;
-        border-right:7px solid transparent;
-        border-top:8px solid #6b7280; /* grey caret */
+    /* Make disabled Save look and behave disabled */
+    #goalEditModalContent .rf-actions .rf-btn[disabled]{
+        opacity:.5;
+        cursor:not-allowed;
         pointer-events:none;
     }
-
-    /* Optional: purple caret while focusing */
-    #goalEditModalContent .form-select:focus + .__hack,
-    #goalEditModalContent .form-select:focus ~ * {} /* (no-op; keep if you want only the border to change) */
-    #goalEditModalContent .form-select:focus ~ .select-wrap::after,
-    #goalEditModalContent .select-wrap:focus-within::after{
-        border-top-color:#7c3aed;
-    }
 </style>
-
