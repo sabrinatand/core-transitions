@@ -66,7 +66,11 @@ class ProgressUpdatesController extends AppController
             $activity = $this->ProgressUpdates->Activities->get($activityId, [
                 'contain' => ['Participants', 'SupportWorkers', 'NdisGoals', 'ProgressUpdates']
             ]);
-
+            if ($activity->start_time === null || $activity->start_time === '' ||
+                $activity->finish_time === null || $activity->finish_time === '') {
+                $this->Flash->error(__('This activity has no start/finish time. Please set the times on the activity first.'));
+                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
+            }
             if (!empty($activity->progress_updates)) {
                 $this->Flash->error(__('This activity already has a shift note. You cannot add another one.'));
                 return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
