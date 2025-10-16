@@ -101,6 +101,10 @@ class ActivitiesController extends AppController
 
         // ----- Filters (support state token) -----
         $queryParams = $this->request->getQueryParams();
+        // If redirected after AJAX status update, show a flash
+        if ((string)($this->request->getQuery('flash') ?? '') === 'status-updated') {
+            $this->Flash->success(__('Status updated.'));
+        }
 
         // If we have a state token but no explicit filters in the URL, load saved filters
         $hasExplicitFilters = false;

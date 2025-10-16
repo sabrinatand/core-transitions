@@ -89,20 +89,20 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             <?php $this->start('page_heading'); ?>
             <h1 class="topbar__title">Activities<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
                 <?= $this->Paginator->counter(__('({{count}} total)')) ?></h1>
-                <?php $this->end(); ?>
+            <?php $this->end(); ?>
             </span>
         </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
             <?= $this->Form->create(null, [
                 'type' => 'get',
-                'url'  => ['action' => 'index'], // ensure clean action path
+                'url'  => ['action' => 'index'],
                 'class' => 'search-form',
                 'role' => 'search',
                 'id' => 'act-search-form',
                 'autocomplete' => 'off'
             ]) ?>
-            <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?> <!-- state token -->
+            <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
             <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
             <?= $this->Form->hidden('participant_id', ['value' => $this->request->getQuery('participant_id')]) ?>
             <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
@@ -134,12 +134,12 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
-                        'url'  => ['action' => 'index'], // ensure clean action path
+                        'url'  => ['action' => 'index'],
                         'class' => 'filter-form',
                         'id' => 'act-filter-form',
                         'autocomplete' => 'off'
                     ]) ?>
-                    <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?> <!-- state token -->
+                    <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
                     <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
                     <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
 
@@ -148,7 +148,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                             <div class="form-group">
                                 <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
                                 <?php
-                                // Determine the currently selected pid (forced for participant role)
                                 $currentPid = (int)(
                                     $this->request->getQuery('participant_id')
                                     ?? ($currentPidForced ?? 0)
@@ -171,7 +170,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     <?php endforeach; ?>
                                 </select>
                                 <?php if ($isParticipant): ?>
-                                    <!-- Ensure the value still submits even though the select is disabled -->
                                     <input type="hidden" name="participant_id" value="<?= (int)$currentPid ?>">
                                 <?php endif; ?>
                             </div>
@@ -179,7 +177,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
 
                         <div class="form-group">
                             <label class="rf-label" for="fp_goal_id"><?= __('Goal') ?></label>
-                            <!-- Disabled by default; populated via JS when a participant is selected -->
                             <select id="fp_goal_id" name="goal_id" class="form-select" disabled>
                                 <option value=""><?= __('All goals') ?></option>
                             </select>
@@ -196,7 +193,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                             </select>
                         </div>
 
-                        <!-- From / To now DATE-ONLY -->
                         <div class="form-group">
                             <label class="rf-label" for="fp_from"><?= __('From') ?></label>
                             <input id="fp_from" type="date" name="from"
@@ -324,7 +320,11 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                                 '?' => ['activity_id' => $a->id]
                                             ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
-                                            <span class="muted menu-item"><?= __('Shift note already added') ?></span>
+                                            <?= $this->Html->link(__('View Shift Note'), [
+                                                'controller' => 'ProgressUpdates',
+                                                'action' => 'view',
+                                                $a->progress_update->id
+                                            ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php else: ?>
                                             <span class="muted menu-item"><?= __('Shift note available after completion.') ?></span>
                                         <?php endif; ?>
@@ -440,9 +440,14 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     '?' => ['activity_id' => $a->id]
                                 ], ['class' => 'btn rf-btn primary', 'style' => 'margin-top:.5rem;']) ?>
                             <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
-                                <span class="muted" style="font-size:.85rem;margin-top:.5rem;display:inline-block;">
-                                    <?= __('Shift note already added') ?>
-                                </span>
+                                <?= $this->Html->link(__('View Shift Note'), [
+                                    'controller' => 'ProgressUpdates',
+                                    'action' => 'view',
+                                    $a->progress_update->id
+                                ], [
+                                    'class' => 'btn rf-btn gray',
+                                    'style' => 'margin-top:.5rem;'
+                                ]) ?>
                             <?php else: ?>
                                 <span class="muted" style="font-size:.85rem;margin-top:.5rem;display:inline-block;">
                                     <?= __('Shift note available after completion.') ?>
@@ -479,6 +484,14 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
+
+    /* subtle grey button for View Shift Note */
+    .btn.rf-btn.gray {
+        background:#e5e7eb;
+        color:#111827;
+        border-color:#d1d5db;
+    }
+    .btn.rf-btn.gray:hover { background:#d1d5db; }
 </style>
 
 <!-- Payload for dependent goal dropdown -->
@@ -487,7 +500,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         goalsByParticipant: <?= json_encode($goalsByParticipant ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
         currentPid: <?= (int)($currentPid ?? 0) ?>,
         currentGid: <?= (int)($currentGid ?? 0) ?>,
-        isParticipant: <?= $isParticipant ? 'true' : 'false' ?>, // NEW
+        isParticipant: <?= $isParticipant ? 'true' : 'false' ?>,
         i18n: {
             allParticipants: <?= json_encode(__('All participants')) ?>,
             allGoals:        <?= json_encode(__('All goals')) ?>,
@@ -514,7 +527,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         const appMsg   = document.getElementById('appConfirmText');
         const appOk    = document.getElementById('appConfirmOk');
 
-
         function ensureHidden(name){
             if (!searchForm) return null;
             let el = searchForm.querySelector(`[name="${name}"]`);
@@ -526,7 +538,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
             return el;
         }
-        // include state so AJAX requests carry the token
         ['state','view','participant_id','goal_id','from','to','q','status'].forEach(ensureHidden);
 
         let debounceTimer = null;
@@ -541,7 +552,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         function runSearch(){
             if (!searchForm) return;
 
-            // Build full params for the server request from the form
             const fd = new FormData(searchForm);
             const state = (fd.get('state') || '').toString();
             const page  = '1';
@@ -550,13 +560,11 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             const u = new URL(action, window.location.origin);
             u.search = ''; u.hash = '';
 
-            // Full params (server needs everything to render)
             const fullParams = new URLSearchParams();
             for (const [k, v] of fd.entries()) fullParams.set(k, String(v));
             fullParams.set('page', page);
             const fetchUrl = u.pathname + '?' + fullParams.toString();
 
-            // Clean URL (only state + page) for the address bar
             const cleanParams = new URLSearchParams();
             if (state) cleanParams.set('state', state);
             cleanParams.set('page', page);
@@ -582,7 +590,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     const curCounter = document.querySelector('[data-activities-counter]');
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
 
-                    history.replaceState(null, '', cleanUrl); // hide raw filters
+                    history.replaceState(null, '', cleanUrl);
                 })
                 .catch(err => {
                     if (err.name !== 'AbortError') searchForm.submit();
@@ -629,7 +637,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         const curPid = Number(d.currentPid || 0);
         const curGid = Number(d.currentGid || 0);
 
-        const selPid = filterForm?.querySelector('#fp_participant_id'); // may be null for participant role
+        const selPid = filterForm?.querySelector('#fp_participant_id');
         const selGid = filterForm?.querySelector('#fp_goal_id');
 
         function labelForGoal(goal) {
@@ -639,7 +647,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         function populateGoalsFor(pid, keepSelection=false) {
             if (!selGid) return;
 
-            // reset
             selGid.innerHTML = '';
             const optAll = document.createElement('option');
             optAll.value = '';
@@ -674,7 +681,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
         }
 
-        // Initial state:
         (function initDependentGoal(){
             if (!selGid) return;
 
@@ -688,7 +694,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     populateGoalsFor(newPid, false);
                 });
             } else {
-                // Participant role: use currentPid if provided
                 if (curPid) populateGoalsFor(curPid, true);
                 else { selGid.disabled = true; selGid.value = ''; }
             }
@@ -721,7 +726,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             ensureHidden('status').value         = status;
         }
 
-        // UPDATED: Clear handler — also re-disables the Goal dropdown
         clearBtn?.addEventListener('click', (e) => {
             e.preventDefault();
 
@@ -734,17 +738,14 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             const isParticipantRole = !!(window.__ACT_FILTER_DATA__ && window.__ACT_FILTER_DATA__.isParticipant);
             const pinnedPid = Number(window.__ACT_FILTER_DATA__?.currentPid || 0);
 
-            // Reset non-participant filters
             if (selSta) selSta.value = '';
             if (inpFrom) inpFrom.value = '';
             if (inpTo)   inpTo.value   = '';
 
             if (isParticipantRole) {
-                // Keep the participant pinned to themselves
                 if (selPidEl) selPidEl.value = String(pinnedPid || '');
                 ensureHidden('participant_id').value = String(pinnedPid || '');
 
-                // Reset goal to "All goals" but keep it enabled for this participant
                 if (selGidEl) {
                     selGid.innerHTML = '';
                     const o = document.createElement('option');
@@ -752,24 +753,20 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     o.textContent = (window.__ACT_FILTER_DATA__?.i18n?.allGoals) || 'All goals';
                     selGid.appendChild(o);
 
-                    // repopulate with their goals and keep dropdown enabled
                     if (pinnedPid) {
                         populateGoalsFor(pinnedPid, false);
-                        selGid.value = '';       // clear selection
-                        selGid.disabled = false; // stays usable for the participant’s goals
+                        selGid.value = '';
+                        selGid.disabled = false;
                     } else {
                         selGid.disabled = true;
                     }
                 }
 
-                // Clear other hidden fields, but KEEP participant_id
                 ensureHidden('goal_id').value        = '';
                 ensureHidden('status').value         = '';
                 ensureHidden('from').value           = '';
                 ensureHidden('to').value             = '';
-
             } else {
-                // Non-participant roles: behave as before (fully clear)
                 if (selPidEl) selPidEl.value = '';
                 if (selGidEl) {
                     selGid.innerHTML = '';
@@ -830,7 +827,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             if (url) { e.preventDefault(); openUrl(url, false); }
         });
 
-        // Clamp helper for date-only inputs
         function clampYear4Date(el){
             const v = el.value;
             if (!v) return;
@@ -869,7 +865,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
         });
 
-        // ===== Status dropdown: confirmation + AJAX save + rollback (增强版) =====
+        // ===== Status dropdown: confirm -> save -> reload with flash =====
         function attachStatusHandlers(ctx){
             (ctx || document).querySelectorAll('.status-dropdown').forEach(function(sel){
                 if (sel.dataset.bound === '1') return;
@@ -880,31 +876,24 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 sel.addEventListener('mousedown', e => e.stopPropagation());
                 sel.addEventListener('click',     e => e.stopPropagation());
 
-                sel.addEventListener('change', async function(){
+                sel.addEventListener('change', function(){
                     const id = this.dataset.id;
-                    const url = this.dataset.url || (updateBase + id); // ✅ 优先 data-url
+                    const url = this.dataset.url || (updateBase + id);
                     const newStatus = this.value;
                     const original  = this.getAttribute('data-original') || '';
                     const label = this.options[this.selectedIndex]?.text || newStatus;
 
-                    // Build a friendlier confirm message using the context (title/code if available)
                     const getActivityLabel = (sel) => {
-                        // 1) From aria-label on the select (table view sets this)
                         const aria = sel.getAttribute('aria-label');
                         if (aria) {
-                            // "Change status for XYZ" -> "XYZ"
                             return aria.replace(/^<?= addslashes(__('Change status for')) ?>\s*/i, '').trim();
                         }
-                        // 2) Card view: read the card title
                         const card = sel.closest('.act-card');
                         const cardTitle = card?.querySelector('.act-card__title')?.textContent?.trim();
                         if (cardTitle) return cardTitle;
-
-                        // 3) Table row: read the main title/code cell
                         const row = sel.closest('tr');
                         const rowTitle = row?.querySelector('.txt-strong')?.textContent?.trim();
                         if (rowTitle) return rowTitle;
-
                         return '';
                     };
 
@@ -913,51 +902,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         ? `<?= addslashes(__('Change status for')) ?> ${subject} <?= addslashes(__('to')) ?> "${label}"?`
                         : `<?= addslashes(__('Change status to')) ?> "${label}"?`;
 
-// If modal isn’t present for any reason, fall back gracefully
-                    if (!appModal || !appMsg || !appOk) {
-                        if (!window.confirm(message)) { this.value = original; }
-                        else proceed();
-                        return;
-                    }
-
-// Open shared modal
-                    appMsg.textContent = message;
-
-// Temporarily tweak header + button text, then restore on close
-                    const titleEl   = appModal.querySelector('.modal-header h3');
-                    const prevTitle = titleEl?.textContent;
-                    const prevOkTxt = appOk?.textContent;
-                    if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm status update')) ?>';
-                    if (appOk)   appOk.textContent   = '<?= addslashes(__('Update')) ?>';
-
-                    const closeModal = () => { appModal.style.display = 'none'; };
-                    const openModal  = () => { appModal.style.display = 'flex'; };
-
-// Restore labels when modal is dismissed (by cancel, X, overlay, or Esc)
-                    const restore = () => {
-                        if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
-                        if (appOk   && typeof prevOkTxt === 'string') appOk.textContent   = prevOkTxt;
-                        document.removeEventListener('click', onClose);
-                        document.removeEventListener('keydown', onEsc);
-                        appOk?.removeEventListener('click', onOk);
-                    };
-
-                    const onClose = (ev) => {
-                        if (ev.target === appModal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
-                            this.value = original; // rollback on cancel/close
-                            restore();
-                            closeModal();
-                        }
-                    };
-                    const onEsc = (ev) => {
-                        if (ev.key === 'Escape') {
-                            this.value = original; // rollback on Esc
-                            restore();
-                            closeModal();
-                        }
-                    };
-
-                    const proceed = async () => {
+                    const doUpdate = async () => {
                         try {
                             const res = await fetch(url, {
                                 method: 'POST',
@@ -981,77 +926,73 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 throw new Error(data?.message || `HTTP ${res.status}`);
                             }
 
-                            // Commit new value and update the pill
-                            this.setAttribute('data-original', newStatus);
-                            const scope = this.closest('td, article') || this.parentElement;
-                            const pill  = scope?.querySelector('.pill.status');
-                            if (pill) {
-                                pill.textContent = label;
-                                pill.className = 'pill status ' + ('st-' + newStatus.replace(/[^a-z0-9]+/g,'-'));
-                            }
+                            // ✅ Reload with flash=status-updated while preserving current query (filters)
+                            const next = new URL(window.location.href);
+                            next.searchParams.set('flash', 'status-updated');
+                            window.location.assign(next.toString());
+
                         } catch (err) {
                             alert('<?= addslashes(__('Update failed:')) ?> ' + (err?.message || 'Unknown'));
-                            this.value = original; // rollback on failure
+                            // rollback selection
+                            try { this.value = original; } catch (_) {}
                         }
                     };
 
-                    const onOk = async () => {
-                        // Confirm -> proceed with save
-                        document.removeEventListener('click', onClose);
-                        document.removeEventListener('keydown', onEsc);
-                        restore();
-                        closeModal();
-                        await proceed();
-                    };
+                    // Use app modal if available, else native confirm
+                    if (appModal && appMsg && appOk) {
+                        appMsg.textContent = message;
+                        const titleEl   = appModal.querySelector('.modal-header h3');
+                        const prevTitle = titleEl?.textContent;
+                        const prevOkTxt = appOk?.textContent;
+                        if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm status update')) ?>';
+                        if (appOk)   appOk.textContent   = '<?= addslashes(__('Update')) ?>';
 
-                    document.addEventListener('click', onClose);
-                    document.addEventListener('keydown', onEsc);
-                    appOk?.addEventListener('click', onOk, { once: true });
+                        const closeModal = () => { appModal.style.display = 'none'; };
+                        const openModal  = () => { appModal.style.display = 'flex'; };
+                        const restore = () => {
+                            if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
+                            if (appOk   && typeof prevOkTxt === 'string') appOk.textContent   = prevOkTxt;
+                            document.removeEventListener('click', onClose);
+                            document.removeEventListener('keydown', onEsc);
+                            appOk?.removeEventListener('click', onOk);
+                        };
+                        const onClose = (ev) => {
+                            if (ev.target === appModal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
+                                try { this.value = original; } catch (_) {}
+                                restore(); closeModal();
+                            }
+                        };
+                        const onEsc = (ev) => {
+                            if (ev.key === 'Escape') {
+                                try { this.value = original; } catch (_) {}
+                                restore(); closeModal();
+                            }
+                        };
+                        const onOk = async () => {
+                            document.removeEventListener('click', onClose);
+                            document.removeEventListener('keydown', onEsc);
+                            restore(); closeModal();
+                            await doUpdate();
+                        };
 
-                    openModal();
-
-                    try {
-                        const res = await fetch(url, {
-                            method: 'POST',
-                            credentials: 'same-origin',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'X-CSRF-Token': csrf
-                            },
-                            body: JSON.stringify({ status: newStatus })
-                        });
-
-                        const ct = res.headers.get('content-type') || '';
-                        if (!ct.includes('application/json')) {
-                            const text = await res.text();
-                            throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
+                        document.addEventListener('click', onClose);
+                        document.addEventListener('keydown', onEsc);
+                        appOk?.addEventListener('click', onOk, { once: true });
+                        openModal();
+                    } else {
+                        if (window.confirm(message)) {
+                            doUpdate();
+                        } else {
+                            try { this.value = original; } catch (_) {}
                         }
-                        const data = await res.json();
-                        if (!res.ok || !data?.success) {
-                            throw new Error(data?.message || `HTTP ${res.status}`);
-                        }
-
-                        this.setAttribute('data-original', newStatus);
-                        const scope = this.closest('td, article') || this.parentElement;
-                        const pill = scope?.querySelector('.pill.status');
-                        if (pill) {
-                            pill.textContent = label;
-                            pill.className = 'pill status ' + ('st-' + newStatus.replace(/[^a-z0-9]+/g,'-'));
-                        }
-                    } catch (err) {
-                        alert('<?= addslashes(__('Update failed:')) ?> ' + (err?.message || 'Unknown'));
-                        this.value = original;
                     }
                 });
             });
         }
 
-        // 初始绑定
+        // initial bind
         attachStatusHandlers(document);
 
-        // 若使用了 AJAX 过滤替换 DOM，需要重新绑定
         const observer = new MutationObserver(muts => {
             muts.forEach(m => {
                 if ([...m.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('[data-activities-container]') || n.querySelector?.('.status-dropdown')))) {
@@ -1068,5 +1009,3 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
 </style>
-
-
