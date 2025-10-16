@@ -483,12 +483,14 @@ class PagesController extends AppController
             return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
         }
 
-        $page    = max(1, (int)($this->request->getQuery('page') ?? 1));
-        $perPage = 10;
-        $offset  = ($page - 1) * $perPage;
+        $q         = trim((string)$this->request->getQuery('q', ''));
+        $milestone = (string)$this->request->getQuery('milestone', 'all'); // all|1|0
+        $from      = (string)$this->request->getQuery('from', '');
+        $to        = (string)$this->request->getQuery('to', '');
 
         $access       = new \App\Service\Access\AssignmentAccess();
         $guardianPids = $access->guardianParticipantIdsByAccount((int)$identity->get('id'));
+        $allowedPids  = !empty($guardianPids) ? $guardianPids : [0];
 
         $Activities = $this->fetchTable('Activities');
         $A = $Activities->getAlias(); // 'Activities'
@@ -503,46 +505,92 @@ class PagesController extends AppController
         ]);
         $notePredicate = $Activities->query()->newExpr()->add("({$notePredicateSql})");
 
-        $ids = !empty($guardianPids) ? $guardianPids : [0];
-
-        $q = $Activities->find()
+        $query = $Activities->find()
+            ->contain([
+                'Participants' => function ($q2) {
+                    return $q2->select(['id','first_name','last_name']);
+                },
+                'NdisGoals' => function ($q2) {
+                    return $q2->select(['id','title']);
+                },
+                'ProgressUpdates' => function ($q2) {
+                    return $q2->select([
+                        'id','activity_id','title',
+                        'support_provided','overall_wellbeing','progress_toward_goals',
+                        'concerns','action_taken','next_steps',
+                        'created'
+                    ])
+                        ->orderDesc('ProgressUpdates.created');
+                },
+            ])
             ->where([
-                $A . '.participant_id IN' => $ids,
-                $A . '.status IN'         => ['completed', 'done'],
+                "{$A}.participant_id IN" => $allowedPids,
+                "{$A}.status IN"         => ['completed', 'done'],
             ])
             ->innerJoinWith('ProgressUpdates', function ($q2) use ($notePredicate) {
                 return $q2->where($notePredicate);
             })
-            ->contain([
-                'Participants' => fn($q2) => $q2->select(['id','first_name','last_name']),
-                'NdisGoals'    => fn($q2) => $q2->select(['id','title']),
-                'ProgressUpdates' => fn($q2) => $q2->select([
-                    'id','activity_id','title',
-                    'support_provided','overall_wellbeing','progress_toward_goals',
-                    'concerns','action_taken','next_steps',
-                    'created'
-                ])
-            ])
-            ->orderBy([
-                $A . '.finish_time'   => 'DESC',
-                $A . '.start_time'    => 'DESC',
-                $A . '.activity_date' => 'DESC',
-                $A . '.created'       => 'DESC',
-            ])
-            ->limit($perPage + 1)
-            ->offset($offset);
+            ->leftJoinWith('Participants')
+            ->leftJoinWith('NdisGoals')
+            ->enableAutoFields(true)
+            ->distinct(["{$A}.id"]);
 
-        $rows = $q->all()->toList();
-        $hasNextPage = false;
-        if (count($rows) > $perPage) {
-            $hasNextPage = true;
-            array_pop($rows);
+        if ($q !== '') {
+            $like = '%' . str_replace(['%','_'], ['\\%','\\_'], $q) . '%';
+            $query->where(function ($exp) use ($A, $like) {
+                /** @var \Cake\Database\Expression\QueryExpression $exp */
+                $or = $exp->or([]);
+                $or->like("{$A}.title", $like)
+                    ->like("{$A}.description", $like)
+                    ->like('Participants.first_name', $like)
+                    ->like('Participants.last_name', $like)
+                    ->like('NdisGoals.title', $like)
+                    ->like('ProgressUpdates.support_provided', $like)
+                    ->like('ProgressUpdates.overall_wellbeing', $like)
+                    ->like('ProgressUpdates.progress_toward_goals', $like)
+                    ->like('ProgressUpdates.concerns', $like)
+                    ->like('ProgressUpdates.action_taken', $like)
+                    ->like('ProgressUpdates.next_steps', $like)
+                    ->like('ProgressUpdates.title', $like);
+                return $or;
+            });
         }
 
-        $updates = $rows;
 
-        $this->set(compact('updates', 'hasNextPage', 'page'));
+        if ($milestone === '1') {
+            $query->where(["{$A}.is_milestone" => 1]);
+        } elseif ($milestone === '0') {
+            $query->where(["{$A}.is_milestone" => 0]);
+        }
+
+
+        if ($from !== '') {
+            $query->where(["{$A}.activity_date >=" => $from]);
+        }
+        if ($to !== '') {
+            $query->where(["{$A}.activity_date <=" => $to]);
+        }
+
+        $query
+            ->orderByDesc("{$A}.activity_date")
+            ->orderByDesc("{$A}.finish_time")
+            ->orderByDesc("{$A}.start_time")
+            ->orderByDesc("{$A}.id");
+
+        $this->paginate = [
+            'limit' => 10,
+            'order' => [],
+        ];
+        $updates = $this->paginate($query);
+
+        $this->set(compact('updates'));
         $this->viewBuilder()->setTemplatePath('Pages')->setTemplate('recent_updates');
+
+        if ($this->request->is('ajax')) {
+            $this->viewBuilder()->setLayout('ajax');
+        }
+
         return $this->render();
     }
+
 }
