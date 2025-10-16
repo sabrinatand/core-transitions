@@ -463,6 +463,78 @@ $this->Form->unlockField('account_id');
         });
     })();
 </script>
+<script>
+    (function () {
+        const form   = document.getElementById('activityEditForm');
+        const saveBt = document.querySelector('#activityEditModal .rf-actions button[type="submit"]');
+        if (!form || !saveBt) return;
+
+        // Which fields matter for "dirty"
+        const TRACK = new Set([
+            'title','status','is_milestone','description',
+            'activity_date','start_time','finish_time','location','account_id'
+        ]);
+
+        // Normalize a value for comparison
+        function norm(name, val) {
+            if (name === 'start_time' || name === 'finish_time') {
+                // ensure HH:MM only
+                return (val || '').toString().slice(0,5);
+            }
+            return (val ?? '').toString().trim();
+        }
+
+        // Build a {name:value} snapshot from the form
+        function snapshot() {
+            const data = {};
+            new FormData(form).forEach((v, k) => {
+                if (!TRACK.has(k)) return;
+                data[k] = norm(k, v);
+            });
+            return data;
+        }
+
+        // Compare two snapshots (shallow)
+        function different(a, b) {
+            const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+            for (const k of keys) {
+                if ((a[k] ?? '') !== (b[k] ?? '')) return true;
+            }
+            return false;
+        }
+
+        // Initial baseline when modal opens
+        const initial = snapshot();
+
+        // Enable/disable save button
+        function updateButton() {
+            const cur = snapshot();
+            const dirty = different(initial, cur);
+            saveBt.disabled = !dirty;
+            saveBt.setAttribute('aria-disabled', String(!dirty));
+        }
+
+        // Watch for any changes
+        form.querySelectorAll('input, textarea, select').forEach((el) => {
+            ['input','change','blur'].forEach(evt => el.addEventListener(evt, updateButton));
+        });
+        // Run once on load
+        updateButton();
+
+        // Block submit if nothing changed (and show a small note)
+        const topMsg = document.getElementById('activityEditTopMsg');
+        form.addEventListener('submit', (e) => {
+            const cur = snapshot();
+            if (!different(initial, cur)) {
+                e.preventDefault();
+                if (topMsg) {
+                    topMsg.style.display = 'block';
+                    topMsg.textContent = '<?= h(__('No changes to save.')) ?>';
+                }
+            }
+        });
+    })();
+</script>
 <style>
     /* 3-up row for date/start/finish, location spans full row below */
     #activityEditModal .rf-schedule-grid{
@@ -513,6 +585,11 @@ $this->Form->unlockField('account_id');
     #activityEditModal .rf-schedule-grid .loc.loc--wide .rf-field .rf-input {
         max-width: none !important;
         width: 100% !important;
+    }
+    #activityEditModal .rf-actions .rf-btn[disabled] {
+        opacity: .5;
+        cursor: not-allowed;
+        pointer-events: none;
     }
 </style>
 

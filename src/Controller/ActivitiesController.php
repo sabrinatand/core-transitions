@@ -910,6 +910,21 @@ class ActivitiesController extends AppController
         if ($this->request->is(['patch','post','put'])) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
+            // If nothing actually changed, short-circuit (no save, no success flash)
+            if (!$activity->isDirty()) {
+                $msg = __('No changes to save.');
+                if ($isAjax) {
+                    return $this->response->withStringBody(json_encode([
+                        'success' => false,
+                        'noChange' => true,
+                        'message' => (string)$msg,
+                    ]));
+                }
+                $this->Flash->info($msg);
+                // Stay on the same page or go back to view; choose what you prefer:
+                return $this->redirect($this->request->getRequestTarget());
+            }
+
             if ($role === 'supportworker') {
                 $activity->participant_id = $originalParticipantId;
                 $activity->account_id     = $accountId ?: $originalAccountId;
