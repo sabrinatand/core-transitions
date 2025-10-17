@@ -1,13 +1,12 @@
 <?php
 /**
- * Sidebar / Navbar element
+ * Sidebar / Navbar element (merged)
  *
  * Expects:
  * - string $brand
  * - array<int, array{label:string,url:mixed,match:array{0:string,1:?string},icon?:string}> $links
  * - array<int, array{label:string,url:mixed,method?:string,confirm?:string,icon?:string}> $authLinks
  */
-
 
 $identity = $this->getRequest()->getAttribute('identity');
 [$currentController, $currentAction] = [
@@ -19,8 +18,6 @@ $links     = $links ?? [];
 $authLinks = $authLinks ?? [];
 $brand     = $brand ?? 'App';
 $menuId    = 'sidebar-nav';
-
-$identity = $this->getRequest()->getAttribute('identity');
 
 $first = trim((string)($identity['first_name'] ?? ''));
 $last  = trim((string)($identity['last_name'] ?? ''));
@@ -44,7 +41,6 @@ $roleLabel = $role ? ucfirst(strtolower($role)) : '';
 $defaultIcon = 'navbar/home.png';
 $resolveIcon = function(array $link) use ($defaultIcon): string {
     if (!empty($link['icon'])) return $link['icon'];
-
     $label = strtolower(preg_replace('/[^a-z0-9]+/i', '', $link['label'] ?? ''));
     $cands = [$label, rtrim($label, 's')];
     foreach ($cands as $c) {
@@ -56,27 +52,28 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 ?>
 <header class="topbar">
     <div class="topbar__left">
-        <!-- (optional) a page icon / breadcrumb could go here later -->
         <button class="icon-btn topbar__burger js-sidebar-toggle"
                 aria-controls="<?= h($menuId) ?>"
                 aria-expanded="false"
                 aria-label="Toggle menu">
             <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
+
         <?= $this->fetch('page_heading')
             ?: $this->Html->tag('h1', h($this->fetch('title')), ['class' => 'topbar__title']); ?>
-        <?= $this->element('breadcrumbs');?>
+
+        <?= $this->element('breadcrumbs'); ?>
     </div>
 
     <div class="topbar__right">
         <?php if ($identity): ?>
             <div class="userchip" id="userchip" aria-haspopup="true" aria-expanded="false">
                 <div class="userchip__frame">
-                <div class="userchip__avatar" aria-hidden="true"><?= h($initials) ?></div>
-                <div class="userchip__meta">
-                    <div class="userchip__name"><?= h($displayName) ?></div>
-                    <div class="userchip__role"><?= h($roleLabel) ?></div>
-                </div>
+                    <div class="userchip__avatar" aria-hidden="true"><?= h($initials) ?></div>
+                    <div class="userchip__meta">
+                        <div class="userchip__name"><?= h($displayName) ?></div>
+                        <div class="userchip__role"><?= h($roleLabel) ?></div>
+                    </div>
                 </div>
 
                 <div class="userpanel" role="dialog" aria-label="Account menu">
@@ -94,19 +91,19 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                 </div>
             </div>
         <?php else: ?>
-
             <a class="btn small" href="/accounts/login">Login</a>
         <?php endif; ?>
     </div>
 </header>
 
-
 <nav class="sidebar" data-open="false" aria-label="Main navigation">
     <div class="sidebar__header">
         <span class="sidebar__brand"><?= h($brand) ?></span>
 
-
-        <button class="sidebar__toggle js-sidebar-toggle" aria-expanded="false" aria-label="Toggle menu">
+        <button class="sidebar__toggle js-sidebar-toggle"
+                aria-controls="<?= h($menuId) ?>"
+                aria-expanded="false"
+                aria-label="Toggle menu">
             <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
     </div>
@@ -120,10 +117,13 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 
                 $iconPath = $resolveIcon($link);
                 $iconHtml = $this->Html->image($iconPath, ['class' => 'sidebar__icon', 'alt' => '']);
-                $label = (string)$link['label'];
+                $label    = (string)$link['label'];
+
                 echo '<li>'.
                     $this->Html->link(
-                        $iconHtml.'<span class="sidebar__text">'.h($label).'</span><span class="sb-tip">'.h($label).'</span>',
+                        $iconHtml
+                        .'<span class="sidebar__text">'.h($label).'</span>'
+                        .'<span class="sb-tip">'.h($label).'</span>',
                         $link['url'],
                         [
                             'escape'       => false,
@@ -134,7 +134,6 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                     ).
                     '</li>';
             endforeach; ?>
-
 
             <?php if (!empty($authLinks) && $identity): ?>
                 <?php foreach ($authLinks as $link):
@@ -156,7 +155,9 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             <?php else: ?>
                 <li>
                     <?= $this->Html->link(
-                        $this->Html->image('navbar/home.png',['class'=>'sidebar__icon','alt'=>'']).'<span class="sidebar__text">Login</span>',
+                        $this->Html->image('navbar/home.png',['class'=>'sidebar__icon','alt'=>''])
+                        .'<span class="sidebar__text">Login</span>'
+                        .'<span class="sb-tip">Login</span>',
                         ['controller'=>'Accounts','action'=>'login'],
                         ['escape'=>false,'class'=>'sidebar__link']
                     ) ?>
@@ -168,46 +169,93 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 
 <script>
     (function () {
-        const BODY = document.body;
-        const KEY  = 'sbState';
+        const BODY    = document.body;
+        const KEY     = 'sbState';
+        const sidebar = document.querySelector('nav.sidebar');
+        const toggles = document.querySelectorAll('.js-sidebar-toggle');
+        const MOBILE  = window.matchMedia('(max-width: 768px)');
+
+        if (!sidebar || !toggles.length) return;
+
+        // ---- desktop state helpers (persisted)
+        function setDesktop(state){
+            BODY.classList.toggle('sidebar-expanded', state === 'expanded');
+            BODY.classList.toggle('sidebar-collapsed', state === 'collapsed');
+            localStorage.setItem(KEY, state);
+            toggles.forEach(btn => btn.setAttribute('aria-expanded', state === 'expanded' ? 'true' : 'false'));
+        }
+
+        // ---- mobile slide-in
+        function openMobile(){
+            sidebar.setAttribute('data-open', 'true');
+            BODY.classList.add('sidebar-open');
+            toggles.forEach(btn => btn.setAttribute('aria-expanded', 'true'));
+        }
+        function closeMobile(){
+            sidebar.setAttribute('data-open', 'false');
+            BODY.classList.remove('sidebar-open');
+            toggles.forEach(btn => btn.setAttribute('aria-expanded', 'false'));
+        }
+        function toggleMobile(){
+            (sidebar.getAttribute('data-open') === 'true') ? closeMobile() : openMobile();
+        }
+
+        // ---- init
         const saved = localStorage.getItem(KEY);
-        if (saved === 'expanded') BODY.classList.add('sidebar-expanded');
-        else BODY.classList.add('sidebar-collapsed');
-
-        const btn = document.querySelector('.js-sidebar-toggle');
-        if (!btn) return;
-
-        function setState(next){
-            BODY.classList.toggle('sidebar-expanded', next === 'expanded');
-            BODY.classList.toggle('sidebar-collapsed', next === 'collapsed');
-            localStorage.setItem(KEY, next);
-            btn.setAttribute('aria-expanded', next === 'expanded' ? 'true' : 'false');
+        if (MOBILE.matches) {
+            closeMobile();
+            setDesktop('collapsed'); // ensure consistent layout when resizing back
+        } else {
+            setDesktop(saved === 'expanded' ? 'expanded' : 'collapsed');
         }
 
-        btn.addEventListener('click', () => {
-            const now = BODY.classList.contains('sidebar-expanded') ? 'expanded' : 'collapsed';
-            setState(now === 'expanded' ? 'collapsed' : 'expanded');
+        // ---- toggle clicks
+        toggles.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (MOBILE.matches) {
+                    toggleMobile();
+                } else {
+                    const now = BODY.classList.contains('sidebar-expanded') ? 'expanded' : 'collapsed';
+                    setDesktop(now === 'expanded' ? 'collapsed' : 'expanded');
+                }
+                // update any modal offset that depends on sidebar width
+                setTimeout(() => {
+                    if (window.updateSidebarOffsetForModal) window.updateSidebarOffsetForModal();
+                }, 260);
+            });
         });
-    })();
-    (function(){
-        const chip = document.getElementById('userchip');
-        if (!chip) return;
-        const panel = chip.querySelector('.userpanel');
 
-        function close() {
-            chip.classList.remove('is-open');
-            chip.setAttribute('aria-expanded','false');
-        }
-        chip.addEventListener('click', (e) => {
-            chip.classList.toggle('is-open');
-            chip.setAttribute('aria-expanded', chip.classList.contains('is-open') ? 'true' : 'false');
+        // ---- switch behavior at breakpoint
+        MOBILE.addEventListener('change', (e) => {
+            if (e.matches) {
+                closeMobile();
+                setDesktop('collapsed');
+            } else {
+                const saved = localStorage.getItem(KEY) || 'collapsed';
+                setDesktop(saved);
+            }
+            if (window.updateSidebarOffsetForModal) window.updateSidebarOffsetForModal();
         });
-        document.addEventListener('click', (e) => {
-            if (!chip.contains(e.target)) close();
-        });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') close();
-        });
+
+        // ---- userchip open/close (from your version)
+        (function(){
+            const chip = document.getElementById('userchip');
+            if (!chip) return;
+
+            function close() {
+                chip.classList.remove('is-open');
+                chip.setAttribute('aria-expanded','false');
+            }
+            chip.addEventListener('click', () => {
+                chip.classList.toggle('is-open');
+                chip.setAttribute('aria-expanded', chip.classList.contains('is-open') ? 'true' : 'false');
+            });
+            document.addEventListener('click', (e) => {
+                if (!chip.contains(e.target)) close();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') close();
+            });
+        })();
     })();
 </script>
-

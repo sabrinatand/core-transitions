@@ -3,12 +3,15 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\Access\AssignmentAccess;
 use Cake\Core\Configure;
+use Cake\Event\EventInterface;
 use Cake\Http\Exception\ForbiddenException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Cake\I18n\FrozenDate;
+use Cake\I18n\FrozenTime;
 use Cake\View\Exception\MissingTemplateException;
-use Cake\Event\EventInterface;
 
 class PagesController extends AppController
 {
@@ -58,6 +61,7 @@ class PagesController extends AppController
 
             $this->set(compact('admin', 'participantsActive', 'supportWorkersActive'));
             $this->viewBuilder()->setTemplatePath('Pages')->setTemplate('home_admins');
+
             return $this->render();
         }
 
@@ -84,6 +88,7 @@ class PagesController extends AppController
 
             if (!$participant) {
                 $this->Flash->error(__('No participant account found or account is inactive.'));
+
                 return $this->redirect('/');
             }
 
@@ -107,6 +112,8 @@ class PagesController extends AppController
                 ->all();
 
             $Activities = $this->fetchTable('Activities');
+
+            // Milestone counts (kept exactly as you had)
             foreach ($goals as $g) {
                 $total = $Activities->find()
                     ->where(['goal_id' => $g->id, 'is_milestone' => 1])
@@ -120,13 +127,85 @@ class PagesController extends AppController
                     ])
                     ->count();
 
-                $g->set('total_milestones',     $total);
+                $g->set('total_milestones', $total);
                 $g->set('completed_milestones', $done);
             }
 
+            /**
+             * NEW: Attach timeline_nodes + activity counts per goal
+             * ----------------------------------------------------
+             * We collect activities for the dashboard goals in one query,
+             * group them by goal, and compute totals.
+             */
+            $goalIds = [];
+            foreach ($goals as $gg) {
+                $goalIds[] = (int)$gg->id;
+            }
+
+            if (!empty($goalIds)) {
+                $rows = $Activities->find()
+                    ->select([
+                        'id', 'goal_id', 'title',
+                        'is_milestone', 'status',
+                        'activity_date', 'start_time', 'created',
+                    ])
+                    ->where(['goal_id IN' => $goalIds])
+                    ->orderBy([
+                        'goal_id'               => 'ASC',
+                        // Order by date/time first, then created/id for stable display
+                        'activity_date IS NULL' => 'ASC',
+                        'activity_date'         => 'ASC',
+                        'start_time IS NULL'    => 'ASC',
+                        'start_time'            => 'ASC',
+                        'created'               => 'ASC',
+                        'id'                    => 'ASC',
+                    ])
+                    ->enableHydration(false)
+                    ->all()
+                    ->toList();
+
+                $byGoal = [];
+                foreach ($rows as $r) {
+                    $byGoal[(int)$r['goal_id']][] = [
+                        'id'           => (int)$r['id'],
+                        'title'        => (string)($r['title'] ?? ''),
+                        'is_milestone' => (int)($r['is_milestone'] ?? 0) === 1,
+                        'status'       => (string)($r['status'] ?? 'scheduled'),
+                        // keep date/time if someday you want tooltips:
+                        // 'date'      => $r['activity_date'],
+                        // 'time'      => $r['start_time'],
+                    ];
+                }
+
+                foreach ($goals as $g) {
+                    $nodes = $byGoal[(int)$g->id] ?? [];
+
+                    // Totals based on actual activities
+                    $totalActs = count($nodes);
+                    $doneActs  = 0;
+                    foreach ($nodes as $n) {
+                        if (in_array(strtolower($n['status']), ['done', 'completed'], true)) {
+                            $doneActs++;
+                        }
+                    }
+
+                    $g->set('timeline_nodes', $nodes);
+                    $g->set('total_activities', $totalActs);
+                    $g->set('completed_activities', $doneActs);
+                }
+            } else {
+                // If there are no dashboard goals, keep fields consistent
+                foreach ($goals as $g) {
+                    $g->set('timeline_nodes', []);
+                    $g->set('total_activities', 0);
+                    $g->set('completed_activities', 0);
+                }
+            }
+
+            // Upcoming activities (unchanged)
             $A       = $Activities->getAlias(); // 'Activities'
-            $today   = \Cake\I18n\FrozenDate::today();
-            $nowTime = \Cake\I18n\FrozenTime::now()->format('H:i:s');
+            $today   = FrozenDate::today();
+            $nowTime = FrozenTime::now()->format('H:i:s');
 
             $activities = $Activities->find()
                 ->where([$A . '.participant_id' => $participant->id])
@@ -155,8 +234,8 @@ class PagesController extends AppController
                 ->limit(5)
                 ->all();
 
+            // Support team (unchanged)
             $PSW = $this->fetchTable('ParticipantSupportWorkers');
-
 
             $swIdRows = $PSW->find()
                 ->select(['account_id'])
@@ -197,10 +276,11 @@ class PagesController extends AppController
             }
 
             $this->set(compact('participant', 'goals', 'activities', 'supportTeam'));
+
             return $this->render('home_participants');
         }
 
-        // support worker dashboard
+        // ============ Support worker dashboard ============
         if ($page === 'home_support_workers') {
             $identity = $this->request->getAttribute('identity');
             $swId     = (int)$identity->get('id');
@@ -211,7 +291,7 @@ class PagesController extends AppController
                 ->where(['Accounts.id' => $swId, 'Accounts.role' => 'supportworker'])
                 ->first();
 
-            $access = new \App\Service\Access\AssignmentAccess();
+            $access = new AssignmentAccess();
             $pids   = $access->assignedParticipantIdsForTodayByAccount($swId);
 
             $assignedParticipants = [];
@@ -228,18 +308,21 @@ class PagesController extends AppController
             }
 
             $this->set(compact('supportWorker', 'assignedParticipants'));
+
             return $this->render('home_support_workers');
         }
-// ============ Guardian Dashboard ============
+
+        // ============ Guardian Dashboard ============
         if ($page === 'home_guardians') {
             $identity = $this->request->getAttribute('identity');
             if (!$identity || strtolower((string)$identity->get('role')) !== 'guardian') {
                 $this->Flash->error(__('You are not allowed to view that page.'));
+
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
 
             $accountId = (int)$identity->get('id');
-            $access = new \App\Service\Access\AssignmentAccess();
+            $access = new AssignmentAccess();
             $guardianPids = $access->guardianParticipantIdsByAccount($accountId);
 
             $Accounts   = $this->fetchTable('Accounts');
@@ -249,7 +332,7 @@ class PagesController extends AppController
                 ->select(['id', 'first_name', 'last_name', 'date_of_birth'])
                 ->where([
                     'Accounts.id IN' => $guardianPids ?: [0],
-                    'Accounts.role'  => 'participant'
+                    'Accounts.role'  => 'participant',
                 ])
                 ->contain([
                     'NdisGoals' => fn($q) => $q->find('active')
@@ -291,12 +374,12 @@ class PagesController extends AppController
                         $basis = 'status';
                     }
 
-                    $g->set('total_milestones',     (int)$totalMilestones);
+                    $g->set('total_milestones', (int)$totalMilestones);
                     $g->set('completed_milestones', (int)$doneMilestones);
-                    $g->set('total_activities',     (int)$totalActs);
+                    $g->set('total_activities', (int)$totalActs);
                     $g->set('completed_activities', (int)$doneActs);
-                    $g->set('progress_pct',         max(0, min(100, (int)$pct)));
-                    $g->set('progress_basis',       $basis);
+                    $g->set('progress_pct', max(0, min(100, (int)$pct)));
+                    $g->set('progress_basis', $basis);
                 }
             }
 
@@ -318,13 +401,16 @@ class PagesController extends AppController
             $activeStatuses = ['planned', 'in_progress', 'on_hold'];
             $primaryGoal = null;
             if ($selectedParticipant) {
-                $active = array_values(array_filter((array)$selectedParticipant->ndis_goals,
-                    fn($g) => in_array((string)$g->status, $activeStatuses, true)));
+                $active = array_values(array_filter(
+                    (array)$selectedParticipant->ndis_goals,
+                    fn($g) => in_array((string)$g->status, $activeStatuses, true),
+                ));
                 if ($active) {
                     usort($active, function ($a, $b) {
                         $ta = $a->target_date ? strtotime((string)$a->target_date) : PHP_INT_MAX;
                         $tb = $b->target_date ? strtotime((string)$b->target_date) : PHP_INT_MAX;
-                        return ($ta <=> $tb) ?: ($a->id <=> $b->id);
+
+                        return $ta <=> $tb ?: ($a->id <=> $b->id);
                     });
                     $primaryGoal = $active[0];
                 } elseif (!empty($selectedParticipant->ndis_goals)) {
@@ -361,7 +447,7 @@ class PagesController extends AppController
                     ->select(['id', 'participant_id', 'caption', 'created'])
                     ->where([
                         'participant_id' => $selectedParticipant->id,
-                        'is_visible'     => 1
+                        'is_visible'     => 1,
                     ])
                     ->orderByDesc('created');
 
@@ -405,8 +491,8 @@ class PagesController extends AppController
                             'id','activity_id','title',
                             'support_provided','overall_wellbeing','progress_toward_goals',
                             'concerns','action_taken','next_steps',
-                            'created'
-                        ])
+                            'created',
+                        ]),
                     ])
                     ->orderBy([
                         $A . '.finish_time'   => 'DESC',
@@ -434,8 +520,9 @@ class PagesController extends AppController
                 'photoAlbum',
                 'q',
                 'recentUpdates',
-                'hasNextUpdates'
+                'hasNextUpdates',
             ));
+
             return $this->render('home_guardians');
         }
 
@@ -471,15 +558,16 @@ class PagesController extends AppController
         ];
 
         $template = $map[$role] ?? 'home';
+
         return $this->display($template);
     }
-
 
     public function recentUpdates()
     {
         $identity = $this->request->getAttribute('identity');
         if (!$identity || strtolower((string)$identity->get('role')) !== 'guardian') {
             $this->Flash->error(__('You are not allowed to view that page.'));
+
             return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
         }
 
@@ -488,7 +576,7 @@ class PagesController extends AppController
         $from      = (string)$this->request->getQuery('from', '');
         $to        = (string)$this->request->getQuery('to', '');
 
-        $access       = new \App\Service\Access\AssignmentAccess();
+        $access       = new AssignmentAccess();
         $guardianPids = $access->guardianParticipantIdsByAccount((int)$identity->get('id'));
         $allowedPids  = !empty($guardianPids) ? $guardianPids : [0];
 
@@ -518,7 +606,7 @@ class PagesController extends AppController
                         'id','activity_id','title',
                         'support_provided','overall_wellbeing','progress_toward_goals',
                         'concerns','action_taken','next_steps',
-                        'created'
+                        'created',
                     ])
                         ->orderDesc('ProgressUpdates.created');
                 },
@@ -552,17 +640,16 @@ class PagesController extends AppController
                     ->like('ProgressUpdates.action_taken', $like)
                     ->like('ProgressUpdates.next_steps', $like)
                     ->like('ProgressUpdates.title', $like);
+
                 return $or;
             });
         }
-
 
         if ($milestone === '1') {
             $query->where(["{$A}.is_milestone" => 1]);
         } elseif ($milestone === '0') {
             $query->where(["{$A}.is_milestone" => 0]);
         }
-
 
         if ($from !== '') {
             $query->where(["{$A}.activity_date >=" => $from]);
@@ -592,5 +679,4 @@ class PagesController extends AppController
 
         return $this->render();
     }
-
 }
