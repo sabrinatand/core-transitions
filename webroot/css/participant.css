@@ -1,7 +1,8 @@
 :root{
     --activity-node-scheduled:#F2E7D6;
     --activity-node-done:#775922;
-    --goal-panel-h: 520px;
+    --grid-gap: 24px;
+    --goal-panel-inner-h: 400px;
 }
 
 /* ========== Layout & Cards ========== */
@@ -17,16 +18,14 @@
     "profile goals"
     "support goals"
     "upcoming upcoming";
-    gap:24px;
-    padding-block:24px;
-    grid-template-rows: auto auto auto;
-    align-items: stretch;
+    gap: var(--grid-gap);
 }
 .profile-card{grid-area:profile}
 .support-section{grid-area:support}
-.goals-section{min-height: 0;
-    display: flex;
-    flex-direction: column;}
+.goals-section{grid-area: goals;
+    display:flex;
+    flex-direction:column;
+}
 .upcoming-section{grid-area:upcoming; display:flex; flex-direction:column; gap:10px}
 .upcoming-panel{display:flex;flex-direction:column;gap:10px}
 
@@ -148,11 +147,11 @@
     color:var(--ink);
 }
 
-.goals-panel{ flex: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;   }
+.goals-panel{ height: var(--goal-panel-inner-h, 520px);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    box-sizing: border-box;  }
 
 @media (max-width:980px){
     .goals-panel{ height:auto; }
@@ -164,10 +163,10 @@
     border-radius: 20px;
     background: transparent;}
 .goal-card.is-active{
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
+    display:flex;
+    flex-direction:column;
     overflow: auto;
 }
 .goal-header{
@@ -206,7 +205,9 @@
 .goal-card .muted{margin:0 0 8px}
 .goal-status{ grid-area: status; margin-top:2px; font-weight:600; }
 
-.timeline-wrap{ margin:10px 0 14px; flex: 1; display:flex; align-items:center; }
+.timeline-wrap{ flex: 1 1 auto;
+    display:flex;
+    align-items:center; }
 .timeline-svg{width:100%;height:96px;display:block}
 
 .goal-footer{

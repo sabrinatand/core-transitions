@@ -394,6 +394,7 @@ $trophyIcon = $this->Url->image('trophy.png');
         } catch(e){}
     }
     function closeGoalModal(){ document.getElementById('goalModal').style.display = 'none'; }
+
 </script>
 
 <!-- Tiny modal -->
