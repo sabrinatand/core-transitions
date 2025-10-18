@@ -181,6 +181,7 @@ class ParticipantsController extends AppController
                             'NdisGoals.is_archived',
                             'NdisGoals.created',
                             'NdisGoals.modified',
+                            'NdisGoals.show_on_dashboard',
                         ])
                         ->where(['NdisGoals.is_archived' => false]);
                 },
