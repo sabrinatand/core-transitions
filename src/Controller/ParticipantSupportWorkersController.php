@@ -35,40 +35,83 @@ class ParticipantSupportWorkersController extends AppController
      */
     public function index()
     {
-        // === One-time flash coming from the modal (Activities-style) ===
+        // ===== One-time flash from modal =====
         $flash = (string)$this->request->getQuery('flash', '');
         if ($flash === 'psw-assigned' || $flash === 'psw-removed') {
-            if ($flash === 'psw-assigned') {
-                $this->Flash->success(__('Support worker assigned successfully.'));
-            } else {
-                $this->Flash->success(__('Support worker removed successfully.'));
-            }
-
-            // Preserve any other query params (page/state/etc.), just drop the flash flag
+            $this->Flash->success(
+                $flash === 'psw-assigned'
+                    ? __('Support worker assigned successfully.')
+                    : __('Support worker removed successfully.')
+            );
             $q = $this->request->getQueryParams();
             unset($q['flash']);
-
             return $this->redirect(['action' => 'index', '?' => $q]);
         }
-        // === End flash handler ===
+
+        $status = (string)$this->request->getQuery('status', 'all'); // all|has-sw|no-sw
+        $sort   = (string)$this->request->getQuery('sort', '');
 
         $Accounts = $this->fetchTable('Accounts');
+        /** @var \App\Model\Table\ParticipantSupportWorkersTable $PSW */
         $PSW      = $this->ParticipantSupportWorkers;
 
-        // Participants (cards)
-        $participants = $Accounts->find()
-            ->select(['id','first_name','last_name','email'])
-            ->where(['role' => 'participant'])
-            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
-            ->enableHydration(true)
-            ->all()
-            ->indexBy('id')
-            ->toArray();
+        // ---- Base query: participants ----
+        $query = $Accounts->find()
+            ->select(['id','first_name','last_name','email','created'])
+            ->where(['role' => 'participant']);
 
-        if ($participants) {
-            $pids = array_keys($participants);
+        // ---- Filter: has / no support workers (EXISTS 子查询) ----
+        if ($status === 'has-sw') {
+            $query->where(function ($exp) use ($PSW) {
+                $sub = $PSW->find()
+                    ->select(['ParticipantSupportWorkers.participant_id'])
+                    ->where(['ParticipantSupportWorkers.participant_id = Accounts.id']);
+                return $exp->exists($sub);
+            });
+        } elseif ($status === 'no-sw') {
+            $query->where(function ($exp) use ($PSW) {
+                $sub = $PSW->find()
+                    ->select(['ParticipantSupportWorkers.participant_id'])
+                    ->where(['ParticipantSupportWorkers.participant_id = Accounts.id']);
+                return $exp->notExists($sub);
+            });
+        }
 
-            // Links for those participants + SW details
+        // ---- Sorting ----
+        switch ($sort) {
+            case 'name_asc':
+                $query->orderBy([
+                    'Accounts.first_name' => 'ASC',
+                    'Accounts.last_name'  => 'ASC',
+                    'Accounts.id'         => 'ASC',
+                ]);
+                break;
+            case 'name_desc':
+                $query->orderBy([
+                    'Accounts.first_name' => 'DESC',
+                    'Accounts.last_name'  => 'DESC',
+                    'Accounts.id'         => 'DESC',
+                ]);
+                break;
+            case 'newest':
+                $query->orderBy(['Accounts.created' => 'DESC', 'Accounts.id' => 'DESC']);
+                break;
+            case 'oldest':
+                $query->orderBy(['Accounts.created' => 'ASC', 'Accounts.id' => 'ASC']);
+                break;
+            default:
+                $query->orderBy(['Accounts.first_name' => 'ASC', 'Accounts.last_name' => 'ASC']);
+                break;
+        }
+
+        // ---- Pagination ----
+        $this->paginate = ['limit' => 12];
+        /** @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Account[] $participants */
+        $participants = $this->paginate($query);
+
+        // ---- Fetch links only for current page participants ----
+        $pids = array_map(fn($p) => (int)$p->id, iterator_to_array($participants));
+        if (!empty($pids)) {
             $links = $PSW->find()
                 ->select([
                     'id'             => 'ParticipantSupportWorkers.id',
@@ -78,7 +121,6 @@ class ParticipantSupportWorkersController extends AppController
                     'end_date'       => 'ParticipantSupportWorkers.end_date',
                     'created'        => 'ParticipantSupportWorkers.created',
                     'modified'       => 'ParticipantSupportWorkers.modified',
-
                     'sw_first_name'  => 'SW.first_name',
                     'sw_last_name'   => 'SW.last_name',
                     'sw_email'       => 'SW.email',
@@ -99,10 +141,10 @@ class ParticipantSupportWorkersController extends AppController
                 ->all()
                 ->toList();
 
+            $byPid = [];
             foreach ($links as $r) {
                 $pid = (int)$r['participant_id'];
-                $participants[$pid]->support_workers ??= [];
-                $participants[$pid]->support_workers[] = [
+                $byPid[$pid][] = [
                     'link_id'     => (int)$r['id'],
                     'account_id'  => (int)$r['account_id'],
                     'first_name'  => (string)$r['sw_first_name'],
@@ -114,9 +156,12 @@ class ParticipantSupportWorkersController extends AppController
                     'modified'    => $r['modified'] ?? null,
                 ];
             }
+            foreach ($participants as $p) {
+                $p->support_workers = $byPid[(int)$p->id] ?? [];
+            }
         }
 
-        // Preload list for combobox (useful if you want an initial pool)
+        // ---- Preload SW list for combobox ----
         $allSupportWorkers = $Accounts->find()
             ->select(['id','first_name','last_name','email'])
             ->where(['role' => 'supportworker'])
@@ -135,8 +180,9 @@ class ParticipantSupportWorkersController extends AppController
             ->toList();
 
         $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
-        $this->set(compact('participants', 'allSupportWorkers', 'csrf'));
+        $this->set(compact('participants', 'allSupportWorkers', 'csrf', 'status', 'sort'));
     }
+
 
     /**
      * AJAX: add link (participant_id + account_id + start_date + end_date)
