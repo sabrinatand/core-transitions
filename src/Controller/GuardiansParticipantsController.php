@@ -53,16 +53,14 @@ class GuardiansParticipantsController extends AppController
         // === One-time flash coming from the modal (Activities-style) ===
         $flash = (string)$this->request->getQuery('flash', '');
         if ($flash === 'gp-assigned' || $flash === 'gp-removed') {
-            if ($flash === 'gp-assigned') {
-                $this->Flash->success(__('Guardian linked successfully.'));
-            } else {
-                $this->Flash->success(__('Guardian removed successfully.'));
-            }
+            $this->Flash->success($flash === 'gp-assigned'
+                ? __('Guardian linked successfully.')
+                : __('Guardian removed successfully.')
+            );
 
-            // Preserve any other query params (page/state/etc.), just drop the flash flag
+            // Preserve other query params (page/state/etc.), drop only the flash flag
             $q = $this->request->getQueryParams();
             unset($q['flash']);
-
             return $this->redirect(['action' => 'index', '?' => $q]);
         }
         // === End flash handler ===
@@ -70,20 +68,88 @@ class GuardiansParticipantsController extends AppController
         $Accounts = $this->fetchTable('Accounts');
         $GP       = $this->fetchTable('GuardiansParticipants');
 
-        // Participants to show as cards
-        $participants = $Accounts->find()
-            ->select(['id', 'first_name', 'last_name', 'email'])
-            ->where(['role' => 'participant'])
-            ->orderBy(['first_name' => 'ASC', 'last_name' => 'ASC'])
-            ->enableHydration(true)
-            ->all()
-            ->indexBy('id')
-            ->toArray();
+        // ----------- read filters -----------
+        $qText  = trim((string)$this->request->getQuery('q', ''));
+        $status = (string)$this->request->getQuery('status', 'all'); // all | has-guardians | no-guardians
+        $sort   = (string)$this->request->getQuery('sort', '');      // name_asc | name_desc | newest | oldest | ''
 
-        if ($participants) {
-            $participantIds = array_keys($participants);
+        // ----------- base query: participants only -----------
+        $query = $Accounts->find()
+            ->select(['id', 'first_name', 'last_name', 'email', 'created'])
+            ->where(['Accounts.role' => 'participant']);
 
-            // Pull guardian links for those participants
+        // ----------- search by name/email (case-insensitive) -----------
+        if ($qText !== '') {
+            $like = '%' . mb_strtolower($qText) . '%';
+            $query->andWhere([
+                'OR' => [
+                    'LOWER(Accounts.first_name) LIKE' => $like,
+                    'LOWER(Accounts.last_name)  LIKE' => $like,
+                    'LOWER(Accounts.email)      LIKE' => $like,
+                    // full name
+                    "LOWER(CONCAT(COALESCE(Accounts.first_name,''),' ',COALESCE(Accounts.last_name,''))) LIKE" => $like,
+                ]
+            ]);
+        }
+
+        // ----------- status filter: has / no guardians -----------
+        if ($status === 'has-guardians' || $status === 'no-guardians') {
+            // Pull participant ids that have at least one guardian
+            $idsWithGuardians = $GP->find()
+                ->select(['pid' => 'participant_id'])
+                ->distinct()
+                ->enableHydration(false)
+                ->all()
+                ->extract('pid')
+                ->toList();
+
+            // Make sure we don't pass empty [] into IN/NOT IN
+            $idsWithGuardians = array_map('intval', $idsWithGuardians);
+
+            if ($status === 'has-guardians') {
+                // If none, force 0 result
+                if ($idsWithGuardians) {
+                    $query->where(['Accounts.id IN' => $idsWithGuardians]);
+                } else {
+                    $query->where(['1 = 0']);
+                }
+            } else { // no-guardians
+                if ($idsWithGuardians) {
+                    $query->where(['Accounts.id NOT IN' => $idsWithGuardians]);
+                } // else: keep all participants (since none has guardians)
+            }
+        }
+
+        // ----------- sort -----------
+        switch ($sort) {
+            case 'name_asc':
+                $query->orderBy(['Accounts.first_name' => 'ASC', 'Accounts.last_name' => 'ASC']);
+                break;
+            case 'name_desc':
+                $query->orderBy(['Accounts.first_name' => 'DESC', 'Accounts.last_name' => 'DESC']);
+                break;
+            case 'newest':
+                $query->orderBy(['Accounts.created' => 'DESC']);
+                break;
+            case 'oldest':
+                $query->orderBy(['Accounts.created' => 'ASC']);
+                break;
+            default:
+                $query->orderBy(['Accounts.first_name' => 'ASC', 'Accounts.last_name' => 'ASC']);
+        }
+
+        // ----------- paginate participants -----------
+        $this->paginate = [
+            'limit' => 24,
+            'sortableFields' => ['first_name', 'last_name', 'created', 'email', 'id'],
+        ];
+        $participants = $this->paginate($query);
+
+        // ----------- fill participant_guardians for current page items -----------
+        if ($participants->count() > 0) {
+            $participantIds = array_map(static fn($p) => (int)$p->id, $participants->toArray());
+
+            // Join to guardians (accounts.role = guardian) to get names/emails
             $links = $GP->find()
                 ->select([
                     'participant_id' => 'GuardiansParticipants.participant_id',
@@ -95,8 +161,8 @@ class GuardiansParticipantsController extends AppController
                 ])
                 ->join([
                     'G' => [
-                        'table' => 'accounts',
-                        'type' => 'INNER',
+                        'table' => $Accounts->getTable(), // 'accounts'
+                        'type'  => 'INNER',
                         'conditions' => [
                             'G.id = GuardiansParticipants.account_id',
                             'G.role' => 'guardian',
@@ -109,12 +175,16 @@ class GuardiansParticipantsController extends AppController
                 ->all()
                 ->toList();
 
+            // Index current page participants by id for quick assignment
+            $byId = [];
+            foreach ($participants as $p) {
+                $p->participant_guardians = []; // ensure property exists
+                $byId[(int)$p->id] = $p;
+            }
             foreach ($links as $row) {
-                $pId = (int)$row['participant_id'];
-                if (!isset($participants[$pId]->participant_guardians)) {
-                    $participants[$pId]->participant_guardians = [];
-                }
-                $participants[$pId]->participant_guardians[] = [
+                $pid = (int)$row['participant_id'];
+                if (!isset($byId[$pid])) continue;
+                $byId[$pid]->participant_guardians[] = [
                     'guardian_id' => (int)$row['account_id'],
                     'first_name'  => (string)$row['g_first_name'],
                     'last_name'   => (string)$row['g_last_name'],
@@ -124,7 +194,6 @@ class GuardiansParticipantsController extends AppController
             }
         }
 
-        // For the combobox: all guardians to pick from (id + label)
         $allGuardians = $Accounts->find()
             ->select(['id', 'first_name', 'last_name', 'email'])
             ->where(['role' => 'guardian'])
@@ -141,8 +210,13 @@ class GuardiansParticipantsController extends AppController
             })
             ->toList();
 
+        $this->setRequest($this->request->withQueryParams([
+                'q' => $qText, 'status' => $status, 'sort' => $sort,
+            ] + $this->request->getQueryParams()));
+
         $this->set(compact('participants', 'allGuardians'));
     }
+
 
     public function view($account_id = null, $participant_id = null)
     {
