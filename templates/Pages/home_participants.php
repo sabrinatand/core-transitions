@@ -95,6 +95,8 @@ $trophyIcon = $this->Url->image('trophy.png');
             <div class="section-head">
                 <h2 class="section-title"><?= __('Support Team') ?></h2>
             </div>
+            <p class="section-sub"><?= __('People who support you with your goals.') ?></p>
+
 
             <div class="support-card card">
                 <?php if (!empty($supportTeam)): ?>
@@ -115,6 +117,7 @@ $trophyIcon = $this->Url->image('trophy.png');
             </div>
         </aside>
 
+        <!-- Your Progress -->
         <section class="goals-section">
             <div class="section-head">
                 <h2 class="section-title"><?= __('Your Progress') ?></h2>
@@ -129,6 +132,7 @@ $trophyIcon = $this->Url->image('trophy.png');
                     </div>
                 <?php endif; ?>
             </div>
+            <p class="section-sub"><?= __('Track your active goals and milestones here.') ?></p>
 
             <div class="goals-panel">
                 <?php if (empty($visibleGoals)): ?>
@@ -164,15 +168,25 @@ $trophyIcon = $this->Url->image('trophy.png');
                             }
                         }
 
-                        // Geometry constants for SVG
-                        $N         = max(1, count($nodes));
-                        $vbW       = 1000;
-                        $vbH       = 120;
-                        $y         = 60;
-                        $leftPad   = 60;
-                        $rightPad  = 140;
-                        $span      = $vbW - $leftPad - $rightPad;
-                        $step      = $N > 1 ? ($span / ($N - 1)) : 0;
+                        // ---------- Timeline geometry ----------
+                        $N           = max(1, count($nodes)); // number of interior nodes (not including end flag)
+                        $vbW         = 900;
+                        $vbH         = 110;
+                        $y           = 55;
+                        $leftPad     = 56;
+
+                        // PNG flag image (put your file at webroot/img/timeline/flag-end.png or adjust this path)
+                        $flagUrl     = $this->Url->image('flag.png');
+                        $flagW       = 60;
+                        $flagH       = 60;
+                        $poleInset   = 10;
+
+                        // Reserve space so the rail stops before the flag
+                        $railEndX    = $vbW - ($flagW/2) - 12;
+                        $span        = $railEndX - $leftPad;
+
+                        // Space nodes so the last one never collides with the flag
+                        $step        = $N > 0 ? ($span / $N) : 0;
 
                         $labelFor = function (array $n, int $idx): string {
                             $type = !empty($n['is_milestone']) ? __('Milestone') : __('Activity');
@@ -196,25 +210,16 @@ $trophyIcon = $this->Url->image('trophy.png');
                             </header>
 
                             <div class="timeline-wrap">
-                                <svg class="timeline-svg" viewBox="0 0 <?= $vbW ?> <?= $vbH ?>" role="img" aria-label="<?= h(__('Activities timeline')) ?>" focusable="false">
-                                    <defs>
-                                        <symbol id="sym-check" viewBox="-14 -14 28 28">
-                                            <path d="M-7 0 L-1 6 L10 -7" class="n-check-stroke" />
-                                        </symbol>
-                                        <symbol id="sym-flag" viewBox="0 0 40 40">
-                                            <g class="flag">
-                                                <rect x="4" y="2" width="4" height="30" rx="2" class="flag-pole"/>
-                                                <path d="M8 4 L34 4 L27 14 L34 24 L8 24 Z" class="flag-banner"/>
-                                                <circle cx="32" cy="30" r="8" class="flag-badge"/>
-                                                <path d="M27 30 L31 34 L38 27" class="flag-badge-check"/>
-                                            </g>
-                                        </symbol>
-                                    </defs>
+                                <svg class="timeline-svg"
+                                     viewBox="0 0 <?= $vbW ?> <?= $vbH ?>"
+                                     preserveAspectRatio="xMidYMid meet"
+                                     role="img"
+                                     aria-label="<?= h(__('Activities timeline')) ?>"
+                                     focusable="false">
+                                    <!-- Rail -->
+                                    <line x1="<?= $leftPad ?>" y1="<?= $y ?>" x2="<?= $railEndX ?>" y2="<?= $y ?>" class="rail"/>
 
-                                    <!-- rail -->
-                                    <line x1="<?= $leftPad ?>" y1="<?= $y ?>" x2="<?= $vbW - $rightPad + 16 ?>" y2="<?= $y ?>" class="rail"/>
-
-                                    <!-- nodes -->
+                                    <!-- Nodes -->
                                     <?php foreach ($nodes as $idx => $n):
                                         $isMilestone = !empty($n['is_milestone']);
                                         $done        = in_array(strtolower((string)($n['status'] ?? '')), ['done','completed'], true);
@@ -226,30 +231,41 @@ $trophyIcon = $this->Url->image('trophy.png');
                                             <title><?= h($titleTxt) ?></title>
 
                                             <?php if ($isMilestone): ?>
-                                                <!-- milestone pin -->
-                                                <circle r="22" class="pin-bg"/>
-                                                <ellipse cx="0" cy="28" rx="22" ry="7" class="pin-shadow"/>
-                                                <path d="M0,22 L-8,40 L8,40 Z" class="pin-tail"/>
-                                                <circle r="16" class="pin-inner"/>
+                                                <!-- milestone pin (scaled to match dots) -->
+                                                <circle r="18" class="pin-bg"/>
+                                                <ellipse cx="0" cy="24" rx="18" ry="6" class="pin-shadow"/>
+                                                <path d="M0,18 L-7,34 L7,34 Z" class="pin-tail"/>
+                                                <circle r="12" class="pin-inner"/>
                                                 <use href="#sym-check" class="check"/>
                                             <?php else: ?>
                                                 <!-- activity dot -->
-                                                <circle r="18" class="dot"/>
+                                                <circle r="12" class="dot"/>
                                                 <use href="#sym-check" class="check"/>
                                             <?php endif; ?>
                                         </g>
                                     <?php endforeach; ?>
 
-                                    <!-- end flag -->
-                                    <g transform="translate(<?= $vbW - 80 ?>, <?= $y - 20 ?>)">
-                                        <use href="#sym-flag"/>
-                                    </g>
+                                    <!-- End flag (PNG) - always present -->
+                                    <image
+                                        href="<?= h($flagUrl) ?>"
+                                        x="<?= $railEndX - $poleInset ?>"
+                                        y="<?= $y - ($flagH/2) ?>"
+                                        width="<?= $flagW ?>"
+                                        height="<?= $flagH ?>"
+                                        preserveAspectRatio="xMidYMid meet"
+                                    />
+
+                                    <!-- Definitions used by checks (kept here so nodes render) -->
+                                    <defs>
+                                        <symbol id="sym-check" viewBox="-14 -14 28 28">
+                                            <path d="M-7 0 L-1 6 L10 -7" class="n-check-stroke" />
+                                        </symbol>
+                                    </defs>
                                 </svg>
                             </div>
 
-
                             <div class="goal-footer">
-                                <div class="act-count"><?= $actDone ?>/<?= $actTotal ?> <?= __('Activities') ?></div>
+                                <div class="act-count"><?= $actDone ?>/<?= $actTotal ?> <?= __('Activities Completed') ?></div>
                                 <div class="goal-actions">
                                     <button
                                         class="btn-sm"
@@ -269,10 +285,15 @@ $trophyIcon = $this->Url->image('trophy.png');
             </div>
         </section>
 
+
         <!-- Upcoming -->
         <section class="upcoming-section">
             <div class="section-head section-head--inline">
-                <h2 class="section-title"><?= __('Upcoming Activities') ?></h2>
+                <div class="section-title-wrap">
+                    <h2 class="section-title"><?= __('Upcoming Activities') ?></h2>
+                    <p class="section-sub"><?= __('Here are your next scheduled activities.') ?></p>
+                </div>
+
 
                 <?= $this->Html->link(
                     __('View All'),
@@ -307,44 +328,73 @@ $trophyIcon = $this->Url->image('trophy.png');
                                 ?: ($a->goal->title ?? null)
                                     ?: __('Activity #{0}', (int)($a->id ?? 0));
 
-                        $whenParts = [];
+                        // date/time strings
+                        $dateStr = '';
                         if (!empty($a->activity_date)) {
                             if ($a->activity_date instanceof \Cake\I18n\FrozenDate || $a->activity_date instanceof \Cake\I18n\FrozenTime) {
-                                $whenParts[] = $a->activity_date->i18nFormat('d MMM y');
+                                $dateStr = $a->activity_date->i18nFormat('d MMM y');
                             } else {
-                                $whenParts[] = (string)$a->activity_date;
+                                $dateStr = (string)$a->activity_date;
                             }
                         }
+                        $timeStr = '';
                         if (!empty($a->start_time)) {
                             if ($a->start_time instanceof \Cake\I18n\FrozenTime) {
-                                $whenParts[] = $a->start_time->i18nFormat('h:mm a');
+                                $timeStr = $a->start_time->i18nFormat('h:mm a');
                             } else {
-                                $whenParts[] = (string)$a->start_time;
+                                $timeStr = (string)$a->start_time;
                             }
                         }
-                        $when = implode(', ', $whenParts);
+
+                        $goalTitle = $a->ndis_goal->title ?? $a->goal->title ?? '';
                         ?>
                         <article class="up-card">
-                            <header class="up-header">
-                                <div class="goal-title">
-                                    <img src="<?= $milestonesIcon ?>" alt="" class="ico-img" />
-                                    <h3><?= h($title) ?></h3>
+                            <div class="up-top">
+                                <div class="up-heading" style="flex:1 1 auto">
+                                    <h3 class="up-title"><?= h($title) ?></h3>
+
+                                    <?php if (!empty($a->description)): ?>
+                                        <p class="up-desc"><?= nl2br(h((string)$a->description)) ?></p>
+                                    <?php endif; ?>
                                 </div>
+
                                 <?php if (!empty($a->status)): ?>
-                                    <span class="pill <?= $activityStatusClass($a->status) ?>"><?= $activityStatus($a->status) ?></span>
+                                    <span class="pill <?= $activityStatusClass($a->status) ?>">
+        <?= $activityStatus($a->status) ?>
+      </span>
                                 <?php endif; ?>
-                            </header>
-                            <div class="muted">
-                                <?= h($when) ?>
-                                <?php if (!empty($a->ndis_goal?->title)): ?> • <?= __('Goal: {0}', h($a->ndis_goal->title)) ?><?php endif; ?>
-                                <?php if (!empty($a->goal?->title)): ?>     • <?= __('Goal: {0}', h($a->goal->title)) ?><?php endif; ?>
-                                <?php if (!empty($a->location)): ?>        • <?= __('Location: {0}', h((string)$a->location)) ?><?php endif; ?>
                             </div>
-                            <?php if (!empty($a->description)): ?>
-                                <p class="up-desc"><?= nl2br(h((string)$a->description)) ?></p>
-                            <?php endif; ?>
+
+                            <div class="up-row">
+                                <div class="up-left">
+                                    <?php if ($goalTitle !== ''): ?>
+                                        <div class="up-meta"><strong><?= __('Goal:') ?></strong> <?= h($goalTitle) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($a->location)): ?>
+                                        <div class="up-meta"><strong><?= __('Location:') ?></strong> <?= h((string)$a->location) ?></div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="up-right">
+                                    <?php if ($dateStr !== ''): ?>
+                                        <span class="chip chip--lg">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2M17 2v2M3 9h18M5 6h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+    <?= h($dateStr) ?>
+  </span>
+                                    <?php endif; ?>
+
+                                    <?php if ($timeStr !== ''): ?>
+                                        <span class="chip chip--lg">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>
+    <?= h($timeStr) ?>
+  </span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
                         </article>
+
                     <?php endforeach; ?>
+
                 </div>
             <?php endif; ?>
         </section>
