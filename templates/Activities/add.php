@@ -174,6 +174,7 @@ $supportWorkerLocked = ($isSW && !empty($activity->account_id));
             'in_progress' => __('In Progress'),
             'done'        => __('Done'),
             'cancelled'   => __('Cancelled'),
+            'on_hold'   => __('On Hold'),
         ]; ?>
 
         <div class="rf-row rf-gap">

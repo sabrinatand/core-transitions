@@ -164,6 +164,7 @@ class ParticipantsController extends AppController
         $A   = $this->fetchTable('Accounts');
         $PSW = $this->fetchTable('ParticipantSupportWorkers');
 
+
         $participant = $A->find()
             ->select($A)
             ->where([
@@ -183,14 +184,18 @@ class ParticipantsController extends AppController
                             'NdisGoals.modified',
                             'NdisGoals.show_on_dashboard',
                         ])
-                        ->where(['NdisGoals.is_archived' => false]);
+                        ->where(['NdisGoals.is_archived' => false])
+                        ->orderByDesc('NdisGoals.created');
                 },
 
                 'Guardians' => function ($q) {
                     return $q->select([
                         'Guardians.id',
-                        'Guardians.first_name','Guardians.last_name','Guardians.email',
-                    ])->orderByAsc('Guardians.first_name')
+                        'Guardians.first_name',
+                        'Guardians.last_name',
+                        'Guardians.email',
+                    ])
+                        ->orderByAsc('Guardians.first_name')
                         ->orderByAsc('Guardians.last_name');
                 },
 
@@ -211,15 +216,14 @@ class ParticipantsController extends AppController
         }
 
         $this->enforceCanViewParticipantAccount($participant);
-        // Guardians should not land on the 'connections' tab even if requested.
+
         $identity = $this->request->getAttribute('identity');
         $role = strtolower((string)($identity?->get('role') ?? ''));
         if ($role === 'guardian' && strtolower((string)$this->request->getQuery('tab')) === 'connections') {
             $params = $this->request->getQueryParams();
-            $params['tab'] = 'overview'; // or unset($params['tab']);
+            $params['tab'] = 'overview';
             return $this->redirect(['action' => 'view', $participant->id, '?' => $params]);
         }
-
 
         $links = $PSW->find()
             ->select([
@@ -260,24 +264,39 @@ class ParticipantsController extends AppController
         $participant->set('support_workers', $supportWorkers, ['guard' => false]);
         $participant->set('participant_support_workers', $links, ['guard' => false]);
 
+
         $Activities = $this->fetchTable('Activities');
         $activitiesByGoal = [];
+        $hideOnHold = in_array($role, ['participant', 'guardian'], true);
+
         foreach ((array)($participant->ndis_goals ?? []) as $g) {
             $gid = (int)$g->id;
-            $activitiesByGoal[$gid] = $Activities->find('forGoalSummary', [
+
+            $q = $Activities->find('forGoalSummary', [
                 'goal_id' => $gid,
                 'limit'   => 5,
-            ])->all();
+            ]);
+
+            if ($hideOnHold) {
+                $q->where(['Activities.status !=' => 'on_hold']);
+            }
+
+            $activitiesByGoal[$gid] = $q->all();
         }
 
-        $this->set(compact('participant', 'activitiesByGoal'));
+
+        $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
+
+        $this->set(compact('participant', 'activitiesByGoal', 'csrf'));
+
 
         if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
             return $this->render('/element/participant_modal');
         }
-    }
 
+
+    }
 
 
     /**

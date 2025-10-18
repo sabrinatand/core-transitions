@@ -240,13 +240,26 @@ class ActivitiesController extends AppController
             }
         }
 
+        // is_milestone filter
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
+
+        // status filter — 对参与者/监护人强制忽略 on_hold
         if ($status !== '') {
-            $query->where(['Activities.status' => $status]);
+            if (in_array($role, ['participant','guardian'], true) && $status === 'on_hold') {
+                // 忽略该筛选，保证他们看不到 on_hold
+            } else {
+                $query->where(['Activities.status' => $status]);
+            }
         }
 
+        // 兜底：参与者/监护人一律看不到 on_hold
+        if (in_array($role, ['participant','guardian'], true)) {
+            $query->where(['Activities.status !=' => 'on_hold']);
+        }
+
+        // 搜索
         if ($likeLower !== null) {
             $query->leftJoinWith('Participants');
             $query->where([
@@ -259,7 +272,9 @@ class ActivitiesController extends AppController
             ]);
         }
 
+        // ✅ 应用授权 Scope（会调用 ActivityPolicy::scopeIndex）
         $query = $this->Authorization->applyScope($query, 'index');
+
         $activities = $this->paginate($query, ['limit' => 20]);
 
         // ----- Options for header UI (unchanged elsewhere) -----
@@ -328,7 +343,6 @@ class ActivitiesController extends AppController
             }
         }
 
-
         // ---- Dependent filter payload (participant → goals including archived) ----
         $goalRows = $this->Activities->NdisGoals->find()
             ->select(['id','title','participant_id','is_archived'])
@@ -382,6 +396,7 @@ class ActivitiesController extends AppController
         ));
     }
 
+
     public function updateStatus($id = null)
     {
         $this->request->allowMethod(['post']);
@@ -399,7 +414,7 @@ class ActivitiesController extends AppController
 
             $payload = (array)$this->getRequest()->getData();
             $newStatus = (string)($payload['status'] ?? '');
-            $allowed   = ['scheduled','in_progress','done','cancelled'];
+            $allowed   = ['scheduled','in_progress','done','cancelled','on_hold'];
 
             if (!$id || !in_array($newStatus, $allowed, true)) {
                 return $res->withStatus(400)
