@@ -124,14 +124,23 @@ $this->Form->setTemplates([
                 </div>
             </div>
 
-            <!-- Participant is locked on edit; show name + hidden id if available -->
+            <!-- Participant is locked on edit; show name + hidden id -->
             <div class="rf-row">
                 <div class="rf-col rf-col-12">
                     <?= $this->Form->label('participant_id', __('Participant'), ['class' => 'rf-label']) ?>
-                    <input class="rf-input" type="text"
-                           value="<?= h(trim(($ndisGoal->participant->first_name ?? '') . ' ' . ($ndisGoal->participant->last_name ?? ''))) ?>"
-                           disabled>
+
                     <?= $this->Form->hidden('participant_id', ['value' => $ndisGoal->participant_id]) ?>
+
+                    <?php
+                    $pFirst = $ndisGoal->participant->first_name ?? '';
+                    $pLast  = $ndisGoal->participant->last_name ?? '';
+                    $pName  = trim($pFirst . ' ' . $pLast);
+                    ?>
+                    <div class="rf-locked" aria-readonly="true" role="textbox" tabindex="-1">
+                        <strong><?= h($pName !== '' ? $pName : __('Participant')) ?></strong>
+                        <?php /* optional id tag, like in add form: */ ?>
+                        <!-- <span class="muted">#<?= (int)$ndisGoal->participant_id ?></span> -->
+                    </div>
                 </div>
             </div>
 
