@@ -371,6 +371,8 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             });
         }
 
+        // Make the assign modal's confirm helper available to the whole page
+        window.confirmViaAppModal = confirmViaAppModal
 
         let preload   = window.ALL_SUPPORT_WORKERS || [];
         let baseItems = [];  // available for current participant (excludes already-linked)

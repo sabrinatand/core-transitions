@@ -257,18 +257,26 @@ $fmtDT = static function (? \DateTimeImmutable $d): string {
             window.SWCombo?.openInitialListForParticipant?.(String(pid || ''));
         });
 
-        document.addEventListener('click', async e=>{
+        document.addEventListener('click', async (e) => {
             const btn = e.target.closest('.js-psw-remove');
-            if(!btn) return;
-            if(!confirm(T_REMOVE_Q)) return;
+            if (!btn) return;
+
+            // Use the shared confirm modal if present (same behavior as Assign)
+            const ok = await (window.confirmViaAppModal
+                    ? window.confirmViaAppModal(T_REMOVE_Q, {
+                        title: <?= json_encode(__('Confirm removal')) ?>,
+                        okText: <?= json_encode(__('Remove')) ?>,
+                        cancelText: <?= json_encode(__('Cancel')) ?>
+                    })
+                    : Promise.resolve(window.confirm(T_REMOVE_Q))
+            );
+
+            if (!ok) return;
 
             const linkId = btn.dataset.linkId;
-            if(!linkId) return;
+            if (!linkId) return;
 
-            const li = btn.closest('.sw-item');
-            const ul = li?.closest('.psw-list');
-
-            try{
+            try {
                 const body = new URLSearchParams({ id: linkId });
                 const res = await fetch('<?= $this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'unlink']) ?>', {
                     method: 'POST',
@@ -282,25 +290,17 @@ $fmtDT = static function (? \DateTimeImmutable $d): string {
                     body: body.toString()
                 });
 
-                const raw = await res.text(); let data={}; try{ data = JSON.parse(raw); }catch{}
-                if(!res.ok || !data.ok){
+                const raw = await res.text(); let data = {}; try { data = JSON.parse(raw); } catch {}
+                if (!res.ok || !data.ok) {
                     alert((data && data.message) || T_FAILED_REM);
                     return;
                 }
 
-                li?.remove();
-
-                if (ul && !ul.querySelector('.sw-item')) {
-                    const placeholder = document.createElement('li');
-                    placeholder.className = 'muted psv-note';
-                    placeholder.textContent = T_NONE_YET;
-                    ul.appendChild(placeholder);
-
-                    const card = ul.closest('.gp-card');
-                    const hdrBtn = card?.querySelector('.psv-connect-btn');
-                    if (hdrBtn) hdrBtn.textContent = T_ASSIGN;
-                }
-            }catch{
+                // Success: mirror Activities pattern -> add flash param and reload
+                const next = new URL(window.location.href);
+                next.searchParams.set('flash', 'psw-removed');
+                window.location.assign(next.toString());
+            } catch {
                 alert(T_FAILED_REM);
             }
         });

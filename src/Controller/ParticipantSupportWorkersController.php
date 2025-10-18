@@ -37,10 +37,14 @@ class ParticipantSupportWorkersController extends AppController
     {
         // === One-time flash coming from the modal (Activities-style) ===
         $flash = (string)$this->request->getQuery('flash', '');
-        if ($flash === 'psw-assigned') {
-            $this->Flash->success(__('Support worker assigned successfully.'));
+        if ($flash === 'psw-assigned' || $flash === 'psw-removed') {
+            if ($flash === 'psw-assigned') {
+                $this->Flash->success(__('Support worker assigned successfully.'));
+            } else {
+                $this->Flash->success(__('Support worker removed successfully.'));
+            }
 
-            // Preserve other current query params; just remove the flash flag.
+            // Preserve any other query params (page/state/etc.), just drop the flash flag
             $q = $this->request->getQueryParams();
             unset($q['flash']);
 
