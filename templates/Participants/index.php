@@ -12,6 +12,13 @@ echo $this->fetch('script');
 
 $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''));
 $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
+$csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
+
+
+$toggleUrlPattern = $this->Url->build(
+    ['prefix'=>false, 'controller'=>'NdisGoals', 'action'=>'toggleDashboard', '__ID__'],
+    ['_full'=>true]
+);
 ?>
 <head>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
@@ -203,7 +210,7 @@ $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
         <header class="modal-header center-title">
             <h2 id="pvModalTitle" class="modal-title"><?= __('Participant Detail') ?></h2>
             <button type="button" class="modal-close ico-btn" data-close-modal="pvModal" …>
-                <?= $this->Html->image('close.png', ['alt' => '']) ?>
+                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
             </button>
         </header>
         <div id="pvModalBody" class="modal-body is-pv"></div>
@@ -574,7 +581,6 @@ echo $this->element('assign_support_worker_modal', [
             });
         })();
 
-        // === New Activity bridge (push #pv/{pid}/goals) ===
         (function(){
             function currentPidFromHash(){
                 const m = location.hash.match(/^#pv\/(\d+)/i);
@@ -585,15 +591,92 @@ echo $this->element('assign_support_worker_modal', [
                 if (!a) return;
                 e.preventDefault();
 
-                // 取 participant id：优先 data-participant-id，其次 hash 里的 /#pv/{id}
                 const pid = a.getAttribute('data-participant-id') || currentPidFromHash() || '';
                 if (pid) {
                     const want = '#pv/' + pid + '/goals';
-                    history.pushState({ pvId:String(pid), tab:'goals' }, '', want); // 一定用 pushState
+                    history.pushState({ pvId:String(pid), tab:'goals' }, '', want);
                     try { sessionStorage.setItem('pvm:lastTab:'+pid, 'goals'); } catch(e){}
                 }
                 window.location.assign(a.href);
             });
+        })();
+
+        (function bindDashboardToggle(){
+            if (window.__pvmDashBound) return;
+            window.__pvmDashBound = true;
+
+            const ABS_TOGGLE_PATTERN = <?= json_encode($toggleUrlPattern) ?>; // 含 "__ID__"
+            const CSRF_FALLBACK = <?= json_encode($csrf) ?>;
+
+            function getCsrf(){
+                const m = document.querySelector('meta[name="csrfToken"]');
+                return (m && m.content) || CSRF_FALLBACK || '';
+            }
+            function resolveEndpoint(el){
+                const ep = el.getAttribute('data-endpoint');
+                if (ep) return ep;
+                const id = (el.getAttribute('data-goal-id') || '').replace(/[^0-9]/g,'');
+                if (!id) return '';
+                return ABS_TOGGLE_PATTERN.replace('__ID__', id);
+            }
+            async function postToggle(url, checked){
+                const res = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': getCsrf(),
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ checked: !!checked })
+                });
+                let raw = '';
+                try { raw = await res.clone().text(); } catch(_){}
+                let data = {};
+                try { data = JSON.parse(raw); } catch(_){}
+                if (!res.ok || data?.success !== true) {
+                    throw new Error('HTTP ' + res.status + (raw ? (' ' + raw) : ''));
+                }
+                return data;
+            }
+            async function handle(el){
+                const url  = resolveEndpoint(el);
+                if (!url) { console.warn('[toggleDashboard] missing endpoint'); return; }
+                const want = !!el.checked;
+                try{
+                    await postToggle(url, want);
+                }catch(e){
+                    console.error('[toggleDashboard] failed:', e);
+                    el.checked = !want; // 回滚 UI
+                    alert('Failed to save: ' + e.message);
+                }
+            }
+
+
+            document.addEventListener('change', function(e){
+                const el = e.target && e.target.closest && e.target.closest('.js-toggle-dashboard');
+                if (!el) return;
+                handle(el);
+            }, true);
+
+
+            const modalBody = document.getElementById('pvModalBody');
+            if (modalBody) {
+                modalBody.addEventListener('change', function(e){
+                    const el = e.target && e.target.closest && e.target.closest('.js-toggle-dashboard');
+                    if (!el) return;
+                    handle(el);
+                }, true);
+
+                modalBody.addEventListener('click', function(e){
+                    const el = e.target && e.target.closest && e.target.closest('.js-toggle-dashboard');
+                    if (!el) return;
+                    if (el.__pvm_click_lock__) return;
+                    el.__pvm_click_lock__ = true;
+                    setTimeout(()=>{ el.__pvm_click_lock__ = false; }, 0);
+                    handle(el);
+                }, true);
+            }
         })();
 
     })();
@@ -803,3 +886,4 @@ echo $this->element('assign_support_worker_modal', [
         });
     })();
 </script>
+

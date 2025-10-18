@@ -6,23 +6,6 @@ $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_na
 $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
 
-// Use the name if present, otherwise "Participant"
-$subject = trim($fullName) !== '' ? $fullName : __('Participant');
-
-// Nice possessive: “James’ details” (if ends with s) vs “Sabrina’s details”
-$possessive = preg_match('/s$/i', $subject) ? ($subject . '’') : ($subject . '’s');
-$pageTitle  = sprintf(__('%s details'), $possessive);
-
-// Set the <title> (layout) and optional page heading block
-$this->assign('title', $pageTitle);
-
-// If your layout prints a `page_heading` block, set it too:
-$this->start('page_heading');
-?>
-<h1 class="topbar__title"><?= h($pageTitle) ?></h1>
-<?php
-$this->end();
-
 $identity = $this->request->getAttribute('identity');
 $role = strtolower((string)($identity?->get('role') ?? ''));
 
@@ -149,18 +132,48 @@ echo $this->Html->css('support');
                     $actCount = is_array($acts) ? count($acts)
                         : (method_exists($acts, 'count') ? (int)$acts->count() : count((array)$acts));
                     $hasActs = $actCount > 0;
+                    $showOnDash = (bool)($g->show_on_dashboard ?? false);
+                    $viewUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'view',$g->id]);
+                    $endpoint = $this->Url->build([
+                        'prefix'     => false,
+                        'controller' => 'NdisGoals',
+                        'action'     => 'toggleDashboard',
+                        (int)$g->id
+                    ], ['_full' => true]); // 绝对URL
                     ?>
                     <article class="pvm-goal">
-                        <a class="pvm-goal-link" href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'view',$g->id]) ?>">
-                            <div class="pvm-goal-top">
+                        <div class="pvm-goal-top">
+                            <!-- 左侧：标题（可点击进入） -->
+                            <a class="pvm-goal-title-link" href="<?= $viewUrl ?>">
                                 <div class="pvm-goal-title"><?= h($g->title ?: __('Goal')) ?></div>
+                            </a>
+
+                            <!-- 右侧：复选框 + 状态 + 箭头 -->
+                            <div class="pvm-goal-right">
+                                <?php if ($role === 'admin'): ?>
+                                    <label class="dash-toggle" title="<?= h(__('Show this goal on participant dashboard')) ?>">
+                                        <input
+                                            type="checkbox"
+                                            class="js-toggle-dashboard"
+                                            data-goal-id="<?= (int)$g->id ?>"
+                                            data-endpoint="<?= h($endpoint) ?>"
+                                            <?php if ($showOnDash): ?>checked<?php endif; ?>
+                                            aria-label="<?= h(__('Show on participant dashboard')) ?>">
+                                        <span class="dash-toggle-text"><?= __('Show on participant dashboard') ?></span>
+                                    </label>
+                                <?php endif; ?>
+
                                 <span class="<?= $statusClass($g->status) ?>"><?= h($g->status_label ?? ucfirst((string)$g->status)) ?></span>
-                                <span class="pvm-open" aria-hidden="true">›</span>
+
+                                <a class="pvm-goal-arrow" href="<?= $viewUrl ?>" aria-label="<?= h(__('View goal')) ?>">
+                                    <span class="pvm-open" aria-hidden="true">›</span>
+                                </a>
                             </div>
-                            <div class="pvm-progress">
-                                <div class="pvm-bar"><span style="width:<?= $pct ?>%"></span></div>
-                            </div>
-                        </a>
+                        </div>
+
+                        <div class="pvm-progress">
+                            <div class="pvm-bar"><span style="width:<?= $pct ?>%"></span></div>
+                        </div>
                     </article>
 
                     <div class="pvm-goal-acts">
@@ -240,7 +253,7 @@ echo $this->Html->css('support');
                     <ul class="pvm-people" id="list-<?= (int)$participant->id ?>"></ul>
                 <?php else: ?>
                     <ul class="pvm-people" id="list-<?= (int)$participant->id ?>">
-                        <?php foreach ($guardianRows as $g): ?>
+                        <?php foreach ($normalizePeople((array)$participant->guardians) as $g): ?>
                             <li class="gp-item" data-gid="<?= (int)$g['id'] ?>">
                                 <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$g['id']]) ?>">
                                     <span class="pvm-person-name"><?= h($g['name'] ?: $g['email']) ?></span>
@@ -268,10 +281,14 @@ echo $this->Html->css('support');
                 <?php else: ?>
                     <ul class="pvm-people" id="swlist-<?= (int)$participant->id ?>">
                         <?php foreach ($supportRows as $s): ?>
-                            <li class="sw-item" data-swid="<?= (int)$s['id'] ?>">
-                                <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)$s['id']]) ?>">
-                                    <span class="pvm-person-name"><?= h($s['name'] ?: $s['email']) ?></span>
-                                    <?php if (!empty($s['email'])): ?><span class="pvm-person-email"><?= h($s['email']) ?></span><?php endif; ?>
+                            <li class="sw-item" data-swid="<?= (int)($s['id'] ?? $s->id) ?>">
+                                <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view',(int)($s['id'] ?? $s->id)]) ?>">
+                                    <span class="pvm-person-name">
+                                        <?= h($s['name'] ?? $s->name ?? ($s['email'] ?? $s->email ?? '')) ?>
+                                    </span>
+                                    <?php if (!empty($s['email'] ?? $s->email)): ?>
+                                        <span class="pvm-person-email"><?= h($s['email'] ?? $s->email) ?></span>
+                                    <?php endif; ?>
                                 </a>
                             </li>
                         <?php endforeach; ?>
@@ -290,6 +307,16 @@ echo $this->Html->css('support');
 <style>
     .pvm-panel[hidden]{display:none}
     .pvm-goal { margin-bottom: 12px; }
+
+    .pvm-goal-top{ display:flex; align-items:center; gap:12px; }
+    .pvm-goal-title-link{ text-decoration:none; color:inherit; flex:1; min-width:0; }
+    .pvm-goal-title{ font-weight:600; }
+
+    /* 右侧：复选框 + 状态 + 箭头（箭头最右） */
+    .pvm-goal-right{ display:flex; align-items:center; gap:12px; margin-left:8px; }
+    .pvm-goal-arrow{ text-decoration:none; color:inherit; display:flex; align-items:center; }
+    .pvm-open{ font-size:1.25rem; line-height:1; opacity:.7; }
+
     .pvm-goal-acts { padding:10px 12px 4px; border-top:1px dashed #eee; }
     .pvm-goal-acts__head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;}
     .pvm-act-ul{ list-style:none; padding:0; margin:0; }
@@ -302,10 +329,22 @@ echo $this->Html->css('support');
     .pvm-act-li .date{ color:#666; }
     .pvm-act-li .time{ color:#999; }
     .goal-actions .btn{ margin-left:6px; }
+
+    .dash-toggle{ display:flex; align-items:center; gap:6px; font-size:.85rem; white-space:nowrap; }
+    .dash-toggle input[type="checkbox"]{ transform: scale(1.05); cursor:pointer; }
+    .dash-toggle-text{ opacity:.85; }
+
+    .toast {
+        position: fixed; right: 16px; bottom: 16px;
+        background: #222; color: #fff; padding: 8px 12px; border-radius: 8px;
+        opacity: 0; pointer-events:none; transition: opacity .2s ease-in-out;
+        z-index: 9999; font-size:.85rem;
+    }
+    .toast.show { opacity: .95; }
+    .toast.error { background: #b00020; }
 </style>
 
 <script>
-    /* tabs: keep last tab per participant + sync hash */
     (function(){
         const shell  = document.querySelector('.pvm-shell');
         const pid    = shell?.getAttribute('data-participant-id') || '';
@@ -360,16 +399,19 @@ echo $this->Html->css('support');
             return location.pathname + location.search + location.hash;
         }
         function withBack(href){
-            const u = new URL(href, window.location.origin);
-            if (!u.origin || u.origin === window.location.origin) {
-                u.searchParams.set('back', buildBack());
+            try{
+                const u = new URL(href, window.location.origin);
+                if (!u.origin || u.origin === window.location.origin) {
+                    u.searchParams.set('back', buildBack());
+                }
+                return u.toString();
+            }catch(e){
+                return href;
             }
-            return u.toString();
         }
 
         document.addEventListener('click', function(e){
-            // New Activity
-            const newBtn = e.target.closest('a.js-new-activity');
+            const newBtn = e.target.closest && e.target.closest('a.js-new-activity');
             if (newBtn) {
                 e.preventDefault();
                 const shell = document.querySelector('.pvm-shell');
@@ -383,8 +425,7 @@ echo $this->Html->css('support');
                 return;
             }
 
-            // Activity 标题
-            const a = e.target.closest('a.js-activity-view');
+            const a = e.target.closest && e.target.closest('a.js-activity-view');
             if (a) {
                 e.preventDefault();
                 window.location.assign(withBack(a.href));
@@ -410,7 +451,7 @@ echo $this->Html->css('support');
             window.GuardianCombo?.openInitialListForParticipant?.(String(pid || ''));
         }
         document.addEventListener('click', (e)=>{
-            const btn = e.target.closest('.js-open-assign-guardian');
+            const btn = e.target.closest && e.target.closest('.js-open-assign-guardian');
             if (!btn) return;
             openAssign(btn.getAttribute('data-participant-id'), btn.getAttribute('data-participant-name') || '');
         });
@@ -432,9 +473,79 @@ echo $this->Html->css('support');
             window.SWCombo?.openInitialListForParticipant?.(String(pid || ''));
         }
         document.addEventListener('click', (e)=>{
-            const btn = e.target.closest('.js-open-assign-sw');
+            const btn = e.target.closest && e.target.closest('.js-open-assign-sw');
             if (!btn) return;
             openSWAssign(btn.getAttribute('data-participant-id'), btn.getAttribute('data-participant-name') || '');
         });
+    })();
+</script>
+
+<script>
+    (function(){
+        function getCsrf(){
+            const m = document.querySelector('meta[name="csrfToken"]');
+            return (m && m.content) || <?= json_encode($csrf) ?>;
+        }
+        async function postToggle(url, checked){
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': getCsrf(),
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ checked: !!checked })
+            });
+            let text = '';
+            try { text = await res.clone().text(); } catch(e){}
+            let data = {};
+            try { data = JSON.parse(text); } catch(e){}
+            if (!res.ok || data.success !== true) {
+                throw new Error('HTTP ' + res.status + (text ? (' ' + text) : ''));
+            }
+            return data;
+        }
+        async function handle(el){
+            const url = el.getAttribute('data-endpoint');
+            if (!url) { console.warn('[toggleDashboard] missing endpoint'); return; }
+            const want = !!el.checked;
+            try{
+                await postToggle(url, want);
+
+            }catch(e){
+                console.error('[toggleDashboard]', e);
+                el.checked = !want; // 回滚
+                alert('Save failed: ' + e.message);
+            }
+        }
+
+        document.addEventListener('change', function(e){
+            const el = e.target && e.target.closest && e.target.closest('.js-toggle-dashboard');
+            if (!el) return;
+            handle(el);
+        }, true);
+
+        document.addEventListener('click', function(e){
+            const el = e.target && e.target.closest && e.target.closest('.js-toggle-dashboard');
+            if (!el) return;
+            if (el.__lock__) return;
+            el.__lock__ = true;
+            setTimeout(()=>{ el.__lock__ = false; }, 0);
+            handle(el);
+        }, true);
+
+        function showToast(msg, isError){
+            let t = document.getElementById('pvm-toast');
+            if (!t) {
+                t = document.createElement('div');
+                t.id = 'pvm-toast';
+                t.className = 'toast';
+                document.body.appendChild(t);
+            }
+            t.textContent = msg || '';
+            t.classList.toggle('error', !!isError);
+            t.classList.add('show');
+            setTimeout(()=>t.classList.remove('show'), 1400);
+        }
     })();
 </script>
