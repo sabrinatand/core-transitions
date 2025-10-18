@@ -1,14 +1,18 @@
 <?php
 /**
+ * Merged: Edit Activity
+ *
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
- * @var array<int,string> $goals          // active goals + current inactive (labeled) if applicable
- * @var array<int,string> $participants   // used for locked participant label
+ * @var array<int,string> $goals                          // active goals + current inactive (labeled) if applicable
+ * @var array<int,string> $participants                   // for locked participant label
+ * @var \Cake\Collection\CollectionInterface|array $milestones
+ * @var \Cake\Collection\CollectionInterface|array $supportWorkers
  * @var array<string,mixed>|string|null $backUrl
  * @var bool $currentGoalInactive
  * @var bool $isAdmin
- * @var array<int,string> $assignedSw     // ONLY SWs assigned to this participant (for Admin select)
- * @var string $currentSupportWorkerName  // Display name of currently assigned SW
+ * @var array<int,string> $assignedSw                     // ONLY SWs assigned to this participant (for Admin select)
+ * @var string $currentSupportWorkerName                  // Display name of currently assigned SW
  */
 
 $this->assign('title', __('Edit Activity'));
@@ -44,13 +48,11 @@ $statusOptions = [
     'cancelled'   => __('Cancelled'),
 ];
 
-// Resolve participant label for read-only display
+// Resolve participant/goal display labels
 $participantLabel = '';
 if (!empty($activity->participant_id) && is_array($participants) && isset($participants[$activity->participant_id])) {
     $participantLabel = (string)$participants[$activity->participant_id];
 }
-
-// Resolve goal label for read-only display (prefer the provided $goals list which already includes "(inactive)" when applicable)
 $goalLabel = '';
 if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->goal_id])) {
     $goalLabel = (string)$goals[$activity->goal_id];
@@ -71,13 +73,12 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
         <?= $this->Form->create($activity, ['id' => 'activityForm', 'class' => 'rf-form', 'novalidate' => true]) ?>
 
         <?php
-        // goal_id can be dynamically restricted; ensure FormProtection allows it
+        // Dynamic fields may be modified via client logic; unlock to satisfy FormProtection
         $this->Form->unlockField('goal_id');
-        // account_id is conditionally locked/unlocked; unlock to avoid FormProtection false positives
         $this->Form->unlockField('account_id');
         ?>
 
-        <!-- Recorded by (for audit clarity) -->
+        <!-- Recorded by -->
         <div class="rf-row">
             <div class="rf-col rf-col-12">
                 <div class="rf-locked">
@@ -90,7 +91,7 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
             </div>
         </div>
 
-        <!-- Support Worker / Participant (order aligned with Add) -->
+        <!-- Support Worker / Participant -->
         <div class="rf-row rf-gap">
             <!-- Support Worker -->
             <div class="rf-col rf-col-6">
@@ -100,15 +101,17 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                         <?= $this->Form->control('account_id', [
                             'type'     => 'select',
                             'label'    => false,
-                            'options'  => $assignedSw ?? [],
-                            'empty'    => empty($assignedSw) ? __('No assigned support workers') : false,
+                            'options'  => !empty($assignedSw) ? $assignedSw : ($supportWorkers ?? []),
+                            'empty'    => empty($assignedSw ?? []) && empty($supportWorkers ?? []) ? __('No available support workers') : false,
                             'value'    => $activity->account_id,
                             'class'    => 'rf-input',
                             'required' => true,
                         ]) ?>
-                        <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                        <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" />
                     </div>
-                    <small class="muted"><?= __('Only support workers assigned to this participant are available.') ?></small>
+                    <?php if (!empty($assignedSw)) : ?>
+                        <small class="muted"><?= __('Only support workers assigned to this participant are available.') ?></small>
+                    <?php endif; ?>
                 <?php else: ?>
                     <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
                     <div class="rf-locked">
@@ -118,7 +121,7 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                 <?php endif; ?>
             </div>
 
-            <!-- Participant (locked) -->
+            <!-- Participant (locked for edit) -->
             <div class="rf-col rf-col-6">
                 <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
                 <label class="rf-label"><?= __('Participant*') ?></label>
@@ -128,7 +131,7 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
             </div>
         </div>
 
-        <!-- Goal (locked; name only) / Title -->
+        <!-- Goal (locked label) / Title -->
         <div class="rf-row rf-gap">
             <div class="rf-col rf-col-6">
                 <?= $this->Form->hidden('goal_id', ['value' => (int)$activity->goal_id]) ?>
@@ -173,7 +176,7 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                         'class'    => 'rf-input',
                         'required' => true,
                     ]) ?>
-                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                    <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
 
@@ -184,11 +187,11 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                         'type'    => 'select',
                         'label'   => false,
                         'options' => [0 => __('No'), 1 => __('Yes')],
-                        'empty'   => false,                         // no blank
-                        'value'   => $activity->is_milestone ?? 0,  // default No
+                        'empty'   => false,
+                        'value'   => $activity->is_milestone ?? 0,
                         'class'   => 'rf-input',
                     ]) ?>
-                    <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                    <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" />
                 </div>
             </div>
         </div>
@@ -219,7 +222,7 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                     'label'    => false,
                     'required' => true,
                     'class'    => 'rf-input',
-                    'max'      => '9999-12-31', // keep native date sane across browsers
+                    'max'      => '9999-12-31',
                 ]) ?>
             </div>
 
@@ -246,9 +249,9 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                 <?= $this->Form->control('location', [
                     'type'        => 'text',
                     'label'       => false,
-                    'placeholder' => __('e.g., Community Pool, Home visit'),
+                    'placeholder' => __('e.g., Community Pool, Library, Home visit'),
                     'class'       => 'rf-input',
-                    'maxlength'   => 60,
+                    'maxlength'   => 120,   // keep your original max (server version)
                     'pattern'     => '^[^<>]*$',
                     'title'       => __('Angle brackets are not allowed.'),
                     'spellcheck'  => 'true',
@@ -257,12 +260,24 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
             </div>
         </div>
 
+        <!-- Goal / Milestone (explicit milestone picker retained) -->
+        <div class="rf-row rf-gap">
+            <div class="rf-col rf-col-6">
+                <?= $this->Form->label('milestone_id', __('Milestone')) ?>
+                <div class="rf-select-wrapper">
+                    <?= $this->Form->control('milestone_id', [
+                        'type'    => 'select',
+                        'label'   => false,
+                        'options' => $milestones ?? [],
+                        'empty'   => __('— None —'),
+                    ]) ?>
+                    <img src="<?= $this->Url->image('chev-down.png') ?>" alt="" class="rf-select-icon" />
+                </div>
+            </div>
+        </div>
+
         <div class="rf-actions">
-            <?= $this->Html->link(
-                __('Cancel'),
-                $backUrl,
-                ['class' => 'btn rf-btn']
-            ) ?>
+            <?= $this->Html->link(__('Cancel'), $back, ['class' => 'btn rf-btn']) ?>
             <button type="submit" class="btn rf-btn primary"><?= __('Save changes') ?></button>
         </div>
 
@@ -272,8 +287,8 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
             <div class="rf-actions" style="margin-top:1rem">
                 <?= $this->Form->postLink(
                     __('Delete'),
-                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams() ],
-                    ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id)]
+                    ['action' => 'delete', $activity->id, '?' => $this->request->getQueryParams()],
+                    ['confirm' => __('Are you sure you want to delete # {0}?', $activity->id), 'class' => 'btn rf-btn danger-soft']
                 ) ?>
             </div>
         <?php endif; ?>
@@ -302,16 +317,14 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
     })();
 </script>
 
-<!-- Activity date: HARD cap year to 4 digits; block extra typing unless deleting or replacing -->
+<!-- Activity date: clamp year to 4 digits; accept pasted DD/MM/YYYY -->
 <script>
     (function(){
         const ad = document.getElementById('activity_date');
         if (!ad) return;
 
-        // Safety: ensure max is set (also set in PHP control)
         ad.setAttribute('max', ad.getAttribute('max') || '9999-12-31');
 
-        // Normalize and clamp year to 4 digits, accepting DD/MM/YYYY or DD.MM.YYYY pasted values
         function clampYearTo4(el){
             let v = el.value;
             if (!v) return;
@@ -325,7 +338,6 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                     el.value = `${y}-${mo}-${d}`;
                     return;
                 }
-                // If someone pasted too many year digits with slashes/dots, trim extras off the end
                 el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
                 return;
             }
@@ -338,7 +350,6 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
                 return;
             }
 
-            // Fallback: digits-only typing – cap at 4 for the leading year
             el.value = v.replace(/(\d{4})\d+/, '$1');
         }
 
@@ -349,44 +360,32 @@ if (!empty($activity->goal_id) && is_array($goals) && isset($goals[$activity->go
             const yearDigits = (yearText.match(/\d/g) || []).length;
             return { yearText, yearDigits, dash };
         }
-
         function caretInYear() {
             const pos = ad.selectionStart ?? 0;
             const { dash } = yearInfo();
             return dash === -1 ? pos <= 4 : pos <= dash;
         }
 
-        // Block any insert into the year if there are already 4 digits and no selection
         ad.addEventListener('beforeinput', (e) => {
-            if (!e.inputType || !e.inputType.startsWith('insert')) return; // allow delete/history etc.
-
+            if (!e.inputType || !e.inputType.startsWith('insert')) return;
             const selStart = ad.selectionStart ?? 0;
             const selEnd   = ad.selectionEnd ?? 0;
-            if (selStart !== selEnd) return; // replacing a selection is fine
-
+            if (selStart !== selEnd) return;
             const { yearDigits } = yearInfo();
-            if (caretInYear() && yearDigits >= 4) {
-                e.preventDefault();
-            }
+            if (caretInYear() && yearDigits >= 4) e.preventDefault();
         });
 
-        // Desktop safety: also guard on keydown (printable chars)
         ad.addEventListener('keydown', (e) => {
-            const allowedNav = ['Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Tab','Escape','Enter'];
+            const allowed = ['Backspace','Delete','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Tab','Escape','Enter'];
             const meta = e.ctrlKey || e.metaKey || e.altKey;
-            if (allowedNav.includes(e.key) || meta) return;
-
+            if (allowed.includes(e.key) || meta) return;
             const printable = e.key.length === 1;
             if (!printable) return;
-
             const selStart = ad.selectionStart ?? 0;
             const selEnd   = ad.selectionEnd ?? 0;
-            if (selStart !== selEnd) return; // allow replacement typing
-
+            if (selStart !== selEnd) return;
             const { yearDigits } = yearInfo();
-            if (caretInYear() && yearDigits >= 4) {
-                e.preventDefault();
-            }
+            if (caretInYear() && yearDigits >= 4) e.preventDefault();
         });
 
         ad.addEventListener('input',  () => clampYearTo4(ad));

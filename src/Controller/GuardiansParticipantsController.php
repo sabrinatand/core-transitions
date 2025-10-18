@@ -15,12 +15,12 @@ class GuardiansParticipantsController extends AppController
         parent::initialize();
         $this->GuardiansParticipants = $this->fetchTable('GuardiansParticipants');
         $this->loadComponent('Flash');
-
-        if ($this->components()->has('FormProtection')) {
-            $this->FormProtection->setConfig('unlockedActions', [
-                'addLink', 'unlink', 'typeaheadGuardians', 'typeaheadParticipants'
-            ]);
-        }
+//      Disable FormProtection
+//        if ($this->components()->has('FormProtection')) {
+//            $this->FormProtection->setConfig('unlockedActions', [
+//                'addLink', 'unlink', 'typeaheadGuardians', 'typeaheadParticipants'
+//            ]);
+//        }
     }
 
     public function beforeFilter(EventInterface $event): void

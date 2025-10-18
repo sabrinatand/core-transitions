@@ -29,7 +29,7 @@ $roleChipClass = match ($account->role) {
     'supportworker' => 'chip chip-blue',
     'participant'   => 'chip chip-green',
     'guardian'      => 'chip chip-grey',
-    default         => 'chip',
+    default         => 'chip ',
 };
 
 $fmtTime = function ($v, string $fallback = '—') {
@@ -103,7 +103,6 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
         </div>
     </header>
 
-    <div class="accv-hero" aria-hidden="true"></div>
 
     <article class="accv-card">
         <div class="accv-avatar" aria-hidden="true"><?= h($initial) ?></div>
@@ -144,35 +143,17 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
                                 try { $dob = new FrozenDate($dob); } catch (\Throwable $e) { }
                             }
 
-                            echo h($dob instanceof FrozenDate ? $dob->format('jS F Y') : (string)$account->date_of_birth);
+                            echo h($dob instanceof FrozenDate ? $dob->format('j F Y') : (string)$account->date_of_birth);
                             ?>
                         </div>
                     </div>
                 <?php endif; ?>
-
-
-                <?php if ($displayName !== ''): ?>
-                    <div class="field">
-                        <div class="label"><?= __('Name') ?></div>
-                        <div class="value"><?= h($displayName) ?></div>
-                    </div>
-                <?php endif; ?>
-
-                <div class="field">
-                    <div class="label"><?= __('Created') ?></div>
-                    <div class="value"><?= $fmtTime($account->created) ?></div>
-                </div>
-
-                <div class="field">
-                    <div class="label"><?= __('Modified') ?></div>
-                    <div class="value"><?= $fmtTime($account->modified) ?></div>
-                </div>
             </div>
 
             <?php if (!empty($account->diagnosis)): ?>
                 <hr class="accv-sep" />
                 <div class="block">
-                    <div class="block-title"><?= __('Diagnosis') ?></div>
+                    <div class="label"><?= __('Diagnosis') ?></div>
                     <blockquote class="accv-note">
                         <?= $this->Text->autoParagraph(h($account->diagnosis)); ?>
                     </blockquote>
@@ -182,7 +163,7 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
             <?php if (!empty($account->notes)): ?>
                 <hr class="accv-sep" />
                 <div class="block">
-                    <div class="block-title"><?= __('Notes') ?></div>
+                    <div class="label"><?= __('Notes') ?></div>
                     <blockquote class="accv-note">
                         <?= $this->Text->autoParagraph(h($account->notes)); ?>
                     </blockquote>
@@ -248,39 +229,92 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
                     <?php endif; ?>
                 </div>
             <?php endif; // end assignment ?>
+
+            <hr class="accv-sep" />
+            <div class="accv-meta">
+                <div class="meta-row">
+                    <span class="meta-label"><?= __('Created') ?>:</span>
+                    <span class="meta-value"><?= $fmtTime($account->created) ?></span>
+                </div>
+                <div class="meta-row">
+                    <span class="meta-label"><?= __('Modified') ?>:</span>
+                    <span class="meta-value"><?= $fmtTime($account->modified) ?></span>
+                </div>
+            </div>
+
         </div>
     </article>
 </section>
 
 <style>
-    .accv-shell.container { padding: 10px 0 20px; }
-    .accv-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    .accv-shell.container { padding: 14px 0 20px; }
+    .accv-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:28px; }
     .btn.back-btn{ display:inline-flex; align-items:center; gap:6px; }
     .btn.act-btn, .btn.danger-btn{ display:inline-flex; align-items:center; gap:6px; margin-left:6px; }
 
-    .accv-hero{ height:56px; background:linear-gradient(90deg,#f8fafc,#fff); border-radius:12px; margin-bottom:12px; }
     .accv-card{ background:#fff; border:1px solid #eee; border-radius:12px; padding:14px; position:relative; }
 
     .accv-avatar{
-        position:absolute; top:-22px; left:16px;
-        width:44px; height:44px; border-radius:999px; background:#e5e7eb;
-        display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.1rem;
+        position:absolute;
+        width:60px; height:60px; border-radius:999px; background:#e5e7eb;
+        display:flex; align-items:center; justify-content:center; font-weight:600;
         box-shadow:0 6px 18px rgba(0,0,0,.06);
+        top: -20px;                    /* keep it “perched” on the card rim */
+        left: 18px;
+        font-size: 1.6rem;
     }
 
-    .accv-header{ padding-left:62px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-    .accv-name{ margin:0; font-size:1.6rem; line-height:1.2; display:flex; align-items:center; gap:8px; }
+    .accv-header{ padding-left:108px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:28px; }
+    .accv-name{ margin:0; font-size:2.2rem; line-height:1.2; display:flex; align-items:center; gap:10px; }
     .status-dot{ width:10px; height:10px; border-radius:999px; display:inline-block; }
     .status-dot.on{ background:#10b981; }
     .status-dot.off{ background:#9ca3af; }
     .accv-sub{ display:flex; align-items:center; gap:6px; }
 
+    .accv-meta{
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        text-align: right;
+        gap: 4px;
+        font-style: italic;
+        font-size: 1.2rem;
+        color: #9AA0A6;
+    }
+    .accv-meta .meta-row{
+        display:inline-flex;
+        align-items:baseline;
+        gap:8px;
+    }
+    .accv-meta .meta-label,
+    .accv-meta .meta-value{
+        font-weight:600;
+        color:#929595;
+    }
+
+    @media (max-width: 600px){
+        .accv-head{ margin-bottom: 20px; }
+        .accv-avatar{ width: 64px; height: 64px; top: -32px; }
+        .accv-header{ padding-left: 92px; }
+    }
     .accv-body{ margin-top:10px; }
     .field-grid{
         display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;
     }
-    .field .label{ color:#6b7280; font-size:.95rem; margin-bottom:2px; }
-    .field .value{ font-weight:600; }
+    .field .label,
+    .block .label {
+        color: #7f8693;
+        font-weight: 600;
+        font-size: 1.3rem;
+        margin-bottom: 4px;
+    }
+    @media (min-width: 900px){
+        .field .label,
+        .block .label {
+            font-size: clamp(1.3rem, 0.95rem + 0.2vw, 1.15rem);
+        }
+    }
+    .field .value{ font-weight:600; margin-bottom:3px; }
 
     .accv-sep{ border:none; border-top:1px solid #eee; margin:12px 0; }
     .block-title{ font-weight:700; margin-bottom:8px; }
@@ -291,16 +325,9 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
         padding:8px 10px;
         border-radius:6px;
 
-        /* ensure wrapping */
         white-space: normal;
         overflow-wrap: anywhere;
-        word-break: break-word;
-
-    .chip{ display:inline-flex; align-items:center; gap:6px; padding:2px 8px; border-radius:999px; background:#f3f4f6; }
-    .chip-blue{ background:#dbeafe; }
-    .chip-green{ background:#dcfce7; }
-    .chip-red{ background:#fee2e2; }
-    .chip-grey{ background:#e5e7eb; }
+        word-break: break-word;}
 
     /* Assignment block */
     .assign-grid{

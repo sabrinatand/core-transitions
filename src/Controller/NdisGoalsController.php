@@ -23,9 +23,9 @@ class NdisGoalsController extends AppController
     {
         parent::beforeFilter($event);
 
-        if ($this->request->getParam('action') === 'toggleDashboard') {
-            $this->getEventManager()->off($this->FormProtection);
-        }
+//        if ($this->request->getParam('action') === 'toggleDashboard') {
+//            $this->getEventManager()->off($this->FormProtection);
+//        }
 
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
@@ -42,6 +42,14 @@ class NdisGoalsController extends AppController
         // Participants cannot add/edit/delete
         if (in_array($action, ['add','edit','delete'], true) && $role === 'participant') {
             $this->Flash->error(__('Participants are not allowed to modify goals.'));
+            $this->redirect($this->referer(['action' => 'index'], true));
+            $event->stopPropagation();
+            return;
+        }
+
+        // Support workers cannot add/edit/delete
+        if (in_array($action, ['add','edit','delete'], true) && $role === 'supportworker') {
+            $this->Flash->error(__('Support workers are not allowed to modify goals.'));
             $this->redirect($this->referer(['action' => 'index'], true));
             $event->stopPropagation();
             return;

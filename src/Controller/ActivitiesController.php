@@ -18,17 +18,17 @@ class ActivitiesController extends AppController
     public function initialize(): void
     {
         parent::initialize();
-        $this->loadComponent('FormProtection');
+        //$this->loadComponent('FormProtection');
     }
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
-        if ($this->components()->has('FormProtection')) {
-            $this->FormProtection->setConfig('unlockedActions', ['updateStatus']);
-        }
-        if ($this->components()->has('Security')) {
-            $this->Security->setConfig('unlockedActions', ['updateStatus']);
-        }
+        //if ($this->components()->has('FormProtection')) {
+        //    $this->FormProtection->setConfig('unlockedActions', ['updateStatus']);
+        //}
+        //if ($this->components()->has('Security')) {
+        //    $this->Security->setConfig('unlockedActions', ['updateStatus']);
+        //}
     }
 
     private function isGoalActive(object $goal = null): bool
@@ -101,6 +101,10 @@ class ActivitiesController extends AppController
 
         // ----- Filters (support state token) -----
         $queryParams = $this->request->getQueryParams();
+        // If redirected after AJAX status update, show a flash
+        if ((string)($this->request->getQuery('flash') ?? '') === 'status-updated') {
+            $this->Flash->success(__('Status updated.'));
+        }
 
         // If we have a state token but no explicit filters in the URL, load saved filters
         $hasExplicitFilters = false;
@@ -844,10 +848,22 @@ class ActivitiesController extends AppController
 
         $this->Authorization->authorize($activity, 'edit');
 
+        // Are we saving via the modal's fetch() call?
+        $isAjax = $this->request->is(['patch','post','put']) && $this->request->is('ajax');
+        if ($isAjax) {
+            // prevent any template output and force JSON for the whole request path
+            $this->autoRender = false;
+            $this->viewBuilder()->disableAutoLayout();
+            $this->response = $this->response
+                ->withType('json')
+                ->withHeader('X-Content-Type-Options', 'nosniff');
+        }
+
         $originalParticipantId = (int)$activity->participant_id;
         $originalAccountId     = (int)$activity->account_id;
         $originalGoalId        = (int)$activity->goal_id;
 
+        // ----- Form data (unchanged) -----
         $participants = $this->fetchTable('Accounts')->find('list', [
             'keyField'   => 'id',
             'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
@@ -867,13 +883,11 @@ class ActivitiesController extends AppController
 
         $goals = $activeGoals;
         $currentGoalInactive = false;
-
         if (!empty($activity->goal_id) && !array_key_exists((int)$activity->goal_id, $activeGoals)) {
             $current = $this->Activities->NdisGoals->find()
                 ->select(['id','title','is_archived','status'])
                 ->where(['id' => (int)$activity->goal_id])
                 ->first();
-
             if ($current) {
                 $currentGoalInactive = !($current->is_archived == 0 && in_array($current->status, ['planned','in_progress','on_hold'], true));
                 $goals[(int)$current->id] = (string)$current->title . ' ' . __('(inactive)');
@@ -896,9 +910,24 @@ class ActivitiesController extends AppController
             ])->orderByAsc('first_name')->toArray();
         }
 
-        // Handle save (HTML or AJAX JSON)
-        if ($this->request->is(['patch', 'post', 'put'])) {
+        // ----- Save (HTML + AJAX) -----
+        if ($this->request->is(['patch','post','put'])) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
+
+            // If nothing actually changed, short-circuit (no save, no success flash)
+            if (!$activity->isDirty()) {
+                $msg = __('No changes to save.');
+                if ($isAjax) {
+                    return $this->response->withStringBody(json_encode([
+                        'success' => false,
+                        'noChange' => true,
+                        'message' => (string)$msg,
+                    ]));
+                }
+                $this->Flash->info($msg);
+                // Stay on the same page or go back to view; choose what you prefer:
+                return $this->redirect($this->request->getRequestTarget());
+            }
 
             if ($role === 'supportworker') {
                 $activity->participant_id = $originalParticipantId;
@@ -906,32 +935,37 @@ class ActivitiesController extends AppController
             } else {
                 if (!empty($activity->account_id) && !array_key_exists((int)$activity->account_id, $assignedSw)) {
                     $msg = __('Selected support worker is not assigned to this participant.');
-                    if ($this->request->accepts('application/json')) {
-                        $payload = ['success' => false, 'message' => $msg, 'errors' => ['account_id' => [$msg]]];
-                        return $this->response->withType('application/json')->withStringBody(json_encode($payload));
+                    if ($isAjax) {
+                        return $this->response->withStatus(422)->withStringBody(json_encode([
+                            'success' => false,
+                            'message' => $msg,
+                            'errors'  => ['account_id' => [$msg]],
+                        ]));
                     }
                     $this->Flash->error($msg);
                     return $this->redirect($this->request->getRequestTarget());
                 }
             }
 
-            // Keep original goal
+            // Preserve goal and normalise boolean
             $activity->goal_id = $originalGoalId;
             $activity->setDirty('goal_id', false);
-            // Normalise boolean-ish select
             $activity->is_milestone = (int)!!($activity->is_milestone ?? 0);
 
             if ($this->Activities->save($activity)) {
+                // set the flash NOW so it shows after we navigate
                 $this->Flash->success(__('The activity has been saved.'));
 
                 // where to go after save
-                $backUrl = $this->request->getQuery('back');
-                $redirect = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
+                $backUrl     = $this->request->getQuery('back');
+                $redirect    = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
+                $redirectUrl = $this->Url->build($redirect, ['fullBase' => false]);
 
-                if ($this->request->accepts('application/json')) {
-                    return $this->response->withType('application/json')->withStringBody(json_encode([
+                if ($isAjax) {
+                    // return JSON only; the client JS will close modal + navigate
+                    return $this->response->withStringBody(json_encode([
                         'success'  => true,
-                        'redirect' => is_array($redirect) ? Router::url($redirect) : (string)$redirect,
+                        'redirect' => $redirectUrl,
                     ]));
                 }
 
@@ -939,8 +973,8 @@ class ActivitiesController extends AppController
             }
 
             $errorMsg = __('The activity could not be saved. Please, try again.');
-            if ($this->request->accepts('application/json')) {
-                return $this->response->withType('application/json')->withStringBody(json_encode([
+            if ($isAjax) {
+                return $this->response->withStatus(422)->withStringBody(json_encode([
                     'success' => false,
                     'message' => (string)$errorMsg,
                     'errors'  => $activity->getErrors(),
@@ -949,23 +983,23 @@ class ActivitiesController extends AppController
             $this->Flash->error($errorMsg);
         }
 
-        // Render modal element when ?modal=1
+        // ----- Modal render when ?modal=1 -----
         if ((int)$this->request->getQuery('modal') === 1) {
             $this->viewBuilder()->setLayout('ajax');
             $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
             $isAdmin = ($role === 'admin');
             $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'view', $activity->id], true);
             $this->set(compact(
-                'activity','goals','participants','assignedSw','currentSupportWorkerName','currentGoalInactive','isAdmin','backUrl'
+                'activity','goals','participants','assignedSw','currentGoalInactive',
+                'currentSupportWorkerName','isAdmin','backUrl'
             ));
             return $this->render('/element/edit_activity_modal');
         }
 
-        // Normal full-page edit fallback (rarely used after modal)
+        // Full-page fallback
         $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
         $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
         $isAdmin = ($role === 'admin');
-
         $this->set(compact(
             'activity','backUrl','goals','participants','viewMode','currentGoalInactive','assignedSw','isAdmin','currentSupportWorkerName'
         ));
