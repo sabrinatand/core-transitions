@@ -16,20 +16,8 @@ use ArrayObject;
  * NdisGoals Model
  *
  * @property \App\Model\Table\ParticipantsTable&\Cake\ORM\Association\BelongsTo $Participants
- *
- * @method \App\Model\Entity\NdisGoal newEmptyEntity()
- * @method \App\Model\Entity\NdisGoal newEntity(array $data, array $options = [])
- * @method array<\App\Model\Entity\NdisGoal> newEntities(array $data, array $options = [])
- * @method \App\Model\Entity\NdisGoal get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
- * @method \App\Model\Entity\NdisGoal findOrCreate($search, ?callable $callback = null, array $options = [])
- * @method \App\Model\Entity\NdisGoal patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
- * @method array<\App\Model\Entity\NdisGoal> patchEntities(iterable $entities, array $data, array $options = [])
- * @method \App\Model\Entity\NdisGoal|false save(\Cake\Datasource\EntityInterface $entity, array $options = [])
- * @method \App\Model\Entity\NdisGoal saveOrFail(\Cake\Datasource\EntityInterface $entity, array $options = [])
- * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal>|false saveMany(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal> saveManyOrFail(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal>|false deleteMany(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\NdisGoal>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NdisGoal> deleteManyOrFail(iterable $entities, array $options = [])
+ * @property \App\Model\Table\ActivitiesTable&\Cake\ORM\Association\HasMany $Activities
+ * @property \App\Model\Table\AccountsTable&\Cake\ORM\Association\BelongsTo $Creators
  *
  * @mixin \Cake\ORM\Behavior\TimestampBehavior
  */
@@ -56,25 +44,24 @@ class NdisGoalsTable extends Table
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
+
         $this->hasMany('Activities', [
             'foreignKey' => 'goal_id',
         ]);
+
         $this->belongsTo('Creators', [
             'className'  => 'Accounts',
             'foreignKey' => 'created_by_id',
-            'joinType' => 'LEFT'
+            'joinType'   => 'LEFT',
         ]);
     }
 
     /**
      * Default validation rules.
-     *
-     * @param \Cake\Validation\Validator $validator Validator instance.
-     * @return \Cake\Validation\Validator
      */
     public function validationDefault(Validator $validator): Validator
     {
-        // shared closures (mirror what you used in Participants)
+        // shared closures
         $notWhitespaceOnly = fn($v) => $v === '' || trim((string)$v) !== '';
         $noTags            = fn($v) => $v === null || $v === '' || strip_tags((string)$v) === (string)$v;
         $noControlChars    = fn($v) => $v === null || $v === '' || !preg_match('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u', (string)$v);
@@ -132,16 +119,15 @@ class NdisGoalsTable extends Table
                 'message' => __('Target date must be in the future if provided when creating a new goal.')
             ]);
 
-
         $validator
             ->scalar('difficulty')
             ->requirePresence('difficulty', 'create')
             ->notEmptyString('difficulty')
             ->inList('difficulty', ['easy','medium','hard'], __('Invalid difficulty.'));
+
         $validator
             ->boolean('show_on_dashboard')
             ->allowEmptyString('show_on_dashboard');
-
 
         return $validator;
     }
@@ -157,11 +143,7 @@ class NdisGoalsTable extends Table
     }
 
     /**
-     * Returns a rules checker object that will be used for validating
-     * application integrity.
-     *
-     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
-     * @return \Cake\ORM\RulesChecker
+     * Integrity rules
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
@@ -227,7 +209,6 @@ class NdisGoalsTable extends Table
         return $rules;
     }
 
-
     // Normalize whitespace & TitleCase the title server-side
     public function beforeSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
@@ -243,13 +224,52 @@ class NdisGoalsTable extends Table
         }
     }
 
+    /**
+     * 当目标归档时，把该目标下「scheduled / in_progress」活动批量置为 on_hold。
+     * 反归档时不更改活动状态（保持 on_hold）。
+     * - 满足 Checklist：
+     *   1) 归档 ⇒ 进行中/已排期 活动 → on_hold
+     *   2) on_hold 对参与者/监护人不可见（已在 ActivitiesTable 的 findVisibleForRole 中处理）
+     *   3) 反归档保持 on_hold，后续再由支持人员编辑（前端/服务层控制可编辑性）
+     */
+    public function afterSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        if (!$entity->isDirty('is_archived')) {
+            return;
+        }
+
+        $wasArchived = (int)($entity->getOriginal('is_archived') ?? 0);
+        $nowArchived = (int)$entity->get('is_archived');
+
+        // only when transitioning 0 -> 1
+        if ($wasArchived === 0 && $nowArchived === 1) {
+            try {
+                $this->Activities->updateAll(
+                    ['status' => 'on_hold'],
+                    [
+                        'goal_id'   => (int)$entity->get('id'),
+                        'status IN' => ['scheduled', 'in_progress'],
+                    ]
+                );
+            } catch (\Throwable $e) {
+                // 不中断保存，但记录错误到错误日志以便排查
+                \Cake\Log\Log::error(sprintf(
+                    '[NdisGoalsTable::afterSave] Failed to put activities on hold for goal #%d: %s',
+                    (int)$entity->get('id'),
+                    $e->getMessage()
+                ));
+            }
+        }
+    }
+
     public function findActiveByParticipant(SelectQuery $q, array $options): SelectQuery
     {
         $participantId = (int)($options['participantId'] ?? 0);
         $active = ['planned','in_progress','on_hold'];
 
+        // 注意 Activities.status = 'done'（不是 'completed'）
         $completedExpr = $q->newExpr()->add(
-            'SUM(CASE WHEN Activities.is_milestone = 1 AND Activities.status = "completed" THEN 1 ELSE 0 END)'
+            'SUM(CASE WHEN Activities.is_milestone = 1 AND Activities.status = "done" THEN 1 ELSE 0 END)'
         );
 
         return $q->select([
@@ -271,7 +291,6 @@ class NdisGoalsTable extends Table
             ->groupBy('NdisGoals.id');
     }
 
-
     public function findActive(SelectQuery $q, array $opts = [])
     {
         return $q->where(['NdisGoals.is_archived' => 0]);
@@ -281,6 +300,7 @@ class NdisGoalsTable extends Table
     {
         return $q->where(['NdisGoals.is_archived' => 1]);
     }
+
     public function beforeDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
     {
         if ((int)$entity->get('is_archived') !== 1) {
@@ -290,3 +310,4 @@ class NdisGoalsTable extends Table
         }
     }
 }
+

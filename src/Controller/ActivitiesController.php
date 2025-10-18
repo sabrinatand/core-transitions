@@ -150,7 +150,7 @@ class ActivitiesController extends AppController
         $from = $sanitizeDate($from);
         $to   = $sanitizeDate($to);
 
-        // 直接使用 date-only 值与 DATE 列（activity_date）比较
+
         $fromDate = $from ?: null; // YYYY-MM-DD
         $toDate   = $to   ?: null; // YYYY-MM-DD
 
@@ -240,12 +240,25 @@ class ActivitiesController extends AppController
             }
         }
 
+        // is_milestone filter
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
+
+
         if ($status !== '') {
-            $query->where(['Activities.status' => $status]);
+            if (in_array($role, ['participant','guardian'], true) && $status === 'on_hold') {
+
+            } else {
+                $query->where(['Activities.status' => $status]);
+            }
         }
+
+
+        if (in_array($role, ['participant','guardian'], true)) {
+            $query->where(['Activities.status !=' => 'on_hold']);
+        }
+
 
         if ($likeLower !== null) {
             $query->leftJoinWith('Participants');
@@ -259,7 +272,9 @@ class ActivitiesController extends AppController
             ]);
         }
 
+
         $query = $this->Authorization->applyScope($query, 'index');
+
         $activities = $this->paginate($query, ['limit' => 20]);
 
         // ----- Options for header UI (unchanged elsewhere) -----
@@ -328,7 +343,6 @@ class ActivitiesController extends AppController
             }
         }
 
-
         // ---- Dependent filter payload (participant → goals including archived) ----
         $goalRows = $this->Activities->NdisGoals->find()
             ->select(['id','title','participant_id','is_archived'])
@@ -382,6 +396,7 @@ class ActivitiesController extends AppController
         ));
     }
 
+
     public function updateStatus($id = null)
     {
         $this->request->allowMethod(['post']);
@@ -399,7 +414,7 @@ class ActivitiesController extends AppController
 
             $payload = (array)$this->getRequest()->getData();
             $newStatus = (string)($payload['status'] ?? '');
-            $allowed   = ['scheduled','in_progress','done','cancelled'];
+            $allowed   = ['scheduled','in_progress','done','cancelled','on_hold'];
 
             if (!$id || !in_array($newStatus, $allowed, true)) {
                 return $res->withStatus(400)

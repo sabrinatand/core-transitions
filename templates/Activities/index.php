@@ -34,6 +34,7 @@ $prettyStatus = function (?string $s): string {
         'in_progress' => __('In Progress'),
         'done'        => __('Completed'),
         'cancelled'   => __('Cancelled'),
+        'on_hold'   => __('On Hold'),
         default       => (string)$s,
     };
 };
@@ -190,6 +191,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
                                 <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
                                 <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                <option value="on_hold"   <?= $curStatus==='on_hold'   ? 'selected' : '' ?>><?= __('On Hold') ?></option>
                             </select>
                         </div>
 
@@ -298,6 +300,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                         <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
                                         <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
                                         <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                        <option value="on_hold"   <?= $a->status==='on_hold'   ? 'selected' : '' ?>><?= __('On Hold') ?></option>
                                     </select>
                                 </div>
                             </td>
@@ -430,6 +433,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
                                     <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
                                     <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                    <option value="on_hold"   <?= $a->status==='on_hold'   ? 'selected' : '' ?>><?= __('On Hold') ?></option>
                                 </select>
                             </div>
 
@@ -926,7 +930,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 throw new Error(data?.message || `HTTP ${res.status}`);
                             }
 
-                            // ✅ Reload with flash=status-updated while preserving current query (filters)
+
                             const next = new URL(window.location.href);
                             next.searchParams.set('flash', 'status-updated');
                             window.location.assign(next.toString());

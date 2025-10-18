@@ -88,7 +88,6 @@ class PagesController extends AppController
 
             if (!$participant) {
                 $this->Flash->error(__('No participant account found or account is inactive.'));
-
                 return $this->redirect('/');
             }
 
@@ -113,7 +112,6 @@ class PagesController extends AppController
 
             $Activities = $this->fetchTable('Activities');
 
-            // Milestone counts (kept exactly as you had)
             foreach ($goals as $g) {
                 $total = $Activities->find()
                     ->where(['goal_id' => $g->id, 'is_milestone' => 1])
@@ -131,12 +129,7 @@ class PagesController extends AppController
                 $g->set('completed_milestones', $done);
             }
 
-            /**
-             * NEW: Attach timeline_nodes + activity counts per goal
-             * ----------------------------------------------------
-             * We collect activities for the dashboard goals in one query,
-             * group them by goal, and compute totals.
-             */
+
             $goalIds = [];
             foreach ($goals as $gg) {
                 $goalIds[] = (int)$gg->id;
@@ -149,10 +142,12 @@ class PagesController extends AppController
                         'is_milestone', 'status',
                         'activity_date', 'start_time', 'created',
                     ])
-                    ->where(['goal_id IN' => $goalIds])
+                    ->where([
+                        'goal_id IN' => $goalIds,
+                        'status !='  => 'on_hold',
+                    ])
                     ->orderBy([
                         'goal_id'               => 'ASC',
-                        // Order by date/time first, then created/id for stable display
                         'activity_date IS NULL' => 'ASC',
                         'activity_date'         => 'ASC',
                         'start_time IS NULL'    => 'ASC',
@@ -171,16 +166,13 @@ class PagesController extends AppController
                         'title'        => (string)($r['title'] ?? ''),
                         'is_milestone' => (int)($r['is_milestone'] ?? 0) === 1,
                         'status'       => (string)($r['status'] ?? 'scheduled'),
-                        // keep date/time if someday you want tooltips:
-                        // 'date'      => $r['activity_date'],
-                        // 'time'      => $r['start_time'],
                     ];
                 }
 
                 foreach ($goals as $g) {
                     $nodes = $byGoal[(int)$g->id] ?? [];
 
-                    // Totals based on actual activities
+                    // Totals based on visible (non-on_hold) activities
                     $totalActs = count($nodes);
                     $doneActs  = 0;
                     foreach ($nodes as $n) {
@@ -194,7 +186,6 @@ class PagesController extends AppController
                     $g->set('completed_activities', $doneActs);
                 }
             } else {
-                // If there are no dashboard goals, keep fields consistent
                 foreach ($goals as $g) {
                     $g->set('timeline_nodes', []);
                     $g->set('total_activities', 0);
@@ -202,13 +193,16 @@ class PagesController extends AppController
                 }
             }
 
-            // Upcoming activities (unchanged)
+            // Upcoming activities — 也要隐藏 on_hold
             $A       = $Activities->getAlias(); // 'Activities'
             $today   = FrozenDate::today();
             $nowTime = FrozenTime::now()->format('H:i:s');
 
             $activities = $Activities->find()
-                ->where([$A . '.participant_id' => $participant->id])
+                ->where([
+                    $A . '.participant_id' => $participant->id,
+                    $A . '.status !='      => 'on_hold',
+                ])
                 ->where([
                     'OR' => [
                         [$A . '.activity_date >' => $today],
@@ -234,7 +228,7 @@ class PagesController extends AppController
                 ->limit(5)
                 ->all();
 
-            // Support team (unchanged)
+            // Support team（保持不变）
             $PSW = $this->fetchTable('ParticipantSupportWorkers');
 
             $swIdRows = $PSW->find()
@@ -276,9 +270,9 @@ class PagesController extends AppController
             }
 
             $this->set(compact('participant', 'goals', 'activities', 'supportTeam'));
-
             return $this->render('home_participants');
         }
+
 
         // ============ Support worker dashboard ============
         if ($page === 'home_support_workers') {
@@ -317,7 +311,6 @@ class PagesController extends AppController
             $identity = $this->request->getAttribute('identity');
             if (!$identity || strtolower((string)$identity->get('role')) !== 'guardian') {
                 $this->Flash->error(__('You are not allowed to view that page.'));
-
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
 
@@ -342,22 +335,37 @@ class PagesController extends AppController
                 ->orderByAsc('first_name')
                 ->all();
 
+
             foreach ($participants as $p) {
                 foreach ((array)$p->ndis_goals as $g) {
                     $totalMilestones = $Activities->find()
-                        ->where(['goal_id' => $g->id, 'is_milestone' => 1])
+                        ->where([
+                            'goal_id'       => $g->id,
+                            'is_milestone'  => 1,
+                            'status !='     => 'on_hold',
+                        ])
                         ->count();
 
                     $doneMilestones = $Activities->find()
-                        ->where(['goal_id' => $g->id, 'is_milestone' => 1, 'status IN' => ['done', 'completed']])
+                        ->where([
+                            'goal_id'       => $g->id,
+                            'is_milestone'  => 1,
+                            'status IN'     => ['done', 'completed'],
+                        ])
                         ->count();
 
                     $totalActs = $Activities->find()
-                        ->where(['goal_id' => $g->id])
+                        ->where([
+                            'goal_id'   => $g->id,
+                            'status !=' => 'on_hold',
+                        ])
                         ->count();
 
                     $doneActs = $Activities->find()
-                        ->where(['goal_id' => $g->id, 'status IN' => ['done', 'completed']])
+                        ->where([
+                            'goal_id'   => $g->id,
+                            'status IN' => ['done', 'completed'],
+                        ])
                         ->count();
 
                     $pct   = 0;
@@ -409,7 +417,6 @@ class PagesController extends AppController
                     usort($active, function ($a, $b) {
                         $ta = $a->target_date ? strtotime((string)$a->target_date) : PHP_INT_MAX;
                         $tb = $b->target_date ? strtotime((string)$b->target_date) : PHP_INT_MAX;
-
                         return $ta <=> $tb ?: ($a->id <=> $b->id);
                     });
                     $primaryGoal = $active[0];
@@ -534,6 +541,7 @@ class PagesController extends AppController
             }
             throw new NotFoundException();
         }
+
     }
 
     public function home()
