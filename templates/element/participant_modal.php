@@ -6,6 +6,23 @@ $fullName = trim(($participant->first_name ?? '') . ' ' . ($participant->last_na
 $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nFormat('dd MMM yyyy') : '—';
 $goals    = $participant->ndis_goals ?? [];
 
+// Use the name if present, otherwise "Participant"
+$subject = trim($fullName) !== '' ? $fullName : __('Participant');
+
+// Nice possessive: “James’ details” (if ends with s) vs “Sabrina’s details”
+$possessive = preg_match('/s$/i', $subject) ? ($subject . '’') : ($subject . '’s');
+$pageTitle  = sprintf(__('%s details'), $possessive);
+
+// Set the <title> (layout) and optional page heading block
+$this->assign('title', $pageTitle);
+
+// If your layout prints a `page_heading` block, set it too:
+$this->start('page_heading');
+?>
+<h1 class="topbar__title"><?= h($pageTitle) ?></h1>
+<?php
+$this->end();
+
 $identity = $this->request->getAttribute('identity');
 $role = strtolower((string)($identity?->get('role') ?? ''));
 
@@ -421,11 +438,3 @@ echo $this->Html->css('support');
         });
     })();
 </script>
-
-
-
-
-
-
-
-
