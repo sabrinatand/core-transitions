@@ -35,6 +35,19 @@ class ParticipantSupportWorkersController extends AppController
      */
     public function index()
     {
+        // === One-time flash coming from the modal (Activities-style) ===
+        $flash = (string)$this->request->getQuery('flash', '');
+        if ($flash === 'psw-assigned') {
+            $this->Flash->success(__('Support worker assigned successfully.'));
+
+            // Preserve other current query params; just remove the flash flag.
+            $q = $this->request->getQueryParams();
+            unset($q['flash']);
+
+            return $this->redirect(['action' => 'index', '?' => $q]);
+        }
+        // === End flash handler ===
+
         $Accounts = $this->fetchTable('Accounts');
         $PSW      = $this->ParticipantSupportWorkers;
 
@@ -120,7 +133,6 @@ class ParticipantSupportWorkersController extends AppController
         $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
         $this->set(compact('participants', 'allSupportWorkers', 'csrf'));
     }
-
 
     /**
      * AJAX: add link (participant_id + account_id + start_date + end_date)

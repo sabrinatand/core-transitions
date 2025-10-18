@@ -798,61 +798,16 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 return;
             }
 
-            // --- UI update in the calling page ---
-            const L  = payload.link || {};
-            const ul = document.getElementById('swlist-' + pid);
-            if (ul){
-                ul.querySelector('.pvm-note, .psv-note')?.remove();
-
-                const fullName = ((L.first_name || '') + ' ' + (L.last_name || '')).trim();
-                const display  = fullName || L.email || ('#' + L.account_id);
-
-                const li = document.createElement('li');
-                li.className = 'sw-item';
-                li.setAttribute('data-swid', String(L.account_id));
-                li.setAttribute('data-link-id', String(L.link_id || ''));
-
-                const profileMarkup =
-                    '<a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view']) ?>/'+L.account_id+'">' +
-                    '<span class="pvm-person-name">'+escapeHtml(display)+'</span>' +
-                    (L.email ? '<span class="pvm-person-email">'+escapeHtml(L.email)+'</span>' : '') +
-                    '</a>';
-
-                let indexRight = '';
-                if (ctx === 'index') {
-                    let isActive = true;
-                    try {
-                        if (L.end_date) {
-                            const e = new Date(L.end_date + 'T00:00:00Z');
-                            const todayUTC = new Date(Date.UTC(TODAY.getUTCFullYear(), TODAY.getUTCMonth(), TODAY.getUTCDate()));
-                            isActive = e >= todayUTC;
-                        }
-                    } catch {}
-                    const statusClass = isActive ? 'chip chip-green' : 'chip chip-grey';
-                    const startDisp = L.start_date ? new Date(L.start_date).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'2-digit'}) : '—';
-                    const endDisp   = L.end_date   ? new Date(L.end_date).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'2-digit'})   : '—';
-
-                    indexRight =
-                        `<div class="sw-right">
-              <span class="chip"><?= __('Start:') ?> ${escapeHtml(startDisp)}</span>
-              <span class="chip"><?= __('End:') ?> ${escapeHtml(endDisp)}</span>
-              <span class="${statusClass}">${isActive ? <?= json_encode(__('Active')) ?> : <?= json_encode(__('Ended')) ?>}</span>
-              <button class="link danger js-psw-remove" type="button" data-link-id="${String(L.link_id||'')}"><?= __('Remove') ?></button>
-            </div>`;
-                }
-
-                li.innerHTML = (ctx === 'index')
-                    ? (`<div class="sw-left">${profileMarkup}</div>${indexRight}`)
-                    : (profileMarkup);
-
-                ul.appendChild(li);
-
-                const card = ul.closest('.gp-card') || ul.closest('.pvm-field');
-                const hdrBtn = card?.querySelector('.psv-connect-btn, .pvm-connect-btn.js-open-assign-sw');
-                if (hdrBtn) { hdrBtn.textContent = <?= json_encode(__('Connect another support worker')) ?>; hdrBtn.style.marginTop = '8px'; }
+            // --- SUCCESS: mirror Activities pattern (add ?flash=..., let controller show flash, then clean URL) ---
+            if ((ctx || '').toLowerCase() === 'index') {
+                const next = new URL(window.location.href);
+                next.searchParams.set('flash', 'psw-assigned');
+                window.location.assign(next.toString());
+                return;
             }
 
-            msClose(modal);
+            // If this modal was opened from elsewhere, just close it.
+            try { msClose(modal); } catch {}
         });
 
         // Close modal buttons (use stack)
