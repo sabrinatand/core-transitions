@@ -390,7 +390,6 @@
 .act-title{margin:0;font-weight:800}
 .act-sub{color:#7a7168;margin-top:2px}
 .chips{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
-.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#f6f1ea;color:#5b4424;font-weight:700;font-size:12px}
 .assignee{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .assignee .avatar{width:26px;height:26px;font-size:12px;background:#ccbba6}
 .milestone{display:flex;align-items:center;gap:8px;color:#2b2b2b}
