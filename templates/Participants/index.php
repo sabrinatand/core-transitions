@@ -166,8 +166,10 @@ $toggleUrlPattern = $this->Url->build(
                         class="pl-link js-open-pv"
                         href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>"
                         data-pv-url="<?= $this->Url->build(['action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
+                        data-name="<?= h($name ?: __('Participant')) ?>"
                     >
-                        <div class="pl-avatar" aria-hidden="true"><?= $firstInitial ?></div>
+
+                    <div class="pl-avatar" aria-hidden="true"><?= $firstInitial ?></div>
                         <div class="pl-main">
                             <div class="pl-name"><?= h($name ?: __('(No name)')) ?></div>
                             <div class="pl-sub muted"><?= h($email) ?></div>
@@ -206,13 +208,10 @@ $toggleUrlPattern = $this->Url->build(
 <div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
     <div class="modal-content modal-xl">
         <header class="modal-header center-title">
-            <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
-            <button
-                type="button"
-                class="modal-close ico-btn"
-                data-close-modal="pvModal"
-                aria-label="<?= h(__('Close')) ?>"
-                title="<?= h(__('Close')) ?>"><?= $this->Html->image('close.png', ['alt' => '']) ?></button>
+            <h2 id="pvModalTitle" class="modal-title"><?= __('Participant Detail') ?></h2>
+            <button type="button" class="modal-close ico-btn" data-close-modal="pvModal" …>
+                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
+            </button>
         </header>
         <div id="pvModalBody" class="modal-body is-pv"></div>
     </div>
@@ -415,7 +414,7 @@ echo $this->element('assign_support_worker_modal', [
             }
         });
 
-        function openPVById(pid, tab) {
+        function openPVById(pid, tab, displayName) {
             const body  = document.getElementById('pvModalBody');
             const shell = document.getElementById('pvModal');
             if (!body || !shell) return;
@@ -425,6 +424,9 @@ echo $this->element('assign_support_worker_modal', [
             let url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
                 .replace('__ID__', String(pid)) + '?modal=1';
             if (tab) url += '&tab=' + encodeURIComponent(tab);
+
+            // Set a provisional title before fetch
+            setPvModalTitle(displayName || '<?= addslashes(__('Participant')) ?>');
 
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
             msOpen(shell);
@@ -445,7 +447,7 @@ echo $this->element('assign_support_worker_modal', [
                 .then(async (r) => {
                     if (curCtl !== pvFetchCtl) return;
                     if (!r.ok) {
-                        const raw = await r.text().catch(()=>'');
+                        const raw = await r.text().catch(()=> '');
                         throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' — ' + raw.slice(0,400));
                     }
                     return r.text();
@@ -454,6 +456,12 @@ echo $this->element('assign_support_worker_modal', [
                     if (curCtl !== pvFetchCtl) return;
                     if (!html || !/<\w+/i.test(html)) throw new Error('Empty response for PV.');
                     body.innerHTML = html;
+
+                    // Fallback: extract the name from the loaded panel header (".pv-title")
+                    if (!displayName) {
+                        const found = body.querySelector('.pv-title')?.textContent?.trim();
+                        if (found) setPvModalTitle(found);
+                    }
 
                     if (tab) {
                         body.querySelector('[data-pv-tab="'+tab+'"]')?.click?.();
@@ -468,7 +476,6 @@ echo $this->element('assign_support_worker_modal', [
                         '<a href="'+fallback+'"><?= h(__('Open full page')) ?></a></div>';
                 });
         }
-
         function closePVModalViaHistory() {
             const pv = document.getElementById('pvModal');
             if (!pv) return;
@@ -756,6 +763,28 @@ echo $this->element('assign_support_worker_modal', [
             openGoalAdd(pid);
         });
     })();
+    function makePossessive(subject){
+        const s = String(subject || '').trim();
+        if (!s) return '<?= addslashes(__('Participant')) ?>’s details';
+        return /s$/i.test(s) ? (s + '’ details') : (s + '’s details');
+    }
+    function setPvModalTitle(name){
+        const el = document.getElementById('pvModalTitle');
+        if (el) el.textContent = makePossessive(name);
+    }
+    document.addEventListener('click', function(e){
+        const a = e.target.closest('.js-open-pv');
+        if (!a) return;
+        e.preventDefault();
+
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/\/(\d+)(?:$|\?)/);
+        const pid = m ? m[1] : a.getAttribute('data-id') || '';
+        const pname = a.getAttribute('data-name') || '';
+
+        if (pid) openPVById(pid, /*tab*/undefined, /*name*/pname);   // 👈 pass name
+    });
+
 </script>
 
 <style>

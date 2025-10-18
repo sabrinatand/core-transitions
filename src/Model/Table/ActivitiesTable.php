@@ -211,10 +211,10 @@ class ActivitiesTable extends Table
             'message' => __('Finish time must be after or equal to start time.'),
         ]);
 
-        // status
+        // status（补充 on_hold）
         $validator
             ->scalar('status')
-            ->inList('status', ['scheduled','in_progress','done','cancelled'], __('Invalid status.'))
+            ->inList('status', ['scheduled','in_progress','done','cancelled','on_hold'], __('Invalid status.'))
             ->notEmptyString('status', __('Status is required.'));
 
         $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
@@ -327,6 +327,17 @@ class ActivitiesTable extends Table
         return $rules;
     }
 
+    // ---------------- Finder: role based visibility --------------------------
+
+    public function findVisibleForRole(Query $query, array $options)
+    {
+        $role = strtolower((string)($options['role'] ?? ''));
+        if (in_array($role, ['participant', 'guardian'], true)) {
+            $query->where([$this->aliasField('status') . ' !=' => 'on_hold']);
+        }
+        return $query;
+    }
+
     // --- Finders -------------------------------------------------------------
     public function findRecentForParticipant(Query $q, array $opts)
     {
@@ -334,6 +345,11 @@ class ActivitiesTable extends Table
         $from = $opts['from'] ?? null;
         $to   = $opts['to']   ?? null;
         $goal = $opts['goal_id'] ?? null;
+        $role = strtolower((string)($opts['role'] ?? ''));
+
+        if ($role !== '') {
+            $q = $this->find('visibleForRole', ['role' => $role]);
+        }
 
         $q->where(['Activities.participant_id' => $pid])
             ->contain(['NdisGoals'])
@@ -377,36 +393,14 @@ class ActivitiesTable extends Table
         return $q;
     }
 
-//    public function findCalendarFeed(Query $q, array $opts)
-//    {
-//        return $this->find('assignedTo', $opts)
-//            ->select(['id','activity_date','start_time','finish_time','title','participant_id'])
-//            ->formatResults(function ($results) {
-//                return $results->map(function ($row) {
-//                    $name = '';
-//                    if ($row->participant ?? null) {
-//                        $fn = $row->participant->first_name ?? '';
-//                        $ln = $row->participant->last_name ?? '';
-//                        $name = trim("$fn $ln");
-//                    }
-//                    return [
-//                        'id'          => (int)$row->id,
-//                        'date'        => $row->activity_date?->format('Y-m-d'),
-//                        'start_time'  => $row->start_time ? (string)$row->start_time : null,
-//                        'finish_time' => $row->finish_time ? (string)$row->finish_time : null,
-//                        'title'       => (string)($row->title ?? ''),
-//                        'participant' => $name,
-//                    ];
-//                });
-//            });
-//    }
-
     public function findRecentForGuardian(Query $query, array $options)
     {
         $pids = (array)($options['participant_ids'] ?? []);
         if (empty($pids)) {
             return $query->where(['Activities.id' => 0]);
         }
+
+        $query = $this->find('visibleForRole', ['role' => 'guardian']);
 
         $expr = $query->newExpr()->add(
             "(COALESCE(Activities.finish_time, Activities.start_time, CONCAT(Activities.activity_date, ' 00:00')))"
@@ -430,6 +424,11 @@ class ActivitiesTable extends Table
     {
         $goalId = (int)($options['goal_id'] ?? 0);
         $limit  = (int)($options['limit'] ?? 5);
+        $role   = strtolower((string)($options['role'] ?? '')); // 可选
+
+        if ($role !== '') {
+            $query = $this->find('visibleForRole', ['role' => $role]);
+        }
 
         return $query
             ->select(['id','goal_id','title','status','activity_date','start_time','finish_time','created'])
@@ -438,5 +437,5 @@ class ActivitiesTable extends Table
             ->orderByDesc('Activities.created')
             ->limit($limit);
     }
-
 }
+

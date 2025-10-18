@@ -1764,11 +1764,3 @@ $noGoals     = ($goalsCount === 0);
         .rf-modal__close:hover{ color:#111827; }
         .rf-modal__body{ overflow:auto; padding-right:12px; }
 </style>
-
-appearance:none; border:0; background:transparent; color:#374151;
-        font-size:22px; line-height:1; width:32px; height:32px; display:inline-flex;
-        align-items:center; justify-content:center; border-radius:8px; cursor:pointer;
-    }
-    .modal-close:hover{ color:#111827; }
-    .modal-body{ overflow:auto; padding-right:12px; }
-</style>

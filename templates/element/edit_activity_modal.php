@@ -35,6 +35,7 @@ $statusOptions = [
     'in_progress' => __('In Progress'),
     'done'        => __('Done'),
     'cancelled'   => __('Cancelled'),
+    'on_hold'   => __('On hold'),
 ];
 
 // Resolve participant/goal labels
