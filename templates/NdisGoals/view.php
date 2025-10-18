@@ -53,8 +53,8 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             <?php if (!$isGuardian && !$isArchived): ?>
                 <?= $this->Html->link(
                     __('Add Activity'),
-                    ['controller' => 'Activities','action' => 'add','?' => ['goal_id' => $ndisGoal->id]],
-                    ['class' => 'btn rf-btn primary']
+                    ['controller'=>'Activities','action'=>'add','?' => ['goal_id'=>$ndisGoal->id]],
+                    ['class'=>'btn rf-btn primary']
                 ) ?>
             <?php endif; ?>
 
@@ -69,42 +69,27 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 <?php if ($isArchived): ?>
                     <?= $this->Form->postLink(
                         __('Unarchive'),
-                        ['controller' => 'NdisGoals', 'action' => 'unarchive', $ndisGoal->id],
-                        ['class' => 'btn rf-btn','confirm' => __('Restore this goal to the Active list?')]
+                        ['controller'=>'NdisGoals','action'=>'unarchive',$ndisGoal->id],
+                        ['class'=>'btn rf-btn','confirm'=>__('Restore this goal to the Active list?')]
                     ) ?>
-
                     <?php
-                    $redir = $this->Url->build(
-                        ['controller' => 'NdisGoals', 'action' => 'archived'],
-                        ['fullBase' => true]
-                    );
+                    $redir = $this->Url->build(['controller'=>'NdisGoals','action'=>'archived'],['fullBase'=>true]);
                     ?>
                     <?= $this->Form->postLink(
                         __('Delete'),
-                        ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id, '?' => ['redirect' => $redir]],
-                        ['class' => 'btn rf-btn danger','confirm' => __('Delete this goal permanently?')]
+                        ['controller'=>'NdisGoals','action'=>'delete',$ndisGoal->id,'?' => ['redirect'=>$redir]],
+                        ['class'=>'btn rf-btn danger','confirm'=>__('Delete this goal permanently?')]
                     ) ?>
                 <?php else: ?>
                     <?= $this->Form->postLink(
                         __('Archive'),
-                        ['controller' => 'NdisGoals', 'action' => 'archive', $ndisGoal->id],
-                        ['class' => 'btn rf-btn','confirm' => __('Archive this goal? You can restore it from the Archived tab.')]
+                        ['controller'=>'NdisGoals','action'=>'archive',$ndisGoal->id],
+                        ['class'=>'btn rf-btn','confirm'=>__('Archive this goal? You can restore it from the Archived tab.')]
                     ) ?>
                 <?php endif; ?>
             <?php endif; ?>
         </div>
     </header>
-
-    <div id="goalEditModal" class="rf-modal" aria-hidden="true">
-        <div class="rf-modal__backdrop" data-close-modal="goalEditModal"></div>
-        <div class="rf-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="goalEditModalTitle">
-            <div class="rf-modal__head">
-                <h3 id="goalEditModalTitle" class="rf-modal__title"><?= h(__('Edit Goal')) ?></h3>
-                <button type="button" class="rf-modal__close" title="<?= h(__('Close')) ?>" data-close-modal="goalEditModal">×</button>
-            </div>
-            <div class="rf-modal__body" id="goalEditModalBody"><!-- edit_form will be injected here --></div>
-        </div>
-    </div>
 
     <div class="pul-grid">
         <div class="pul-card">
@@ -124,8 +109,8 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($ndisGoal->status) ?>">
-                        <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
-                    </span>
+            <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
+          </span>
                 </p>
             </div>
 
@@ -140,10 +125,8 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 <h4 class="pul-subtitle" style="margin-top:8px;"><?= __('Activity Progress') ?></h4>
                 <?php if ($totalActivities > 0): ?>
                     <p><?= __('{0}/{1} activities completed', $completedActivities, $totalActivities) ?></p>
-                    <div class="progress-bar-container" style="background:#eee;border-radius:6px;overflow:hidden;width:100%;max-width:400px;height:20px;">
-                        <div class="progress-bar-fill"
-                             style="background:#4caf50;width:<?= $progressPercent ?>%;height:100%;transition:width .3s;">
-                        </div>
+                    <div style="background:#eee;border-radius:6px;overflow:hidden;width:100%;max-width:400px;height:20px;">
+                        <div style="background:#4caf50;width:<?= $progressPercent ?>%;height:100%;transition:width .3s;"></div>
                     </div>
                     <small><?= $progressPercent ?>%</small>
                 <?php else: ?>
@@ -159,7 +142,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             </blockquote>
         </div>
 
-        <!-- Activities -->
         <div class="pul-card">
             <h4 class="pul-subtitle"><?= __('Activities') ?></h4>
             <?php if (!empty($ndisGoal->activities)): ?>
@@ -169,9 +151,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                             <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
                                 <span class="pvm-person-name"><?= h($a->title ?: __('(Untitled Activity)')) ?></span>
                                 <?php if (!empty($a->status)): ?>
-                                    <span class="chip <?= $chipForStatus($a->status) ?>">
-                                        <?= h(ucfirst((string)$a->status)) ?>
-                                    </span>
+                                    <span class="chip <?= $chipForStatus($a->status) ?>"><?= h(ucfirst((string)$a->status)) ?></span>
                                 <?php endif; ?>
                             </a>
                         </li>
@@ -192,73 +172,138 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
     </div>
 </section>
 
+<!-- Edit Goal modal loader (now executes inline/external <script> tags) -->
 <script>
-    // ---- Goal Edit Modal (same behavior as index) ----
-    function openGoalEditModal(){ document.getElementById('goalEditModal')?.classList.add('open'); }
-    function closeGoalEditModal(){
-        const m = document.getElementById('goalEditModal');
-        if (!m) return;
-        m.classList.remove('open');
-        const body = document.getElementById('goalEditModalBody');
-        if (body) body.innerHTML = '';
-    }
-    window.closeGoalEditModal = closeGoalEditModal;
-
-    // Load form via AJAX when clicking Edit
-    document.addEventListener('click', async (e) => {
-        const a = e.target.closest('.js-goal-edit');
-        if (!a) return;
-        e.preventDefault();
-
-        const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
-        if (!url) return;
-
-        const body = document.getElementById('goalEditModalBody');
-        if (!body) return;
-        body.innerHTML = '<div style="padding:10px"><?= h(__('Loading…')) ?></div>';
-        openGoalEditModal();
-
-        try {
-            const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            const html = await res.text();
-            body.innerHTML = html;
-            if (window.initGoalEditForm) window.initGoalEditForm(body);
-        } catch {
-            body.innerHTML = '<div style="color:#b91c1c;padding:10px"><?= h(__('Could not load the form.')) ?></div>';
+    (function () {
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) { s.src = old.src; s.async = false; } else { s.text = old.textContent || ''; }
+                document.body.appendChild(s);
+            });
         }
-    });
 
-    // Close modal on backdrop / close button
-    document.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-close-modal="goalEditModal"]');
-        if (btn) closeGoalEditModal();
-    });
+        async function openGoalEdit(url) {
+            const existing = document.getElementById('goalEditModal');
+            if (existing) existing.remove();
 
-    // After successful save from edit_form.php → reload to reflect changes (e.g., title)
-    window.addEventListener('ndisgoal:updated', () => { location.reload(); });
+            try {
+                const res  = await fetch(url, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'text/html'
+                    }
+                });
+                const html = await res.text();
+
+                const tmp  = document.createElement('div');
+                tmp.innerHTML = html.trim();
+
+                const modal = tmp.querySelector('#goalEditModal') || tmp.firstElementChild;
+                if (!modal) return;
+
+                document.body.appendChild(modal);
+                if (window.RFGoalModal) window.RFGoalModal.show(modal);
+                else modal.style.display = 'flex';
+
+                // execute any scripts from the fetched fragment
+                runScripts(tmp);
+                runScripts(modal);
+
+                if (window.initGoalEditForm) window.initGoalEditForm(modal);
+            } catch (e) {
+                console.error('Failed to load Edit Goal modal.', e);
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest('.js-goal-edit');
+            if (!a) return;
+            e.preventDefault();
+            const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
+            if (url) openGoalEdit(url);
+        });
+
+        // close handlers (backdrop / X / Cancel inside injected form)
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('[data-close-modal="goalEditModal"]')) {
+                const el = document.getElementById('goalEditModal');
+                if (el) el.remove();
+            }
+            const overlay = e.target.closest('#goalEditModal.modal-overlay');
+            if (overlay && e.target === overlay) overlay.remove();
+        });
+
+        window.addEventListener('ndisgoal:updated', () => { location.reload(); });
+    })();
+</script>
+
+
+<!-- Compose-on patch to ensure counters wire up (safe even if goal-edit-form.js already does it) -->
+<script>
+    (function () {
+        function cap(el){
+            const max = parseInt(el.getAttribute('maxlength')||'0',10);
+            if (!max || el.value.length <= max) return;
+            const pos = Math.min(max, el.selectionStart ?? max);
+            el.value = el.value.slice(0, max);
+            try{ el.setSelectionRange(pos,pos);}catch(_){}
+        }
+        function upd(scope, el){
+            const max = parseInt(el.getAttribute('maxlength')||'0',10);
+            if(!max) return;
+            const id = el.id || '';
+            const hint = id ? scope.querySelector(`.char-hint[data-for="${(window.CSS&&CSS.escape)?CSS.escape(id):id}"]`) : null;
+            if(!hint) return;
+            const left = Math.max(0, max - el.value.length);
+            hint.textContent = `${left} ${left===1?'character':'characters'} remaining`;
+        }
+        function wire(scope, el){
+            if(!el || el.__charCounterAttached) return;
+            el.__charCounterAttached = true;
+            let composing=false;
+            el.addEventListener('compositionstart', ()=> composing=true);
+            el.addEventListener('compositionend', ()=>{ composing=false; cap(el); upd(scope,el); });
+            el.addEventListener('input', ()=>{ if(!composing){ cap(el); upd(scope,el); }});
+            el.addEventListener('change', ()=>{ cap(el); upd(scope,el); });
+            upd(scope, el);
+        }
+        function apply(root){
+            const host = root?.querySelector ? root : document;
+            const form = host.querySelector('#goalEditForm');
+            if (!form) return;
+            wire(form, form.querySelector('#goal-edit-title'));
+            wire(form, form.querySelector('#goal-edit-description'));
+        }
+        const prev = window.initGoalEditForm;
+        window.initGoalEditForm = function(root){
+            try { if (typeof prev === 'function') prev(root); } catch(_) {}
+            apply(root);
+        };
+    })();
 </script>
 
 <style>
-    .rf-modal{position:fixed; inset:0; display:none; z-index:1000;}
-    .rf-modal.open{display:block;}
-    .rf-modal__backdrop{position:absolute; inset:0; background:rgba(0,0,0,.35);}
-    .rf-modal__dialog{
-        max-height: 92vh;
-        display: flex;
-        flex-direction: column;
-        position:relative; margin:6vh auto; max-width:680px; width:92%;
-        background:#fff; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.2); overflow:hidden;
+    /* minimal modal look used by add/edit modals (from your index.php) */
+    .modal-overlay{
+        position: fixed; inset: 0; display: none; z-index: 2000;
+        align-items: center; justify-content: center; background: rgba(0,0,0,.35);
     }
-    .rf-modal__head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee6d9;}
-    .rf-modal__title{font-size:1.6rem; line-height:1.25; margin:0;}
-    .rf-modal__close{
+    .modal-overlay[style*="display: flex"] { display:flex; }
+    .modal-content{
+        max-height: 92vh; display:flex; flex-direction:column;
+        position:relative; margin:0; background:#fff; border-radius:12px;
+        box-shadow:0 10px 30px rgba(0,0,0,.2); overflow:hidden;
+    }
+    .modal-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee6d9;}
+    .modal-title{font-size:1.6rem; line-height:1.25; margin:0;}
+    .modal-close{
         appearance:none; border:0; background:transparent; color:#374151;
         font-size:22px; line-height:1; width:32px; height:32px; display:inline-flex;
         align-items:center; justify-content:center; border-radius:8px; cursor:pointer;
     }
-    .rf-modal__close:hover{ color:#111827; background:transparent; }
-    .rf-modal__close:active{ transform: translateY(0.5px); }
-    .rf-modal__close:focus-visible{ outline:2px solid rgba(17,24,39,.35); outline-offset:2px; }
-    .rf-modal__body{ overflow:auto; padding-right:12px; }
+    .modal-close:hover{ color:#111827; }
+    .modal-body{ overflow:auto; padding-right:12px; }
 </style>
-
