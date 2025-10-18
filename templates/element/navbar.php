@@ -50,7 +50,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
     return $defaultIcon;
 };
 ?>
-<header class="topbar">
+<header class="topbar sbnav">
     <div class="topbar__left">
         <button class="icon-btn topbar__burger js-sidebar-toggle"
                 aria-controls="<?= h($menuId) ?>"
@@ -258,4 +258,142 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             });
         })();
     })();
+    (function(){
+        const BODY = document.body;
+        const sidebar = document.querySelector('nav.sidebar');
+        const MOBILE  = window.matchMedia('(max-width: 768px)');
+
+        if (!sidebar) return;
+
+        // Mark aria-expanded while hovering (desktop only) and shift layout
+        function armHoverOpen(){
+            if (MOBILE.matches) return; // mobile untouched
+            sidebar.addEventListener('mouseenter', onEnter);
+            sidebar.addEventListener('mouseleave', onLeave);
+        }
+        function disarmHoverOpen(){
+            sidebar.removeEventListener('mouseenter', onEnter);
+            sidebar.removeEventListener('mouseleave', onLeave);
+            BODY.classList.remove('sidebar-hover');
+            syncAria(false);
+        }
+        function onEnter(){
+            if (BODY.classList.contains('sidebar-collapsed')){
+                BODY.classList.add('sidebar-hover');
+                syncAria(true);
+            }
+        }
+        function onLeave(){
+            BODY.classList.remove('sidebar-hover');
+            syncAria(false);
+        }
+        function syncAria(expanded){
+            // Keep aria consistent with hover state for a11y
+            document.querySelectorAll('.js-sidebar-toggle').forEach(btn=>{
+                btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            });
+        }
+
+        // React to your breakpoint switcher
+        MOBILE.addEventListener('change', (e)=>{
+            if (e.matches) {
+                disarmHoverOpen();
+            } else {
+                armHoverOpen();
+            }
+        });
+
+        // Initial arm/disarm
+        if (MOBILE.matches){ disarmHoverOpen(); } else { armHoverOpen(); }
+    })();
+    document.addEventListener('DOMContentLoaded', function(){
+        const BODY     = document.body;
+        const sidebar  = document.querySelector('nav.sidebar');
+        const toggles  = document.querySelectorAll('.js-sidebar-toggle');
+        const MOBILE   = window.matchMedia('(max-width: 768px)');
+
+        if (!sidebar || !toggles.length) return;
+
+        // add scrim if missing
+        let scrim = document.querySelector('.sidebar__scrim');
+        if (!scrim){
+            scrim = document.createElement('button');
+            scrim.type = 'button';
+            scrim.className = 'sidebar__scrim';
+            scrim.setAttribute('aria-hidden','true');
+            document.body.appendChild(scrim);
+        }
+
+        function openMobile(){
+            sidebar.setAttribute('data-open','true');
+            BODY.classList.add('sidebar-open');
+            toggles.forEach(b=>b.setAttribute('aria-expanded','true'));
+        }
+        function closeMobile(){
+            sidebar.setAttribute('data-open','false');
+            BODY.classList.remove('sidebar-open');
+            toggles.forEach(b=>b.setAttribute('aria-expanded','false'));
+        }
+        function toggleMobile(){
+            (sidebar.getAttribute('data-open') === 'true') ? closeMobile() : openMobile();
+        }
+
+        // (Re)bind clicks
+        toggles.forEach(btn => {
+            btn.addEventListener('click', function(ev){
+                // prevent accidental form submits if a button sits in a form
+                ev.preventDefault();
+                if (MOBILE.matches) {
+                    toggleMobile();
+                } else {
+                    // desktop: keep your expand/collapse behavior
+                    const expanded = BODY.classList.contains('sidebar-expanded');
+                    BODY.classList.toggle('sidebar-expanded', !expanded);
+                    BODY.classList.toggle('sidebar-collapsed',  expanded);
+                    localStorage.setItem('sbState', expanded ? 'collapsed' : 'expanded');
+                    toggles.forEach(b=>b.setAttribute('aria-expanded', !expanded ? 'true':'false'));
+                }
+            }, { passive: true });
+        });
+
+        // tap scrim to close on mobile
+        scrim.addEventListener('click', closeMobile);
+
+        // keep states clean when crossing the breakpoint
+        MOBILE.addEventListener('change', (e)=>{
+            if (e.matches){
+                // entering mobile
+                closeMobile();
+                BODY.classList.remove('sidebar-expanded');
+                BODY.classList.add('sidebar-collapsed');
+            } else {
+                // leaving mobile – restore saved state
+                const saved = localStorage.getItem('sbState') || 'collapsed';
+                BODY.classList.toggle('sidebar-expanded', saved === 'expanded');
+                BODY.classList.toggle('sidebar-collapsed', saved !== 'expanded');
+                closeMobile();
+            }
+        });
+
+        // initial state
+        if (MOBILE.matches){
+            closeMobile();
+            BODY.classList.add('sidebar-collapsed');
+            BODY.classList.remove('sidebar-expanded');
+        } else {
+            const saved = localStorage.getItem('sbState') || 'collapsed';
+            BODY.classList.toggle('sidebar-expanded', saved === 'expanded');
+            BODY.classList.toggle('sidebar-collapsed', saved !== 'expanded');
+        }
+    });
+    document.addEventListener('DOMContentLoaded', function(){
+        document.querySelectorAll('.js-sidebar-toggle').forEach(btn=>{
+            btn.addEventListener('click', ()=>{
+                const i = btn.querySelector('i');
+                if (!i) return;
+                i.classList.remove('fa-times','fa-close','fa-xmark');
+                i.classList.add('fa-bars'); // lock to bars
+            });
+        });
+    });
 </script>
