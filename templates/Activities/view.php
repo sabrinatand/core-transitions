@@ -17,11 +17,22 @@ $can = function (string $ability) use ($authz, $identity, $activity): bool {
     return $authz && $identity ? (bool)$authz->can($identity, $ability, $activity) : false;
 };
 
+
+$uiCanEdit = function ($activity) use ($can): bool {
+    $passesPolicy = $can('edit');
+    $goalArchived = (bool)($activity->ndis_goal->is_archived ?? false);
+    $onHold       = ((string)$activity->status === 'on_hold');
+
+    if ($goalArchived && $onHold) return false;
+    return $passesPolicy;
+};
+
 $prettyStatus = fn(?string $s): string => match ((string)$s) {
     'scheduled'   => __('Scheduled'),
     'in_progress' => __('In Progress'),
     'done'        => __('Completed'),
     'cancelled'   => __('Cancelled'),
+    'on_hold'     => __('On Hold'),
     default       => (string)$s,
 };
 $chipForStatus = fn(?string $s): string => match ((string)$s) {
@@ -29,6 +40,7 @@ $chipForStatus = fn(?string $s): string => match ((string)$s) {
     'in_progress' => 'chip chip-blue',
     'done'        => 'chip chip-green',
     'cancelled'   => 'chip chip-grey',
+    'on_hold'     => 'chip chip-amber',
     default       => 'chip',
 };
 
@@ -39,9 +51,7 @@ $sName = $activity->support_worker
     ? trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''))
     : null;
 
-
 $fallbackIndex = $this->Url->build(['controller' => 'Activities', 'action' => 'index']);
-
 
 $explicitBack = (string)($this->getRequest()->getQuery('back') ?? '');
 $backSafe     = $fallbackIndex;
@@ -113,7 +123,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         </h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
-            <?php if ($can('edit')): ?>
+            <?php if ($uiCanEdit($activity)) : ?>
                 <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>?back=<?= urlencode($selfUrl) ?>"
                    class="btn rf-btn primary js-open-activity-edit"
                    data-activity-id="<?= (int)$activity->id ?>">
@@ -306,9 +316,11 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         font-size:0.75rem;
         line-height:1.2;
     }
-    .chip-blue { background:#e0f2ff; color:#0366d6; }
+    .chip-blue  { background:#e0f2ff; color:#0366d6; }
     .chip-green { background:#dcfce7; color:#166534; }
-    .chip-grey { background:#f3f4f6; color:#374151; }
+    .chip-grey  { background:#f3f4f6; color:#374151; }
+    /* 新增：on_hold 的提示色，可按你们设计系统调整 */
+    .chip-amber { background:#fef3c7; color:#92400e; }
 </style>
 
 <script>
@@ -327,7 +339,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             }catch(e){ return false; }
         }
 
-        // 进入详情页：如果来源像“列表/上级”，则记忆
         (function rememberListLikeReferrer(){
             const key = 'ACT:lastList';
             if (document.referrer && isSameOriginUrl(document.referrer) && !isChildPage(document.referrer)) {
@@ -454,4 +465,5 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         });
     })();
 </script>
+
 
