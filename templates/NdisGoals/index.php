@@ -341,19 +341,9 @@ $noGoals     = ($goalsCount === 0);
             <?= $this->Paginator->last(__('last') . ' >>') ?>
         </ul>
     </div>
-
-    <div id="goalEditModal" class="rf-modal" aria-hidden="true">
-        <div class="rf-modal__backdrop" data-close-modal="goalEditModal"></div>
-        <div class="rf-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="goalEditModalTitle">
-            <div class="rf-modal__head">
-                <h3 id="goalEditModalTitle" class="rf-modal__title"><?= h(__('Edit Goal')) ?></h3>
-                <button type="button" class="rf-modal__close" title="<?= h(__('Close')) ?>" data-close-modal="goalEditModal">×</button>
-            </div>
-            <div class="rf-modal__body" id="goalEditModalBody"></div>
-        </div>
-    </div>
 </section>
 
+<!-- Search / filters / cards JS -->
 <script>
     (() => {
         const searchForm  = document.getElementById('goals-search-form');
@@ -395,7 +385,7 @@ $noGoals     = ($goalsCount === 0);
         const OPEN_KEY   = 'ndisGoals.openGoalId';
         const SCROLL_KEY = 'ndisGoals.scrollY';
 
-        // ---- Debounced search + xhr replace ----
+        // Debounced search
         let debounceTimer = null, composing = false, inFlight = null;
         function queueSearch(delay){
             if (debounceTimer) clearTimeout(debounceTimer);
@@ -447,7 +437,7 @@ $noGoals     = ($goalsCount === 0);
             });
         }
 
-        // ---- Filter popover ----
+        // Filter popover
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -467,7 +457,7 @@ $noGoals     = ($goalsCount === 0);
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // ---- Apply/Clear ----
+        // Apply/Clear
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             const pid =
@@ -495,6 +485,7 @@ $noGoals     = ($goalsCount === 0);
             syncTabLinks();
         });
 
+        // Menu show/hide
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
@@ -621,11 +612,7 @@ $noGoals     = ($goalsCount === 0);
             }
         }
 
-        bindCards();
-        window.addEventListener('pageshow', restoreOpenCard);
-        document.addEventListener('DOMContentLoaded', restoreOpenCard);
-
-        // ---- Dashboard toggle with CSRF ----
+        // Dashboard toggle
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
@@ -652,164 +639,14 @@ $noGoals     = ($goalsCount === 0);
             }
         });
 
+        bindCards();
+        window.addEventListener('pageshow', restoreOpenCard);
+        document.addEventListener('DOMContentLoaded', restoreOpenCard);
         syncTabLinks();
-    })(); // end IIFE
-
-    function openGoalEditModal(){ document.getElementById('goalEditModal')?.classList.add('open'); }
-    function closeGoalEditModal(){
-        const m = document.getElementById('goalEditModal');
-        if (!m) return;
-        m.classList.remove('open');
-        const body = document.getElementById('goalEditModalBody');
-        if (body) body.innerHTML = '';
-    }
-    window.closeGoalEditModal = closeGoalEditModal;
-
-    function refreshGoalsList(){
-        const form = document.getElementById('goals-search-form');
-        if (form) {
-            const params = new URLSearchParams(window.location.search);
-            const fd = new FormData(form);
-            for (const [k, v] of fd.entries()) params.set(k, v);
-            params.set('page', '1');
-            const base = form.getAttribute('action') || window.location.pathname;
-            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
-
-            fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} })
-                .then(r => r.text())
-                .then(html => {
-                    const doc = new DOMParser().parseFromString(html, 'text/html');
-                    const newGrid = doc.querySelector('.goals-grid') || doc.querySelector('.pl-empty');
-                    const curGrid = document.querySelector('.goals-grid') || document.querySelector('.pl-empty');
-                    if (newGrid && curGrid) curGrid.replaceWith(newGrid);
-
-                    const newPager = doc.querySelector('.paginator');
-                    const curPager = document.querySelector('.paginator');
-                    if (newPager && curPager) curPager.replaceWith(newPager);
-
-                    const newCounter = doc.querySelector('[data-goals-counter]');
-                    const curCounter = document.querySelector('[data-goals-counter]');
-                    if (newCounter && curCounter) curCounter.replaceWith(newCounter);
-                }).catch(()=>location.reload());
-        } else {
-            location.reload();
-        }
-    }
-
-    document.addEventListener('click', async (e) => {
-        const a = e.target.closest('.js-goal-edit');
-        if (!a) return;
-        e.preventDefault();
-
-        const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
-        if (!url) return;
-
-        const body = document.getElementById('goalEditModalBody');
-        if (!body) return;
-        body.innerHTML = '<div style="padding:10px"><?= h(__('Loading…')) ?></div>';
-        openGoalEditModal();
-
-        try {
-            const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            const html = await res.text();
-            body.innerHTML = html;
-            if (window.initGoalEditForm) window.initGoalEditForm(body);
-        } catch {
-            body.innerHTML = '<div style="color:#b91c1c;padding:10px"><?= h(__('Could not load the form.')) ?></div>';
-        }
-    });
-
-    document.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-close-modal="goalEditModal"]');
-        if (btn) closeGoalEditModal();
-    });
+    })();
 </script>
 
-<script>
-    window.initGoalCreateForm = function initGoalCreateForm(root){
-        const host = root || document;
-        const form = host.querySelector('#goalCreateForm');
-        if (!form) return;
-
-        const titleInput = form.querySelector('#goal-create-title');
-        const descInput  = form.querySelector('#goal-create-description');
-
-        function hintFor(input){
-            return input ? form.querySelector(`.char-hint[data-for="${input.id}"]`) : null;
-        }
-        function hardCapToMax(el){
-            const max = parseInt(el.getAttribute('maxlength') || '0', 10);
-            if (!max || el.value.length <= max) return;
-            const selStart = el.selectionStart ?? el.value.length;
-            el.value = el.value.slice(0, max);
-            const pos = Math.min(max, selStart);
-            try { el.setSelectionRange(pos, pos); } catch(_) {}
-        }
-        function updateHint(el){
-            if (!el) return;
-            const max  = parseInt(el.getAttribute('maxlength') || '0', 10);
-            const hint = hintFor(el);
-            if (!hint || !max) return;
-            const left = Math.max(0, max - el.value.length);
-            hint.textContent = `${left} ${left === 1 ? 'character' : 'characters'} remaining`;
-        }
-        function wireCounter(el){
-            if (!el) return;
-            let composing = false;
-            el.addEventListener('compositionstart', () => composing = true);
-            el.addEventListener('compositionend',   () => { composing = false; hardCapToMax(el); updateHint(el); });
-            el.addEventListener('input',            () => { if (!composing){ hardCapToMax(el); updateHint(el);} });
-            updateHint(el);
-        }
-        wireCounter(titleInput);
-        wireCounter(descInput);
-
-        const dateInput = form.querySelector('input[name="target_date"]');
-        if (dateInput && !dateInput.hasAttribute('max')) {
-            dateInput.setAttribute('max', '9999-12-31');
-        }
-        function clampYear(){
-            if (!dateInput) return;
-            const v = String(dateInput.value || '');
-            const m = v.match(/^(\d{4,})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
-            if (!m) return;
-            const y  = m[1].slice(0, 4);
-            const mm = (m[2] || '').padStart(2, '0').slice(0,2);
-            const dd = (m[3] || '').padStart(2, '0').slice(0,2);
-            if (mm && dd)      dateInput.value = `${y}-${mm}-${dd}`;
-            else if (mm)       dateInput.value = `${y}-${mm}`;
-            else               dateInput.value = y;
-        }
-        function validateYear(){
-            if (!dateInput) return true;
-            const v = String(dateInput.value || '');
-            if (!v) { dateInput.setCustomValidity(''); return true; }
-            if (/^(\d{5,})/.test(v)) {
-                dateInput.setCustomValidity('Please enter a 4-digit year (YYYY-MM-DD).');
-                dateInput.reportValidity();
-                return false;
-            }
-            const ok = /^\d{4}-\d{2}-\d{2}$/.test(v);
-            if (!ok) {
-                dateInput.setCustomValidity('Please enter a valid date with a 4-digit year (YYYY-MM-DD).');
-                dateInput.reportValidity();
-                return false;
-            }
-            dateInput.setCustomValidity('');
-            return true;
-        }
-        if (dateInput){
-            dateInput.addEventListener('input',  () => { clampYear(); dateInput.setCustomValidity(''); });
-            dateInput.addEventListener('change', () => { clampYear(); validateYear(); });
-            dateInput.addEventListener('blur',   () => { clampYear(); validateYear(); });
-            form.addEventListener('submit', (e) => { clampYear(); if (!validateYear() || !form.checkValidity()) e.preventDefault(); });
-        }
-    };
-</script>
-<style>
-    .char-hint{display:block;margin-top:4px;font-size:.85rem;color:#6b7280;}
-</style>
-
+<!-- Add Goal modal loader (unchanged; does not alter add_form.php logic) -->
 <script>
     (() => {
         function openGoalAdd() {
@@ -826,7 +663,9 @@ $noGoals     = ($goalsCount === 0);
                     const modal = tmp.querySelector('#goalCreateModal') || tmp.firstElementChild;
                     if (!modal) return;
                     document.body.appendChild(modal);
-                    modal.style.display = 'flex';
+                    if (window.RFGoalModal) window.RFGoalModal.show(modal);
+                    else modal.style.display = 'flex';
+                    // Let add_form.php own its init; if it exposes a hook we call it (no overrides here)
                     if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
                 })
                 .catch(() => console.error('Failed to load Add Goal modal.'));
@@ -854,7 +693,150 @@ $noGoals     = ($goalsCount === 0);
     })();
 </script>
 
+<!-- Edit Goal modal loader (separate; now executes inline/external <script> tags) -->
+<script>
+    (() => {
+        // NEW: run <script> tags contained in a fragment (inline + external)
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                // preserve attributes (type, src, etc.)
+                for (const {name, value} of Array.from(old.attributes)) {
+                    s.setAttribute(name, value);
+                }
+                if (old.src) {
+                    s.src = old.src;
+                    s.async = false;
+                } else {
+                    s.text = old.textContent || '';
+                }
+                document.body.appendChild(s);
+            });
+        }
+
+        async function openGoalEdit(url) {
+            const existing = document.getElementById('goalEditModal');
+            if (existing) existing.remove();
+
+            try {
+                const res  = await fetch(url, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'text/html'
+                    }
+                });
+                const html = await res.text();
+
+                const tmp  = document.createElement('div');
+                tmp.innerHTML = html.trim();
+
+                const modal = tmp.querySelector('#goalEditModal') || tmp.firstElementChild;
+                if (!modal) return;
+
+                document.body.appendChild(modal);
+                if (window.RFGoalModal) window.RFGoalModal.show(modal);
+                else modal.style.display = 'flex';
+
+                // NEW: execute any scripts that came with the response
+                runScripts(tmp);
+                runScripts(modal);
+
+                // Existing hook (still fine to keep)
+                if (window.initGoalEditForm) window.initGoalEditForm(modal);
+            } catch (e) {
+                console.error('Failed to load Edit Goal modal.', e);
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest('.js-goal-edit');
+            if (!a) return;
+            e.preventDefault();
+            const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
+            if (url) openGoalEdit(url);
+        });
+
+        document.addEventListener('click', (e) => {
+            const closeBtn = e.target.closest('[data-close-modal="goalEditModal"]');
+            if (!closeBtn) return;
+            const el = document.getElementById('goalEditModal');
+            if (el) el.remove();
+        });
+
+        document.addEventListener('click', (e) => {
+            const overlay = e.target.closest('#goalEditModal.modal-overlay');
+            if (!overlay) return;
+            if (e.target === overlay) overlay.remove();
+        });
+    })();
+</script>
+
+<script>
+    /* Patch: force character counters on ADD form without touching add_form.php */
+    (function () {
+        function hardCapToMax(el){
+            const max = parseInt(el.getAttribute('maxlength')||'0',10);
+            if(!max || el.value.length <= max) return;
+            const pos = Math.min(max, el.selectionStart ?? max);
+            el.value = el.value.slice(0, max);
+            try{ el.setSelectionRange(pos, pos); }catch(_){}
+        }
+        function updateHint(scope, el){
+            const max  = parseInt(el.getAttribute('maxlength')||'0',10);
+            if(!max) return;
+            const id   = el.id || '';
+            const hint = id ? (scope.querySelector(`.char-hint[data-for="${(window.CSS&&CSS.escape)?CSS.escape(id):id}"]`) || null) : null;
+            if(!hint) return;
+            const left = Math.max(0, max - el.value.length);
+            hint.textContent = `${left} ${left===1?'character':'characters'} remaining`;
+        }
+        function wireCounter(scope, el){
+            if(!el || el.__charCounterAttached) return;
+            el.__charCounterAttached = true;
+            let composing = false;
+            el.addEventListener('compositionstart', () => composing = true);
+            el.addEventListener('compositionend',   () => { composing=false; hardCapToMax(el); updateHint(scope, el); });
+            el.addEventListener('input',            () => { if (!composing){ hardCapToMax(el); updateHint(scope, el); }});
+            el.addEventListener('change',           () => { hardCapToMax(el); updateHint(scope, el); });
+            updateHint(scope, el);
+        }
+        function applyAddCounters(root){
+            const host = root?.querySelector ? root : document;
+            const form = host.querySelector('#goalCreateForm');
+            if(!form) return;
+            const title = form.querySelector('#goal-create-title');
+            const desc  = form.querySelector('#goal-create-description');
+            wireCounter(form, title);
+            wireCounter(form, desc);
+        }
+        // Compose with any existing initializer from add_form.php
+        const prevInit = window.initGoalCreateForm;
+        window.initGoalCreateForm = function(root){
+            try { if (typeof prevInit === 'function') prevInit(root); } catch(_) {}
+            applyAddCounters(root);
+        };
+        // If the form is already present, apply now
+        applyAddCounters(document);
+        // Watch for the Add modal being injected via AJAX
+        try{
+            const mo = new MutationObserver((muts)=>{
+                for(const m of muts){
+                    for(const n of m.addedNodes){
+                        if(!(n instanceof Element)) continue;
+                        if(n.id === 'goalCreateModal' || n.querySelector?.('#goalCreateForm')){
+                            applyAddCounters(n);
+                        }
+                    }
+                }
+            });
+            mo.observe(document.body, { childList:true, subtree:true });
+        }catch(_){}
+    })();
+</script>
+
 <style>
+    /* Details + menu */
     .details{display:none;padding:10px 12px 4px;border-top:1px dashed #eee;}
     .details.open{display:block;}
 
@@ -862,105 +844,36 @@ $noGoals     = ($goalsCount === 0);
     .goal-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .goal-card.row-link:active{ transform: translateY(1px); }
 
-    .menu-pop{position:absolute;top:36px;display:none;background:#fff;border:1px solid #e5e7eb;border-radius:10px;min-width:140px;box-shadow:0 8px 24px rgba(0,0,0,.07);z-index:10}
+    .menu{ position:relative; }
+    .goal-card{ overflow:visible; }
+
+    .menu-pop{
+        position:absolute; top:36px; right:0;
+        display:none; background:#fff; border:1px solid #e5e7eb;
+        border-radius:10px; min-width:140px; box-shadow:0 8px 24px rgba(0,0,0,.07);
+        z-index:2001;
+    }
     .menu-pop.open{display:block}
     .menu-list{display:flex;flex-direction:column;padding:6px}
 
-    .goal-dashboard-toggle { font-size:0.9rem; color:#333; }
-    .goal-dashboard-toggle input { margin-right:6px; }
-</style>
-
-<style>
-    #goalToast{
-        position: fixed; right: 18px; top: 14px; z-index: 1200;
-        background:#111827; color:#fff; padding:10px 12px; border-radius:10px;
-        opacity:0; transform: translateY(-8px); transition: .18s ease;
-        pointer-events: none; font-size:.95rem;
+    /* Shared modal look (used by add/edit; does not alter add_form.php logic) */
+    .modal-overlay{
+        position: fixed; inset: 0; display: none; z-index: 2000;
+        align-items: center; justify-content: center; background: rgba(0,0,0,.35);
     }
-    #goalToast.open{ opacity:1; transform: translateY(0); }
-</style>
-<style>
-    .rf-error-summary{
-        margin: 12px 0 0;
-        padding: 10px 12px;
-        border: 1px solid #ef4444;
-        background: #fef2f2;
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: .95rem;
+    .modal-overlay[style*="display: flex"] { display:flex; }
+    .modal-content{
+        max-height: 92vh; display:flex; flex-direction:column;
+        position:relative; margin:0; background:#fff; border-radius:12px;
+        box-shadow:0 10px 30px rgba(0,0,0,.2); overflow:hidden;
     }
-    .rf-error-summary .icon{font-weight:700; line-height:1;}
-    .rf-error{margin-top:6px; color:#b91c1c; font-size:.9rem;}
+    .modal-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee6d9;}
+    .modal-title{font-size:1.6rem; line-height:1.25; margin:0;}
+    .modal-close{
+        appearance:none; border:0; background:transparent; color:#374151;
+        font-size:22px; line-height:1; width:32px; height:32px; display:inline-flex;
+        align-items:center; justify-content:center; border-radius:8px; cursor:pointer;
+    }
+    .modal-close:hover{ color:#111827; }
+    .modal-body{ overflow:auto; padding-right:12px; }
 </style>
-
-<script>
-    document.addEventListener('submit', async (e) => {
-        const form = e.target.closest('#goalCreateForm');
-        if (!form) return;
-        e.preventDefault();
-
-        const clearErrors = () => {
-            form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
-            form.querySelectorAll('.rf-error').forEach(el => el.remove());
-            const bar = form.querySelector('#goalCreateErrorBar');
-            if (bar) bar.remove();
-            form.querySelectorAll('.rf-alert,[data-top-msg]').forEach(el => el.style.display = 'none');
-        };
-        const applyErrors = (errs) => {
-            if (!errs) return;
-            Object.entries(errs).forEach(([field, msgs]) => {
-                const input = form.querySelector(`[name="${field}"]`);
-                if (!input) return;
-                const wrap = input.closest('.rf-field') || input.parentElement;
-                if (!wrap) return;
-                wrap.classList.add('error');
-                const div = document.createElement('div');
-                div.className = 'rf-error';
-                div.textContent = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
-                wrap.appendChild(div);
-            });
-        };
-        const showSummary = (msg) => {
-            const bar = document.createElement('div');
-            bar.id = 'goalCreateErrorBar';
-            bar.className = 'rf-error-summary';
-            bar.setAttribute('role', 'alert');
-            bar.innerHTML = `<span class="icon" aria-hidden="true">!</span> ${msg}`;
-            const actions = form.querySelector('.form-actions') || form.lastElementChild;
-            (actions?.parentNode || form).insertBefore(bar, actions || null);
-        };
-
-        clearErrors();
-
-        try {
-            const res  = await fetch(form.action, { method: 'POST', headers: { 'X-Requested-With':'XMLHttpRequest' }, body: new FormData(form) });
-            const type = res.headers.get('content-type') || '';
-            const data = type.includes('application/json') ? await res.json() : {};
-
-            if (!res.ok || !data.success) {
-                if (data?.errors) applyErrors(data.errors);
-                const msg = data?.message || '<?= h(__('There was a problem creating the goal.')) ?>';
-                showSummary(msg);
-                if (data?.code === 'max_active_goals') {
-                    form.querySelector('[name="participant_id"]')?.focus();
-                }
-                return;
-            }
-
-            document.getElementById('goalCreateModal')?.remove();
-            window.location.reload();
-
-        } catch {
-            showSummary('<?= h(__('Network error. Please try again.')) ?>');
-        }
-    });
-</script>
-
-
-
-
-
-
-
