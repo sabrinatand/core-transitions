@@ -50,6 +50,23 @@ class GuardiansParticipantsController extends AppController
 
     public function index()
     {
+        // === One-time flash coming from the modal (Activities-style) ===
+        $flash = (string)$this->request->getQuery('flash', '');
+        if ($flash === 'gp-assigned' || $flash === 'gp-removed') {
+            if ($flash === 'gp-assigned') {
+                $this->Flash->success(__('Guardian linked successfully.'));
+            } else {
+                $this->Flash->success(__('Guardian removed successfully.'));
+            }
+
+            // Preserve any other query params (page/state/etc.), just drop the flash flag
+            $q = $this->request->getQueryParams();
+            unset($q['flash']);
+
+            return $this->redirect(['action' => 'index', '?' => $q]);
+        }
+        // === End flash handler ===
+
         $Accounts = $this->fetchTable('Accounts');
         $GP       = $this->fetchTable('GuardiansParticipants');
 
@@ -126,7 +143,6 @@ class GuardiansParticipantsController extends AppController
 
         $this->set(compact('participants', 'allGuardians'));
     }
-
 
     public function view($account_id = null, $participant_id = null)
     {
