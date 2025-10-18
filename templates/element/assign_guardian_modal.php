@@ -982,63 +982,13 @@ $csrf = $csrf ?? '';
                 let payload = {}; try { payload = JSON.parse(raw); } catch {}
 
                 if (res.ok && payload && payload.ok === true) {
-                    const ul = $('#list-' + pid);
-                    if (ul) {
-                        ul.querySelector('.muted')?.remove();
-
-                        const chosenText = $('#gcombo_input').value;
-                        const nameOnly   = chosenText.replace(/\s*\(#\d+\)\s*$/, '');
-
-                        const li = document.createElement('li');
-
-                        if (ul.classList.contains('gp-list')) {
-                            li.className = 'gp-item';
-                            li.setAttribute('data-gid', gid);
-                            li.innerHTML =
-                                '<div class="gp-left"><strong>'+escapeHtml(nameOnly)+'</strong>' +
-                                (rel ? ' <span class="chip">'+escapeHtml(rel)+'</span>' : '') +
-                                '</div>' +
-                                '<div class="gp-right">' +
-                                '<a class="menu-item" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view']) ?>/'+gid+'"><?= __('View') ?></a>' +
-                                '<button class="link danger js-remove" data-account-id="'+gid+'" data-participant-id="'+pid+'" type="button"><?= __('Remove') ?></button>' +
-                                '</div>';
-                        } else {
-                            // PV variant
-                            li.className = 'gp-item';
-                            li.setAttribute('data-gid', gid);
-
-                            const gidNum     = Number(gid);
-                            const selected   = (window.ALL_GUARDIANS || []).find(x => x.id === gidNum) || { label: nameOnly, email: '' };
-                            const displayName= selected.label || selected.email || ('#' + gid);
-                            const email      = selected.email || '';
-
-                            li.innerHTML =
-                                '<a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Accounts','action'=>'view']) ?>/'+gid+'">' +
-                                '<span class="pvm-person-name">'+escapeHtml(displayName)+'</span>' +
-                                (email ? '<span class="pvm-person-email">'+escapeHtml(email)+'</span>' : '') +
-                                '</a>';
-
-                            const field = ul.closest('.pvm-field');
-                            field?.querySelector('.pvm-note')?.remove();
-
-                            const btn = field?.querySelector('.pvm-connect-btn');
-                            if (btn) {
-                                if (ul.nextElementSibling !== btn) {
-                                    field.appendChild(ul);
-                                    field.appendChild(btn);
-                                }
-                                btn.textContent = T_CONNECT_ANOTHER;
-                                btn.style.marginTop = '8px';
-                            }
-                        }
-
-                        ul.appendChild(li);
-                    }
-
-                    // Close via ModalStack
-                    window.ModalStack.hide(document.getElementById('assignModal'));
+                    // PSW-style: add a one-time flash flag and reload.
+                    const next = new URL(window.location.href);
+                    next.searchParams.set('flash', 'gp-assigned');
+                    window.location.assign(next.toString());
                     return;
                 }
+
 
                 console.error('[addLink] status', res.status, 'response:', raw);
                 alert((payload && payload.message) || T_COULD_NOT_CREATE);
@@ -1048,11 +998,18 @@ $csrf = $csrf ?? '';
             }
         });
 
-        // Unlink buttons (gp index variant)
+        // Unlink buttons (gp index variant) — capture phase + swallow other handlers
         document.addEventListener('click', async (e) => {
             const btn = e.target.closest('.js-remove');
             if (!btn) return;
+
+            // Run first and block any other unlink listeners
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+
             const okRm = await confirmViaAppModal(T_REMOVE_LINK_Q, {
+                title: <?= json_encode(__('Confirm removal')) ?>,
                 okText: <?= json_encode(__('Remove')) ?>,
                 cancelText: <?= json_encode(__('Cancel')) ?>
             });
@@ -1061,34 +1018,41 @@ $csrf = $csrf ?? '';
             const gid = btn.dataset.accountId;
             const pid = btn.dataset.participantId;
 
-            try{
-                const body = new URLSearchParams({account_id:gid,participant_id:pid});
+            try {
+                const body = new URLSearchParams({ account_id: gid, participant_id: pid });
                 const res = await fetch('<?= $this->Url->build(['controller'=>'GuardiansParticipants','action'=>'unlink']) ?>', {
-                    method:'POST',
-                    credentials:'same-origin',
-                    headers:{
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
                         'X-CSRF-Token': CSRF || '',
-                        'Content-Type':'application/x-www-form-urlencoded',
-                        'Accept':'application/json',
-                        'X-Requested-With':'XMLHttpRequest'
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
                     },
                     body: body.toString()
                 });
-                const raw = await res.text(); let data={}; try{data=JSON.parse(raw);}catch{}
-                if(!res.ok || !data.ok){
+
+                const raw = await res.text();
+                let data = {}; try { data = JSON.parse(raw); } catch {}
+
+                if (!res.ok || !data.ok) {
                     console.error('[unlink] status', res.status, 'response:', raw);
-                    alert(T_FAILED_REMOVE); return;
+                    alert(T_FAILED_REMOVE);
+                    return;
                 }
-                btn.closest('.gp-item')?.remove();
-                const ul = $('#list-'+pid);
-                if (ul && !ul.querySelector('.gp-item')){
-                    const pl=document.createElement('li'); pl.className='muted'; pl.textContent=T_NONE_YET; ul.appendChild(pl);
-                }
-            } catch(err) {
+
+                // One-time flash + refresh (Activities/PSW style)
+                const next = new URL(window.location.href);
+                next.searchParams.set('flash', 'gp-removed');
+                // replace() avoids creating a back-button step with the flash URL
+                window.location.replace(next.toString());
+                return;
+
+            } catch (err) {
                 console.error('[unlink] fetch error:', err);
                 alert(T_FAILED_REMOVE);
             }
-        });
+        }, true); // <-- capture phase
 
         // NOTE: No global ESC here — ModalStack handles modal ESC.
         // Our combobox ESC explicitly stops propagation so it only closes the dropdown.
