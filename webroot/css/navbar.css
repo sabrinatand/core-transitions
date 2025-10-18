@@ -390,6 +390,42 @@ button, input, select, textarea, .sidebar__link, .btn {
     body.sidebar-expanded .topbar{ padding-left: var(--sidebar-w, 260px); }
     body.sidebar-expanded .main-content{ margin-left: var(--sidebar-w, 260px); }
 }
+.sbnav{
+    transition: padding-left .25s ease;
+}
+@media (min-width:769px){
+    body.sidebar-hover .sbnav{
+        padding-left: var(--sidebar-w, 260px);
+    }
+}
+
+@media (min-width:769px){
+    body.sidebar-collapsed .sidebar:hover{
+        width: var(--sidebar-w, 260px);
+    }
+
+    body.sidebar-collapsed .sidebar:hover .sidebar__brand,
+    body.sidebar-collapsed .sidebar:hover .sidebar__text{
+        display:inline;
+    }
+
+    body.sidebar-collapsed .sidebar:not(:hover) .sidebar__header{
+        justify-content:center;
+        padding:8px 0;
+    }
+
+    body.sidebar-collapsed .sidebar:not(:hover) .sidebar__link{
+        height:48px; padding:0; justify-content:center; gap:0; position:relative;
+    }
+
+    body.sidebar-collapsed .sidebar:not(:hover) .sidebar__link:hover .sb-tip{
+        display:inline-block;
+    }
+    body.sidebar-hover .main-content{
+        margin-left: var(--sidebar-w, 260px);
+    }
+}
+
 
 @media (max-width: 768px){
     .topbar__title{ font-size:20px; }
@@ -402,7 +438,7 @@ button, input, select, textarea, .sidebar__link, .btn {
         background: transparent;
         border: 0;
         box-shadow: none;
-        filter: none;
+        filter: none;pointer-events:auto; z-index:910;
         -webkit-tap-highlight-color: transparent;
         transition: border-color .15s ease, color .15s ease, transform .05s ease;
         color: var(--sidebar-bg);
@@ -435,6 +471,65 @@ button, input, select, textarea, .sidebar__link, .btn {
 }
 
 .topbar__brand{ display:none; }
+/* keep burger as bars even when sidebar is open */
+.topbar__burger::before,
+.topbar__burger::after{
+    content: none !important;   /* kill any pseudo-element X */
+}
+
+.sidebar-open .topbar__burger::before,
+.sidebar-open .topbar__burger::after{
+    content: none !important;
+}
+
+/* if your icon library toggles to an X icon class, hide it */
+.topbar__burger .fa-times,
+.topbar__burger .fa-close,
+.topbar__burger .fa-xmark{
+    display: none !important;
+}
+.sidebar-open .topbar__burger .fa-times,
+.sidebar-open .topbar__burger .fa-close,
+.sidebar-open .topbar__burger .fa-xmark{
+    display: none !important;
+}
+
+/* always show the bars icon */
+.topbar__burger .fa-bars{ display:inline-block !important; }
+.sidebar-open .topbar__burger .fa-bars{ display:inline-block !important; }
+
+.sidebar .sidebar__list .sidebar__link{
+    justify-content: flex-start;
+    text-align: left;
+    gap: 14px;
+    padding: 12px 16px;
+}
+
+.sidebar .sidebar__icon{
+    flex: 0 0 auto;
+    display: inline-block;
+}
+
+.sidebar .sidebar__text{
+    flex: 1 1 auto;
+}
+@media (max-width: 768px){
+    .sidebar .sidebar__link{
+        justify-content: flex-start !important;}
+
+    nav.sidebar[data-open="true"]{ left:0 !important;}
+}
+
+@media (min-width: 769px){
+    body.sidebar-expanded .sidebar .sidebar__link{
+        justify-content: flex-start !important;
+    }
+    body.sidebar-collapsed .sidebar:hover .sidebar__link{
+        justify-content: flex-start !important;
+        gap: 14px;
+        padding: 12px 16px;
+    }
+}
 
 .icon-btn{
     display:inline-flex; align-items:center; justify-content:center;
