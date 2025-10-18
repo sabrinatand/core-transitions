@@ -150,7 +150,7 @@ class ActivitiesController extends AppController
         $from = $sanitizeDate($from);
         $to   = $sanitizeDate($to);
 
-        // 直接使用 date-only 值与 DATE 列（activity_date）比较
+
         $fromDate = $from ?: null; // YYYY-MM-DD
         $toDate   = $to   ?: null; // YYYY-MM-DD
 
@@ -245,21 +245,21 @@ class ActivitiesController extends AppController
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
 
-        // status filter — 对参与者/监护人强制忽略 on_hold
+
         if ($status !== '') {
             if (in_array($role, ['participant','guardian'], true) && $status === 'on_hold') {
-                // 忽略该筛选，保证他们看不到 on_hold
+
             } else {
                 $query->where(['Activities.status' => $status]);
             }
         }
 
-        // 兜底：参与者/监护人一律看不到 on_hold
+
         if (in_array($role, ['participant','guardian'], true)) {
             $query->where(['Activities.status !=' => 'on_hold']);
         }
 
-        // 搜索
+
         if ($likeLower !== null) {
             $query->leftJoinWith('Participants');
             $query->where([
@@ -272,7 +272,7 @@ class ActivitiesController extends AppController
             ]);
         }
 
-        // ✅ 应用授权 Scope（会调用 ActivityPolicy::scopeIndex）
+
         $query = $this->Authorization->applyScope($query, 'index');
 
         $activities = $this->paginate($query, ['limit' => 20]);

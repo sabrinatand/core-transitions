@@ -328,13 +328,7 @@ class ActivitiesTable extends Table
     }
 
     // ---------------- Finder: role based visibility --------------------------
-    /**
-     * 根据角色过滤可见性：
-     * - participant / guardian：不可见 on_hold
-     * - 其他角色：不过滤
-     *
-     * 用法：$this->Activities->find('visibleForRole', ['role' => $role]);
-     */
+
     public function findVisibleForRole(Query $query, array $options)
     {
         $role = strtolower((string)($options['role'] ?? ''));
@@ -351,7 +345,7 @@ class ActivitiesTable extends Table
         $from = $opts['from'] ?? null;
         $to   = $opts['to']   ?? null;
         $goal = $opts['goal_id'] ?? null;
-        $role = strtolower((string)($opts['role'] ?? '')); // 可选：传入就做角色过滤
+        $role = strtolower((string)($opts['role'] ?? ''));
 
         if ($role !== '') {
             $q = $this->find('visibleForRole', ['role' => $role]);
@@ -406,7 +400,6 @@ class ActivitiesTable extends Table
             return $query->where(['Activities.id' => 0]);
         }
 
-        // guardian 角色：隐藏 on_hold
         $query = $this->find('visibleForRole', ['role' => 'guardian']);
 
         $expr = $query->newExpr()->add(

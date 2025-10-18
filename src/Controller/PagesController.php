@@ -100,8 +100,6 @@ class PagesController extends AppController
                 ])
                 ->where([
                     'NdisGoals.participant_id'    => $participant->id,
-                    // 目标本身是否 on_hold 可见，遵循你的原逻辑；
-                    // “不可见”的约束只应用于 Activity
                     'NdisGoals.status IN'         => ['planned', 'in_progress', 'on_hold', 'completed'],
                     'NdisGoals.show_on_dashboard' => true,
                 ])
@@ -114,7 +112,6 @@ class PagesController extends AppController
 
             $Activities = $this->fetchTable('Activities');
 
-            // Milestone counts（保持原样；若你也想排除 on_hold 里程碑，把下面 where() 加上 ['status !=' => 'on_hold'] 即可）
             foreach ($goals as $g) {
                 $total = $Activities->find()
                     ->where(['goal_id' => $g->id, 'is_milestone' => 1])
@@ -132,10 +129,7 @@ class PagesController extends AppController
                 $g->set('completed_milestones', $done);
             }
 
-            /**
-             * Attach timeline_nodes + activity counts per goal
-             * ！！！对参与者隐藏 on_hold 活动！！！
-             */
+
             $goalIds = [];
             foreach ($goals as $gg) {
                 $goalIds[] = (int)$gg->id;
@@ -150,7 +144,6 @@ class PagesController extends AppController
                     ])
                     ->where([
                         'goal_id IN' => $goalIds,
-                        // ✅ 参与者不可见 on_hold 活动
                         'status !='  => 'on_hold',
                     ])
                     ->orderBy([
@@ -208,7 +201,6 @@ class PagesController extends AppController
             $activities = $Activities->find()
                 ->where([
                     $A . '.participant_id' => $participant->id,
-                    // ✅ 隐藏 on_hold
                     $A . '.status !='      => 'on_hold',
                 ])
                 ->where([
