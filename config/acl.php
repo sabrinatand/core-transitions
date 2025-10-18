@@ -146,5 +146,17 @@ return [
 //            'toggleactive' => ['admin','supportworker'],
 //            'view' => ['admin','supportworker','guardian','participant'],
 //        ],
+
+        'newsevents' => [
+            // Public/read pages
+            'index' => ['public','admin','guardian','participant','supportworker'],
+            'view'  => ['public','admin','guardian','participant','supportworker'],
+
+            // Admin-only management UI
+            'manage' => ['admin'],
+            'add'    => ['admin'],
+            'edit'   => ['admin'],
+            'delete' => ['admin'],
+        ],
     ],
 ];
