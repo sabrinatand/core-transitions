@@ -840,8 +840,14 @@ $toggleUrlPattern = $this->Url->build(
         function openGoalAdd(pid) {
             document.getElementById('goalCreateModal')?.remove();
 
+            // Deep link back to Participants with PV open on the Goals tab
+            const backToHereWithPV =
+                (window.location.href.split('#')[0]) + '#pv/' + String(pid || '') + '/goals';
+
             const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
-                + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
+                + '?modal=1'
+                + '&participant_id=' + encodeURIComponent(String(pid || ''))
+                + '&redirect=' + encodeURIComponent(backToHereWithPV);
 
             fetch(url, {
                 credentials: 'same-origin',
@@ -865,7 +871,7 @@ $toggleUrlPattern = $this->Url->build(
                     }
                     modal.setAttribute('data-remove-on-close', 'true');
                     document.body.appendChild(modal);
-                    msOpen(modal);
+                    if (window.msOpen) msOpen(modal); else modal.style.display = 'flex';
                     if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
                 })
                 .catch((err) => { console.error('Failed to load Add Goal modal.', err); });

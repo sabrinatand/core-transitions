@@ -167,20 +167,13 @@ if (isset($roleCssMap[$role])) {
                 const i = stack.indexOf(el);
                 if (i !== -1) stack.splice(i, 1);
             }
-            function show(el){ if (!el) return; el.style.display = 'flex'; push(el); }
+            function show(el){ if (!el) return; el.style.display = 'flex'; push(el); document.body.classList.add('modal-open'); }
             function hide(el){
                 if (!el) return;
-                // Special case: clearing #pvModal hash if used
-                if (el.id === 'pvModal') {
-                    const pvRe = /^#pv\/\d+(?:\/[a-z]+)?$/i;
-                    if (pvRe.test(location.hash)) {
-                        const noHash = location.pathname + location.search;
-                        history.replaceState(null, '', noHash);
-                    }
-                }
                 const removeOnClose = el.hasAttribute('data-remove-on-close');
                 if (removeOnClose) el.remove(); else el.style.display = 'none';
                 pop(el);
+                if (!window.ModalStack.top()) document.body.classList.remove('modal-open');
             }
 
             function closeTopPopoverIfAny(){
@@ -252,7 +245,6 @@ if (isset($roleCssMap[$role])) {
             top: 18px;
             left: 50%;
             transform: translateX(-50%);
-            z-index: 9999;
             display: flex;
             flex-direction: column;
             gap: 14px;
