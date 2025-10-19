@@ -370,7 +370,25 @@ $csrf = $csrf ?? '';
             m.style.zIndex = '2147483647'; // max-ish
         }
 
-        // Use confirm_modal if present, otherwise native confirm (supports title)
+        // Helper: always mount title INSIDE the dialog content (not the overlay)
+        function __getConfirmContainers(modal){
+            const content = modal.querySelector('.modal-content') || modal;       // dialog box
+            let header = content.querySelector('.modal-header');
+            if (!header) {
+                header = document.createElement('header');
+                header.className = 'modal-header';
+                content.prepend(header);
+            }
+            let titleEl = header.querySelector('.modal-title');
+            if (!titleEl) {
+                titleEl = document.createElement('h3');
+                titleEl.className = 'modal-title';
+                header.prepend(titleEl);
+            }
+            return { content, header, titleEl };
+        }
+
+// Use confirm_modal if present, otherwise native confirm (supports title)
         async function confirmViaAppModal(
             message,
             {
@@ -385,34 +403,19 @@ $csrf = $csrf ?? '';
 
             if (!modal || !textEl || !okBtn) return window.confirm(message);
 
-            // ensure title element exists, then set it
-            let titleEl =
-                modal.querySelector('.modal-header .modal-title') ||
-                modal.querySelector('.modal-title') ||
-                modal.querySelector('#appConfirmTitle');
-            if (!titleEl) {
-                const header = modal.querySelector('.modal-header') || modal;
-                titleEl = document.createElement('h3');
-                titleEl.id = 'appConfirmTitle';
-                titleEl.className = 'modal-title';
-                header.prepend(titleEl);
-            }
+            // 🔧 Ensure title/header live inside the dialog content
+            const { header, titleEl } = __getConfirmContainers(modal);
             titleEl.textContent = String(title || '');
 
-            try {
-                const header = modal.querySelector('.modal-header') || modal;
-                const titles = Array.from(header.querySelectorAll('.modal-title, h2, h3'));
-                titles.forEach(el => {
-                    if (el !== titleEl) el.style.display = 'none';   // hide any extra headings (e.g., "Please confirm")
-                });
-            } catch {}
+            // If there are extra headings inside THIS header, hide them
+            Array.from(header.querySelectorAll('.modal-title, h2, h3')).forEach(el => {
+                if (el !== titleEl) el.style.display = 'none';
+            });
 
             // keep on top
-            (function ensureConfirmOnTop(){
-                if (!modal.__portedToBody) { document.body.appendChild(modal); modal.__portedToBody = true; }
-                modal.style.position = 'fixed';
-                modal.style.zIndex = '2147483647';
-            })();
+            if (!modal.__portedToBody) { document.body.appendChild(modal); modal.__portedToBody = true; }
+            modal.style.position = 'fixed';
+            modal.style.zIndex = '2147483647';
 
             textEl.textContent = String(message ?? '');
             okBtn.textContent  = okText;
