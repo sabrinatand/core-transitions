@@ -314,17 +314,19 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                         <span class="muted">—</span>
                                     <?php endif; ?>
 
-                                    <select class="form-select status-dropdown"
-                                            data-id="<?= (int)$a->id ?>"
-                                            data-url="<?= $updateUrl ?>"
-                                            aria-label="<?= h(__('Change status for {0}', $a->title ?: $activityCode)) ?>"
-                                            style="min-width:160px;">
-                                        <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                                        <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                                        <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                                        <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                        <option value="on_hold"   <?= $a->status==='on_hold'   ? 'selected' : '' ?>><?= __('On Hold') ?></option>
-                                    </select>
+                                    <?php if ($isAdmin || $isSupportWorker): ?>
+                                        <select class="form-select status-dropdown"
+                                                data-id="<?= (int)$a->id ?>"
+                                                data-url="<?= $updateUrl ?>"
+                                                aria-label="<?= h(__('Change status for {0}', $a->title ?: $activityCode)) ?>"
+                                                style="min-width:160px;">
+                                            <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                            <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                            <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                            <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                            <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
+                                        </select>
+                                    <?php endif; ?>
                                 </div>
                             </td>
 
@@ -454,17 +456,20 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 <?= __('Activity Code: {0}', h($activityCode)) ?>
                             </div>
 
-                            <div style="margin-top:.5rem;display:flex;align-items:center;gap:8px;">
-                                <label for="status-<?= (int)$a->id ?>" class="muted" ><?= __('Update status') ?>:</label>
-                                <select id="status-<?= (int)$a->id ?>" class="form-select status-dropdown"
-                                        data-id="<?= (int)$a->id ?>" data-url="<?= $updateUrl ?>" style="min-width:180px;">
-                                    <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                                    <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                                    <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                                    <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                    <option value="on_hold"   <?= $a->status==='on_hold'   ? 'selected' : '' ?>><?= __('On Hold') ?></option>
-                                </select>
-                            </div>
+                            <!-- 改动点 #2：卡片视图的更新状态区块仅对 admin/support worker 可见 -->
+                            <?php if ($isAdmin || $isSupportWorker): ?>
+                                <div style="margin-top:.5rem;display:flex;align-items:center;gap:8px;">
+                                    <label for="status-<?= (int)$a->id ?>" class="muted" ><?= __('Update status') ?>:</label>
+                                    <select id="status-<?= (int)$a->id ?>" class="form-select status-dropdown"
+                                            data-id="<?= (int)$a->id ?>" data-url="<?= $updateUrl ?>" style="min-width:180px;">
+                                        <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                        <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                        <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                        <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                        <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
+                                    </select>
+                                </div>
+                            <?php endif; ?>
 
                             <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
                                 <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
@@ -961,7 +966,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 throw new Error(data?.message || `HTTP ${res.status}`);
                             }
 
-
                             const next = new URL(window.location.href);
                             next.searchParams.set('flash', 'status-updated');
                             window.location.assign(next.toString());
@@ -1232,3 +1236,4 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         min-height:42px;
     }
 </style>
+
