@@ -69,7 +69,7 @@ echo $this->Html->css('support');
             <?= __('Goals') ?>
         </button>
 
-        <?php if ($role !== 'guardian'): ?>
+        <?php if ($role === 'admin'): ?>
             <button id="tab-connections" type="button" class="pvm-tab"
                     data-tab="connections" aria-controls="pv-connections" aria-selected="false">
                 <?= __('Connections') ?>
@@ -239,7 +239,7 @@ echo $this->Html->css('support');
             <?php endif; ?>
         </section>
 
-        <?php if ($role !== 'guardian'): ?>
+        <?php if ($role !== 'admin'): ?>
             <section id="pv-connections" class="pvm-panel" role="tabpanel" aria-labelledby="tab-connections" hidden>
                 <h3 class="pvm-conn-title"><?= __('Guardian') ?></h3>
 
@@ -345,14 +345,21 @@ echo $this->Html->css('support');
 </style>
 
 <script>
-    (function(){
+    (function () {
         const shell  = document.querySelector('.pvm-shell');
         const pid    = shell?.getAttribute('data-participant-id') || '';
         const tabs   = document.querySelectorAll('.pvm-tab');
         const panels = document.querySelectorAll('.pvm-panel');
         const STORE_KEY = pid ? `pvm:lastTab:${pid}` : '';
 
+        function tabExists(tabName){
+            return !!document.getElementById('pv-' + tabName);
+        }
+
         function showTab(tabName){
+            // safety: if missing (e.g., Connections hidden for SW), fallback
+            if (!tabExists(tabName)) tabName = 'overview';
+
             const targetId = 'pv-' + tabName;
             tabs.forEach(b=>{
                 const on = b.getAttribute('data-tab') === tabName;
@@ -372,14 +379,12 @@ echo $this->Html->css('support');
 
         function getInitialTab(){
             const m = location.hash.match(/^#pv\/(\d+)(?:\/([a-z]+))?$/i);
-            if (m && m[2]) return m[2].toLowerCase();
-            if (STORE_KEY) {
-                try {
-                    const saved = sessionStorage.getItem(STORE_KEY);
-                    if (saved) return saved;
-                }catch(e){}
+            let candidate = (m && m[2]) ? m[2].toLowerCase() : '';
+            if (!candidate && STORE_KEY) {
+                try { candidate = (sessionStorage.getItem(STORE_KEY) || '').toLowerCase(); } catch(e){}
             }
-            return 'overview';
+            if (!candidate || !tabExists(candidate)) candidate = 'overview';
+            return candidate;
         }
 
         tabs.forEach(btn=>{
@@ -392,7 +397,6 @@ echo $this->Html->css('support');
         showTab(getInitialTab());
     })();
 </script>
-
 <script>
     (function(){
         function buildBack(){

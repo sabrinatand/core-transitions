@@ -215,16 +215,16 @@ $toggleUrlPattern = $this->Url->build(
     </div>
 </div>
 
-<?php
-echo $this->element('assign_guardian_modal', [
-    'csrf'         => (string)($this->request->getAttribute('csrfToken') ?? ''),
-    'allGuardians' => $allGuardians ?? [],
-]);
-echo $this->element('assign_support_worker_modal', [
-    'allSupportWorkers' => $allSupportWorkers ?? [],
-    'csrf'              => (string)($this->request->getAttribute('csrfToken') ?? ''),
-]);
-?>
+<?php if ($role === 'admin'): ?>
+    <?= $this->element('assign_guardian_modal', [
+        'csrf'         => (string)($this->request->getAttribute('csrfToken') ?? ''),
+        'allGuardians' => $allGuardians ?? [],
+    ]) ?>
+    <?= $this->element('assign_support_worker_modal', [
+        'allSupportWorkers' => $allSupportWorkers ?? [],
+        'csrf'              => (string)($this->request->getAttribute('csrfToken') ?? ''),
+    ]) ?>
+<?php endif; ?>
 
 <style>
     #pvModal[style*="display: none"],

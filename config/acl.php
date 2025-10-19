@@ -52,15 +52,15 @@ return [
             'toggleactive' => ['admin'],
             'view' => ['admin', 'supportworker'],
             // Allow the AJAX endpoints to roles that can use add/edit
-            'supportworkeroptions' => ['admin','supportworker'],
-            'participantoptions'   => ['admin','supportworker'],
+            'supportworkeroptions' => ['admin'],
+            'participantoptions'   => ['admin'],
 
             // allow quick-connect & search from participant modal
             'addlink' => ['admin','supportworker'],
             'unlink'  => ['admin','supportworker'],
 
-            'typeaheadsupportworkers'      => ['admin','supportworker'],
-            'typeahead-support-workers'    => ['admin','supportworker'],
+            'typeaheadsupportworkers'      => ['admin'],
+            'typeahead-support-workers'    => ['admin'],
         ],
 
 
