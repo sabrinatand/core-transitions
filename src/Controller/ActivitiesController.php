@@ -863,6 +863,10 @@ class ActivitiesController extends AppController
 
         // Is this the modal’s fetch() save?
         $isAjax = $this->request->is(['patch','post','put']) && $this->request->is('ajax');
+        // Hard-block direct page loads. Only allow ?modal=1 (for GET) and AJAX postbacks.
+        if ($this->request->is('get') && (int)$this->request->getQuery('modal') !== 1) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
+        }
         if ($isAjax) {
             $this->autoRender = false;
             $this->viewBuilder()->disableAutoLayout();
@@ -1024,13 +1028,8 @@ class ActivitiesController extends AppController
             return $this->render('/element/edit_activity_modal');
         }
 
-        // Full page fallback
-        $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
-        $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
-        $isAdmin = ($role === 'admin');
-        $this->set(compact(
-            'activity','backUrl','goals','participants','viewMode','currentGoalInactive','assignedSw','isAdmin','currentSupportWorkerName','maxDate'
-        ));
+        // No full-page edit – force modal-only usage
+        throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
     }
 
     /**
