@@ -54,22 +54,20 @@ class ProgressUpdatesController extends AppController
 
     public function add()
     {
+        $request   = $this->request;
         $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
 
-        $activityId = (int)($this->request->getQuery('activity_id') ?? 0);
-        $isModal    = ((string)$this->request->getQuery('modal') === '1');
-        $backUrl    = $this->request->getQuery('back');
+        $activityId = (int)($request->getQuery('activity_id') ?? 0);
+        $isModal    = ((string)$request->getQuery('modal') === '1');
+        $backUrl    = $request->getQuery('back') ?: $request->getData('back');
+        $isAjax     = $request->is('ajax') || str_contains(strtolower($request->getHeaderLine('Accept')), 'application/json');
 
-        // ❗ Non-modal GET should be a 500
-        if (!$isModal && $this->request->is('get')) {
-            // You can customize the message or leave it generic
+        // Non-modal GET should be a 500 (unchanged)
+        if (!$isModal && $request->is('get')) {
             throw new InternalErrorException('Direct access to this endpoint is not allowed.');
         }
 
-        // Authorization
-        $this->Authorization->authorize($progressUpdate, 'add');
-
-        // Lock fields if launched from an Activity
+        // Lock fields if launched from an Activity (so policy has context)
         $activity = null;
         $locked   = false;
         if ($activityId) {
@@ -80,48 +78,66 @@ class ProgressUpdatesController extends AppController
 
             if ($activity) {
                 $locked = true;
-                $progressUpdate->activity_id    = $activity->id;
-                $progressUpdate->participant_id = $activity->participant_id;
-                $progressUpdate->account_id     = $activity->account_id;
+                $progressUpdate->activity_id    = (int)$activity->id;
+                $progressUpdate->participant_id = (int)$activity->participant_id;
+                $progressUpdate->account_id     = (int)$activity->account_id;
                 $progressUpdate->start_time     = $activity->start_time;
                 $progressUpdate->finish_time    = $activity->finish_time;
             }
         }
 
-        if ($this->request->is('post')) {
-            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
+        // Authorize ONLY when we have enough context
+        // - GET modal with locked activity: OK to authorize now (participant_id is set)
+        if ($request->is('get') && $isModal && $locked) {
+            $this->Authorization->authorize($progressUpdate, 'add');
+        }
+
+        if ($request->is(['post', 'put', 'patch'])) {
+            // Apply posted data
+            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $request->getData());
+
+            // If locked to an activity, re-enforce server-side (don’t trust client)
+            if ($locked && $activity) {
+                $progressUpdate->activity_id    = (int)$activity->id;
+                $progressUpdate->participant_id = (int)$activity->participant_id;
+                $progressUpdate->account_id     = (int)$activity->account_id;
+                $progressUpdate->start_time     = $activity->start_time;
+                $progressUpdate->finish_time    = $activity->finish_time;
+            }
+
+            // Authorize on POST after patching (participant_id now set for policy)
+            $this->Authorization->authorize($progressUpdate, 'add');
 
             if ($this->ProgressUpdates->save($progressUpdate)) {
                 // Always set flash so the next page can show it
                 $this->Flash->success(__('The shift note has been saved.'));
 
                 // Compute return target
-                $ref = $this->getRequest()->referer(true);
+                $ref    = $this->getRequest()->referer(true);
                 $target = $backUrl ?: ($ref ?: ['controller' => 'Activities', 'action' => 'index']);
 
-                // If AJAX (including modal submit intercepted by JS), return JSON
-                if ($this->request->is('ajax')) {
+                if ($isAjax || $isModal) {
                     $redirect = is_string($target) ? $target : $this->Url->build($target);
                     return $this->response->withType('application/json')
                         ->withStringBody(json_encode([
                             'success'  => true,
                             'redirect' => $redirect,
-                            'reload'   => true
-                        ]));
+                            'reload'   => true,
+                            'id'       => (int)$progressUpdate->id,
+                        ], JSON_UNESCAPED_UNICODE));
                 }
 
-                // Non-AJAX post: do a normal redirect so flash renders
                 return $this->redirect($target);
             }
 
             // Validation / save failed
-            if ($this->request->is('ajax')) {
+            if ($isAjax || $isModal) {
                 return $this->response->withStatus(422)
                     ->withType('application/json')
                     ->withStringBody(json_encode([
                         'message' => __('Please fix the highlighted fields.'),
                         'errors'  => $progressUpdate->getErrors()
-                    ]));
+                    ], JSON_UNESCAPED_UNICODE));
             }
 
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
@@ -142,10 +158,10 @@ class ProgressUpdatesController extends AppController
             return $this->render('/element/add_shift_note_modal');
         }
 
-        // (No non-modal GET path — it would have thrown above)
-        // This "full page fallback" is reachable only after non-AJAX POST failure.
+        // Full-page fallback (only reachable after non-AJAX POST failure)
         $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked'));
     }
+
 
 
 

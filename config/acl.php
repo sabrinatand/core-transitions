@@ -56,8 +56,8 @@ return [
             'participantoptions'   => ['admin'],
 
             // allow quick-connect & search from participant modal
-            'addlink' => ['admin','supportworker'],
-            'unlink'  => ['admin','supportworker'],
+            'addlink' => ['admin'],
+            'unlink'  => ['admin'],
 
             'typeaheadsupportworkers'      => ['admin'],
             'typeahead-support-workers'    => ['admin'],
