@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\I18n\FrozenTime;
+use Cake\Http\Exception\InternalErrorException;
 
 class ProgressUpdatesController extends AppController
 {
@@ -59,6 +60,12 @@ class ProgressUpdatesController extends AppController
         $isModal    = ((string)$this->request->getQuery('modal') === '1');
         $backUrl    = $this->request->getQuery('back');
 
+        // ❗ Non-modal GET should be a 500
+        if (!$isModal && $this->request->is('get')) {
+            // You can customize the message or leave it generic
+            throw new InternalErrorException('Direct access to this endpoint is not allowed.');
+        }
+
         // Authorization
         $this->Authorization->authorize($progressUpdate, 'add');
 
@@ -89,8 +96,8 @@ class ProgressUpdatesController extends AppController
                 $this->Flash->success(__('The shift note has been saved.'));
 
                 // Compute return target
-                $target = $backUrl ?: $this->referer(true)
-                    ?: ['controller' => 'Activities', 'action' => 'index'];
+                $ref = $this->getRequest()->referer(true);
+                $target = $backUrl ?: ($ref ?: ['controller' => 'Activities', 'action' => 'index']);
 
                 // If AJAX (including modal submit intercepted by JS), return JSON
                 if ($this->request->is('ajax')) {
@@ -129,46 +136,17 @@ class ProgressUpdatesController extends AppController
         $activities   = $locked ? [] : $this->ProgressUpdates->Activities->find('list', ['limit' => 200])->toArray();
 
         if ($isModal) {
-            // Render the modal element
+            // Render the modal element on GET ?modal=1 (and also on failed POST if you want)
             $this->viewBuilder()->setLayout('ajax');
             $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked','backUrl'));
             return $this->render('/element/add_shift_note_modal');
         }
 
-        // Full page fallback
+        // (No non-modal GET path — it would have thrown above)
+        // This "full page fallback" is reachable only after non-AJAX POST failure.
         $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked'));
     }
-    public function edit($id = null)
-    {
-        $progressUpdate = $this->ProgressUpdates->get($id, [
-            'contain' => [
-                'Participants',        // PU->participant (Accounts alias)
-                'Accounts',            // PU->account (support worker)
-                'Activities' => [      // Load Activity context like in add()
-                    'Participants',     // Activity->participant
-                    'SupportWorkers',   // Activity->support_worker
-                ],
-            ]
-        ]);
 
-        $this->Authorization->authorize($progressUpdate, 'edit');
-
-        if ($this->request->is(['patch', 'post', 'put'])) {
-            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
-            if ($this->ProgressUpdates->save($progressUpdate)) {
-                $this->Flash->success(__('The shift note has been saved.'));
-                return $this->redirect(['action' => 'index']);
-            }
-            $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
-        }
-
-        // Lists not required on edit (fields are readonly), but keep if you still render select lists elsewhere
-        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $accounts     = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
-        $activities   = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
-
-        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
-    }
 
 
     public function delete($id = null)
