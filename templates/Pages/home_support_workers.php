@@ -65,15 +65,11 @@ $label = function(string $status): string {
                                 </div>
                             </div>
 
-                            <!-- Open the Participant modal on THIS page -->
-                            <a
-                                class="btn-sm outline js-open-pv"
-                                href="<?= $this->Url->build(['controller' => 'Participants', 'action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
-                                data-id="<?= (int)$p->id ?>"
-                                data-name="<?= h($fullName) ?>"
-                            >
+                            <!-- plain nav to Participants index + hash -->
+                            <a class="btn-sm outline" href="<?= h($openUrl) ?>">
                                 <?= __('Open profile') ?>
                             </a>
+                        </li>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -90,20 +86,6 @@ $label = function(string $status): string {
         </aside>
     </div>
 </section>
-
-<!-- Participant View Modal (inline on SW dashboard) -->
-<div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
-    <div class="modal-content modal-xl">
-        <header class="modal-header center-title">
-            <h2 id="pvModalTitle" class="modal-title"><?= __('Participant Detail') ?></h2>
-            <button type="button" class="modal-close ico-btn" data-close-modal="pvModal" aria-label="<?= h(__('Close')) ?>" title="<?= h(__('Close')) ?>">
-                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
-            </button>
-        </header>
-        <div id="pvModalBody" class="modal-body is-pv"></div>
-    </div>
-</div>
-
 <script>
     (() => {
         // --- small helpers that match what Participants index uses ---
