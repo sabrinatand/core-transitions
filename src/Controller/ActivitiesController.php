@@ -544,9 +544,9 @@ class ActivitiesController extends AppController
      */
     public function add()
     {
-        $activity = $this->Activities->newEmptyEntity();
-        $identity = $this->request->getAttribute('identity');
-        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $activity  = $this->Activities->newEmptyEntity();
+        $identity  = $this->request->getAttribute('identity');
+        $role      = strtolower((string)($identity?->get('role') ?? ''));
         $accountId = (int)($identity?->get('id') ?? 0);
 
         $goalIdQuery        = (int)($this->request->getQuery('goal_id') ?? 0);
@@ -621,12 +621,24 @@ class ActivitiesController extends AppController
             $activity->is_milestone = 0;
         }
 
-        // Where to go after save (back param or referer)
+        // Where to go after save:
+        // - prefer explicit ?redirect= (can include #pv/...),
+        // - else ?back=,
+        // - else referer,
+        // - else activities index.
+        $fallbackIndex = \Cake\Routing\Router::url(
+            ['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]],
+            true
+        );
+
         $backUrl = (string)(
             $this->request->getQuery('back')
             ?? $this->getRequest()->referer(true)
-            ?? \Cake\Routing\Router::url(['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]], true)
+            ?? $fallbackIndex
         );
+
+        // Raw redirect preserves hash fragments; do NOT run through Router::url()
+        $rawRedirect = (string)($this->request->getQuery('redirect') ?? $backUrl);
 
         // Policy
         $this->Authorization->authorize($activity, 'add');
@@ -685,19 +697,24 @@ class ActivitiesController extends AppController
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
-                // Prefer the explicit ?back= URL sent from the opener; fall back to referer string we computed above
-                $redirectUrl = $backUrl;
+                $target = $rawRedirect ?: $fallbackIndex;
 
                 if ($isAjaxPost) {
+                    // Return as-is so the front-end keeps the #pv/... fragment
                     return $this->response->withStringBody(json_encode([
                         'success'  => true,
                         'created'  => true,
                         'id'       => (int)$activity->id,
-                        'redirect' => $redirectUrl,
+                        'redirect' => $target,
                     ]));
                 }
 
-                return $this->redirect($redirectUrl);
+                // For non-AJAX: ensure absolute and set raw Location (preserves hash)
+                if (!preg_match('#^https?://#i', $target)) {
+                    $host = $this->request->getSchemeAndHttpHost();
+                    $target = $host . (str_starts_with($target, '/') ? '' : '/') . $target;
+                }
+                return $this->response->withLocation($target);
             }
 
             // Save failed: return field errors if any
@@ -716,7 +733,7 @@ class ActivitiesController extends AppController
         if ($role === 'supportworker') {
             // participants assigned to this SW
             $participants = $this->fetchTable('Accounts')->find('list', [
-                'keyField' => 'id',
+                'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
             ])
                 ->matching('ParticipantSupportWorkers', function ($q) use ($accountId) {
@@ -728,13 +745,13 @@ class ActivitiesController extends AppController
 
             // goals for those participants (active)
             $goals = $this->Activities->NdisGoals->find('list', [
-                'keyField' => 'id',
+                'keyField'   => 'id',
                 'valueField' => 'title',
             ])
                 ->where([
                     'participant_id IN' => array_keys($participants) ?: [0],
-                    'is_archived' => 0,
-                    'status IN' => ['planned', 'in_progress', 'on_hold'],
+                    'is_archived'       => 0,
+                    'status IN'         => ['planned', 'in_progress', 'on_hold'],
                 ])
                 ->orderByAsc('title')
                 ->toArray();
@@ -746,7 +763,7 @@ class ActivitiesController extends AppController
         } else {
             // admins/others
             $participants = $this->fetchTable('Accounts')->find('list', [
-                'keyField' => 'id',
+                'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
             ])
                 ->where(['role' => 'participant'])
@@ -754,18 +771,18 @@ class ActivitiesController extends AppController
                 ->toArray();
 
             $goals = $this->Activities->NdisGoals->find('list', [
-                'keyField' => 'id',
+                'keyField'   => 'id',
                 'valueField' => 'title',
             ])
                 ->where([
                     'is_archived' => 0,
-                    'status IN' => ['planned', 'in_progress', 'on_hold'],
+                    'status IN'   => ['planned', 'in_progress', 'on_hold'],
                 ])
                 ->orderByAsc('title')
                 ->toArray();
 
             $supportWorkers = $this->fetchTable('Accounts')->find('list', [
-                'keyField' => 'id',
+                'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
             ])
                 ->where(['role' => 'supportworker'])
@@ -790,11 +807,11 @@ class ActivitiesController extends AppController
 
             if (!empty($assignedSwIds)) {
                 $supportWorkers = $this->fetchTable('Accounts')->find('list', [
-                    'keyField' => 'id',
+                    'keyField'   => 'id',
                     'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
                 ])
                     ->where([
-                        'Accounts.role' => 'supportworker',
+                        'Accounts.role'  => 'supportworker',
                         'Accounts.id IN' => $assignedSwIds,
                     ])
                     ->orderByAsc('first_name')
@@ -807,7 +824,7 @@ class ActivitiesController extends AppController
         // Build SW→Participants map and Participant→Goals map for client filtering
         $swParticipantsMap = [];
         try {
-            $PSW = $this->fetchTable('ParticipantSupportWorkers');
+            $PSW  = $this->fetchTable('ParticipantSupportWorkers');
             $rows = $PSW->find()->select(['participant_id', 'account_id'])->all();
 
             $lockedPid = $contextGoal
@@ -830,7 +847,7 @@ class ActivitiesController extends AppController
             ->select(['id', 'participant_id'])
             ->where([
                 'is_archived' => 0,
-                'status IN' => ['planned', 'in_progress', 'on_hold'],
+                'status IN'   => ['planned', 'in_progress', 'on_hold'],
             ])
             ->all();
         foreach ($goalRows as $g) {
@@ -844,7 +861,7 @@ class ActivitiesController extends AppController
         // View vars for page or modal
         $this->set(compact(
             'activity',
-            'backUrl',
+            'backUrl',                // still provided for the modal element
             'contextGoal',
             'contextParticipant',
             'goals',
@@ -873,6 +890,7 @@ class ActivitiesController extends AppController
         // No full-page add – force modal-only usage
         throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
     }
+
 
 
     private function sanitizeBackUrl(?string $back): ?string

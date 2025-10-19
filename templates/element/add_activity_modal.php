@@ -51,15 +51,16 @@ $lockedPname = $contextGoal
     : ($contextParticipant ? trim(($contextParticipant->first_name ?? '').' '.($contextParticipant->last_name ?? '')) : '');
 $supportWorkerLocked = ($isSW && !empty($activity->account_id));
 
-// Build action URL with ?modal=1 and pass context
+// Build action URL with ?modal=1 and pass context (+ redirect)
 $actionUrl = [
     'controller' => 'Activities',
     'action'     => 'add',
     '?' => array_filter([
-        'modal'         => 1,
-        'goal_id'       => $contextGoal?->id,
-        'participant_id'=> $contextParticipant?->id,
-        'back'          => $backUrl,
+        'modal'          => 1,
+        'goal_id'        => $contextGoal?->id,
+        'participant_id' => $contextParticipant?->id,
+        'back'           => $backUrl,
+        'redirect'       => $backUrl, // keep intent explicit; backUrl may include #pv/...
     ], fn($v) => $v !== null && $v !== ''),
 ];
 ?>
@@ -84,6 +85,8 @@ $actionUrl = [
                 'id'         => 'activityAddForm',
                 'novalidate' => true,
             ]) ?>
+            <!-- optional hidden _csrfToken so non-AJAX would also work -->
+            <?= $this->Form->hidden('_csrfToken', ['value' => $this->request->getAttribute('csrfToken')]) ?>
 
             <div class="rf-row rf-gap">
                 <!-- Support Worker -->
@@ -130,7 +133,6 @@ $actionUrl = [
                                 'id'       => 'participantSelect',
                             ]) ?>
                             <span class="rf-select-icon" aria-hidden="true">▾</span>
-
                         </div>
                     <?php endif; ?>
                 </div>
@@ -157,7 +159,6 @@ $actionUrl = [
                                 'disabled' => !$lockedPid && empty($activity->participant_id),
                             ]) ?>
                             <span class="rf-select-icon" aria-hidden="true">▾</span>
-
                         </div>
                     <?php endif; ?>
                 </div>
@@ -292,6 +293,7 @@ $actionUrl = [
         </div>
     </div>
 </div>
+
 <script>
     (function(){
         const root = document.getElementById('activityAddModal');
@@ -774,6 +776,12 @@ $actionUrl = [
             hideSummary(); return true;
         }
 
+        // Source of truth for Cake CSRF: the cookie value.
+        function getCsrfFromCookie(){
+            const entry = document.cookie.split('; ').find(s => s.startsWith('csrfToken='));
+            return entry ? decodeURIComponent(entry.split('=').slice(1).join('=')) : '';
+        }
+
         form?.addEventListener('submit', async (e)=>{
             e.preventDefault();
             hideSummary();
@@ -789,14 +797,16 @@ $actionUrl = [
             };
 
             try{
-                const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
+                const headers = {
+                    'X-Requested-With':'XMLHttpRequest',
+                    'Accept':'application/json, text/html;q=0.9'
+                };
+                const cookieToken = getCsrfFromCookie();
+                if (cookieToken) headers['X-CSRF-Token'] = cookieToken;
+
                 const res = await fetch(form.action, {
                     method: 'POST',
-                    headers: {
-                        'X-Requested-With':'XMLHttpRequest',
-                        'Accept':'application/json, text/html;q=0.9',
-                        'X-CSRF-Token': csrfToken
-                    },
+                    headers,
                     body: new FormData(form),
                     credentials:'same-origin'
                 });
@@ -847,6 +857,7 @@ $actionUrl = [
         });
     })();
 </script>
+
 <style>
     #activityAddModal .rf-error.__js{ display:block; margin-top:4px; color:#b91c1c; }
     #activityAddModal .rf-schedule-grid{
