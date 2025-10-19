@@ -51,10 +51,15 @@ $this->Form->setTemplates([
                     'controller' => 'NdisGoals',
                     'action'     => 'add',
                     '?'          => [
-                        'modal'    => 1,  // <-- ensure the controller sees this is a modal flow
-                        'redirect' => $this->request->getRequestTarget(),
+                        'modal'    => 1,
+                        // prefer incoming redirect (from opener), else referer, else goals index
+                        'redirect' => (string)($this->request->getQuery('redirect') ?: $this->referer(true) ?: $this->Url->build(['controller'=>'NdisGoals','action'=>'index'])),
                     ],
                 ],
+            ]) ?>
+
+            <?= $this->Form->hidden('redirect', [
+                'value' => (string)($this->request->getQuery('redirect') ?: $this->referer(true) ?: $this->Url->build(['controller'=>'NdisGoals','action'=>'index']))
             ]) ?>
             <div id="goalCreateAlert" class="rf-alert" style="display:none"></div>
 

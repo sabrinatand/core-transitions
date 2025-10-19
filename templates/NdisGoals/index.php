@@ -811,7 +811,13 @@ $noGoals     = ($goalsCount === 0);
             const existing = document.getElementById('goalCreateModal');
             if (existing) existing.remove();
 
-            const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>?modal=1';
+            // redirect back to this exact page (keeps filters/pagination)
+            const redirect = window.location.href;
+
+            const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
+                + '?modal=1'
+                + '&redirect=' + encodeURIComponent(redirect);
+
             fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(r => r.text())
                 .then(html => {
