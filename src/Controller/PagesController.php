@@ -560,6 +560,13 @@ class PagesController extends AppController
                 }
                 $recentUpdates = $tmp;
             }
+            // Latest News & Events for guardians (top 4)
+            $NewsEvents = $this->fetchTable('NewsEvents');
+            $newsEvents = $NewsEvents->find()
+                ->select(['id','title','slug','kind','created','image_path','image_alt'])
+                ->order(['created' => 'DESC'])
+                ->limit(4)
+                ->all();
 
             $this->set(compact(
                 'participants',
@@ -572,6 +579,7 @@ class PagesController extends AppController
                 'q',
                 'recentUpdates',
                 'hasNextUpdates',
+                'newsEvents'
             ));
 
             return $this->render('home_guardians');
