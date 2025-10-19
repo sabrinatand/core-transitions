@@ -304,8 +304,16 @@ class PagesController extends AppController
                     ->all()
                     ->toList();
             }
+            // ---- Latest News & Events for participant dashboard ----
+            $NewsEvents = $this->fetchTable('NewsEvents');
 
-            $this->set(compact('participant', 'goals', 'activities', 'supportTeam'));
+            $newsEvents = $NewsEvents->find()
+                ->select(['id','title','slug','kind','created','image_path','image_alt','body'])
+                ->order(['created' => 'DESC'])
+                ->limit(4)
+                ->all();
+
+            $this->set(compact('participant', 'goals', 'activities', 'supportTeam', 'newsEvents'));
             return $this->render('home_participants');
         }
 
