@@ -352,6 +352,14 @@ class NdisGoalsController extends AppController
      */
     public function add(?int $participant_id = null)
     {
+        // ===== Modal-only guard (same idea as ActivitiesController::edit) =====
+        $isAjaxPost = $this->request->is('post') && $this->request->is('ajax');
+
+        // Hard-block direct page loads. Only allow GET with ?modal=1.
+        if ($this->request->is('get') && (int)$this->request->getQuery('modal') !== 1) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
+        }
+
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
 
         $Participants = $this->NdisGoals->Participants;
@@ -466,11 +474,15 @@ class NdisGoalsController extends AppController
         $backUrl = ['controller' => 'NdisGoals', 'action' => 'index'];
         $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'backUrl'));
 
-        // Modal (AJAX) render
-        if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+        // Modal (AJAX) or POST render (POST could be non-AJAX after validation fails)
+        if ($this->request->is('ajax') || $this->request->is('post') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
             return $this->render('/element/add_form');
         }
+
+        // No full-page add – force modal-only usage
+        throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
+
     }
 
     /**

@@ -212,11 +212,13 @@
     display: none;
     z-index: 20;
 }
-#goalsFiltersBtn, #plFiltersBtn, #newAccountBtn {
-    position: relative; top: -8px;}
-
+#goalsFiltersBtn, #plFiltersBtn {
+    position: relative; top: 2px;}
+#newAccountBtn {
+    position: relative; top: -5px;
+  }
 #newActivityBtn {
-    position: relative; top: -14px;
+    position: relative; top: -15px;
 }
 
 #newBtn {

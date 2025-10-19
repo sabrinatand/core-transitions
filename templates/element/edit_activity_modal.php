@@ -35,6 +35,7 @@ $statusOptions = [
     'in_progress' => __('In Progress'),
     'done'        => __('Done'),
     'cancelled'   => __('Cancelled'),
+    'on_hold'   => __('On hold'),
 ];
 
 // Resolve participant/goal labels
@@ -50,7 +51,7 @@ $this->Form->unlockField('account_id');
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Edit Activity') ?></h2>
             <button type="button" class="modal-close ico-btn" data-close-modal="activityEditModal" aria-label="<?= h(__('Close')) ?>">
-                <?= $this->Html->image('close.png', ['alt' => '']) ?>
+                <span aria-hidden="true" style="font-size:22px;line-height:1;">×</span>
             </button>
         </header>
 
@@ -95,7 +96,7 @@ $this->Form->unlockField('account_id');
                                 'class'    => 'rf-input',
                                 'required' => true,
                             ]) ?>
-                            <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                            <span class="rf-select-icon" aria-hidden="true">▾</span>
                         </div>
                         <small class="muted"><?= __('Only support workers assigned to this participant are available.') ?></small>
                     <?php else: ?>
@@ -180,14 +181,14 @@ $this->Form->unlockField('account_id');
 
             <div class="rf-row">
                 <div class="rf-col rf-col-12">
-                    <?= $this->Form->label('description', __('Description')) ?>
+                    <?= $this->Form->label('description', __('Description*')) ?>
                     <?= $this->Form->control('description', [
-                        'type'        => 'textarea',
-                        'label'       => false,
-                        'rows'        => 4,
-                        'maxlength'   => 400,
-                        'placeholder' => __('What happened? What was worked on?'),
-                        'class'       => 'rf-textarea',
+                        'type' => 'textarea',
+                        'label' => false,
+                        'rows' => 4,
+                        'maxlength' => 400,
+                        'class' => 'rf-textarea',
+                        'required' => true,
                     ]) ?>
                     <small class="char-hint" data-for="description"></small>
                 </div>
@@ -201,33 +202,33 @@ $this->Form->unlockField('account_id');
                     <?= $this->Form->label('activity_date', __('Activity date*')) ?>
                     <?= $this->Form->control('activity_date', [
                         'type'=>'date','id'=>'activity_date_modal','label'=>false,
-                        'required'=>true,'class'=>'rf-input','max'=>'9999-12-31',
+                        'required'=>true,'class'=>'rf-input','min'      => $minDate ?? null,'max'=>$maxDate ?? '9999-12-31',
                     ]) ?>
                 </div>
 
                 <div>
-                    <?= $this->Form->label('start_time', __('Start Time')) ?>
+                    <?= $this->Form->label('start_time', __('Start Time*')) ?>
                     <?= $this->Form->control('start_time', [
-                        'type'      => 'time',
-                        'label'     => false,
-                        'class'     => 'time-input',
-                        'step'      => 60,                 // minutes only
+                        'type' => 'time',
+                        'label' => false,
+                        'class' => 'time-input',
+                        'step' => 60,
                         'inputmode' => 'numeric',
-                        // force HH:MM (no seconds) when populating from entity
-                        'value'     => $activity->start_time ? $activity->start_time->format('H:i') : null,
+                        'value' => $activity->start_time ? $activity->start_time->format('H:i') : null,
+                        'required' => true, // <— optional, helps browser hint
                     ]) ?>
                 </div>
 
                 <div>
-                    <?= $this->Form->label('finish_time', __('Finish Time')) ?>
+                    <?= $this->Form->label('finish_time', __('Finish Time*')) ?>
                     <?= $this->Form->control('finish_time', [
-                        'type'      => 'time',
-                        'label'     => false,
-                        'class'     => 'time-input',
-                        'step'      => 60,                 // minutes only
+                        'type' => 'time',
+                        'label' => false,
+                        'class' => 'time-input',
+                        'step' => 60,
                         'inputmode' => 'numeric',
-                        // force HH:MM (no seconds) when populating from entity
-                        'value'     => $activity->finish_time ? $activity->finish_time->format('H:i') : null,
+                        'value' => $activity->finish_time ? $activity->finish_time->format('H:i') : null,
+                        'required' => true, // <— optional, helps browser hint
                     ]) ?>
                 </div>
 
@@ -271,31 +272,339 @@ $this->Form->unlockField('account_id');
 </div>
 <script>
     (function () {
-        // --- character counters ---
+        // --- helpers ---------------------------------------------------------------
+        const modal   = document.getElementById('activityEditModal');
+        const form    = document.getElementById('activityEditForm');
+        const topMsg  = document.getElementById('activityEditTopMsg');
+
+        function showSummary(msg, kind = 'error') {
+            if (!topMsg) return;
+            topMsg.className = 'rf-error-summary' + (kind === 'error' ? '' : ' toast--success');
+            topMsg.style.display = 'block';
+            topMsg.textContent = String(msg || '');
+        }
+        function hideSummary() {
+            if (!topMsg) return;
+            topMsg.style.display = 'none';
+            topMsg.textContent = '';
+        }
+        function clearFieldErrors(){
+            if (!form) return;
+            form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
+            form.querySelectorAll('.rf-error.__js, .rf-error').forEach(el => el.remove());
+        }
+        function clearFieldError(el){
+            const wrap = el?.closest('.rf-field') || el?.parentElement || null;
+            wrap?.classList.remove('error');
+            wrap?.querySelectorAll('.rf-error.__js').forEach(n => n.remove());
+        }
+        function addFieldError(inputEl, message) {
+            if (!inputEl) return;
+            const wrap = inputEl.closest('.rf-field') || inputEl.parentElement || inputEl;
+            wrap.classList.add('error');
+            const div = document.createElement('div');
+            div.className = 'rf-error __js';
+            div.textContent = message || 'Please fix this field.';
+            wrap.appendChild(div);
+        }
+        function flattenErrorMessages(msgs) {
+            if (msgs == null) return [];
+            if (Array.isArray(msgs)) return msgs.flatMap(flattenErrorMessages);
+            if (typeof msgs === 'object') return Object.values(msgs).flatMap(flattenErrorMessages);
+            return [String(msgs)];
+        }
+        function applyServerErrors(errs) {
+            if (!errs) return;
+            Object.entries(errs).forEach(([field, msgs]) => {
+                const input = form.querySelector(`[name="${field}"]`) || form.querySelector(`#${field}`);
+                const lines = flattenErrorMessages(msgs);
+                addFieldError(input, lines.length ? lines.join(' ') : 'Please fix this field.');
+            });
+        }
+
+        // --- LIVE VALIDATION -------------------------------------------------------
+        const V = {
+            required(name, el, label) {
+                const val = (el.value ?? '').trim();
+                if (!val) return `${label} is required.`;
+            },
+            noAngle(name, el, label) {
+                const v = el.value || '';
+                if (/[<>]/.test(v)) return `${label} cannot contain “<” or “>”.`;
+            },
+            lengthMax(name, el, label, max) {
+                const v = el.value || '';
+                if (v.length > max) return `${label} must be ${max} characters or fewer.`;
+            },
+            // --- date helpers ---
+            isYmd(v) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(v);
+            },
+            cmpYmd(a, b) { // returns -1,0,1 comparing 'YYYY-MM-DD'
+                if (!this.isYmd(a) || !this.isYmd(b)) return 0;
+                if (a < b) return -1;
+                if (a > b) return 1;
+                return 0;
+            },
+            // --- time helpers ---
+            toMinutesHHMM(v) {
+                if (!v) return null;
+                const m = String(v).match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+                if (!m) return null;
+                const h = +m[1], mi = +m[2];
+                if (h < 0 || h > 23 || mi < 0 || mi > 59) return null;
+                return h * 60 + mi;
+            }
+        };
+
+        const LABEL = new Map([
+            ['title',        'Title'],
+            ['status',       'Status'],
+            ['is_milestone', 'Is Milestone'],
+            ['description',  'Description'],
+            ['activity_date','Activity date'],
+            ['start_time',   'Start Time'],
+            ['finish_time',  'Finish Time'],
+            ['location',     'Location'],
+            ['account_id',   'Support Worker'],
+        ]);
+
+        function validateField(el) {
+            if (!el || !el.name) return null;
+            const name  = el.name;
+            const label = LABEL.get(name) || name;
+
+            switch (name) {
+                case 'title': {
+                    const r1 = V.required(name, el, label);      if (r1) return r1;
+                    const r2 = V.noAngle(name, el, label);       if (r2) return r2;
+                    const r3 = V.lengthMax(name, el, label, 60); if (r3) return r3;
+                    break;
+                }
+                case 'status': {
+                    const r1 = V.required(name, el, label);      if (r1) return r1;
+                    break;
+                }
+                case 'location': {
+                    const r2 = V.noAngle(name, el, label);       if (r2) return r2;
+                    const r3 = V.lengthMax(name, el, label, 60); if (r3) return r3;
+                    break;
+                }
+                case 'account_id': {
+                    if (el.tagName === 'SELECT') {
+                        const r1 = V.required(name, el, label);    if (r1) return r1;
+                    }
+                    break;
+                }
+                case 'description': {
+                    const r1 = V.required(name, el, label); if (r1) return r1;
+                    const r3 = V.lengthMax(name, el, label, 400); if (r3) return r3;
+                    break;
+                }
+                case 'activity_date': {
+                    const r1 = V.required(name, el, label); if (r1) return r1;
+
+                    const v = (el.value || '').trim();
+                    const minAttr = el.getAttribute('min') || ''; // from PHP
+                    const maxAttr = el.getAttribute('max') || '';
+
+                    // Format check first
+                    if (v && !V.isYmd(v)) return `${label} must be a valid date.`;
+
+                    // "today or later"
+                    if (V.isYmd(v) && V.isYmd(minAttr) && V.cmpYmd(v, minAttr) < 0) {
+                        return `${label} must be today or later.`;
+                    }
+
+                    // "too far in the future"
+                    if (V.isYmd(v) && V.isYmd(maxAttr) && V.cmpYmd(v, maxAttr) > 0) {
+                        return `${label} is too far in the future.`;
+                    }
+                    break;
+                }
+                case 'start_time': {
+                    const r1 = V.required(name, el, label); if (r1) return r1;
+                    // No cross-field side effects here. The pair validator will handle ordering.
+                    break;
+                }
+                case 'finish_time': {
+                    const r1 = V.required(name, el, label); if (r1) return r1;
+
+                    const finishMin = V.toMinutesHHMM(el.value);
+                    const startEl = form.querySelector('[name="start_time"]');
+                    const startMin = V.toMinutesHHMM(startEl?.value || '');
+                    if (startMin != null && finishMin != null && finishMin <= startMin) {
+                        return 'Finish time must be after start time.';
+                    }
+                    break;
+                }
+                default: break;
+            }
+            return null;
+        }
+
+        function validateTimesPair() {
+            const s = form.querySelector('[name="start_time"]');
+            const f = form.querySelector('[name="finish_time"]');
+            if (!s || !f) return;
+
+            // Clear once up front
+            clearFieldError(s);
+            clearFieldError(f);
+
+            const sVal = (s.value || '').trim();
+            const fVal = (f.value || '').trim();
+
+            // Per-field required first
+            if (!sVal) addFieldError(s, 'Start Time is required.');
+            if (!fVal) addFieldError(f, 'Finish time is required.');
+
+            // Only check ordering when both present and parseable
+            const sm = V.toMinutesHHMM(sVal);
+            const fm = V.toMinutesHHMM(fVal);
+            if (sm != null && fm != null && fm <= sm) {
+                // Add exactly once, on finish_time
+                addFieldError(f, 'Finish time must be after start time.');
+            }
+        }
+
+        function validateAll() {
+            clearFieldErrors();
+            const inputs = Array.from(form.querySelectorAll('[name]'));
+            const messages = [];
+
+            // First, handle the time pair once to avoid duplicates
+            validateTimesPair();
+
+            // Then, validate all other fields (skip start/finish here)
+            for (const el of inputs) {
+                if (el.name === 'start_time' || el.name === 'finish_time') continue;
+
+                const styleHidden = (el.offsetParent === null) && el.type !== 'hidden';
+                if (el.disabled || styleHidden) continue;
+
+                const err = validateField(el);
+                if (err) {
+                    messages.push(err);
+                    addFieldError(el, err);
+                }
+            }
+
+            if (messages.length) {
+                showSummary('The activity could not be saved. Please fix the highlighted fields.');
+                return false;
+            }
+            hideSummary();
+            return true;
+        }
+
+        // single-field live validation (time fields validated as a pair)
+        form?.querySelectorAll('input, textarea, select').forEach((el) => {
+            ['input','change','blur'].forEach(evt => el.addEventListener(evt, () => {
+                // Handle start/finish together to avoid flip-flopping
+                if (el.name === 'start_time' || el.name === 'finish_time') {
+                    validateTimesPair();
+                    return;
+                }
+
+                // Default single-field behaviour
+                const msg  = validateField(el);
+                const wrap = el.closest('.rf-field') || el.parentElement;
+                wrap?.classList.remove('error');
+                wrap?.querySelectorAll('.rf-error.__js').forEach(n => n.remove());
+                if (msg) addFieldError(el, msg);
+            }));
+        });
+
+        // enforce HH:MM
+        document.querySelectorAll('#activityEditModal input[type="time"]').forEach((el) => {
+            el.setAttribute('step', '60');
+            const trimSeconds = () => { if (/^\d{2}:\d{2}:\d{2}/.test(el.value)) el.value = el.value.slice(0,5); };
+            trimSeconds();
+            el.addEventListener('change', trimSeconds);
+            el.addEventListener('input',  trimSeconds);
+        });
+
+        // SUBMIT (AJAX) — do NOT close modal unless JSON {success:true}
+        form?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideSummary();
+
+            // 1) client validation
+            if (!validateAll()) return;
+
+            // 2) post
+            clearFieldErrors();
+            try {
+                const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                        'X-CSRF-Token': csrfToken
+                    },
+                    body: new FormData(form),
+                    credentials: 'same-origin'
+                });
+
+                const text = await res.text();
+
+                if (res.status === 422) {
+                    let data = {};
+                    try { data = JSON.parse(text); } catch {}
+                    applyServerErrors(data.errors || null);
+                    showSummary(data.message || 'The activity could not be saved. Please, try again.');
+                    return; // keep modal open
+                }
+
+                if (res.ok) {
+                    let data = {};
+                    try { data = JSON.parse(text); } catch {}
+                    if (data && data.success) {
+                        const MS = window.ModalStack || {};
+                        if (typeof MS.close === 'function') MS.close(modal);
+                        else if (modal) modal.style.display = 'none';
+                        window.location.assign(data.redirect || window.location.href);
+                        return;
+                    }
+                    // Treat ambiguous 200 as failure (don’t close)
+                    showSummary('Save response was not understood. Please try again.');
+                    return;
+                }
+
+                try {
+                    const data = JSON.parse(text);
+                    applyServerErrors(data.errors || null);
+                    showSummary(data.message || 'The activity could not be saved. Please, try again.');
+                } catch {
+                    showSummary('The activity could not be saved. Please, try again.');
+                }
+            } catch {
+                showSummary('Network error. Please try again.');
+            }
+        });
+
+        // character counters (same behaviour)
         function updateCharHint(el) {
             const max = parseInt(el.getAttribute('maxlength') || '0', 10);
             if (!max) return;
             const name = el.getAttribute('name');
-            const hint = document.querySelector(
-                `#activityEditModal .char-hint[data-for="${name}"]`
-            );
+            const hint = document.querySelector(`#activityEditModal .char-hint[data-for="${name}"]`);
             if (!hint) return;
             if (el.value.length > max) el.value = el.value.slice(0, max);
             const remaining = max - el.value.length;
-            hint.textContent = `${remaining} <?= __('characters remaining') ?>`;
+            hint.textContent = `${remaining} characters remaining`;
             hint.classList.toggle('too-long', remaining < 0);
         }
-
         document
             .querySelectorAll('#activityEditModal input[maxlength], #activityEditModal textarea[maxlength]')
             .forEach((el) => {
-                ['input', 'paste', 'change'].forEach((evt) =>
-                    el.addEventListener(evt, () => updateCharHint(el))
-                );
+                ['input','paste','change'].forEach(evt => el.addEventListener(evt, () => updateCharHint(el)));
                 updateCharHint(el);
             });
 
-        // --- date safety (cap 4-digit year) ---
+        // date normalisation (keep)
         (function () {
             const ad = document.getElementById('activity_date_modal');
             if (!ad) return;
@@ -305,164 +614,28 @@ $this->Form->unlockField('account_id');
                 if (!v) return;
                 if (/[\/.]/.test(v)) {
                     const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
-                    if (m) {
-                        el.value = `${String(m[3]).slice(0, 4)}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
-                        return;
-                    }
-                    el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2');
-                    return;
+                    if (m) { el.value = `${String(m[3]).slice(0,4)}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`; return; }
+                    el.value = v.replace(/([\/.])(\d{4})\d+$/, '$1$2'); return;
                 }
                 if (v.includes('-')) {
-                    el.value = v.replace(
-                        /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
-                        (m, y, mo, d) => `${String(y).slice(0, 4)}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-                    );
+                    el.value = v.replace(/^(\d{4,})-(\d{1,2})-(\d{1,2})$/, (m,y,mo,d) => `${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
                     return;
                 }
                 el.value = v.replace(/(\d{4})\d+/, '$1');
             }
-            ad.addEventListener('input', () => clampYearTo4(ad));
-            ad.addEventListener('blur', () => clampYearTo4(ad));
-            ad.addEventListener('change', () => clampYearTo4(ad));
+            ['input','blur','change'].forEach(evt => ad.addEventListener(evt, () => clampYearTo4(ad)));
             clampYearTo4(ad);
         })();
-
-        // --- normalize time inputs: step=60 and strip :ss if present ---
-        document
-            .querySelectorAll('#activityEditModal input[type="time"]')
-            .forEach((el) => {
-                el.setAttribute('step', '60');
-                const trimSeconds = () => {
-                    if (/^\d{2}:\d{2}:\d{2}/.test(el.value)) el.value = el.value.slice(0, 5);
-                };
-                trimSeconds();
-                el.addEventListener('change', trimSeconds);
-                el.addEventListener('input', trimSeconds);
-            });
-
-        // --- submit via AJAX -> JSON (tolerant to non-JSON success) ---
-        const form = document.getElementById('activityEditForm');
-        const topMsg = document.getElementById('activityEditTopMsg');
-
-        function showSummary(msg, kind = 'error') {
-            if (!topMsg) return;
-            topMsg.className = 'rf-error-summary' + (kind === 'error' ? '' : ' toast--success');
-            topMsg.style.display = 'block';
-            topMsg.textContent = msg;
-        }
-
-        function clearErrors() {
-            if (topMsg) {
-                topMsg.style.display = 'none';
-                topMsg.textContent = '';
-            }
-            form?.querySelectorAll('.rf-field.error').forEach((el) => el.classList.remove('error'));
-            form?.querySelectorAll('.rf-error').forEach((el) => el.remove());
-        }
-
-        // NEW: flatten any Cake validation error shape into an array of strings
-        function flattenErrorMessages(msgs) {
-            if (msgs == null) return [];
-            if (Array.isArray(msgs)) return msgs.flatMap(flattenErrorMessages);
-            if (typeof msgs === 'object') return Object.values(msgs).flatMap(flattenErrorMessages);
-            return [String(msgs)];
-        }
-
-        function applyErrors(errs) {
-            if (!errs) return;
-            Object.entries(errs).forEach(([field, msgs]) => {
-                const input = form.querySelector(`[name="${field}"]`);
-                const target = input || form.querySelector(`#${field}`);
-                if (!target) return;
-
-                const wrap = target.closest('.rf-field') || target.parentElement;
-                wrap?.classList.add('error');
-
-                const div = document.createElement('div');
-                div.className = 'rf-error';
-
-                const lines = flattenErrorMessages(msgs);
-                div.textContent = lines.length ? lines.join(' ') : '<?= h(__('Please fix this field.')) ?>';
-
-                wrap?.appendChild(div);
-            });
-        }
-
-        form?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            clearErrors();
-
-            try {
-                const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
-                const res = await fetch(form.action, {
-                    method: 'POST',
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json', // prefer JSON; tolerate non-JSON success
-                        'X-CSRF-Token': csrfToken
-                    },
-                    body: new FormData(form),
-                    credentials: 'same-origin'
-                });
-
-                const raw = await res.text();
-
-                // 422: validation
-                if (res.status === 422) {
-                    let data = {};
-                    try { data = JSON.parse(raw); } catch {}
-                    if (data.errors) applyErrors(data.errors);
-
-                    const msg = data.message
-                        || '<?= h(__('The activity could not be saved. Please, try again.')) ?>';
-                    showSummary(msg);
-                    return;
-                }
-
-                // 2xx: success → try JSON; if parsing fails, treat as success and reload
-                if (res.ok) {
-                    try {
-                        const data = JSON.parse(raw);
-                        if (data && data.success) {
-                            const modal = document.getElementById('activityEditModal');
-                            const MS = window.ModalStack || {};
-                            if (typeof MS.close === 'function') MS.close(modal);
-                            else if (modal) modal.style.display = 'none';
-                            window.location.assign(data.redirect || window.location.href);
-                            return;
-                        }
-                    } catch {
-                        // Non-JSON body (e.g. warnings printed) → consider it saved
-                        const modal = document.getElementById('activityEditModal');
-                        const MS = window.ModalStack || {};
-                        if (typeof MS.close === 'function') MS.close(modal);
-                        else if (modal) modal.style.display = 'none';
-                        window.location.reload();
-                        return;
-                    }
-                    // JSON parsed but no success flag → fallback to reload
-                    const modal = document.getElementById('activityEditModal');
-                    const MS = window.ModalStack || {};
-                    if (typeof MS.close === 'function') MS.close(modal);
-                    else if (modal) modal.style.display = 'none';
-                    window.location.reload();
-                    return;
-                }
-
-                // Other non-2xx: try to show field + summary messages
-                try {
-                    const data = JSON.parse(raw);
-                    if (data.errors) applyErrors(data.errors);
-                    showSummary(data.message || '<?= h(__('The activity could not be saved. Please, try again.')) ?>');
-                } catch {
-                    showSummary('<?= h(__('The activity could not be saved. Please, try again.')) ?>');
-                }
-            } catch {
-                showSummary('<?= h(__('Network error. Please try again.')) ?>');
-            }
-        });
     })();
 </script>
+<style>
+    /* Ensures JS-injected field errors look identical to server-rendered ones */
+    #activityEditModal .rf-error.__js {
+        display: block;
+        margin-top: 4px;
+        color: #b91c1c;
+    }
+</style>
 <script>
     (function () {
         const form   = document.getElementById('activityEditForm');

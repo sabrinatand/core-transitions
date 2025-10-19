@@ -100,6 +100,7 @@ class ActivitiesTable extends Table
         $validator
             ->scalar('description')
             ->requirePresence('description', 'create')
+            ->requirePresence('description', 'update')
             ->notEmptyString('description', __('Description is required.'))
             ->maxLength('description', 400, __('Description must be 400 characters or fewer.'))
             ->add('description', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Description cannot be only spaces.'), 'last' => true])
@@ -117,7 +118,7 @@ class ActivitiesTable extends Table
 
         // ===== Dates / times / status =====
         $validator
-            ->date('activity_date')
+            ->date('activity_date', ['ymd','dmy'], __('Activity date must be a valid date.'))
             ->requirePresence('activity_date', 'create')
             ->notEmptyDate('activity_date', __('Activity date is required.'))
             ->add('activity_date', 'todayOrLaterAU', [
@@ -130,7 +131,7 @@ class ActivitiesTable extends Table
                             ? \DateTime::createFromImmutable($value)
                             : $value;
                         $d  = FrozenDate::createFromMutable($dt)->setTimezone($tz);
-                        return $d >= $today; // 允许今天
+                        return $d >= $today; // allow today
                     }
 
                     if (is_array($value) && isset($value['year'], $value['month'], $value['day'])) {
@@ -164,9 +165,40 @@ class ActivitiesTable extends Table
                     return false;
                 },
                 'message' => __('Activity date must be today or later.'),
+            ])
+            ->add('activity_date', 'notTooFar', [
+                'rule' => function ($value) {
+                    $tz    = new \DateTimeZone('Australia/Melbourne');
+                    $today = FrozenDate::today($tz);
+                    $limit = $today->addYears(100); // <-- 100-year cap
+
+                    // Normalise $value to a FrozenDate in AU tz
+                    if ($value instanceof \DateTimeInterface) {
+                        $v = FrozenDate::createFromFormat('Y-m-d', $value->format('Y-m-d'), $tz);
+                    } elseif (is_array($value) && isset($value['year'], $value['month'], $value['day'])) {
+                        $v = new FrozenDate(sprintf('%04d-%02d-%02d', (int)$value['year'], (int)$value['month'], (int)$value['day']), $tz);
+                    } else {
+                        $raw = (string)$value;
+                        // dd/mm/yyyy -> yyyy-mm-dd (same flexibility as above)
+                        if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $raw, $m)) {
+                            $raw = sprintf('%04d-%02d-%02d', (int)$m[3], (int)$m[2], (int)$m[1]);
+                        } elseif (preg_match('/^\d{4}\/\d{1,2}\/\d{1,2}$/', $raw)) {
+                            $raw = str_replace('/', '-', $raw);
+                        }
+                        try {
+                            $v = new FrozenDate($raw, $tz);
+                        } catch (\Throwable $e) {
+                            return false;
+                        }
+                    }
+
+                    return $v <= $limit;
+                },
+                'message' => __('Activity date is too far in the future.'),
+                'last'    => true,
             ]);
 
-
+        // --- Times: required on create & update ---
         $validator
             ->time('start_time')
             ->requirePresence('start_time', 'create')
@@ -179,42 +211,42 @@ class ActivitiesTable extends Table
             ->requirePresence('finish_time', 'update')
             ->notEmptyTime('finish_time', __('Finish time is required.'));
 
-        // finish_time >= start_time
+        // When both present, finish >= start (keep equal; change to ">" if you want strictly after)
         $validator->add('finish_time', 'afterOrEqualStart', [
             'rule' => function ($finish, $context) {
                 $data  = $context['data'] ?? [];
                 $start = $data['start_time'] ?? null;
 
                 if ($start === null || $start === '' || $finish === null || $finish === '') {
-                    return true; // only check when both exist
+                    return true;
                 }
 
-                try {
-                    $toTime = static function ($v): ?FrozenTime {
-                        if ($v instanceof \DateTimeInterface) {
-                            $dt = $v instanceof \DateTimeImmutable ? \DateTime::createFromImmutable($v) : $v;
-                            return FrozenTime::createFromMutable($dt);
-                        }
-                        if ($v === '' || $v === null) return null;
-                        return new FrozenTime((string)$v);
-                    };
+                $toMinutes = function ($v): ?int {
+                    if ($v === null || $v === '') return null;
+                    if ($v instanceof \DateTimeInterface) {
+                        $h = (int)$v->format('H'); $m = (int)$v->format('i');
+                        return $h*60 + $m;
+                    }
+                    $s = (string)$v;
+                    if (!preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', $s, $m)) return null;
+                    $h = (int)$m[1]; $mi = (int)$m[2];
+                    return ($h < 0 || $h > 23 || $mi < 0 || $mi > 59) ? null : $h*60 + $mi;
+                };
 
-                    $s = $toTime($start);
-                    $f = $toTime($finish);
-                    if (!$s || !$f) return true;
+                $sm = $toMinutes($start);
+                $fm = $toMinutes($finish);
+                if ($sm === null || $fm === null) return false;
 
-                    return $f >= $s;
-                } catch (\Throwable $e) {
-                    return false;
-                }
+                return $fm > $sm; // STRICTLY after now
             },
-            'message' => __('Finish time must be after or equal to start time.'),
+            'message' => __('Finish time must be after start time.'),
         ]);
 
-        // status
+
+        // status（补充 on_hold）
         $validator
             ->scalar('status')
-            ->inList('status', ['scheduled','in_progress','done','cancelled'], __('Invalid status.'))
+            ->inList('status', ['scheduled','in_progress','done','cancelled','on_hold'], __('Invalid status.'))
             ->notEmptyString('status', __('Status is required.'));
 
         $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
@@ -327,6 +359,17 @@ class ActivitiesTable extends Table
         return $rules;
     }
 
+    // ---------------- Finder: role based visibility --------------------------
+
+    public function findVisibleForRole(Query $query, array $options)
+    {
+        $role = strtolower((string)($options['role'] ?? ''));
+        if (in_array($role, ['participant', 'guardian'], true)) {
+            $query->where([$this->aliasField('status') . ' !=' => 'on_hold']);
+        }
+        return $query;
+    }
+
     // --- Finders -------------------------------------------------------------
     public function findRecentForParticipant(Query $q, array $opts)
     {
@@ -334,6 +377,11 @@ class ActivitiesTable extends Table
         $from = $opts['from'] ?? null;
         $to   = $opts['to']   ?? null;
         $goal = $opts['goal_id'] ?? null;
+        $role = strtolower((string)($opts['role'] ?? ''));
+
+        if ($role !== '') {
+            $q = $this->find('visibleForRole', ['role' => $role]);
+        }
 
         $q->where(['Activities.participant_id' => $pid])
             ->contain(['NdisGoals'])
@@ -377,36 +425,14 @@ class ActivitiesTable extends Table
         return $q;
     }
 
-//    public function findCalendarFeed(Query $q, array $opts)
-//    {
-//        return $this->find('assignedTo', $opts)
-//            ->select(['id','activity_date','start_time','finish_time','title','participant_id'])
-//            ->formatResults(function ($results) {
-//                return $results->map(function ($row) {
-//                    $name = '';
-//                    if ($row->participant ?? null) {
-//                        $fn = $row->participant->first_name ?? '';
-//                        $ln = $row->participant->last_name ?? '';
-//                        $name = trim("$fn $ln");
-//                    }
-//                    return [
-//                        'id'          => (int)$row->id,
-//                        'date'        => $row->activity_date?->format('Y-m-d'),
-//                        'start_time'  => $row->start_time ? (string)$row->start_time : null,
-//                        'finish_time' => $row->finish_time ? (string)$row->finish_time : null,
-//                        'title'       => (string)($row->title ?? ''),
-//                        'participant' => $name,
-//                    ];
-//                });
-//            });
-//    }
-
     public function findRecentForGuardian(Query $query, array $options)
     {
         $pids = (array)($options['participant_ids'] ?? []);
         if (empty($pids)) {
             return $query->where(['Activities.id' => 0]);
         }
+
+        $query = $this->find('visibleForRole', ['role' => 'guardian']);
 
         $expr = $query->newExpr()->add(
             "(COALESCE(Activities.finish_time, Activities.start_time, CONCAT(Activities.activity_date, ' 00:00')))"
@@ -430,6 +456,11 @@ class ActivitiesTable extends Table
     {
         $goalId = (int)($options['goal_id'] ?? 0);
         $limit  = (int)($options['limit'] ?? 5);
+        $role   = strtolower((string)($options['role'] ?? '')); // 可选
+
+        if ($role !== '') {
+            $query = $this->find('visibleForRole', ['role' => $role]);
+        }
 
         return $query
             ->select(['id','goal_id','title','status','activity_date','start_time','finish_time','created'])
@@ -438,5 +469,5 @@ class ActivitiesTable extends Table
             ->orderByDesc('Activities.created')
             ->limit($limit);
     }
-
 }
+

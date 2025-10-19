@@ -19,6 +19,7 @@ $prettyStatus = static function (?string $s): string {
         'in_progress' => __('In Progress'),
         'done'        => __('Completed'),
         'cancelled'   => __('Cancelled'),
+        'on_hold'     => __('On Hold'),
         default       => (string)$s,
     };
 };
@@ -57,7 +58,6 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
 
 <div class="goal-acts-head">
     <h4 class="sub-title"><?= __('Recent activities') ?></h4>
-    <!-- Intentionally no "New Activity" or "View All" buttons, to ensure only the activity title is clickable -->
 </div>
 
 <?php if (!$hasAny): ?>
@@ -70,8 +70,8 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
             if ($title === '') $title = 'ACT-' . (int)$a->id;
 
             $date   = $a->activity_date instanceof FrozenDate ? $a->activity_date->i18nFormat('dd MMM yyyy') : (string)($a->activity_date ?? '');
-            $start  = $a->start_time instanceof FrozenTime ? $a->start_time->i18nFormat('h:mm a') : (string)($a->start_time ?? '');
-            $finish = $a->finish_time instanceof FrozenTime ? $a->finish_time->i18nFormat('h:mm a') : (string)($a->finish_time ?? '');
+            $start  = $a->start_time   instanceof FrozenTime ? $a->start_time->i18nFormat('h:mm a')         : (string)($a->start_time ?? '');
+            $finish = $a->finish_time  instanceof FrozenTime ? $a->finish_time->i18nFormat('h:mm a')        : (string)($a->finish_time ?? '');
 
             $chips = [];
             if (!empty($a->status)) {
@@ -153,6 +153,7 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
     .st-scheduled{   background:#f0f4f8; }
     .st-done{        background:#e9f9ef; }
     .st-cancelled{   background:#fdecec; }
+    .st-on-hold{     background:#fff7e6; }
     .avatar{
         display:inline-flex; align-items:center; justify-content:center;
         width:22px; height:22px; border-radius:999px; background:#E5E7EB; margin-right:6px; font-size:.8rem;
@@ -163,23 +164,17 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
 </style>
 
 <script>
-    /**
-     * Preserve the expanded dropdown after returning from an Activity view.
-     * We store the current goal id before navigating, and re-open the card on pageshow.
-     */
     (function(){
         var list = document.querySelector('.goal-acts-ul[data-goal-id]');
         if (!list) return;
         var goalId = list.getAttribute('data-goal-id');
 
-        // Only the title link navigates. Before leaving, remember which goal should stay open.
         list.addEventListener('click', function(e){
             var a = e.target.closest('a[data-activity-link="1"]');
-            if (!a) return; // ignore clicks outside the title link
+            if (!a) return;
             try { sessionStorage.setItem('keep-open-goal', String(goalId)); } catch(_) {}
         });
 
-        // When the page is shown again (including bfcache), reopen the same goal card if needed.
         function reopenIfNeeded(){
             var keepId = null;
             try { keepId = sessionStorage.getItem('keep-open-goal'); } catch(_) {}
@@ -202,11 +197,73 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
             try { sessionStorage.removeItem('keep-open-goal'); } catch(_) {}
         }
 
-        // Run on initial load of this fragment (covers hard reload)…
         reopenIfNeeded();
-        // …and again when navigating back from another page (bfcache restores then fires pageshow).
         window.addEventListener('pageshow', reopenIfNeeded);
     })();
 </script>
+
+<script>
+    (function(){
+        var bodyList = document.querySelector('.goal-acts-ul[data-goal-id]');
+        if (!bodyList) return;
+
+        var details = bodyList.closest('.details');
+        if (!details) return;
+
+        var card     = details.closest('article.goal-card');
+        var expander = card ? card.querySelector('.card-foot .expander') : null;
+
+        function isDetailsOpen(){
+            return !!(details && details.classList.contains('open') && details.getAttribute('aria-hidden') !== 'true');
+        }
+
+        function hasOpenModal(){
+            try {
+                if (window.ModalStack && typeof window.ModalStack.isOpen === 'function' && window.ModalStack.isOpen()) {
+                    return true;
+                }
+            } catch(_) {}
+            var any = document.querySelector('.modal-overlay');
+            if (any && getComputedStyle(any).display !== 'none') return true;
+            return false;
+        }
+
+        function closeDetails(){
+            if (!isDetailsOpen()) return;
+            if (!card || !expander || !details) return;
+            expander.setAttribute('aria-expanded', 'false');
+            details.classList.remove('open');
+            details.setAttribute('aria-hidden', 'true');
+        }
+
+        if (details.dataset.dismissWired === '1') return;
+        details.dataset.dismissWired = '1';
+
+        document.addEventListener('keydown', function(e){
+            if (e.key === 'Escape' || e.key === 'Esc') {
+                if (hasOpenModal()) return;
+                if (isDetailsOpen()) {
+                    e.stopPropagation();
+                    closeDetails();
+                }
+            }
+        });
+
+        document.addEventListener('click', function(e){
+            if (!isDetailsOpen()) return;
+            if (hasOpenModal()) return;
+
+            if (e.target.closest('.details') === details) return;
+
+            if (e.target.closest('.card-foot .expander')) return;
+            if (e.target.closest('.menu-pop')) return;
+
+            closeDetails();
+        }, true);
+
+    })();
+</script>
+
+
 
 

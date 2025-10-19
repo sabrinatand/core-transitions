@@ -14,7 +14,6 @@ $fullName = fn($p) => trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? ''))
 $role = strtolower((string)($role ?? ($this->Identity?->get('role') ?? '')));
 $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
 
-
 $toggleUrlPattern = $this->Url->build(
     ['prefix'=>false, 'controller'=>'NdisGoals', 'action'=>'toggleDashboard', '__ID__'],
     ['_full'=>true]
@@ -166,6 +165,7 @@ $toggleUrlPattern = $this->Url->build(
                         class="pl-link js-open-pv"
                         href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>"
                         data-pv-url="<?= $this->Url->build(['action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
+                        data-name="<?= h($name ?: __('Participant')) ?>"
                     >
                         <div class="pl-avatar" aria-hidden="true"><?= $firstInitial ?></div>
                         <div class="pl-main">
@@ -206,13 +206,10 @@ $toggleUrlPattern = $this->Url->build(
 <div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
     <div class="modal-content modal-xl">
         <header class="modal-header center-title">
-            <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
-            <button
-                type="button"
-                class="modal-close ico-btn"
-                data-close-modal="pvModal"
-                aria-label="<?= h(__('Close')) ?>"
-                title="<?= h(__('Close')) ?>"><?= $this->Html->image('close.png', ['alt' => '']) ?></button>
+            <h2 id="pvModalTitle" class="modal-title"><?= __('Participant Detail') ?></h2>
+            <button type="button" class="modal-close ico-btn" data-close-modal="pvModal" aria-label="<?= h(__('Close')) ?>" title="<?= h(__('Close')) ?>">
+                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
+            </button>
         </header>
         <div id="pvModalBody" class="modal-body is-pv"></div>
     </div>
@@ -229,9 +226,19 @@ echo $this->element('assign_support_worker_modal', [
 ]);
 ?>
 
+<style>
+    #pvModal[style*="display: none"],
+    #pvModal[hidden] { pointer-events: none !important; }
+
+    .rf-error-summary{ margin:12px 0 0; padding:10px 12px; border:1px solid #ef4444; background:#fef2f2; border-radius:10px; display:flex; align-items:center; gap:8px; font-size:.95rem; }
+    .rf-error-summary .icon{ font-weight:700; line-height:1; }
+    .rf-error{ margin-top:6px; color:#b91c1c; font-size:.9rem; }
+</style>
+
 <script>
     (() => {
         var pvFetchCtl = null;
+        let __pvLoading = false;
 
         function msOpen(el){
             if (!el) return;
@@ -367,41 +374,17 @@ echo $this->element('assign_support_worker_modal', [
             queueSearch(0);
         });
 
-        // ===== PV modal with hash/tab support =====
-        function parsePvHash() {
-            const m = location.hash.match(/^#pv\/(\d+)(?:\/([a-z]+)|\?tab=([a-z]+))?$/i);
-            return m ? { id: m[1], tab: (m[2] || m[3] || '').toLowerCase() } : null;
+        // ===== PV modal helpers =====
+        function makePossessive(subject){
+            const s = String(subject || '').trim();
+            if (!s) return '<?= addslashes(__('Participant')) ?>’s details';
+            return /s$/i.test(s) ? (s + '’ details') : (s + '’s details');
         }
-
-        document.addEventListener('click', function(e){
-            const a = e.target.closest('.js-open-pv');
-            if (!a) return;
-            e.preventDefault();
-
-            const href = a.getAttribute('href') || '';
-            const m = href.match(/\/(\d+)(?:$|\?)/);
-            const pid = m ? m[1] : a.getAttribute('data-id') || '';
-            if (pid) openPVById(pid);
-        });
-
-        (function bootFromHash() {
-            const h = parsePvHash();
-            if (h) openPVById(h.id, h.tab);
-        })();
-
-        window.addEventListener('popstate', () => {
-            const h = parsePvHash();
-            const pv = document.getElementById('pvModal');
-            if (h) { if (!pv || pv.style.display === 'none') openPVById(h.id, h.tab); }
-            else if (pv) pv.style.display = 'none';
-        });
-
-        window.addEventListener('hashchange', () => {
-            const h = parsePvHash();
-            const pv = document.getElementById('pvModal');
-            if (h) openPVById(h.id, h.tab);
-            else if (pv) pv.style.display = 'none';
-        });
+        function setPvModalTitle(name){
+            const el = document.getElementById('pvModalTitle');
+            if (el) el.textContent = makePossessive(name);
+        }
+        window.setPvModalTitle = setPvModalTitle;
 
         document.addEventListener('click', function(e){
             const closeBtn = e.target.closest('[data-close-modal]');
@@ -415,16 +398,35 @@ echo $this->element('assign_support_worker_modal', [
             }
         });
 
-        function openPVById(pid, tab) {
+        function openPVById(pid, tab, displayName) {
+            try {
+                const shell = document.getElementById('pvModal');
+                const body  = document.getElementById('pvModalBody');
+                const visible = shell && getComputedStyle(shell).display !== 'none';
+                const curPid  = body?.querySelector('.pvm-shell')?.getAttribute('data-participant-id') || '';
+                if (visible && curPid && String(curPid) === String(pid)) {
+                    if (tab) {
+                        body.querySelector('[data-pv-tab="'+tab+'"]')?.click?.();
+                        body.querySelector('[data-tab="'+tab+'"]')?.click?.();
+                    }
+                    return;
+                }
+            } catch(_) {}
+
+            if (__pvLoading) return;
+            __pvLoading = true;
+
             const body  = document.getElementById('pvModalBody');
             const shell = document.getElementById('pvModal');
-            if (!body || !shell) return;
+            if (!body || !shell) { __pvLoading = false; return; }
 
             try { pvFetchCtl?.abort(); } catch {}
 
             let url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
                 .replace('__ID__', String(pid)) + '?modal=1';
             if (tab) url += '&tab=' + encodeURIComponent(tab);
+
+            setPvModalTitle(displayName || '<?= addslashes(__('Participant')) ?>');
 
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
             msOpen(shell);
@@ -445,7 +447,7 @@ echo $this->element('assign_support_worker_modal', [
                 .then(async (r) => {
                     if (curCtl !== pvFetchCtl) return;
                     if (!r.ok) {
-                        const raw = await r.text().catch(()=>'');
+                        const raw = await r.text().catch(()=> '');
                         throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' — ' + raw.slice(0,400));
                     }
                     return r.text();
@@ -454,6 +456,11 @@ echo $this->element('assign_support_worker_modal', [
                     if (curCtl !== pvFetchCtl) return;
                     if (!html || !/<\w+/i.test(html)) throw new Error('Empty response for PV.');
                     body.innerHTML = html;
+
+                    if (!displayName) {
+                        const found = body.querySelector('.pv-title')?.textContent?.trim();
+                        if (found) setPvModalTitle(found);
+                    }
 
                     if (tab) {
                         body.querySelector('[data-pv-tab="'+tab+'"]')?.click?.();
@@ -466,8 +473,10 @@ echo $this->element('assign_support_worker_modal', [
                     const fallback = url.replace('?modal=1','');
                     body.innerHTML = '<div class="pv-error" style="padding:16px;"><?= h(__('Couldn’t load.')) ?> ' +
                         '<a href="'+fallback+'"><?= h(__('Open full page')) ?></a></div>';
-                });
+                })
+                .finally(() => { __pvLoading = false; });
         }
+        window.openPVById = openPVById;
 
         function closePVModalViaHistory() {
             const pv = document.getElementById('pvModal');
@@ -478,6 +487,7 @@ echo $this->element('assign_support_worker_modal', [
             }
             msClose(pv);
         }
+        window.closePVModalViaHistory = closePVModalViaHistory;
 
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
@@ -574,31 +584,26 @@ echo $this->element('assign_support_worker_modal', [
             });
         })();
 
-        (function(){
-            function currentPidFromHash(){
-                const m = location.hash.match(/^#pv\/(\d+)/i);
-                return m ? m[1] : '';
-            }
-            document.addEventListener('click', function(e){
-                const a = e.target.closest('a.js-new-activity');
-                if (!a) return;
-                e.preventDefault();
+        // list item -> open PV
+        document.addEventListener('click', function(e){
+            const a = e.target.closest('.js-open-pv');
+            if (!a) return;
+            e.preventDefault();
 
-                const pid = a.getAttribute('data-participant-id') || currentPidFromHash() || '';
-                if (pid) {
-                    const want = '#pv/' + pid + '/goals';
-                    history.pushState({ pvId:String(pid), tab:'goals' }, '', want);
-                    try { sessionStorage.setItem('pvm:lastTab:'+pid, 'goals'); } catch(e){}
-                }
-                window.location.assign(a.href);
-            });
-        })();
+            const href = a.getAttribute('href') || '';
+            const m = href.match(/\/(\d+)(?:$|\?)/);
+            const pid = m ? m[1] : a.getAttribute('data-id') || '';
+            const pname = a.getAttribute('data-name') || '';
 
+            if (pid) openPVById(pid, undefined, pname);
+        });
+
+        // dashboard toggle
         (function bindDashboardToggle(){
             if (window.__pvmDashBound) return;
             window.__pvmDashBound = true;
 
-            const ABS_TOGGLE_PATTERN = <?= json_encode($toggleUrlPattern) ?>; // 含 "__ID__"
+            const ABS_TOGGLE_PATTERN = <?= json_encode($toggleUrlPattern) ?>;
             const CSRF_FALLBACK = <?= json_encode($csrf) ?>;
 
             function getCsrf(){
@@ -645,13 +650,11 @@ echo $this->element('assign_support_worker_modal', [
                 }
             }
 
-
             document.addEventListener('change', function(e){
                 const el = e.target && e.target.closest && e.target.closest('.js-toggle-dashboard');
                 if (!el) return;
                 handle(el);
             }, true);
-
 
             const modalBody = document.getElementById('pvModalBody');
             if (modalBody) {
@@ -672,6 +675,97 @@ echo $this->element('assign_support_worker_modal', [
             }
         })();
 
+    })();
+</script>
+
+<script>
+    (function PVM_RETURN_STABLE(){
+        if (window.__PVM_RETURN_STABLE__) return; window.__PVM_RETURN_STABLE__ = true;
+
+        const PV_BODY_SEL   = '#pvModalBody';
+        const SHELL_SEL     = '.pvm-shell';
+        const GOAL_LINKS    = 'a.pvm-goal-title-link, a.pvm-goal-arrow, a.js-new-activity, a.js-activity-view';
+
+        let lastHandledHash = '';
+        let hashTimer = null;
+
+        function parsePvHash(){
+            const m = location.hash.match(/^#pv\/(\d+)(?:\/([a-z0-9_-]+))?$/i);
+            return m ? { id:m[1], tab:(m[2]||'').toLowerCase() } : null;
+        }
+        function lastTabGet(id){ try{ return sessionStorage.getItem('pvm:lastTab:'+String(id)) || ''; }catch(_){ return ''; } }
+        function lastTabSet(id,tab){ try{ sessionStorage.setItem('pvm:lastTab:'+String(id), String(tab||'')); }catch(_){} }
+        function setHash(id, tab, replace){
+            const h = '#pv/'+String(id)+(tab?('/'+String(tab)):''), state = { pvId:String(id), tab:tab||'' };
+            if (location.hash === h) return;
+            if (replace) history.replaceState(state, '', h); else history.pushState(state, '', h);
+        }
+        function currentPid(){
+            const domId = document.querySelector(SHELL_SEL)?.getAttribute('data-participant-id');
+            if (domId) return domId;
+            const h = parsePvHash(); return h?.id || '';
+        }
+        function buildBackUrl(href){
+            try{ const u = new URL(href, window.location.origin);
+                u.searchParams.set('back', location.pathname + location.search + location.hash);
+                return u.toString();
+            }catch(_){ return href; }
+        }
+
+        function ensureFromHashImmediate(){
+            const st = parsePvHash();
+            if (!st) return;
+            const tab = st.tab || lastTabGet(st.id) || 'overview';
+
+            if (location.hash === lastHandledHash) return;
+            lastHandledHash = location.hash;
+
+            if (typeof window.openPVById === 'function') window.openPVById(st.id, tab);
+        }
+
+        function ensureFromHash(){
+            if (hashTimer) clearTimeout(hashTimer);
+            hashTimer = setTimeout(ensureFromHashImmediate, 10);
+        }
+
+        if (document.readyState !== 'loading') ensureFromHash();
+        else document.addEventListener('DOMContentLoaded', ensureFromHash);
+        window.addEventListener('pageshow', ensureFromHash);
+        window.addEventListener('hashchange', ensureFromHash);
+
+        document.addEventListener('click', function(e){
+            const el = e.target.closest?.('[data-pv-tab],[data-tab]');
+            if (!el) return;
+            const tab = (el.getAttribute('data-pv-tab') || el.getAttribute('data-tab') || '').toLowerCase();
+            if (!tab) return;
+            const id = currentPid(); if (!id) return;
+            lastTabSet(id, tab);
+            setHash(id, tab, /*replace*/true);
+            lastHandledHash = location.hash;
+        }, true);
+
+        function preGo(link, ev){
+            if (ev && (ev.which === 2 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)) {
+                const pid = currentPid();
+                if (pid){ lastTabSet(pid,'goals'); setHash(pid,'goals',/*replace*/true); lastHandledHash = location.hash; }
+                link.href = buildBackUrl(link.href);
+                return;
+            }
+            const pid = currentPid();
+            if (pid){ lastTabSet(pid,'goals'); setHash(pid,'goals',/*replace*/true); lastHandledHash = location.hash; }
+            window.location.assign(buildBackUrl(link.href));
+        }
+
+        document.addEventListener('click', function(e){
+            const goalLink = e.target.closest?.('a.pvm-goal-title-link, a.pvm-goal-arrow');
+            if (goalLink) { e.preventDefault(); preGo(goalLink, e); return; }
+
+            const newAct = e.target.closest?.('a.js-new-activity');
+            if (newAct) { e.preventDefault(); preGo(newAct, e); return; }
+
+            const viewAct = e.target.closest?.('a.js-activity-view');
+            if (viewAct) { e.preventDefault(); preGo(viewAct, e); return; }
+        }, true);
     })();
 </script>
 
@@ -710,9 +804,7 @@ echo $this->element('assign_support_worker_modal', [
 
         fields.forEach(attach);
     };
-</script>
 
-<script>
     (() => {
         function openGoalAdd(pid) {
             document.getElementById('goalCreateModal')?.remove();
@@ -758,103 +850,22 @@ echo $this->element('assign_support_worker_modal', [
     })();
 </script>
 
-<style>
-    .rf-error-summary{ margin:12px 0 0; padding:10px 12px; border:1px solid #ef4444; background:#fef2f2; border-radius:10px; display:flex; align-items:center; gap:8px; font-size:.95rem; }
-    .rf-error-summary .icon{ font-weight:700; line-height:1; }
-    .rf-error{ margin-top:6px; color:#b91c1c; font-size:.9rem; }
-</style>
 
-<script>
-    (function(){
-        if (window.__goalCreateHandlerBound) return;
-        window.__goalCreateHandlerBound = true;
 
-        document.addEventListener('submit', async (e) => {
-            const form = e.target.closest('#goalCreateForm');
-            if (!form) return;
 
-            e.preventDefault();
 
-            const clearErrors = () => {
-                form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
-                form.querySelectorAll('.rf-error').forEach(el => el.remove());
-                form.querySelector('#goalCreateErrorBar')?.remove();
-                form.querySelectorAll('.rf-alert,[data-top-msg]').forEach(el => el.style.display = 'none');
-            };
-            const applyErrors = (errs) => {
-                if (!errs) return;
-                Object.entries(errs).forEach(([field, msgs]) => {
-                    const input = form.querySelector(`[name="${field}"]`);
-                    if (!input) return;
-                    const wrap = input.closest('.rf-field') || input.parentElement;
-                    if (!wrap) return;
-                    wrap.classList.add('error');
-                    const div = document.createElement('div');
-                    div.className = 'rf-error';
-                    div.textContent = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
-                    wrap.appendChild(div);
-                });
-            };
-            const showSummary = (msg) => {
-                const bar = document.createElement('div');
-                bar.id = 'goalCreateErrorBar';
-                bar.className = 'rf-error-summary';
-                bar.setAttribute('role', 'alert');
-                bar.innerHTML = `<span class="icon" aria-hidden="true">!</span> ${msg}`;
-                const actions = form.querySelector('.rf-actions') || form.lastElementChild;
-                (actions?.parentNode || form).insertBefore(bar, actions || null);
-            };
 
-            clearErrors();
 
-            try {
-                const res = await fetch(form.action, {
-                    method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                    body: new FormData(form)
-                });
 
-                let data = {};
-                let raw = '';
-                try {
-                    raw = await res.text();
-                    data = JSON.parse(raw);
-                } catch (_) {
-                    data = {};
-                    console.error('[goalCreate] Non-JSON response:', raw.slice(0, 500));
-                }
 
-                if (!res.ok || !data.success) {
-                    if (data?.errors) applyErrors(data.errors);
 
-                    const locked = !!form.querySelector('input[name="participant_id"][type="hidden"]');
-                    const defaultMsg = '<?= h(__('There was a problem creating the goal.')) ?>';
-                    let msg = data?.message || defaultMsg;
 
-                    if (data?.code === 'max_active_goals') {
-                        msg = locked
-                            ? '<?= h(__('This participant already has 5 active goals. Please archive an existing goal before creating a new one.')) ?>'
-                            : '<?= h(__('This participant already has 5 active goals. Please archive an existing goal or select a different participant.')) ?>';
-                        form.querySelector('[name="participant_id"]')?.focus();
-                    }
-                    showSummary(msg);
-                    return;
-                }
 
-                const pid  = (form.querySelector('[name="participant_id"]')?.value || '').trim();
-                const base = '<?= $this->Url->build(['controller' => 'Participants', 'action' => 'index']) ?>' + window.location.search;
-                const hash = pid ? '#pv/' + encodeURIComponent(pid) + '/goals' : '';
-                const sep  = base.includes('?') ? '&' : '?';
-                const bust = sep + '_r=' + Date.now();
-                const dest = base + bust + hash;
 
-                document.getElementById('goalCreateModal')?.remove();
-                window.location.assign(dest);
 
-            } catch {
-                showSummary('<?= h(__('Network error. Please try again.')) ?>');
-            }
-        });
-    })();
-</script>
+
+
+
+
+
 

@@ -17,11 +17,22 @@ $can = function (string $ability) use ($authz, $identity, $activity): bool {
     return $authz && $identity ? (bool)$authz->can($identity, $ability, $activity) : false;
 };
 
+
+$uiCanEdit = function ($activity) use ($can): bool {
+    $passesPolicy = $can('edit');
+    $goalArchived = (bool)($activity->ndis_goal->is_archived ?? false);
+    $onHold       = ((string)$activity->status === 'on_hold');
+
+    if ($goalArchived && $onHold) return false;
+    return $passesPolicy;
+};
+
 $prettyStatus = fn(?string $s): string => match ((string)$s) {
     'scheduled'   => __('Scheduled'),
     'in_progress' => __('In Progress'),
     'done'        => __('Completed'),
     'cancelled'   => __('Cancelled'),
+    'on_hold'     => __('On Hold'),
     default       => (string)$s,
 };
 $chipForStatus = fn(?string $s): string => match ((string)$s) {
@@ -29,6 +40,7 @@ $chipForStatus = fn(?string $s): string => match ((string)$s) {
     'in_progress' => 'chip chip-blue',
     'done'        => 'chip chip-green',
     'cancelled'   => 'chip chip-grey',
+    'on_hold'     => 'chip chip-amber',
     default       => 'chip',
 };
 
@@ -39,9 +51,7 @@ $sName = $activity->support_worker
     ? trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''))
     : null;
 
-
 $fallbackIndex = $this->Url->build(['controller' => 'Activities', 'action' => 'index']);
-
 
 $explicitBack = (string)($this->getRequest()->getQuery('back') ?? '');
 $backSafe     = $fallbackIndex;
@@ -113,7 +123,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         </h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
-            <?php if ($can('edit')): ?>
+            <?php if ($uiCanEdit($activity)) : ?>
                 <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>?back=<?= urlencode($selfUrl) ?>"
                    class="btn rf-btn primary js-open-activity-edit"
                    data-activity-id="<?= (int)$activity->id ?>">
@@ -122,15 +132,24 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             <?php endif; ?>
 
             <?php if ($can('delete')): ?>
-                <?= $this->Form->postLink(
+                <?= $this->Html->link(
                     __('Delete'),
                     ['action' => 'delete', $activity->id],
                     [
-                        'class'   => 'btn rf-btn',
-                        'confirm' => __('Are you sure you want to delete activity {0}?', $activityLabel)
+                        'class'              => 'btn rf-btn danger',
+                        'data-confirm'       => true,
+                        'data-title'         => __('Delete activity?'),
+                        'data-message'       => __('Are you sure you want to delete “{0}”? This cannot be undone.', $activityLabel),
+                        'data-ok-label'      => __('Delete'),
+                        'data-ok-class'      => 'btn-brown',          // solid pill (same as your Confirm)
+                        'data-cancel-label'  => __('Cancel'),
+                        'data-cancel-class'  => 'btn-outline-brown',  // outline pill (same as Filters)
+                        'data-icon'          => $this->Url->image('icons/delete-bin.png'),
+                        'data-method'        => 'post',               // will be posted after user confirms
                     ]
                 ) ?>
             <?php endif; ?>
+
 
         </div>
     </header>
@@ -176,15 +195,24 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     <?php endif; ?>
 
                     <?php if ($can('delete')): ?>
-                        <?= $this->Form->postLink(
+                        <?= $this->Html->link(
                             __('Delete'),
                             ['controller' => 'ProgressUpdates', 'action' => 'delete', $update->id],
                             [
-                                'class' => 'btn rf-btn small danger',
-                                'confirm' => __('Are you sure you want to delete shift note #{0}?', $update->id)
+                                'class'              => 'btn rf-btn small danger',
+                                'data-confirm'       => true,
+                                'data-title'         => __('Delete shift note?'),
+                                'data-message'       => __('Are you sure you want to delete shift note #{0}? This cannot be undone.', $update->id),
+                                'data-ok-label'      => __('Delete'),
+                                'data-ok-class'      => 'btn-brown',
+                                'data-cancel-label'  => __('Cancel'),
+                                'data-cancel-class'  => 'btn-outline-brown',
+                                'data-icon'          => $this->Url->image('icons/delete-bin.png'),
+                                'data-method'        => 'post',
                             ]
                         ) ?>
                     <?php endif; ?>
+
                 </div>
             </div>
         <?php else: ?>
@@ -306,19 +334,24 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         font-size:0.75rem;
         line-height:1.2;
     }
-    .chip-blue { background:#e0f2ff; color:#0366d6; }
+    .chip-blue  { background:#e0f2ff; color:#0366d6; }
     .chip-green { background:#dcfce7; color:#166534; }
-    .chip-grey { background:#f3f4f6; color:#374151; }
+    .chip-grey  { background:#f3f4f6; color:#374151; }
+    /* 新增：on_hold 的提示色，可按你们设计系统调整 */
+    .chip-amber { background:#fef3c7; color:#92400e; }
 </style>
 
 <script>
     (function(){
+        const ACT_ID = <?= (int)$activity->id ?>;
+        const KEY_PER_ACT = 'ACT:back:' + ACT_ID;        // per-activity back target
+        const KEY_LASTLIST = 'ACT:lastList';             // optional global last-list (your existing key)
+
         function isSameOriginUrl(u){
-            try{
-                const url = new URL(u, location.origin);
-                return url.origin === location.origin;
-            }catch(e){ return false; }
+            try{ const url = new URL(u, location.origin); return url.origin === location.origin; }
+            catch(e){ return false; }
         }
+        // pages we never consider “list-like”
         function isChildPage(u){
             try{
                 const url = new URL(u, location.origin);
@@ -326,37 +359,82 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 return /(progress[-_]updates|shift[-_]notes|activities\/(add|edit))/.test(p);
             }catch(e){ return false; }
         }
+        // /activities/view/:id
+        function activityViewId(u){
+            try{
+                const url = new URL(u, location.origin);
+                const m = url.pathname.match(/\/activities\/view\/(\d+)(?:\/|$)/i);
+                return m ? m[1] : null;
+            }catch(e){ return null; }
+        }
 
-        // 进入详情页：如果来源像“列表/上级”，则记忆
-        (function rememberListLikeReferrer(){
-            const key = 'ACT:lastList';
-            if (document.referrer && isSameOriginUrl(document.referrer) && !isChildPage(document.referrer)) {
-                try { sessionStorage.setItem(key, document.referrer); } catch(_) {}
+        const explicitBack = (new URL(location.href)).searchParams.get('back') || '';
+
+        // ----- Establish the per-activity back target (idempotent) -----
+        (function establishPerActivityBack(){
+            let stored = '';
+            try{ stored = sessionStorage.getItem(KEY_PER_ACT) || ''; } catch(_){}
+
+            // If a ?back= is present, it wins and (re)sets the per-activity target.
+            if (explicitBack && isSameOriginUrl(explicitBack)) {
+                try { sessionStorage.setItem(KEY_PER_ACT, explicitBack); } catch(_){}
+                return;
+            }
+
+            // If we already have a per-activity target, do NOT overwrite on reloads (e.g. after modal save).
+            if (stored) return;
+
+            const ref = document.referrer || '';
+            const canUseRef = ref && isSameOriginUrl(ref) && !isChildPage(ref) &&
+                (activityViewId(ref) !== activityViewId(location.href));
+
+            // Fall back to your global last-list if present.
+            let lastList = '';
+            try { lastList = sessionStorage.getItem(KEY_LASTLIST) || ''; } catch(_){}
+
+            const candidate = canUseRef ? ref : (isSameOriginUrl(lastList) ? lastList : '');
+
+            if (candidate) {
+                try { sessionStorage.setItem(KEY_PER_ACT, candidate); } catch(_){}
             }
         })();
 
+        // (Optional) keep your global "last list" memory, but never store the same view page as current.
+        (function rememberGlobalList(){
+            const ref = document.referrer || '';
+            if (!ref || !isSameOriginUrl(ref) || isChildPage(ref)) return;
+            const curViewId = activityViewId(location.href);
+            const refViewId = activityViewId(ref);
+            if (curViewId && refViewId && curViewId === refViewId) return;
+            try { sessionStorage.setItem(KEY_LASTLIST, ref); } catch(_){}
+        })();
+
+        // ----- Back click -> prefer per-activity target, else fallback to your existing chain -----
         document.addEventListener('click', function(e){
             const a = e.target.closest('a[data-smart-back="1"]');
             if (!a) return;
 
             e.preventDefault();
 
-            const fallback   = a.getAttribute('data-fallback') || '/';
-            const explicit   = a.getAttribute('data-explicit-back') || '';
-            let   stored     = '';
-            try { stored = sessionStorage.getItem('ACT:lastList') || ''; } catch(_) {}
+            const fallback = a.getAttribute('data-fallback') || '/';
+            const explicitAttr = a.getAttribute('data-explicit-back') || '';
+
+            let perAct = '';
+            let lastList = '';
+            try { perAct   = sessionStorage.getItem(KEY_PER_ACT)   || ''; } catch(_){}
+            try { lastList = sessionStorage.getItem(KEY_LASTLIST)  || ''; } catch(_){}
 
             const ref = document.referrer || '';
 
             const candidates = [
-                explicit,
-                stored,
+                explicitAttr,
+                perAct,                                  // <— strongest persisted target for this activity
+                isSameOriginUrl(lastList) ? lastList : '',
                 (ref && isSameOriginUrl(ref) && !isChildPage(ref)) ? ref : '',
                 fallback
             ].filter(Boolean);
 
             const dest = candidates.find(isSameOriginUrl) || fallback;
-
             location.assign(dest);
         });
     })();
@@ -454,4 +532,5 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         });
     })();
 </script>
+
 
