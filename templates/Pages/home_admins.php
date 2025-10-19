@@ -85,6 +85,11 @@ $kpis = [
                 ['controller' => 'NdisGoals', 'action' => 'add'],
                 ['class' => 'qa-btn success']
             ) ?>
+            <?= $this->Html->link(
+                '📰  Manage News & Events',
+                ['controller' => 'NewsEvents', 'action' => 'manage'],
+                ['class' => 'qa-btn warn'] // reuse your button styles; change class if needed
+            ) ?>
         </aside>
     </div>
 </section>
