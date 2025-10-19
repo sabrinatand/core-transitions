@@ -193,7 +193,7 @@
     color: #fff;
     border-color: transparent;
 }
-.btn.rf-btn:hover { background:#977635;}
+.btn.rf-btn:hover { background:#332710; color: #fff; }
 .btn.rf-btn.primary:hover { background: #332710; color: #fff; }
 
 /* Filters popover anchored to the Filters button */
@@ -879,16 +879,50 @@
 @media (max-width: 880px){ .pvm-shell{ grid-template-columns: 1fr; } }
 
 .pvm-side{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
     background: #f7f4ef; border-right: 1px solid #eee6d9; padding: 16px;
-    display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 2;
+    position: relative; z-index: 2;
 }
-.pvm-tab{
-    appearance:none; background:none; border:0; display:block; width:100%;
-    padding:12px 14px; border-radius:12px; font-weight:800; color:#3b2e1b; cursor:pointer;
-}
-.pvm-tab.is-active{ background: #e9e4dc; box-shadow: inset 0 0 0 2px #d7cbbb; }
-.pvm-tab:focus-visible{ outline: 3px solid #cdb898; outline-offset: 2px; }
+/* Base button */
+.pvm-side .pvm-tab{
+    /* size & centering */
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:48px;
+    padding:0 16px;
+    width:100%;
 
+    /* visuals */
+    border:1px solid transparent;  /* no visible border by default */
+    border-radius:14px;
+    background:#f3efe7;            /* subtle neutral */
+    color:#3b2f1c;
+    font-weight:700;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+
+    /* interaction */
+    cursor:pointer;
+    transition:background .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease;
+    box-shadow:none;               /* kill any inherited inset borders */
+}
+.pvm-side .pvm-tab:hover{
+    background:#ece4d5;
+}
+.pvm-side .pvm-tab.is-active,
+.pvm-side .pvm-tab[aria-selected="true"]{
+    background:#7a5a2e;            /* your brand brown */
+    color:#fff;
+    border-color:transparent;       /* ensure no border shows */
+    box-shadow:none;                /* ensure no extra ring/border */
+}
+.pvm-side .pvm-tab:focus-visible{
+    outline:3px solid #d6c6a8;
+    outline-offset:2px;
+}
 .pvm-main{ padding: 18px; overflow: auto; position: relative; z-index: 1;}
 .pvm-main::before, .pvm-main::after{ pointer-events:none; }
 .pvm-panel{ display: block; }
@@ -929,15 +963,47 @@
 .pvm-bar > span{ display:block; height:100%; background:#6b5125; }
 
 /* Connections */
-.pvm-conn-title{ font-size:13px; font-weight:800; color:#7b6a56; text-transform:uppercase; letter-spacing:.06em; margin:0 0 8px; }
-.pvm-people{ list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
-.pvm-person{ display:block; padding:8px 0; border-bottom:1px dashed #eee6d9; border-radius:8px; text-decoration:none; color:inherit; }
+.pvm-conn-title{
+    font-weight: 600;
+    letter-spacing: .08em;
+    color:#6a5a45;
+    margin: 18px 0 10px;font-size:17px; text-transform:uppercase;  }
+.pvm-people{
+    display: grid;
+    gap: 8px;
+    max-width: 560px;
+    margin: 4px 0 12px;
+    padding: 0;list-style:none; flex-direction:column; }
+.pvm-person{
+    display: block;
+    text-decoration: none;
+    padding: 4px 0; border-bottom:1px dashed #eee6d9; border-radius:8px; text-decoration:none; color:inherit; }
 .pvm-person:last-child{ border-bottom:none; }
-.pvm-person-name{ display:block; font-size:15px; font-weight:700; color:#1f2937; }
-.pvm-person-email{ display:block; font-size:13px; color:#6B5E52; }
-.pvm-person:hover .pvm-person-name{ color:#6b5125; text-decoration:underline; }
+.pvm-person-name{ font-weight: 800;
+    color:#1f2937;
+    line-height: 1.2;display:block; font-size:15px;}
+.pvm-person-email{ color:#6b7280;
+    font-size: 1.3rem;
+    line-height: 1.35;display:block; }
+.pvm-person:hover .pvm-person-name{
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
 .pvm-person:focus-visible{ outline:3px solid #cdb898; outline-offset:2px; }
-.pvm-connect-btn{ margin-top:8px; }
+.pvm-connect-btn{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 1px;            /* smaller */
+    font-weight: 700;
+    font-size: 1rem;              /* down from large */
+    border-radius: 999px;         /* pill */
+    border: 2px solid #6f542c;
+    background: #efe7da;
+    color: #3b2f1c;
+    box-shadow: 0 2px 6px rgba(0,0,0,.04);
+}
+#pv-connections .pvm-note{ margin: 4px 0 10px; }
 
 /* Callout chip */
 .pvm-callout{ display:flex; align-items:center; gap:10px; margin-bottom:8px; font-weight:500; font-size:14px; }
@@ -953,3 +1019,35 @@
 
 /* Loading placeholders */
 .pv-loading, .pv-error{ padding:16px; }
+
+/** Activity Index **/
+.activity-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:700px){.activity-grid{grid-template-columns:1fr}}
+.activity-card{padding:12px;border-radius:14px;border:1px solid #eee6d9}
+.activity-card .link{color:#1f2937;text-decoration:underline}
+.activity-card .muted{color:#6B5E52}
+
+.ac-top{display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px}
+.ac-title{margin:0;font:700 20px/1.25 "Poppins",system-ui;color:#2B2B2B}
+.ac-top-right{display:flex;align-items:center;gap:10px}
+.ac-sw{display:flex;align-items:center;gap:8px}
+.avatar{width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;background:#E9D8BF;color:#5B4424;font-weight:800}
+.avatar.sm{width:28px;height:28px;font-size:12px}
+
+.ac-lines{margin-top:6px}
+.ac-line{font-size:16px;line-height:1.4}
+.ac-line .lbl{color:#6B5E52}
+
+.ac-participant{display:flex;align-items:center;gap:8px;margin-top:8px}
+
+.ac-bottom{margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ac-pills{display:flex;gap:10px;flex-wrap:wrap}
+.kv-pill{display:inline-flex;align-items:center;gap:8px;background:#e8d7b9;color:#2B2B2B;border-radius:12px;padding:8px 12px}
+.kv-pill img{width:18px;height:18px;display:block}
+
+.pill.status{background:#6b5125;color:#fff}
+.pill.status.st-scheduled{background:#7aa7c7}
+.pill.status.st-in-progress{background:#2c57b8}
+.pill.status.st-done{background:#218f37}
+.pill.status.st-cancelled{background:#9b1c1c}
+.pill.status.st-on-hold{background:#777}

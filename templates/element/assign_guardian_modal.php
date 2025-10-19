@@ -14,10 +14,17 @@ $csrf = $csrf ?? '';
 <!-- Assign Guardian Modal -->
 <div class="modal-overlay" id="assignModal" style="display:none;">
     <div class="modal-content" style="max-width:520px;">
-        <header class="modal-header">
+        <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Connect Guardian') ?></h2>
-            <button type="button" class="modal-close" data-close-modal="assignModal">×</button>
+            <button
+                type="button"
+                class="modal-close ico-btn"
+                data-close-modal="assignModal"
+                aria-label="<?= h(__('Close')) ?>">
+                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
+            </button>
         </header>
+
 
         <div class="modal-body">
             <form id="assignForm">
@@ -87,6 +94,24 @@ $csrf = $csrf ?? '';
         display:flex; align-items:center; justify-content:center;
         z-index:1000;
     }
+    #assignModal .modal-header{
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px 20px;
+        border-bottom: 1px solid #eee;
+    }
+    #assignModal .modal-title{
+        margin: 0;
+        text-align: center;
+        font-weight: 800;
+        font-size: clamp(18px, 1.6vw, 22px);
+        color: #2b2f33;
+        width: 100%;
+        pointer-events: none;
+    }
+
     #assignModal .modal-content{
         background:#fff; border-radius:14px; width:92%; max-width:640px;
         box-shadow:0 10px 40px rgba(0,0,0,.15);
@@ -98,8 +123,29 @@ $csrf = $csrf ?? '';
         border-top:1px solid #eee; border-bottom:0; display:flex; gap:8px; justify-content:flex-end;
     }
     #assignModal .modal-body{ padding:14px; }
-    #assignModal .modal-close{ background:none; border:0; font-size:1.4rem; cursor:pointer; }
-
+    #assignModal .modal-close{
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        width: 40px;
+        height: 40px;
+        padding: 8px;
+        border: 0;
+        background: transparent;
+        border-radius: 999px;
+        cursor: pointer;
+    }
+    #assignModal .modal-close .modal-x{
+        display: block;
+        width: 18px;
+        height: 18px;
+        object-fit: contain;
+    }
+    #assignModal .modal-close:hover,
+    #assignModal .modal-close:focus-visible{
+        background: #f3f4f6;       /* subtle hover like the participant modal */
+        outline: none;
+    }
     .rf-input{ width:100%; border:1px solid #e5e7eb; border-radius:10px; padding:8px 36px 8px 10px; }
     .rf-input.has-value{ padding-right:36px; }
     .rf-label{ display:block; font-weight:600; margin:6px 0 6px; }
@@ -134,6 +180,11 @@ $csrf = $csrf ?? '';
     #assignModal .combo .rf-input:focus{
         outline:none;
         border-color:#cbd5e1;
+    }
+    #assignModal .modal-header.center-title .modal-close.ico-btn{
+        position: absolute;
+        right: 12px;
+        top: 4px;
     }
     /* Open-state seam fix: same as before (hides the bottom border so list connects) */
     .combo.is-open .rf-input{
