@@ -360,11 +360,6 @@ class NdisGoalsController extends AppController
             throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
         }
 
-        // Block non-AJAX POSTs; only modal AJAX postbacks are allowed.
-        if ($this->request->is('post') && !$this->request->is('ajax')) {
-            throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
-        }
-
         $participant_id = $participant_id ?? $this->request->getQuery('participant_id');
 
         $Participants = $this->NdisGoals->Participants;
@@ -479,14 +474,15 @@ class NdisGoalsController extends AppController
         $backUrl = ['controller' => 'NdisGoals', 'action' => 'index'];
         $this->set(compact('ndisGoal', 'participants', 'lockedParticipant', 'backUrl'));
 
-        // Modal (AJAX) render
-        if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+        // Modal (AJAX) or POST render (POST could be non-AJAX after validation fails)
+        if ($this->request->is('ajax') || $this->request->is('post') || $this->request->getQuery('modal')) {
             $this->viewBuilder()->disableAutoLayout();
             return $this->render('/element/add_form');
         }
 
         // No full-page add – force modal-only usage
         throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
+
     }
 
     /**
