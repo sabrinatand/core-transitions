@@ -277,7 +277,25 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             m.style.zIndex = '2147483647';
         }
 
-        // Use confirm_modal if present, otherwise native confirm
+        // Helper: always mount title INSIDE the dialog content (not the overlay)
+        function __getConfirmContainersSW(modal){
+            const content = modal.querySelector('.modal-content') || modal;       // dialog box
+            let header = content.querySelector('.modal-header');
+            if (!header) {
+                header = document.createElement('header');
+                header.className = 'modal-header';
+                content.prepend(header);
+            }
+            let titleEl = header.querySelector('.modal-title');
+            if (!titleEl) {
+                titleEl = document.createElement('h3');
+                titleEl.className = 'modal-title';
+                header.prepend(titleEl);
+            }
+            return { content, header, titleEl };
+        }
+
+// Use confirm_modal if present, otherwise native confirm
         async function confirmViaAppModal(
             message,
             {
@@ -292,47 +310,23 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 
             if (!cModal || !textEl || !okBtn) return window.confirm(message);
 
-            // ----- find or create a title element -----
-            const titleSelectors = [
-                '.modal-header .modal-title',
-                '.modal-title',
-                '#appConfirmTitle',
-                '[data-confirm-title]',
-                '.dialog-title',
-                '.rf-modal-title',
-                'h2', 'h3'
-            ];
-            let titleEl = null;
-            for (const sel of titleSelectors) {
-                const el = cModal.querySelector(sel);
-                if (el) { titleEl = el; break; }
-            }
-            if (!titleEl) {
-                // Create a header/title if your confirm modal doesn't have one
-                const header = cModal.querySelector('.modal-header') || cModal.querySelector('.modal-body') || cModal;
-                titleEl = document.createElement('h3');
-                titleEl.id = 'appConfirmTitle';
-                titleEl.className = 'modal-title';
-                header.prepend(titleEl);
-            }
+            // 🔧 Ensure title/header live inside the dialog content
+            const { header, titleEl } = __getConfirmContainersSW(cModal);
             titleEl.textContent = String(title || '');
+            Array.from(header.querySelectorAll('.modal-title, h2, h3')).forEach(el => {
+                if (el !== titleEl) el.style.display = 'none';
+            });
 
-            // ----- standard setup -----
             textEl.textContent = String(message ?? '');
             okBtn.textContent  = okText;
             cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
                 if (btn !== okBtn) btn.textContent = cancelText;
             });
 
-            // make sure confirm sits on top
-            (function ensureConfirmOnTop(){
-                if (!cModal.__portedToBody) {
-                    document.body.appendChild(cModal);
-                    cModal.__portedToBody = true;
-                }
-                cModal.style.position = 'fixed';
-                cModal.style.zIndex = '2147483647';
-            })();
+            // on top
+            if (!cModal.__portedToBody) { document.body.appendChild(cModal); cModal.__portedToBody = true; }
+            cModal.style.position = 'fixed';
+            cModal.style.zIndex = '2147483647';
 
             const show = () => (window.ModalStack ? window.ModalStack.show(cModal) : (cModal.style.display = 'flex'));
             const hide = () => (window.ModalStack ? window.ModalStack.hide(cModal) : (cModal.style.display = 'none'));
@@ -363,8 +357,6 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 document.addEventListener('keydown', onKey, true);
 
                 show();
-
-                // In case your modal script rewrites the header on show, set once more.
                 setTimeout(() => { try { titleEl.textContent = String(title || ''); okBtn.focus(); } catch {} }, 0);
             });
         }

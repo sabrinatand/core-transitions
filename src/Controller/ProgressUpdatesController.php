@@ -168,14 +168,38 @@ class ProgressUpdatesController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
+
         $progressUpdate = $this->ProgressUpdates->get($id);
         $this->Authorization->authorize($progressUpdate, 'delete');
 
-        if ($this->ProgressUpdates->delete($progressUpdate)) {
+        $activityId = $progressUpdate->activity_id ?? null;
+        $back       = (string)$this->request->getQuery('back', '');
+
+        $ok = $this->ProgressUpdates->delete($progressUpdate);
+        if ($ok) {
             $this->Flash->success(__('The shift note has been deleted.'));
         } else {
             $this->Flash->error(__('The shift note could not be deleted. Please, try again.'));
         }
-        return $this->redirect(['action' => 'index']);
+
+        $fallback = $activityId
+            ? ['controller' => 'Activities', 'action' => 'view', $activityId]
+            : ['action' => 'index'];
+
+        if ($this->request->is('ajax')) {
+            $this->set([
+                'success'  => (bool)$ok,
+                'redirect' => $back !== '' ? $back : $this->Url->build($fallback),
+            ]);
+            $this->viewBuilder()->setOption('serialize', ['success', 'redirect']);
+            return;
+        }
+
+        if ($back !== '') {
+            return $this->redirect($back);
+        }
+
+        return $this->redirect($fallback);
     }
+
 }

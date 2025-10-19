@@ -451,16 +451,18 @@ $toggleUrlPattern = $this->Url->build(
 
             try { pvFetchCtl?.abort(); } catch {}
 
+            const effTab = (tab && String(tab).trim()) ? String(tab).trim() : 'overview';
+
             let url = '<?= $this->Url->build(['action' => 'view', '__ID__']) ?>'
                 .replace('__ID__', String(pid)) + '?modal=1';
-            if (tab) url += '&tab=' + encodeURIComponent(tab);
+            if (effTab) url += '&tab=' + encodeURIComponent(effTab);
 
             setPvModalTitle(displayName || '<?= addslashes(__('Participant')) ?>');
 
             body.innerHTML = '<div class="pv-loading" style="padding:16px;">Loading…</div>';
             msOpen(shell);
 
-            const targetHash = '#pv/' + pid + (tab ? '/' + tab : '');
+            const targetHash = '#pv/' + pid + (effTab ? '/' + effTab : '');
             if (location.hash !== targetHash) {
                 history.pushState({ pvId: String(pid) }, '', targetHash);
             }
@@ -493,9 +495,9 @@ $toggleUrlPattern = $this->Url->build(
                         if (found) setPvModalTitle(found);
                     }
 
-                    if (tab) {
-                        body.querySelector('[data-pv-tab="'+tab+'"]')?.click?.();
-                        body.querySelector('[data-tab="'+tab+'"]')?.click?.();
+                    if (effTab) {
+                        body.querySelector('[data-pv-tab="'+effTab+'"]')?.click?.();
+                        body.querySelector('[data-tab="'+effTab+'"]')?.click?.();
                     }
                 })
                 .catch((err) => {
@@ -670,13 +672,12 @@ $toggleUrlPattern = $this->Url->build(
             }
             async function handle(el){
                 const url  = resolveEndpoint(el);
-                if (!url) { console.warn('[toggleDashboard] missing endpoint'); return; }
                 const want = !!el.checked;
                 try{
                     await postToggle(url, want);
                 }catch(e){
                     console.error('[toggleDashboard] failed:', e);
-                    el.checked = !want; // 回滚 UI
+                    el.checked = !want;
                     alert('Failed to save: ' + e.message);
                 }
             }
@@ -704,6 +705,96 @@ $toggleUrlPattern = $this->Url->build(
                     handle(el);
                 }, true);
             }
+        })();
+
+        /**
+         * Robust status update inside PV modal: supports repeated updates with auto-refresh.
+         */
+        (function bindPvStatusUpdates(){
+            if (window.__PV_STATUS_UPDATE_BOUND__) return;
+            window.__PV_STATUS_UPDATE_BOUND__ = true;
+
+            const CSRF = <?= json_encode($csrf) ?>;
+
+            function currentPvPid(){
+                const el = document.querySelector('#pvModalBody .pvm-shell');
+                return el?.getAttribute('data-participant-id') || '';
+            }
+            function currentPvTab(){
+                const active = document.querySelector('#pvModalBody [data-tab].is-active') || document.querySelector('#pvModalBody .pvm-tabs .is-active[data-tab]');
+                if (active && active.getAttribute) return active.getAttribute('data-tab') || '';
+                const m = location.hash.match(/^#pv\/\d+\/([a-z0-9_-]+)/i);
+                return m ? m[1] : '';
+            }
+            function pvRefreshCurrent(){
+                const pid = currentPvPid();
+                const tab = currentPvTab();
+                if (pid) window.openPVById(pid, tab || undefined);
+            }
+
+            function extractActivityIdFrom(el){
+                const idAttr = el.getAttribute('data-id');
+                if (idAttr && /^\d+$/.test(idAttr)) return idAttr;
+                const row = el.closest('[data-activity-id], tr, .activity-item, .card, li');
+                const rid = row?.getAttribute('data-activity-id') || row?.dataset?.activityId || '';
+                if (rid && /^\d+$/.test(rid)) return rid;
+                const a = row?.querySelector('a[href*="/activities/view/"]');
+                if (a){
+                    const m = (a.getAttribute('href')||'').match(/\/activities\/view\/(\d+)/i);
+                    if (m) return m[1];
+                }
+                return '';
+            }
+
+            async function postStatus(url, payload){
+                const res = await fetch(url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': CSRF
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const ct = res.headers.get('content-type') || '';
+                if (!ct.includes('application/json')) {
+                    const text = await res.text();
+                    throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
+                }
+                const data = await res.json();
+                if (!res.ok || !data?.success) throw new Error(data?.message || `HTTP ${res.status}`);
+                return data;
+            }
+
+            document.addEventListener('change', async function(e){
+                const sel = e.target && e.target.closest && e.target.closest('select.status-dropdown');
+                if (!sel) return;
+
+                const newStatus = sel.value;
+                const original  = sel.getAttribute('data-original') || '';
+                const explicitUrl = sel.getAttribute('data-url') || sel.dataset?.url || '';
+                const id = sel.getAttribute('data-id') || extractActivityIdFrom(sel);
+
+                let url = explicitUrl;
+                if (!url && id) url = '/activities/update-status/' + encodeURIComponent(String(id));
+
+                if (!url || !id) {
+                    console.warn('[PV status update] missing url or id');
+                    return;
+                }
+
+                try {
+                    await postStatus(url, { status: newStatus });
+                    sel.setAttribute('data-original', newStatus);
+                    pvRefreshCurrent();
+                } catch (err) {
+                    console.error('[PV status update] failed:', err);
+                    try { sel.value = original; } catch(_){}
+                    alert('Update failed: ' + (err?.message || 'Unknown'));
+                }
+            }, true);
         })();
 
     })();
@@ -743,10 +834,11 @@ $toggleUrlPattern = $this->Url->build(
             }catch(_){ return href; }
         }
 
+        // Default to "overview" if no tab specified in hash
         function ensureFromHashImmediate(){
             const st = parsePvHash();
             if (!st) return;
-            const tab = st.tab || lastTabGet(st.id) || 'overview';
+            const tab = st.tab || 'overview';
 
             if (location.hash === lastHandledHash) return;
             lastHandledHash = location.hash;
@@ -816,7 +908,7 @@ $toggleUrlPattern = $this->Url->build(
             if(!max || el.value.length <= max) return;
             const pos = Math.min(max, el.selectionStart ?? el.value.length);
             el.value = el.value.slice(0, max);
-            try { el.setSelectionRange(pos, pos); } catch(_) {}
+            try { el.setSelectionRange(pos, pos); } catch(_){}
         }
         function updateHint(el){
             const max = parseInt(el.getAttribute('maxlength')||'0',10);
@@ -840,8 +932,13 @@ $toggleUrlPattern = $this->Url->build(
         function openGoalAdd(pid) {
             document.getElementById('goalCreateModal')?.remove();
 
+            const backToHereWithPV =
+                (window.location.href.split('#')[0]) + '#pv/' + String(pid || '') + '/goals';
+
             const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
-                + '?modal=1&participant_id=' + encodeURIComponent(String(pid || ''));
+                + '?modal=1'
+                + '&participant_id=' + encodeURIComponent(String(pid || ''))
+                + '&redirect=' + encodeURIComponent(backToHereWithPV);
 
             fetch(url, {
                 credentials: 'same-origin',
@@ -865,7 +962,7 @@ $toggleUrlPattern = $this->Url->build(
                     }
                     modal.setAttribute('data-remove-on-close', 'true');
                     document.body.appendChild(modal);
-                    msOpen(modal);
+                    if (window.msOpen) msOpen(modal); else modal.style.display = 'flex';
                     if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
                 })
                 .catch((err) => { console.error('Failed to load Add Goal modal.', err); });
@@ -880,6 +977,8 @@ $toggleUrlPattern = $this->Url->build(
         });
     })();
 </script>
+
+
 
 
 

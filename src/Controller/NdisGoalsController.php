@@ -438,20 +438,37 @@ class NdisGoalsController extends AppController
 
             if ($this->NdisGoals->save($ndisGoal)) {
                 $msg = __('The goal has been saved.');
-
-                // Keep success via default Flash so it shows after your reload
                 $this->Flash->success($msg);
+
+                // -----  honor redirect hint from POST->redirect or GET->redirect -----
+                $redirect = (string)($this->request->getData('redirect') ?? '');
+                if ($redirect === '') {
+                    $redirect = (string)($this->request->getQuery('redirect') ?? '');
+                }
 
                 if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
                     return $this->response
                         ->withType('application/json')
                         ->withStringBody(json_encode([
-                            'success' => true,
-                            'id'      => $ndisGoal->id,
-                            'message' => $msg,
+                            'success'  => true,
+                            'id'       => $ndisGoal->id,
+                            'message'  => $msg,
+                            'redirect' => $redirect ?: $this->Url->build(['action' => 'index'], ['fullBase' => true]),
                         ]));
                 }
 
+                if ($redirect !== '') {
+                    // Ensure absolute URL so Cake won't prepend base again; keep #fragment intact.
+                    if (!preg_match('#^https?://#i', $redirect)) {
+                        // Normalize to absolute
+                        $host = $this->request->getSchemeAndHttpHost();
+                        $redirect = $host . (str_starts_with($redirect, '/') ? '' : '/') . $redirect;
+                    }
+                    // Send raw Location header (bypass Router::url)
+                    return $this->response->withLocation($redirect);
+                }
+
+                // Fallback
                 return $this->redirect(['action' => 'index']);
             }
 
@@ -482,7 +499,6 @@ class NdisGoalsController extends AppController
 
         // No full-page add – force modal-only usage
         throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
-
     }
 
     /**
