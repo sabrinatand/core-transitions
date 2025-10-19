@@ -398,6 +398,35 @@ echo $this->element('assign_support_worker_modal', [
             }
         });
 
+        function runScripts(container){
+            if (!container) return;
+            window.__pvLoadedScripts = window.__pvLoadedScripts || new Set();
+            const nodes = container.querySelectorAll('script');
+            nodes.forEach(old => {
+                const t = (old.type || '').trim().toLowerCase();
+                if (t && t !== 'text/javascript' && t !== 'application/javascript' && t !== 'module') return;
+
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) {
+                    if (name === 'id') continue;
+                    s.setAttribute(name, value);
+                }
+
+                if (old.src) {
+                    const key = old.src;
+                    if (window.__pvLoadedScripts.has(key)) return;
+                    window.__pvLoadedScripts.add(key);
+                    s.async = false;
+                    s.src = old.src;
+                    document.body.appendChild(s);
+                } else {
+                    s.text = old.textContent || '';
+                    document.body.appendChild(s);
+                    setTimeout(() => { try { s.remove(); } catch(_) {} }, 0);
+                }
+            });
+        }
+
         function openPVById(pid, tab, displayName) {
             try {
                 const shell = document.getElementById('pvModal');
@@ -456,6 +485,8 @@ echo $this->element('assign_support_worker_modal', [
                     if (curCtl !== pvFetchCtl) return;
                     if (!html || !/<\w+/i.test(html)) throw new Error('Empty response for PV.');
                     body.innerHTML = html;
+
+                    runScripts(body);
 
                     if (!displayName) {
                         const found = body.querySelector('.pv-title')?.textContent?.trim();

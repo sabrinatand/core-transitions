@@ -101,8 +101,19 @@ $roleChip = function (?string $role): string {
 
             <!-- Filters popover -->
             <div class="filters-wrap">
-                <button id="filtersBtn" class="btn rf-btn" type="button">
-                    <?= __('Filters') ?>
+                <button
+                    id="plFiltersBtn"
+                    class="btn-icon-filter"
+                    type="button"
+                    aria-label="<?= h(__('Filters')) ?>"
+                    title="<?= h(__('Filters')) ?>"
+                >
+                    <img
+                        src="<?= $this->Url->image('icons/sort.png') ?>"
+                        alt=""
+                        width="18"
+                        height="18"
+                    />
                 </button>
 
                 <div id="filterPopover" class="filter-popover" aria-hidden="true">
@@ -156,7 +167,7 @@ $roleChip = function (?string $role): string {
                 </div>
             </div>
 
-            <?= $this->Html->link(__('New Account'), ['action' => 'add'], ['class' => 'btn rf-btn primary', 'id' => 'newAccountBtn']) ?>
+            <?= $this->Html->link(__('+ New Account'), ['action' => 'add'], ['class' => 'btn rf-btn primary', 'id' => 'newAccountBtn']) ?>
         </div>
     </div>
 

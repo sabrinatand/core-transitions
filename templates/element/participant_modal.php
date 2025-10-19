@@ -9,6 +9,9 @@ $goals    = $participant->ndis_goals ?? [];
 $identity = $this->request->getAttribute('identity');
 $role = strtolower((string)($identity?->get('role') ?? ''));
 
+$roleKey = preg_replace('/[^a-z]/', '', $role);
+
+// goal status pill
 $statusClass = function($s){
     return match($s){
         'completed'   => 'chip chip-green',
@@ -18,6 +21,20 @@ $statusClass = function($s){
         default       => 'chip chip-grey',
     };
 };
+
+// activity status label (pretty) + class (for small pill)
+$prettyStatus = function (?string $s): string {
+    return match ((string)$s) {
+        'scheduled'   => __('Scheduled'),
+        'in_progress' => __('In Progress'),
+        'done'        => __('Completed'),
+        'cancelled'   => __('Cancelled'),
+        'on_hold'     => __('On Hold'),
+        default       => (string)$s,
+    };
+};
+$actStatusClass = fn(?string $s): string =>
+    'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
 
 $normalizePeople = function(array $items): array {
     $out = [];
@@ -69,7 +86,7 @@ echo $this->Html->css('support');
             <?= __('Goals') ?>
         </button>
 
-        <?php if ($role !== 'guardian'): ?>
+        <?php if ($roleKey === 'admin'): ?> <!-- 只有 admin 能看到 Connections 按钮 -->
             <button id="tab-connections" type="button" class="pvm-tab"
                     data-tab="connections" aria-controls="pv-connections" aria-selected="false">
                 <?= __('Connections') ?>
@@ -106,7 +123,7 @@ echo $this->Html->css('support');
             <div class="pvm-right-head">
                 <h3 class="pvm-sec"><?= __('Goals') ?></h3>
 
-                <?php if ($role === 'admin'): ?>
+                <?php if ($roleKey === 'admin'): ?>
                     <button
                         type="button"
                         class="pvm-add js-open-goal-add"
@@ -139,18 +156,15 @@ echo $this->Html->css('support');
                         'controller' => 'NdisGoals',
                         'action'     => 'toggleDashboard',
                         (int)$g->id
-                    ], ['_full' => true]); // 绝对URL
+                    ], ['_full' => true]);
                     ?>
                     <article class="pvm-goal">
                         <div class="pvm-goal-top">
-                            <!-- 左侧：标题（可点击进入） -->
                             <a class="pvm-goal-title-link" href="<?= $viewUrl ?>">
                                 <div class="pvm-goal-title"><?= h($g->title ?: __('Goal')) ?></div>
                             </a>
-
-                            <!-- 右侧：复选框 + 状态 + 箭头 -->
                             <div class="pvm-goal-right">
-                                <?php if ($role === 'admin'): ?>
+                                <?php if ($roleKey === 'admin'): ?>
                                     <label class="dash-toggle" title="<?= h(__('Show this goal on participant dashboard')) ?>">
                                         <input
                                             type="checkbox"
@@ -180,7 +194,7 @@ echo $this->Html->css('support');
                         <div class="pvm-goal-acts__head">
                             <h4 class="sub-title" style="margin:0;"><?= __('Recent activities') ?></h4>
                             <div class="goal-actions">
-                                <?php if ($role !== 'guardian'): ?>
+                                <?php if ($roleKey !== 'guardian'): ?>
                                     <?= $this->Html->link(
                                         __('New Activity'),
                                         ['controller'=>'Activities','action'=>'add','?' => ['goal_id'=>$gid,'view'=>'cards']],
@@ -207,17 +221,12 @@ echo $this->Html->css('support');
                             <ul class="pvm-act-ul">
                                 <?php foreach ($acts as $a): ?>
                                     <?php
-                                    $label = match ((string)$a->status) {
-                                        'scheduled'   => __('Scheduled'),
-                                        'in_progress' => __('In Progress'),
-                                        'done'        => __('Completed'),
-                                        'cancelled'   => __('Cancelled'),
-                                        default       => (string)$a->status,
-                                    };
+                                    $labelPretty = $prettyStatus($a->status ?? '');
+                                    $updateUrl   = $this->Url->build(['controller' => 'Activities', 'action' => 'updateStatus', $a->id]);
                                     ?>
                                     <li class="pvm-act-li">
-                                        <span class="pill st-<?= h(preg_replace('/[^a-z0-9]+/','-', strtolower((string)$a->status))) ?>">
-                                            <?= h($label) ?>
+                                        <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>">
+                                            <?= h($labelPretty) ?>
                                         </span>
                                         <span class="date">
                                             <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
@@ -230,6 +239,22 @@ echo $this->Html->css('support');
                                                 (<?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>)
                                             <?php endif; ?>
                                         </span>
+
+                                        <?php if ($roleKey !== 'guardian'): ?>
+                                            <span class="muted" style="margin-left:10px;"><?= __('Update status') ?>:</span>
+                                            <select
+                                                class="form-select status-dropdown"
+                                                data-id="<?= (int)$a->id ?>"
+                                                data-url="<?= $updateUrl ?>"
+                                                aria-label="<?= h(__('Change status for {0}', $a->title ?: ('ACT-'.$a->id))) ?>"
+                                                style="min-width:160px;margin-left:6px;">
+                                                <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                                <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                                <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                                <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                                <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
+                                            </select>
+                                        <?php endif; ?>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
@@ -239,7 +264,7 @@ echo $this->Html->css('support');
             <?php endif; ?>
         </section>
 
-        <?php if ($role !== 'guardian'): ?>
+        <?php if ($roleKey === 'admin'): ?> <!-- 只有 admin 渲染 Connections 整个分区 -->
             <section id="pv-connections" class="pvm-panel" role="tabpanel" aria-labelledby="tab-connections" hidden>
                 <h3 class="pvm-conn-title"><?= __('Guardian') ?></h3>
 
@@ -311,8 +336,6 @@ echo $this->Html->css('support');
     .pvm-goal-top{ display:flex; align-items:center; gap:12px; }
     .pvm-goal-title-link{ text-decoration:none; color:inherit; flex:1; min-width:0; }
     .pvm-goal-title{ font-weight:600; }
-
-    /* 右侧：复选框 + 状态 + 箭头（箭头最右） */
     .pvm-goal-right{ display:flex; align-items:center; gap:12px; margin-left:8px; }
     .pvm-goal-arrow{ text-decoration:none; color:inherit; display:flex; align-items:center; }
     .pvm-open{ font-size:1.25rem; line-height:1; opacity:.7; }
@@ -320,7 +343,7 @@ echo $this->Html->css('support');
     .pvm-goal-acts { padding:10px 12px 4px; border-top:1px dashed #eee; }
     .pvm-goal-acts__head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;}
     .pvm-act-ul{ list-style:none; padding:0; margin:0; }
-    .pvm-act-li{ display:flex; gap:8px; align-items:center; padding:6px 0; }
+    .pvm-act-li{ display:flex; gap:8px; align-items:center; padding:6px 0; flex-wrap:wrap; }
     .pill{ padding:2px 8px; border-radius:12px; font-size:.75rem; }
     .st-in-progress{ background:#e7f3ff; }
     .st-scheduled{ background:#f0f4f8; }
@@ -328,6 +351,7 @@ echo $this->Html->css('support');
     .st-cancelled{ background:#fdecec; }
     .pvm-act-li .date{ color:#666; }
     .pvm-act-li .time{ color:#999; }
+
     .goal-actions .btn{ margin-left:6px; }
 
     .dash-toggle{ display:flex; align-items:center; gap:6px; font-size:.85rem; white-space:nowrap; }
@@ -344,6 +368,7 @@ echo $this->Html->css('support');
     .toast.error { background: #b00020; }
 </style>
 
+<!-- Tabs + deep-link persistence -->
 <script>
     (function(){
         const shell  = document.querySelector('.pvm-shell');
@@ -393,6 +418,7 @@ echo $this->Html->css('support');
     })();
 </script>
 
+<!-- Preserve back link when opening activity -->
 <script>
     (function(){
         function buildBack(){
@@ -434,6 +460,7 @@ echo $this->Html->css('support');
     })();
 </script>
 
+<!-- Assign guardian modal open -->
 <script>
     (function(){
         function openAssign(pid, pname){
@@ -458,6 +485,7 @@ echo $this->Html->css('support');
     })();
 </script>
 
+<!-- Assign support worker modal open -->
 <script>
     (function(){
         function openSWAssign(pid, pname){
@@ -480,6 +508,7 @@ echo $this->Html->css('support');
     })();
 </script>
 
+<!-- Toggle goal show_on_dashboard -->
 <script>
     (function(){
         function getCsrf(){
@@ -511,10 +540,9 @@ echo $this->Html->css('support');
             const want = !!el.checked;
             try{
                 await postToggle(url, want);
-
             }catch(e){
                 console.error('[toggleDashboard]', e);
-                el.checked = !want; // 回滚
+                el.checked = !want;
                 alert('Save failed: ' + e.message);
             }
         }
@@ -533,19 +561,124 @@ echo $this->Html->css('support');
             setTimeout(()=>{ el.__lock__ = false; }, 0);
             handle(el);
         }, true);
-
-        function showToast(msg, isError){
-            let t = document.getElementById('pvm-toast');
-            if (!t) {
-                t = document.createElement('div');
-                t.id = 'pvm-toast';
-                t.className = 'toast';
-                document.body.appendChild(t);
-            }
-            t.textContent = msg || '';
-            t.classList.toggle('error', !!isError);
-            t.classList.add('show');
-            setTimeout(()=>t.classList.remove('show'), 1400);
-        }
     })();
 </script>
+
+<!-- Status dropdown handler (same behavior as Activities page) -->
+<script>
+    (function(){
+        const csrf = <?= json_encode($csrf, JSON_UNESCAPED_SLASHES) ?>;
+
+        function attachStatusHandlers(scope){
+            (scope || document).querySelectorAll('.status-dropdown').forEach(function(sel){
+                if (sel.dataset.bound === '1') return;
+                sel.dataset.bound = '1';
+                sel.setAttribute('data-original', sel.value);
+
+                sel.addEventListener('mousedown', e => e.stopPropagation());
+                sel.addEventListener('click',     e => e.stopPropagation());
+
+                sel.addEventListener('change', function(){
+                    const id = this.dataset.id;
+                    const url = this.dataset.url;
+                    const newStatus = this.value;
+                    const original  = this.getAttribute('data-original') || '';
+                    const label     = this.options[this.selectedIndex]?.text || newStatus;
+
+                    const aria = this.getAttribute('aria-label') || '';
+                    const subject = aria.replace(/^<?= addslashes(__('Change status for')) ?>\s*/i, '').trim();
+
+                    const message = subject
+                        ? `<?= addslashes(__('Change status for')) ?> ${subject} <?= addslashes(__('to')) ?> "${label}"?`
+                        : `<?= addslashes(__('Change status to')) ?> "${label}"?`;
+
+                    const doUpdate = async () => {
+                        try {
+                            const res = await fetch(url, {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Accept': 'application/json',
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    'X-CSRF-Token': csrf
+                                },
+                                body: JSON.stringify({ status: newStatus })
+                            });
+                            const ct = res.headers.get('content-type') || '';
+                            if (!ct.includes('application/json')) {
+                                const text = await res.text();
+                                throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
+                            }
+                            const data = await res.json();
+                            if (!res.ok || !data?.success) {
+                                throw new Error(data?.message || `HTTP ${res.status}`);
+                            }
+                            const next = new URL(window.location.href);
+                            next.searchParams.set('flash', 'status-updated');
+                            window.location.assign(next.toString());
+                        } catch (err) {
+                            alert('<?= addslashes(__('Update failed:')) ?> ' + (err?.message || 'Unknown'));
+                            try { this.value = original; } catch (_) {}
+                        }
+                    };
+
+                    const modal = document.getElementById('appConfirmModal');
+                    const msgEl = document.getElementById('appConfirmText');
+                    const okBtn = document.getElementById('appConfirmOk');
+
+                    if (modal && msgEl && okBtn) {
+                        msgEl.textContent = message;
+                        const titleEl   = modal.querySelector('.modal-header h3');
+                        const prevTitle = titleEl?.textContent;
+                        const prevOkTxt = okBtn?.textContent;
+                        if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm status update')) ?>';
+                        if (okBtn)   okBtn.textContent   = '<?= addslashes(__('Update')) ?>';
+
+                        const closeModal = () => { modal.style.display = 'none'; };
+                        const restore = () => {
+                            if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
+                            if (okBtn   && typeof prevOkTxt === 'string') okBtn.textContent   = prevOkTxt;
+                            document.removeEventListener('click', onClose);
+                            document.removeEventListener('keydown', onEsc);
+                            okBtn?.removeEventListener('click', onOk);
+                        };
+                        const onClose = (ev) => {
+                            if (ev.target === modal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
+                                try { sel.value = original; } catch (_) {}
+                                restore(); closeModal();
+                            }
+                        };
+                        const onEsc = (ev) => {
+                            if (ev.key === 'Escape') {
+                                try { sel.value = original; } catch (_) {}
+                                restore(); closeModal();
+                            }
+                        };
+                        const onOk = async () => {
+                            document.removeEventListener('click', onClose);
+                            document.removeEventListener('keydown', onEsc);
+                            restore(); closeModal();
+                            await doUpdate();
+                        };
+
+                        document.addEventListener('click', onClose);
+                        document.addEventListener('keydown', onEsc);
+                        okBtn?.addEventListener('click', onOk, { once: true });
+                        modal.style.display = 'flex';
+                    } else {
+                        if (window.confirm(message)) {
+                            doUpdate();
+                        } else {
+                            try { this.value = original; } catch (_) {}
+                        }
+                    }
+                });
+            });
+        }
+
+        attachStatusHandlers(document);
+    })();
+</script>
+
+
