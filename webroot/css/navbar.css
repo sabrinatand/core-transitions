@@ -276,7 +276,16 @@ button, input, select, textarea, .sidebar__link, .btn {
     padding: 24px 22px;
     text-align: left;
 }
-.login-form{ width: 100% !important; }     /* override min(560px,100%) */
+.login-form{ width: 100%; }
+.login-panel .login-form button[type="submit"]{
+    display: block;
+    margin: 28px auto 0;
+    min-width: 180px;
+}
+
+.login-panel .g-recaptcha {
+    margin-top: 10px;
+}
 .panel-title{ text-align: center; margin-bottom: 4px; }
 .row-between{ margin-top: 4px; }
 

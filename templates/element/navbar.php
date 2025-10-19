@@ -84,10 +84,23 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                             <div class="userpanel__role"><?= h($roleLabel) ?></div>
                         </div>
                     </div>
-                    <?= $this->Form->postLink('Logout', ['controller'=>'Accounts','action'=>'logout'], [
-                        'class'   => 'userpanel__logout',
-                        'confirm' => 'Are you sure you want to log out?'
-                    ]) ?>
+                    <?= $this->Html->link(
+                        __('Logout'),
+                        ['controller' => 'Accounts', 'action' => 'logout'],
+                        [
+                            'data-confirm'    => true,
+                            'data-title'      => __('Confirm logout'),
+                            'data-message'    => __('Are you sure you want to log out?'),
+                            'data-ok-label'   => __('Confirm'),
+                            'data-ok-class'   => 'btn-danger',              // or 'btn-primary' if you want less destructive styling
+                            'data-cancel-label'=> __('Cancel'),
+                            'data-cancel-class'=> 'btn-outline',
+                            'data-icon'       => $this->Url->image('icons/logout.png'), // <-- your different image
+                            'data-method'     => 'post'
+                        ]
+                    ) ?>
+
+
                 </div>
             </div>
         <?php else: ?>
@@ -141,15 +154,25 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                     $iconHtml = $this->Html->image($iconPath, ['class'=>'sidebar__icon','alt'=>'']);
                     $labelHtml = '<span class="sidebar__text">'.h($link['label']).'</span>';
                     echo '<li>';
-                    if (!empty($link['method']) && strtolower($link['method']) === 'post') {
-                        echo $this->Form->postLink($iconHtml.$labelHtml, $link['url'], [
-                            'escape'  => false,
-                            'class'   => 'sidebar__link',
-                            'confirm' => $link['confirm'] ?? null,
-                        ]);
-                    } else {
-                        echo $this->Html->link($iconHtml.$labelHtml, $link['url'], ['escape'=>false,'class'=>'sidebar__link']);
-                    }
+                    // REPLACE the whole if/else with this:
+                    $attrs = [
+                        'escape'        => false,
+                        'class'         => 'sidebar__link',
+                        'data-confirm'  => true,
+                        'data-title'    => ($link['label'] === 'Logout') ? __('Confirm logout') : __('Please confirm'),
+                        'data-message'  => $link['confirm'] ?? __('Are you sure?'),
+                        'data-ok-label' => ($link['label'] === 'Logout') ? __('Confirm') : __('OK'),
+                        'data-ok-class' => 'btn-danger',
+                        'data-cancel-label' => __('Cancel'),
+                        'data-cancel-class' => 'btn-outline',
+                        'data-icon'     => ($link['label'] === 'Logout')
+                            ? $this->Url->image('icons/logout.png')
+                            : $this->Url->image('icons/delete-bin.png'),
+                        'data-method'   => (!empty($link['method']) && strtolower($link['method']) === 'post') ? 'post' : null,
+                    ];
+
+                    echo $this->Html->link($iconHtml.$labelHtml, $link['url'], $attrs);
+
                     echo '</li>';
                 endforeach; ?>
             <?php else: ?>

@@ -1110,40 +1110,62 @@ $noGoals     = ($goalsCount === 0);
     <?php endif; ?>
 
     <?php if ($role === 'admin' && !$isArchivedEntity): ?>
-    <?= $this->Form->postLink(
+    <?= $this->Html->link(
         __('Archive'),
-        ['action'=>'archive',$g->id],
-        ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]
+        ['action' => 'archive', $g->id],
+        [
+            'class'            => 'menu-item',
+            'role'             => 'menuitem',
+            'data-confirm'     => true,
+            'data-title'       => __('Confirm archive'),
+            'data-message'     => __('Are you sure you want to archive goal "{0}"? You can restore it later from Archived Goals.', (string)$g->title),
+            'data-ok-label'    => __('Archive'),
+            'data-ok-class'    => 'btn-danger',
+            'data-cancel-label'=> __('Cancel'),
+            'data-cancel-class'=> 'btn-outline',
+            'data-icon'        => $this->Url->image('icons/archive.png'),
+            'data-method'      => 'post',
+        ]
     ) ?>
     <?php elseif ($role === 'admin' && $isArchivedEntity): ?>
-    <?= $this->Form->postLink(
+    <?= $this->Html->link(
         __('Unarchive'),
-        ['action'=>'unarchive',$g->id],
-        ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]
+        ['action' => 'unarchive', $g->id],
+        [
+            'class'       => 'menu-item',
+            'role'        => 'menuitem',
+            // no confirm needed; still POST:
+            'data-method' => 'post',
+        ]
     ) ?>
     <?php endif; ?>
 
     <?php if ($role === 'admin' && $inArchived): ?>
     <?php
-    $redir = $this->Url->build(
-        ['controller' => 'NdisGoals', 'action' => 'archived', '?' => $this->request->getQueryParams()],
-        ['fullBase' => true]
-    );
+        $redir = $this->Url->build(
+            ['controller' => 'NdisGoals', 'action' => 'archived', '?' => $this->request->getQueryParams()],
+            ['fullBase' => true]
+        );
     ?>
-    <?= $this->Form->postLink(
+    <?= $this->Html->link(
         __('Delete'),
+        ['action' => 'delete', $g->id, '?' => ['redirect' => $redir]],
         [
-            'action' => 'delete',
-            $g->id,
-            '?' => ['redirect' => $redir]
-        ],
-        [
-            'class'   => 'menu-item danger',
-            'role'    => 'menuitem',
-            'confirm' => __('Delete goal "{0}"?', (string)$g->title)
+            'class'            => 'menu-item danger',
+            'role'             => 'menuitem',
+            'data-confirm'     => true,
+            'data-title'       => __('Confirm deletion'),
+            'data-message'     => __('Are you sure you want to delete goal "{0}"? Deleted goals cannot be restored.', (string)$g->title),
+            'data-ok-label'    => __('Delete'),
+            'data-ok-class'    => 'btn-danger',
+            'data-cancel-label'=> __('Cancel'),
+            'data-cancel-class'=> 'btn-outline',
+            'data-icon'        => $this->Url->image('icons/delete-bin.png'),
+            'data-method'      => 'post',
         ]
     ) ?>
     <?php endif; ?>
+
     </div>
     </div>
     </div>
