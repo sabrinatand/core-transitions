@@ -1372,7 +1372,10 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         }
 
         async function openActivityAddModal(href){
-            const url = href.includes('?') ? (href + '&modal=1') : (href + '?modal=1');
+            const base = href.includes('?') ? (href + '&') : (href + '?');
+            const back = encodeURIComponent(window.location.href);
+            const url  = base + 'modal=1&back=' + back;
+
             try{
                 document.getElementById('activityAddModal')?.remove();
                 const r = await fetch(url, {
@@ -1389,13 +1392,14 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 modal.setAttribute('data-remove-on-close', 'true');
                 document.body.appendChild(modal);
 
+
                 runScripts(tmp);
                 runScripts(modal);
                 wireCancelable(modal);
                 (window.ModalStack && window.ModalStack.show) ? window.ModalStack.show(modal) : modal.style.display='flex';
             }catch(err){
                 console.error('[ActivityAddModal] load failed:', err);
-                window.location.assign(url);
+                window.location.assign(href + (href.includes('?') ? '&' : '?') + 'modal=1&back=' + encodeURIComponent(window.location.href));
             }
         }
 
