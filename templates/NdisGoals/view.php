@@ -51,12 +51,29 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
         <div class="rf-actions" style="display:flex;gap:10px;">
             <?php if (!$isGuardian && !$isArchived): ?>
-                <?= $this->Html->link(
-                    __('Add Activity'),
-                    ['controller'=>'Activities','action'=>'add','?' => ['goal_id'=>$ndisGoal->id]],
-                    ['class'=>'btn rf-btn primary']
-                ) ?>
+                <?php
+                $gid = (int)$ndisGoal->id;
+                $pid = (int)($ndisGoal->participant_id ?? $ndisGoal->participant?->id ?? 0);
+                ?>
+                <a
+                    href="<?= $this->Url->build([
+                        'controller' => 'Activities',
+                        'action'     => 'add',
+                        '?' => [
+                            'modal'          => 1,
+                            'goal_id'        => $gid,
+                            'participant_id' => $pid,
+                            'back'           => $this->request->getRequestTarget(),
+                        ]
+                    ]) ?>"
+                    class="btn rf-btn primary js-open-activity-add"
+                    data-view="cards"
+                    data-goal="<?= $gid ?>"
+                    data-participant="<?= $pid ?>"
+                    aria-haspopup="dialog"
+                ><?= __('Add Activity') ?></a>
             <?php endif; ?>
+
 
             <?php if ($isAdmin && !$isArchived): ?>
                 <?php $editUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'edit',$ndisGoal->id,'?' => ['modal'=>1]]); ?>
@@ -346,3 +363,90 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
     .modal-close:hover{ color:#111827; }
     .modal-body{ overflow:auto; padding-right:12px; }
 </style>
+<script>
+    (function(){
+        function msOpen(el){
+            const MS = window.ModalStack || {};
+            if (typeof MS.show === 'function') MS.show(el);
+            else if (typeof MS.open === 'function') MS.open(el);
+            else if (el) el.style.display = 'flex';
+        }
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) { s.src = old.src; s.async = false; document.body.appendChild(s); }
+                else { s.text = old.textContent || ''; document.body.appendChild(s); }
+            });
+        }
+
+        async function openActivityAddModal(params){
+            // remove any existing instance
+            document.getElementById('activityAddModal')?.remove();
+
+            const addBase = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
+            const view = encodeURIComponent(params?.view || 'cards');
+            const pid  = Number(params?.participant || 0) || 0;
+            const gid  = Number(params?.goal || 0) || 0;
+            const backUrl = encodeURIComponent(window.location.href);
+
+            const qs = [
+                'modal=1',
+                'view=' + view,
+                pid ? ('participant_id=' + pid) : '',
+                gid ? ('goal_id=' + gid) : '',
+                'back=' + backUrl
+            ].filter(Boolean).join('&');
+
+            const url = addBase + (addBase.includes('?') ? '&' : '?') + qs;
+
+            try {
+                const r = await fetch(url, {
+                    headers: { 'X-Requested-With':'XMLHttpRequest', 'Accept':'text/html' },
+                    credentials: 'same-origin'
+                });
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+
+                const modal = tmp.querySelector('#activityAddModal');
+                if (!modal) throw new Error('Modal HTML not found (#activityAddModal)');
+
+                modal.setAttribute('data-remove-on-close', 'true');
+                document.body.appendChild(modal);
+
+                runScripts(tmp);
+                runScripts(modal);
+
+                if (typeof window.initActivityAddModal === 'function') {
+                    try { window.initActivityAddModal(modal); } catch (e) { console.warn(e); }
+                }
+                msOpen(modal);
+            } catch (err) {
+                console.error('[AddActivityModal] load failed:', err);
+                // graceful fallback to the full add page
+                const fallback = addBase + (addBase.includes('?') ? '&' : '?')
+                    + (pid ? ('participant_id=' + pid + '&') : '')
+                    + (gid ? ('goal_id=' + gid + '&') : '')
+                    + 'back=' + encodeURIComponent(window.location.href);
+                window.location.assign(fallback);
+            }
+        }
+
+        // Intercept clicks on the Add Activity button on this page
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.js-open-activity-add');
+            if (!btn) return;
+            if (e.metaKey || e.ctrlKey) return; // allow open-in-new-tab
+            e.preventDefault();
+            openActivityAddModal({
+                view:        btn.getAttribute('data-view') || 'cards',
+                participant: btn.getAttribute('data-participant') || '0',
+                goal:        btn.getAttribute('data-goal') || '0'
+            });
+        });
+    })();
+</script>
