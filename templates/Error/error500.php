@@ -1,12 +1,8 @@
 <?php
 /**
- * 500 / server error (shows the requested path, same style as 404)
+ * 500 / server error (public-safe)
  * @var \App\View\AppView $this
- * @var string $message
- * @var \Throwable|null $error
  */
-use Cake\Core\Configure;
-
 $this->setLayout('error');
 $this->assign('title', 'Something went wrong');
 
@@ -24,15 +20,6 @@ $path = (string)$this->getRequest()->getUri()->getPath();
     <div class="err-actions">
         <?= $this->Html->link('Return to Home', '/', ['class' => 'btn rf-btn primary']) ?>
     </div>
-
-    <?php if (Configure::read('debug')): ?>
-        <details style="max-width:820px;margin:16px auto 0;text-align:left">
-            <summary>Developer details</summary>
-            <pre style="overflow:auto;padding:10px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#0b1020;color:#d8e0ff;">
-<?= h($message ?? 'Internal server error.') ?><?php if (!empty($error)) echo "\n\n".$error->getMessage(); ?>
-      </pre>
-        </details>
-    <?php endif; ?>
 </section>
 
 <style>
