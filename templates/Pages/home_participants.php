@@ -141,52 +141,52 @@ $trophyIcon = $this->Url->image('trophy.png');
             </div>
         </aside>
 
-        <!-- News & Events (under Support Team, same column) -->
-        <aside class="news-section">
-            <div class="section-head section-head--inline">
-                <div class="section-title-wrap">
-                    <h2 class="section-title"><?= __('News & Events') ?></h2>
-                    <p class="section-sub"><?= __('Latest updates') ?></p>
-                </div>
-                <?= $this->Html->link(
-                    __('View All'),
-                    ['controller' => 'NewsEvents', 'action' => 'index'],
-                    ['class' => 'link-viewall']
-                ) ?>
-            </div>
-
-            <div class="news-card card">
-                <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
-                    <span class="muted"><?= __('No news yet.') ?></span>
-                <?php else: ?>
-                    <ul class="news-list">
-                        <?php foreach ($newsEvents as $n):
-                            $href  = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $n->slug]);
-                            $thumb = $n->image_path ? '/' . ltrim((string)$n->image_path, '/') : $this->Url->image('placeholder-news.png');
-                            $alt   = $n->image_alt ?: $n->title;
-                            ?>
-                            <li class="news-item">
-                                <a href="<?= $href ?>" class="news-thumb">
-                                    <?= $this->Html->image(
-                                        ltrim((string)$n->image_path, '/'),    // e.g. "img/news/123.jpg"
-                                        ['alt' => $n->image_alt ?: $n->title, 'loading' => 'lazy']
-                                    ) ?>
-                                </a>
-                                <div class="news-info">
-                                    <a href="<?= $href ?>" class="news-title"><?= h($n->title) ?></a>
-                                    <div class="news-meta">
-                                        <?= $n->created?->i18nFormat('d MMM y') ?>
-                                        <?php if ($n->kind === 'event'): ?>
-                                            <span class="chip chip--sm">Event</span>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-            </div>
-        </aside>
+<!--        <!-- News & Events (under Support Team, same column) -->-->
+<!--        <aside class="news-section">-->
+<!--            <div class="section-head section-head--inline">-->
+<!--                <div class="section-title-wrap">-->
+<!--                    <h2 class="section-title">--><?php //= __('News & Events') ?><!--</h2>-->
+<!--                    <p class="section-sub">--><?php //= __('Latest updates') ?><!--</p>-->
+<!--                </div>-->
+<!--                --><?php //= $this->Html->link(
+//                    __('View All'),
+//                    ['controller' => 'NewsEvents', 'action' => 'index'],
+//                    ['class' => 'link-viewall']
+//                ) ?>
+<!--            </div>-->
+<!---->
+<!--            <div class="news-card card">-->
+<!--                --><?php //if (empty($newsEvents) || !$newsEvents->count()): ?>
+<!--                    <span class="muted">--><?php //= __('No news yet.') ?><!--</span>-->
+<!--                --><?php //else: ?>
+<!--                    <ul class="news-list">-->
+<!--                        --><?php //foreach ($newsEvents as $n):
+//                            $href  = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $n->slug]);
+//                            $thumb = $n->image_path ? '/' . ltrim((string)$n->image_path, '/') : $this->Url->image('placeholder-news.png');
+//                            $alt   = $n->image_alt ?: $n->title;
+//                            ?>
+<!--                            <li class="news-item">-->
+<!--                                <a href="--><?php //= $href ?><!--" class="news-thumb">-->
+<!--                                    --><?php //= $this->Html->image(
+//                                        ltrim((string)$n->image_path, '/'),    // e.g. "img/news/123.jpg"
+//                                        ['alt' => $n->image_alt ?: $n->title, 'loading' => 'lazy']
+//                                    ) ?>
+<!--                                </a>-->
+<!--                                <div class="news-info">-->
+<!--                                    <a href="--><?php //= $href ?><!--" class="news-title">--><?php //= h($n->title) ?><!--</a>-->
+<!--                                    <div class="news-meta">-->
+<!--                                        --><?php //= $n->created?->i18nFormat('d MMM y') ?>
+<!--                                        --><?php //if ($n->kind === 'event'): ?>
+<!--                                            <span class="chip chip--sm">Event</span>-->
+<!--                                        --><?php //endif; ?>
+<!--                                    </div>-->
+<!--                                </div>-->
+<!--                            </li>-->
+<!--                        --><?php //endforeach; ?>
+<!--                    </ul>-->
+<!--                --><?php //endif; ?>
+<!--            </div>-->
+<!--        </aside>-->
 
         <!-- Your Progress -->
         <section class="goals-section">
@@ -555,16 +555,16 @@ $trophyIcon = $this->Url->image('trophy.png');
     </div>
 </div>
 <style>
-    /* News & Events panel */
-    .news-card.card { padding: 12px; }
-    .news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-    .news-item { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; }
-    .news-thumb img { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; display:block; }
-    .news-info { min-width: 0; }
-    .news-title { display: inline-block; font-weight: 700; text-decoration: none; color: inherit; }
-    .news-title:hover { text-decoration: underline; }
-    .news-meta { color: #6b7280; font-size: .9rem; display:flex; gap:8px; align-items:center; }
-    .chip--sm { padding: 1px 6px; border-radius: 999px; background: #eef; font-size: .75rem; }
+    /*!* News & Events panel *!*/
+    /*.news-card.card { padding: 12px; }*/
+    /*.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }*/
+    /*.news-item { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; }*/
+    /*.news-thumb img { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; display:block; }*/
+    /*.news-info { min-width: 0; }*/
+    /*.news-title { display: inline-block; font-weight: 700; text-decoration: none; color: inherit; }*/
+    /*.news-title:hover { text-decoration: underline; }*/
+    /*.news-meta { color: #6b7280; font-size: .9rem; display:flex; gap:8px; align-items:center; }*/
+    /*.chip--sm { padding: 1px 6px; border-radius: 999px; background: #eef; font-size: .75rem; }*/
 
 
     .pdb-grid{
@@ -576,7 +576,7 @@ $trophyIcon = $this->Url->image('trophy.png');
     /* Left column (stacked): profile → support team → news */
     .profile-card,
     .support-section,
-    .news-section{
+    /*.news-section{*/
         grid-column: 1;
     }
 
@@ -588,8 +588,8 @@ $trophyIcon = $this->Url->image('trophy.png');
 
     /* Nice spacing between stacked cards */
     .profile-card + .support-section,
-    .support-section + .news-section{
-        margin-top: 12px;
+    /*.support-section + .news-section{*/
+    /*    margin-top: 12px;*/
     }
     .goals-section + .upcoming-section{
         margin-top: 12px;
@@ -602,7 +602,7 @@ $trophyIcon = $this->Url->image('trophy.png');
         .pdb-grid{ grid-template-columns: 1fr; }
         .profile-card,
         .support-section,
-        .news-section,
+        /*.news-section,*/
         .goals-section,
         .upcoming-section{
             grid-column: 1;
