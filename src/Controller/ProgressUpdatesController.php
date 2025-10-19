@@ -55,103 +55,89 @@ class ProgressUpdatesController extends AppController
     {
         $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
 
-        $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
+        $activityId = (int)($this->request->getQuery('activity_id') ?? 0);
+        $isModal    = ((string)$this->request->getQuery('modal') === '1');
+        $backUrl    = $this->request->getQuery('back');
 
-        $activityId = (int)$this->request->getQuery('activity_id');
+        // Authorization
+        $this->Authorization->authorize($progressUpdate, 'add');
+
+        // Lock fields if launched from an Activity
         $activity = null;
-        $locked = false;
-
+        $locked   = false;
         if ($activityId) {
-            $activity = $this->ProgressUpdates->Activities->get($activityId, [
-                'contain' => ['Participants', 'SupportWorkers', 'NdisGoals', 'ProgressUpdates']
-            ]);
-            if ($activity->start_time === null || $activity->start_time === '' ||
-                $activity->finish_time === null || $activity->finish_time === '') {
-                $this->Flash->error(__('This activity has no start/finish time. Please set the times on the activity first.'));
-                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
-            }
-            if (!empty($activity->progress_updates)) {
-                $this->Flash->error(__('This activity already has a shift note. You cannot add another one.'));
-                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
-            }
+            $activity = $this->ProgressUpdates->Activities->find()
+                ->contain(['Participants', 'SupportWorkers'])
+                ->where(['Activities.id' => $activityId])
+                ->first();
 
-            if ($activity->status !== 'done') {
-                $this->Flash->error(__('You can only add a shift note after the activity is done.'));
-                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $activity->id]);
+            if ($activity) {
+                $locked = true;
+                $progressUpdate->activity_id    = $activity->id;
+                $progressUpdate->participant_id = $activity->participant_id;
+                $progressUpdate->account_id     = $activity->account_id;
+                $progressUpdate->start_time     = $activity->start_time;
+                $progressUpdate->finish_time    = $activity->finish_time;
             }
-
-            $progressUpdate->activity_id    = $activity->id;
-            $progressUpdate->participant_id = $activity->participant_id;
-            $progressUpdate->account_id     = $activity->account_id;
-            $locked = true;
         }
 
         if ($this->request->is('post')) {
-            $data = $this->request->getData();
-
-            if ($role === 'supportworker') {
-                $data['account_id'] = $identity->get('id');
-            }
-
-            if ($activity) {
-                // Ensure IDs from activity
-                $data['activity_id']    = $activity->id;
-                $data['participant_id'] = $activity->participant_id;
-                $data['account_id']     = $activity->account_id;
-
-                // Coerce start/finish to H:i:s because DB columns are TIME
-                $toHms = function ($val): ?string {
-                    if ($val instanceof \DateTimeInterface) return (new FrozenTime($val))->format('H:i:s');
-                    $raw = trim((string)$val);
-                    if ($raw === '') return null;
-                    try { return (new FrozenTime('1970-01-01 ' . $raw))->format('H:i:s'); } catch (\Throwable) { return null; }
-                };
-                $data['start_time']  = $toHms($activity->start_time);
-                $data['finish_time'] = $toHms($activity->finish_time);
-            }
-
-            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $data);
-            $this->Authorization->authorize($progressUpdate, 'add');
+            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $this->request->getData());
 
             if ($this->ProgressUpdates->save($progressUpdate)) {
+                // Always set flash so the next page can show it
                 $this->Flash->success(__('The shift note has been saved.'));
-                return $this->redirect(['controller' => 'Activities', 'action' => 'view', $progressUpdate->activity_id]);
+
+                // Compute return target
+                $target = $backUrl ?: $this->referer(true)
+                    ?: ['controller' => 'Activities', 'action' => 'index'];
+
+                // If AJAX (including modal submit intercepted by JS), return JSON
+                if ($this->request->is('ajax')) {
+                    $redirect = is_string($target) ? $target : $this->Url->build($target);
+                    return $this->response->withType('application/json')
+                        ->withStringBody(json_encode([
+                            'success'  => true,
+                            'redirect' => $redirect,
+                            'reload'   => true
+                        ]));
+                }
+
+                // Non-AJAX post: do a normal redirect so flash renders
+                return $this->redirect($target);
             }
 
-            $errs = $progressUpdate->getErrors();
-            if ($errs) {
-                $this->log('ProgressUpdates save failed: ' . print_r($errs, true), 'error');
+            // Validation / save failed
+            if ($this->request->is('ajax')) {
+                return $this->response->withStatus(422)
+                    ->withType('application/json')
+                    ->withStringBody(json_encode([
+                        'message' => __('Please fix the highlighted fields.'),
+                        'errors'  => $progressUpdate->getErrors()
+                    ]));
             }
+
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
-        if (!$locked) {
-            if ($role === 'supportworker') {
-                $participants = $this->ProgressUpdates->Participants
-                    ->find('list')
-                    ->matching('ParticipantSupportWorkers', function ($q) use ($identity) {
-                        return $q->where(['ParticipantSupportWorkers.account_id' => $identity->get('id')]);
-                    })
-                    ->all();
+        // Select options (only when not locked)
+        $participants = $locked ? [] : $this->ProgressUpdates->Participants->find('list', ['limit' => 200])->toArray();
+        $accounts     = $locked ? [] : $this->ProgressUpdates->Accounts->find('list', [
+            'limit' => 200,
+            'conditions' => ['role' => 'supportworker']
+        ])->toArray();
+        $activities   = $locked ? [] : $this->ProgressUpdates->Activities->find('list', ['limit' => 200])->toArray();
 
-                $accounts = $this->ProgressUpdates->Accounts
-                    ->find('list')
-                    ->where(['Accounts.id' => $identity->get('id')])
-                    ->all();
-            } else {
-                $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-                $accounts = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
-            }
-
-            $activities = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
-        } else {
-            $participants = $accounts = $activities = [];
+        if ($isModal) {
+            // Render the modal element
+            $this->viewBuilder()->setLayout('ajax');
+            $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked','backUrl'));
+            return $this->render('/element/add_shift_note_modal');
         }
 
-        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities', 'activity', 'locked'));
+        // Full page fallback
+        $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked'));
     }
-
     public function edit($id = null)
     {
         $progressUpdate = $this->ProgressUpdates->get($id, [
