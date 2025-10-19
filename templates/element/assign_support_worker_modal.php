@@ -277,13 +277,34 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             m.style.zIndex = '2147483647';
         }
 
+        // Helper: always mount title INSIDE the dialog content (not the overlay)
+        function __getConfirmContainersSW(modal){
+            const content = modal.querySelector('.modal-content') || modal;       // dialog box
+            let header = content.querySelector('.modal-header');
+            if (!header) {
+                header = document.createElement('header');
+                header.className = 'modal-header';
+                content.prepend(header);
+            }
+            let titleEl = header.querySelector('.modal-title');
+            if (!titleEl) {
+                titleEl = document.createElement('h3');
+                titleEl.className = 'modal-title';
+                header.prepend(titleEl);
+            }
+            return { content, header, titleEl };
+        }
+
+// Use confirm_modal if present, otherwise native confirm
+        // Use confirm_modal if present, otherwise native confirm
         // Use confirm_modal if present, otherwise native confirm
         async function confirmViaAppModal(
             message,
             {
-                title = <?= json_encode(__('Confirm support worker assignment')) ?>,
-                okText = <?= json_encode(__('OK')) ?>,
-                cancelText = <?= json_encode(__('Cancel')) ?>
+                title      = <?= json_encode(__('Confirm assignment')) ?>,
+                okText     = <?= json_encode(__('Assign')) ?>,
+                cancelText = <?= json_encode(__('Cancel')) ?>,
+                icon       = 'assign'
             } = {}
         ){
             const cModal = document.getElementById('appConfirmModal');
@@ -292,82 +313,94 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
 
             if (!cModal || !textEl || !okBtn) return window.confirm(message);
 
-            // ----- find or create a title element -----
-            const titleSelectors = [
-                '.modal-header .modal-title',
-                '.modal-title',
-                '#appConfirmTitle',
-                '[data-confirm-title]',
-                '.dialog-title',
-                '.rf-modal-title',
-                'h2', 'h3'
-            ];
-            let titleEl = null;
-            for (const sel of titleSelectors) {
-                const el = cModal.querySelector(sel);
-                if (el) { titleEl = el; break; }
-            }
-            if (!titleEl) {
-                // Create a header/title if your confirm modal doesn't have one
-                const header = cModal.querySelector('.modal-header') || cModal.querySelector('.modal-body') || cModal;
-                titleEl = document.createElement('h3');
-                titleEl.id = 'appConfirmTitle';
-                titleEl.className = 'modal-title';
-                header.prepend(titleEl);
-            }
-            titleEl.textContent = String(title || '');
+            // ----- Scope to the actual dialog box -----
+            const content = cModal.querySelector('.modal-content') || cModal;
+            const body    = content.querySelector('.modal-body')    || content;
 
-            // ----- standard setup -----
+            // 1) Hide the template header (kills old heading + trash can)
+            const topHeader = content.querySelector('.modal-header');
+            if (topHeader) topHeader.style.display = 'none';
+
+            // 2) Remove ANY existing illustration(s) inside body
+            body.querySelectorAll('.modal-illustration, img.illustration, img[data-illustration], .dialog-illustration, img')
+                .forEach(el => el.remove());
+
+            // 3) Build illustration FIRST
+            const illoWrap = document.createElement('div');
+            illoWrap.className = 'modal-illustration';
+            illoWrap.style.cssText = 'display:flex;justify-content:center;margin:8px 0 2px;';
+            const illoImg = document.createElement('img');
+            illoImg.className = 'illustration';
+            illoImg.style.cssText = 'max-width:96px;height:auto;';
+            const ICONS = {
+                connect: '<?= $this->Url->image("icons/connect.png") ?>',
+                assign:  '<?= $this->Url->image("icons/assign.png") ?>',
+                link:    '<?= $this->Url->image("icons/link.png") ?>',
+                person:  '<?= $this->Url->image("icons/person-add.png") ?>'
+            };
+            illoImg.src = ICONS[icon] || ICONS.connect;
+            illoImg.alt = icon || 'connect';
+            illoWrap.appendChild(illoImg);
+            body.prepend(illoWrap);               // << icon goes first
+
+            // 4) Then the title (create if needed)
+            let bodyTitle = body.querySelector('.dialog-title, .modal-title, h2, h3');
+            if (!bodyTitle) {
+                bodyTitle = document.createElement('h2');
+                bodyTitle.className = 'dialog-title';
+                // put the title right after the icon
+                illoWrap.insertAdjacentElement('afterend', bodyTitle);
+            } else {
+                // ensure it sits after the icon
+                bodyTitle.remove();
+                illoWrap.insertAdjacentElement('afterend', bodyTitle);
+            }
+            bodyTitle.textContent = String(title || '');
+
+            // 5) Message + buttons
             textEl.textContent = String(message ?? '');
             okBtn.textContent  = okText;
-            cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
+            okBtn.classList.remove('danger','btn-danger');
+            okBtn.classList.add('primary');
+            cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn=>{
                 if (btn !== okBtn) btn.textContent = cancelText;
+                btn.classList.remove('danger','btn-danger');
             });
 
-            // make sure confirm sits on top
-            (function ensureConfirmOnTop(){
-                if (!cModal.__portedToBody) {
-                    document.body.appendChild(cModal);
-                    cModal.__portedToBody = true;
-                }
-                cModal.style.position = 'fixed';
-                cModal.style.zIndex = '2147483647';
-            })();
+            // 6) Keep it on top
+            if (!cModal.__portedToBody) { document.body.appendChild(cModal); cModal.__portedToBody = true; }
+            cModal.style.position = 'fixed';
+            cModal.style.zIndex   = '2147483647';
 
-            const show = () => (window.ModalStack ? window.ModalStack.show(cModal) : (cModal.style.display = 'flex'));
-            const hide = () => (window.ModalStack ? window.ModalStack.hide(cModal) : (cModal.style.display = 'none'));
+            const show = () => (window.ModalStack ? window.ModalStack.show(cModal) : (cModal.style.display='flex'));
+            const hide = () => (window.ModalStack ? window.ModalStack.hide(cModal) : (cModal.style.display='none'));
 
-            return new Promise(resolve => {
+            return new Promise(resolve=>{
+                const close     = (ans)=>{ cleanup(); hide(); resolve(!!ans); };
                 const onOk      = () => close(true);
                 const onCancel  = () => close(false);
                 const onOverlay = e => { if (e.target === cModal) close(false); };
-                const onKey     = e => {
-                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
-                    if (e.key === 'Enter')  { e.preventDefault(); close(true); }
-                };
-                const cleanup = () => {
+                const onKey     = e => { if (e.key==='Escape'){ e.preventDefault(); close(false); } if (e.key==='Enter'){ e.preventDefault(); close(true); } };
+                function cleanup(){
                     okBtn.removeEventListener('click', onOk);
-                    cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
-                        if (btn !== okBtn) btn.removeEventListener('click', onCancel);
+                    cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(b=>{
+                        if (b !== okBtn) b.removeEventListener('click', onCancel);
                     });
                     cModal.removeEventListener('click', onOverlay);
                     document.removeEventListener('keydown', onKey, true);
-                };
-                const close = ans => { cleanup(); hide(); resolve(!!ans); };
-
+                }
                 okBtn.addEventListener('click', onOk, { once:true });
-                cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(btn => {
-                    if (btn !== okBtn) btn.addEventListener('click', onCancel, { once:true });
+                cModal.querySelectorAll('[data-close-modal="appConfirmModal"]').forEach(b=>{
+                    if (b !== okBtn) b.addEventListener('click', onCancel, { once:true });
                 });
                 cModal.addEventListener('click', onOverlay);
                 document.addEventListener('keydown', onKey, true);
-
                 show();
-
-                // In case your modal script rewrites the header on show, set once more.
-                setTimeout(() => { try { titleEl.textContent = String(title || ''); okBtn.focus(); } catch {} }, 0);
+                setTimeout(()=>{ try{ okBtn.focus(); }catch{} }, 0);
             });
         }
+
+
 
         // Make the assign modal's confirm helper available to the whole page
         window.confirmViaAppModal = confirmViaAppModal
@@ -749,10 +782,13 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
                 .replace('{2}', datePart);
 
             const ok = await confirmViaAppModal(msg, {
-                title: <?= json_encode(__('Confirm assignment')) ?>,
-                okText: <?= json_encode(__('Assign')) ?>,
-                cancelText: <?= json_encode(__('Cancel')) ?>
+                title:      <?= json_encode(__('Confirm assignment')) ?>,
+                okText:     <?= json_encode(__('Assign')) ?>,
+                cancelText: <?= json_encode(__('Cancel')) ?>,
+                icon:       'assign'
             });
+
+
             if (!ok) return;
 
             // POST
