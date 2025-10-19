@@ -132,15 +132,24 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             <?php endif; ?>
 
             <?php if ($can('delete')): ?>
-                <?= $this->Form->postLink(
+                <?= $this->Html->link(
                     __('Delete'),
                     ['action' => 'delete', $activity->id],
                     [
-                        'class'   => 'btn rf-btn',
-                        'confirm' => __('Are you sure you want to delete activity {0}?', $activityLabel)
+                        'class'              => 'btn rf-btn danger',
+                        'data-confirm'       => true,
+                        'data-title'         => __('Delete activity?'),
+                        'data-message'       => __('Are you sure you want to delete “{0}”? This cannot be undone.', $activityLabel),
+                        'data-ok-label'      => __('Delete'),
+                        'data-ok-class'      => 'btn-brown',          // solid pill (same as your Confirm)
+                        'data-cancel-label'  => __('Cancel'),
+                        'data-cancel-class'  => 'btn-outline-brown',  // outline pill (same as Filters)
+                        'data-icon'          => $this->Url->image('icons/delete-bin.png'),
+                        'data-method'        => 'post',               // will be posted after user confirms
                     ]
                 ) ?>
             <?php endif; ?>
+
 
         </div>
     </header>
@@ -186,15 +195,24 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     <?php endif; ?>
 
                     <?php if ($can('delete')): ?>
-                        <?= $this->Form->postLink(
+                        <?= $this->Html->link(
                             __('Delete'),
                             ['controller' => 'ProgressUpdates', 'action' => 'delete', $update->id],
                             [
-                                'class' => 'btn rf-btn small danger',
-                                'confirm' => __('Are you sure you want to delete shift note #{0}?', $update->id)
+                                'class'              => 'btn rf-btn small danger',
+                                'data-confirm'       => true,
+                                'data-title'         => __('Delete shift note?'),
+                                'data-message'       => __('Are you sure you want to delete shift note #{0}? This cannot be undone.', $update->id),
+                                'data-ok-label'      => __('Delete'),
+                                'data-ok-class'      => 'btn-brown',
+                                'data-cancel-label'  => __('Cancel'),
+                                'data-cancel-class'  => 'btn-outline-brown',
+                                'data-icon'          => $this->Url->image('icons/delete-bin.png'),
+                                'data-method'        => 'post',
                             ]
                         ) ?>
                     <?php endif; ?>
+
                 </div>
             </div>
         <?php else: ?>

@@ -199,9 +199,17 @@ $roleChip = function (?string $role): string {
                     </td>
 
                     <td>
-                        <span class="<?= $roleChip($a->role) ?>">
-                            <?= h($roleLabels[$a->role] ?? $a->role) ?>
-                        </span>
+                        <?php
+                        $isSuper = !empty($a->is_super_admin);
+                        $chipCls = $isSuper ? 'chip ch
+                        ip-lg chip-red' : $roleChip($a->role);
+                        $label   = $isSuper ? __('Super Admin') : ($roleLabels[$a->role] ?? $a->role);
+                        ?>
+                        <span class="<?= h($isSuper ? 'chip chip-lg' : $roleChip($a->role)) ?>"
+                              style="<?= $isSuper ? 'background:#fccaca;color:#5e1d1d;border:none;' : '' ?>">
+    <?= h($label) ?>
+</span>
+
                     </td>
 
                     <td>
