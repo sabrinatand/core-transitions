@@ -344,11 +344,13 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                         <?php endif; ?>
 
                                         <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
-                                            <?= $this->Html->link(__('Add Shift Note'), [
-                                                'controller' => 'ProgressUpdates',
-                                                'action' => 'add',
-                                                '?' => ['activity_id' => $a->id]
-                                            ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                            <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
+                                               role="menuitem"
+                                               class="menu-item js-open-shiftnote-add"
+                                               data-activity-id="<?= (int)$a->id ?>"
+                                               aria-haspopup="dialog">
+                                                <?= __('Add Shift Note') ?>
+                                            </a>
                                         <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
                                             <?= $this->Html->link(__('View Shift Note'), [
                                                 'controller' => 'ProgressUpdates',
@@ -465,11 +467,13 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                             </div>
 
                             <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
-                                <?= $this->Html->link(__('Add Shift Note'), [
-                                    'controller' => 'ProgressUpdates',
-                                    'action' => 'add',
-                                    '?' => ['activity_id' => $a->id]
-                                ], ['class' => 'btn rf-btn primary', 'style' => 'margin-top:.5rem;']) ?>
+                                <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
+                                   class="btn rf-btn primary js-open-shiftnote-add"
+                                   data-activity-id="<?= (int)$a->id ?>"
+                                   aria-haspopup="dialog"
+                                   style="margin-top:.5rem;">
+                                    <?= __('Add Shift Note') ?>
+                                </a>
                             <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
                                 <?= $this->Html->link(__('View Shift Note'), [
                                     'controller' => 'ProgressUpdates',
@@ -1143,3 +1147,88 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
     })();
 </script>
+<script>
+    (function(){
+        function msOpen(el){
+            const MS = window.ModalStack||{};
+            if (typeof MS.show==='function') MS.show(el);
+            else if (typeof MS.open==='function') MS.open(el);
+            else if (el) el.style.display='flex';
+        }
+
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) { s.src = old.src; s.async = false; document.body.appendChild(s); }
+                else { s.text = old.textContent || ''; document.body.appendChild(s); }
+            });
+        }
+
+        async function openShiftNoteAddModal(activityId){
+            // Remove previous instance if any
+            document.getElementById('shiftNoteAddModal')?.remove();
+
+            const addBase = <?= json_encode($this->Url->build(['controller'=>'ProgressUpdates','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
+            const backUrl = encodeURIComponent(window.location.href);
+            const qs = [
+                'modal=1',
+                activityId ? ('activity_id=' + encodeURIComponent(activityId)) : '',
+                'back=' + backUrl
+            ].filter(Boolean).join('&');
+            const url = addBase + (addBase.includes('?') ? '&' : '?') + qs;
+
+            try {
+                const r = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                    credentials: 'same-origin'
+                });
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+
+                const modal = tmp.querySelector('#shiftNoteAddModal');
+                if (!modal) throw new Error('Modal HTML not found (#shiftNoteAddModal)');
+
+                modal.setAttribute('data-remove-on-close', 'true');
+                document.body.appendChild(modal);
+
+                runScripts(tmp);
+                runScripts(modal);
+
+                if (typeof window.initShiftNoteAddModal === 'function') {
+                    try { window.initShiftNoteAddModal(modal); } catch (e) { console.warn(e); }
+                }
+                msOpen(modal);
+            } catch (err){
+                console.error('[AddShiftNoteModal] load failed:', err);
+                // graceful fallback: full page add
+                const fallback = addBase + (addBase.includes('?') ? '&' : '?')
+                    + 'modal=1&'
+                    + (activityId ? ('activity_id=' + encodeURIComponent(activityId) + '&') : '')
+                    + 'back=' + encodeURIComponent(window.location.href);
+                window.location.assign(fallback);
+            }
+        }
+
+        // Intercept clicks on “Add Shift Note”
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.js-open-shiftnote-add');
+            if (!btn) return;
+            if (e.metaKey || e.ctrlKey) return; // allow new tab
+            e.preventDefault();
+            const id = btn.getAttribute('data-activity-id') || '';
+            openShiftNoteAddModal(id);
+        });
+    })();
+</script>
+<style>
+    #shiftNoteAddModal input[type="time"].rf-input,
+    #shiftNoteAddModal select.rf-input,
+    #shiftNoteAddModal textarea.rf-textarea {
+        min-height:42px;
+    }
+</style>
