@@ -24,6 +24,13 @@
 </div>
 
 <style>
+    :root{
+        --btn-brown-bg:    #6b5535;
+        --btn-brown-text:  #ffffff;
+        --btn-brown-ol:    #6b5535;
+        --btn-brown-ol-bg: #f4efe7;
+        --btn-radius-pill: 9999px;
+    }
     /* Soft pink vignette */
     .modal-overlay.confirm-skin{
         position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
@@ -49,11 +56,5 @@
     .confirm-title{ margin:4px 0 6px; text-align:center; font-size:22px; font-weight:700; color:#1f2937; }
     .confirm-sub{ margin:0 auto; max-width:40ch; text-align:center; color:#6b7280; font-size:15px; line-height:1.5; }
     .confirm-actions{ display:flex; gap:16px; justify-content:center; margin-top:24px; } /* centered row */
-    .btn{ font-weight:600; border:2px solid transparent; padding:12px 22px; cursor:pointer; }
-    .pill{ border-radius:14px; }
-    .btn-outline{ background:#fff; color:#ef4444; border-color:#fca5a5; }
-    .btn-outline:hover{ background:#fff7f7; }
-    .btn-danger{ background:#ef4444; color:#fff; border-color:#ef4444; }
-    .btn-danger:hover{ filter:brightness(0.96); }
-    .btn:focus{ outline:2px solid rgba(239,68,68,.35); outline-offset:2px; }
+    .pill{ border-radius: var(--btn-radius-pill); }
 </style>

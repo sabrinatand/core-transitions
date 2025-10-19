@@ -234,10 +234,26 @@ $roleChip = function (?string $role): string {
                                 <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                 <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                 <?php if (empty($a->is_super_admin)): ?>
-                                    <?= $this->Form->postLink(
+                                    <?= $this->Html->link(
                                         __('Delete'),
                                         ['action' => 'delete', $a->id],
-                                        ['class'=>'menu-item danger','role'=>'menuitem','confirm'=>__('Are you sure you want to delete "{0}" ?', $a->email)]
+                                        [
+                                            'class'             => 'menu-item danger',
+                                            'role'              => 'menuitem',
+
+                                            'data-confirm'      => true,
+                                            'data-title'        => __('Delete account?'),
+                                            'data-message'      => __('Are you sure you want to delete “{0}”? This cannot be undone.', $a->email),
+
+                                            'data-ok-label'     => __('Delete'),
+                                            'data-ok-class'     => 'btn-brown',          // solid pill
+                                            'data-cancel-label' => __('Cancel'),
+                                            'data-cancel-class' => 'btn-outline-brown',  // outline pill
+
+                                            'data-icon'         => $this->Url->image('icons/delete-bin.png'),
+
+                                            'data-method'       => 'post',
+                                        ]
                                     ) ?>
                                 <?php endif; ?>
                             </div>

@@ -88,17 +88,18 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                         __('Logout'),
                         ['controller' => 'Accounts', 'action' => 'logout'],
                         [
-                            'data-confirm'    => true,
-                            'data-title'      => __('Confirm logout'),
-                            'data-message'    => __('Are you sure you want to log out?'),
-                            'data-ok-label'   => __('Confirm'),
-                            'data-ok-class'   => 'btn-danger',              // or 'btn-primary' if you want less destructive styling
-                            'data-cancel-label'=> __('Cancel'),
-                            'data-cancel-class'=> 'btn-outline',
-                            'data-icon'       => $this->Url->image('icons/logout.png'), // <-- your different image
-                            'data-method'     => 'post'
+                            'data-confirm'      => true,
+                            'data-title'        => __('Confirm logout'),
+                            'data-message'      => __('Are you sure you want to log out?'),
+                            'data-ok-label'     => __('Confirm'),
+                            'data-ok-class'     => 'btn rf-btn primary',
+                            'data-cancel-label' => __('Cancel'),
+                            'data-cancel-class' => 'btn rf-btn',
+                            'data-icon'         => $this->Url->image('icons/logout.png'),
+                            'data-method'       => 'post'
                         ]
                     ) ?>
+
 
 
                 </div>
@@ -156,20 +157,21 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                     echo '<li>';
                     // REPLACE the whole if/else with this:
                     $attrs = [
-                        'escape'        => false,
-                        'class'         => 'sidebar__link',
-                        'data-confirm'  => true,
-                        'data-title'    => ($link['label'] === 'Logout') ? __('Confirm logout') : __('Please confirm'),
-                        'data-message'  => $link['confirm'] ?? __('Are you sure?'),
-                        'data-ok-label' => ($link['label'] === 'Logout') ? __('Confirm') : __('OK'),
-                        'data-ok-class' => 'btn-danger',
+                        'escape'            => false,
+                        'class'             => 'sidebar__link',
+                        'data-confirm'      => true,
+                        'data-title'        => ($link['label'] === 'Logout') ? __('Confirm logout') : __('Please confirm'),
+                        'data-message'      => $link['confirm'] ?? __('Are you sure?'),
+                        'data-ok-label'     => ($link['label'] === 'Logout') ? __('Confirm') : __('OK'),
+                        'data-ok-class'     => 'btn rf-btn primary',
                         'data-cancel-label' => __('Cancel'),
-                        'data-cancel-class' => 'btn-outline',
-                        'data-icon'     => ($link['label'] === 'Logout')
+                        'data-cancel-class' => 'btn rf-btn',
+                        'data-icon'         => ($link['label'] === 'Logout')
                             ? $this->Url->image('icons/logout.png')
                             : $this->Url->image('icons/delete-bin.png'),
-                        'data-method'   => (!empty($link['method']) && strtolower($link['method']) === 'post') ? 'post' : null,
+                        'data-method'       => (!empty($link['method']) && strtolower($link['method']) === 'post') ? 'post' : null,
                     ];
+
 
                     echo $this->Html->link($iconHtml.$labelHtml, $link['url'], $attrs);
 
