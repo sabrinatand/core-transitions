@@ -231,37 +231,66 @@ $noGoals     = ($goalsCount === 0);
                                             <?php endif; ?>
 
                                             <?php if ($role === 'admin' && !$isArchivedEntity): ?>
-                                                <?= $this->Form->postLink(
+                                                <?= $this->Html->link(
                                                     __('Archive'),
-                                                    ['action'=>'archive',$g->id],
-                                                    ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Archive this goal?')]
+                                                    ['action' => 'archive', $g->id],
+                                                    [
+                                                        'class'            => 'menu-item',
+                                                        'role'             => 'menuitem',
+                                                        'data-confirm'     => true,
+                                                        'data-title'       => __('Archive goal?'),
+                                                        'data-message'     => __('Are you sure you want to archive “{0}”? You can restore it later from Archived Goals.', (string)$g->title),
+                                                        'data-ok-label'    => __('Archive'),
+                                                        'data-ok-class'    => 'btn-danger',
+                                                        'data-cancel-label'=> __('Cancel'),
+                                                        'data-cancel-class'=> 'btn-outline',
+                                                        'data-icon'        => $this->Url->image('icons/archive.png'),
+                                                        'data-method'      => 'post', // JS will POST with CSRF
+                                                    ]
                                                 ) ?>
                                             <?php elseif ($role === 'admin' && $isArchivedEntity): ?>
-                                                <?= $this->Form->postLink(
+                                                <?= $this->Html->link(
                                                     __('Unarchive'),
-                                                    ['action'=>'unarchive',$g->id],
-                                                    ['class'=>'menu-item','role'=>'menuitem','confirm'=>__('Restore this goal?')]
+                                                    ['action' => 'unarchive', $g->id],
+                                                    [
+                                                        'class'            => 'menu-item',
+                                                        'role'             => 'menuitem',
+                                                        'data-confirm'     => true,
+                                                        'data-title'       => __('Restore goal?'),
+                                                        'data-message'     => __('Restore “{0}” to Active Goals?', (string)$g->title),
+                                                        'data-ok-label'    => __('Restore'),
+                                                        'data-ok-class'    => 'btn-primary',
+                                                        'data-cancel-label'=> __('Cancel'),
+                                                        'data-cancel-class'=> 'btn-outline',
+                                                        'data-icon'        => $this->Url->image('icons/unarchive.png'),
+                                                        'data-method'      => 'post',
+                                                    ]
                                                 ) ?>
+
                                             <?php endif; ?>
 
                                             <?php if ($role === 'admin' && $inArchived): ?>
                                                 <?php
                                                 $redir = $this->Url->build(
-                                                    ['controller' => 'NdisGoals', 'action' => 'archived', '?' => $this->request->getQueryParams()],
-                                                    ['fullBase' => true]
+                                                    ['controller'=>'NdisGoals','action'=>'archived','?' => $this->request->getQueryParams()],
+                                                    ['fullBase'=>true]
                                                 );
                                                 ?>
-                                                <?= $this->Form->postLink(
+                                                <?= $this->Html->link(
                                                     __('Delete'),
+                                                    ['action' => 'delete', $g->id, '?' => ['redirect' => $redir]],
                                                     [
-                                                        'action' => 'delete',
-                                                        $g->id,
-                                                        '?' => ['redirect' => $redir]
-                                                    ],
-                                                    [
-                                                        'class'   => 'menu-item danger',
-                                                        'role'    => 'menuitem',
-                                                        'confirm' => __('Delete goal "{0}"?', (string)$g->title)
+                                                        'class'            => 'menu-item danger',
+                                                        'role'             => 'menuitem',
+                                                        'data-confirm'     => true,
+                                                        'data-title'       => __('Confirm deletion'),
+                                                        'data-message'     => __('Delete “{0}”? This cannot be undone.', (string)$g->title),
+                                                        'data-ok-label'    => __('Delete'),
+                                                        'data-ok-class'    => 'btn-danger',
+                                                        'data-cancel-label'=> __('Cancel'),
+                                                        'data-cancel-class'=> 'btn-outline',
+                                                        'data-icon'        => $this->Url->image('icons/delete-bin.png'),
+                                                        'data-method'      => 'post',
                                                     ]
                                                 ) ?>
                                             <?php endif; ?>
@@ -340,7 +369,6 @@ $noGoals     = ($goalsCount === 0);
     (() => {
         const searchForm  = document.getElementById('goals-search-form');
         const searchInput = document.getElementById('goalsSearchInput');
-
         const filtersBtn  = document.getElementById('goalsFiltersBtn');
         const popover     = document.getElementById('goalsFilterPopover');
         const filterForm  = document.getElementById('goals-filter-form');
@@ -389,6 +417,7 @@ $noGoals     = ($goalsCount === 0);
             const fd = new FormData(searchForm);
             for (const [k, v] of fd.entries()) params.set(k, v);
             params.set('page', '1');
+
             const base = searchForm.getAttribute('action') || window.location.pathname;
             const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
             if (inFlight) inFlight.abort();
@@ -416,7 +445,6 @@ $noGoals     = ($goalsCount === 0);
                 })
                 .catch(err => { if (err.name !== 'AbortError') searchForm.submit(); });
         }
-
         if (searchInput) {
             searchInput.addEventListener('compositionstart', () => { composing = true; });
             searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });

@@ -24,13 +24,19 @@ $roleLabels = [
     'participant'   => __('Participant'),
     'supportworker' => __('Support Worker'),
 ];
-$roleChipClass = match ($account->role) {
-    'admin'         => 'chip chip-red',
-    'supportworker' => 'chip chip-blue',
-    'participant'   => 'chip chip-green',
-    'guardian'      => 'chip chip-grey',
-    default         => 'chip ',
-};
+$isSuper = !empty($account->is_super_admin);
+
+$roleChipClass = $isSuper
+    ? 'chip chip-red'
+    : match ($account->role) {
+        'admin'         => 'chip chip-red',
+        'supportworker' => 'chip chip-blue',
+        'participant'   => 'chip chip-green',
+        'guardian'      => 'chip chip-grey',
+        default         => 'chip',
+    };
+
+$roleText = $isSuper ? __('Super Admin') : ($roleLabels[$account->role] ?? $account->role);
 
 $fmtTime = function ($v, string $fallback = '—') {
     if ($v instanceof \Cake\I18n\DateTimeInterface) {
@@ -89,16 +95,36 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
                 ) ?>
 
                 <?php if (empty($account->is_super_admin)): ?>
-                    <?= $this->Form->postLink(
+                    <?= $this->Html->link(
                         '<span class="material-symbols-outlined" aria-hidden="true">delete</span><span>' . h(__('Delete')) . '</span>',
                         ['action' => 'delete', $account->id],
                         [
-                            'class'   => 'btn danger-btn',
-                            'escape'  => false,
-                            'confirm' => __('Are you sure you want to delete # {0}?', $account->id),
+                            'class'              => 'btn danger-btn',   // keep your existing button look
+                            'escape'             => false,
+
+                            // 🔔 use custom confirm modal
+                            'data-confirm'       => true,
+                            'data-title'         => __('Delete account?'),
+                            'data-message'       => __(
+                                'Are you sure you want to delete “{0}”? This cannot be undone.',
+                                $displayName !== '' ? $displayName : ('#' . (int)$account->id)
+                            ),
+
+                            // match the brown pill styles you used elsewhere
+                            'data-ok-label'      => __('Delete'),
+                            'data-ok-class'      => 'btn-brown',
+                            'data-cancel-label'  => __('Cancel'),
+                            'data-cancel-class'  => 'btn-outline-brown',
+
+                            // icon in the modal
+                            'data-icon'          => $this->Url->image('icons/delete-bin.png'),
+
+                            // the handler will submit as POST after confirmation
+                            'data-method'        => 'post',
                         ]
                     ) ?>
                 <?php endif; ?>
+
             <?php endif; ?>
         </div>
     </header>
@@ -114,8 +140,12 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
                       title="<?= $account->is_active ? h(__('Active')) : h(__('Inactive')) ?>"></span>
             </h2>
             <div class="accv-sub">
-                <span class="<?= $roleChipClass ?>"><?= h($roleLabels[$account->role] ?? $account->role) ?></span>
+    <span
+        class="<?= h($roleChipClass) ?>"
+        style="<?= $isSuper ? 'background:#fccaca;color:#5e1d1d;border:none;' : '' ?>"
+    ><?= h($isSuper ? __('Super Admin') : ($roleLabels[$account->role] ?? $account->role)) ?></span>
             </div>
+
         </div>
 
         <div class="accv-body">

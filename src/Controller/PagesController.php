@@ -39,31 +39,67 @@ class PagesController extends AppController
         $this->set(compact('page', 'subpage'));
 
         // ============ Admin Dashboard ============
+        // ============ Admin Dashboard ============
         if ($page === 'home_admins') {
             $result = $this->Authentication->getResult();
             if (!$result || !$result->isValid()) {
                 return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
             }
 
-            $Accounts = $this->fetchTable('Accounts');
+            $Accounts   = $this->fetchTable('Accounts');
+            $NdisGoals  = $this->fetchTable('NdisGoals');
+            $Activities = $this->fetchTable('Activities');
 
-            $participantsActive = $Accounts->find()
-                ->where(['role' => 'participant', 'is_active' => 1])
+            // KPI counts
+            $participantsActive    = $Accounts->find()->where(['role' => 'participant',   'is_active' => 1])->count();
+            $supportWorkersActive  = $Accounts->find()->where(['role' => 'supportworker', 'is_active' => 1])->count();
+
+            // Screenshot semantics: “Total Users” = Participants + Guardians + Support Workers
+            $totalUsers = $Accounts->find()->where(['role IN' => ['participant','guardian','supportworker']])->count();
+
+            // “Goals Tracked” = all non-archived / active-status goals
+            $goalsTracked = $NdisGoals->find()
+                ->where(['status IN' => ['planned','in_progress','on_hold','completed']])
                 ->count();
 
-            $supportWorkersActive = $Accounts->find()
-                ->where(['role' => 'supportworker', 'is_active' => 1])
-                ->count();
+            // “Total Activities” (exclude on_hold to mirror “tracked/active” vibe in UI)
+            $totalActivities = $Activities->find()->where(['status !=' => 'on_hold'])->count();
+
+            // Simple “Participant Progress Overview” bars (top 4 participants by name)
+            $topParticipants = $Accounts->find()
+                ->select(['id','first_name','last_name'])
+                ->where(['role' => 'participant'])
+                ->orderBy(['first_name' => 'ASC','last_name' => 'ASC'])
+                ->limit(4)
+                ->all();
+
+            $chartBars = [];
+            foreach ($topParticipants as $p) {
+                $total = $Activities->find()->where(['participant_id' => $p->id, 'status !=' => 'on_hold'])->count();
+                $done  = $Activities->find()->where(['participant_id' => $p->id, 'status IN' => ['done','completed']])->count();
+                $pct   = $total > 0 ? (int)round($done * 100 / $total) : 0;
+                $label = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) ?: ('Participant ' . (int)$p->id);
+                $chartBars[] = ['label' => $label, 'pct' => max(0, min(100, $pct))];
+            }
 
             $admin = $Accounts->find()
                 ->where(['id' => $this->Authentication->getIdentity()->get('id')])
                 ->first();
 
-            $this->set(compact('admin', 'participantsActive', 'supportWorkersActive'));
-            $this->viewBuilder()->setTemplatePath('Pages')->setTemplate('home_admins');
+            $this->set(compact(
+                'admin',
+                'participantsActive',
+                'supportWorkersActive',
+                'totalUsers',
+                'goalsTracked',
+                'totalActivities',
+                'chartBars'
+            ));
 
+            $this->viewBuilder()->setTemplatePath('Pages')->setTemplate('home_admins');
             return $this->render();
         }
+
 
         // ============ Participant Dashboard ============
         if ($page === 'home_participants') {

@@ -67,27 +67,66 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
             <?php if ($isAdmin): ?>
                 <?php if ($isArchived): ?>
-                    <?= $this->Form->postLink(
+
+                    <?= $this->Html->link(
                         __('Unarchive'),
-                        ['controller'=>'NdisGoals','action'=>'unarchive',$ndisGoal->id],
-                        ['class'=>'btn rf-btn','confirm'=>__('Restore this goal to the Active list?')]
+                        ['controller' => 'NdisGoals', 'action' => 'unarchive', $ndisGoal->id],
+                        [
+                            'class'              => 'btn rf-btn',
+                            'data-confirm'       => true,
+                            'data-title'         => __('Unarchive goal?'),
+                            'data-message'       => __('Restore this goal to the Active list?'),
+                            'data-ok-label'      => __('Unarchive'),
+                            'data-ok-class'      => 'btn-brown',          // solid pill (same style as your “Confirm”)
+                            'data-cancel-label'  => __('Cancel'),
+                            'data-cancel-class'  => 'btn-outline-brown',  // outline pill (same as “Filters”)
+                            'data-icon'          => $this->Url->image('icons/unarchive.png'),
+                            'data-method'        => 'post',
+                        ]
                     ) ?>
+
                     <?php
-                    $redir = $this->Url->build(['controller'=>'NdisGoals','action'=>'archived'],['fullBase'=>true]);
+                    $redir = $this->Url->build(['controller'=>'NdisGoals','action'=>'archived'], ['fullBase'=>true]);
                     ?>
-                    <?= $this->Form->postLink(
+                    <?= $this->Html->link(
                         __('Delete'),
-                        ['controller'=>'NdisGoals','action'=>'delete',$ndisGoal->id,'?' => ['redirect'=>$redir]],
-                        ['class'=>'btn rf-btn danger','confirm'=>__('Delete this goal permanently?')]
+                        ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id, '?' => ['redirect' => $redir]],
+                        [
+                            'class'              => 'btn rf-btn danger',
+                            'data-confirm'       => true,
+                            'data-title'         => __('Delete goal?'),
+                            'data-message'       => __('This will permanently delete the goal and cannot be undone.'),
+                            'data-ok-label'      => __('Delete'),
+                            'data-ok-class'      => 'btn-brown',
+                            'data-cancel-label'  => __('Cancel'),
+                            'data-cancel-class'  => 'btn-outline-brown',
+                            'data-icon'          => $this->Url->image('icons/delete-bin.png'),
+                            'data-method'        => 'post',
+                        ]
                     ) ?>
+
                 <?php else: ?>
-                    <?= $this->Form->postLink(
+
+                    <?= $this->Html->link(
                         __('Archive'),
-                        ['controller'=>'NdisGoals','action'=>'archive',$ndisGoal->id],
-                        ['class'=>'btn rf-btn','confirm'=>__('Archive this goal? You can restore it from the Archived tab.')]
+                        ['controller' => 'NdisGoals', 'action' => 'archive', $ndisGoal->id],
+                        [
+                            'class'              => 'btn rf-btn',
+                            'data-confirm'       => true,
+                            'data-title'         => __('Archive this goal?'),
+                            'data-message'       => __('You can restore it any time from the “Archived” tab.'),
+                            'data-ok-label'      => __('Archive'),
+                            'data-ok-class'      => 'btn-brown',
+                            'data-cancel-label'  => __('Cancel'),
+                            'data-cancel-class'  => 'btn-outline-brown',
+                            'data-icon'          => $this->Url->image('icons/archive.png'),   // swap to your archive icon path
+                            'data-method'        => 'post',
+                        ]
                     ) ?>
+
                 <?php endif; ?>
             <?php endif; ?>
+
         </div>
     </header>
 
