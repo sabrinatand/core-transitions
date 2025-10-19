@@ -23,12 +23,16 @@ $inArchived  = ($this->request->getParam('action') === 'archived');
 $qVal        = trim((string)($this->request->getQuery('q') ?? ''));
 $goalsCount  = is_array($ndisGoals) ? count($ndisGoals) : (method_exists($ndisGoals, 'count') ? $ndisGoals->count() : 0);
 $noGoals     = ($goalsCount === 0);
+
+$csrfToken       = (string)($this->request->getAttribute('csrfToken') ?? '');
+$actUpdateBase   = rtrim($this->Url->build(['controller'=>'Activities','action'=>'updateStatus','_full'=>false], ['escape'=>false]), '/') . '/';
+$canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin'], true);
 ?>
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
 <?= $this->Html->script('goal-edit-form', ['block' => true]) ?>
 
 <section class="goals-shell container">
-    <meta name="csrfToken" content="<?= h($this->request->getAttribute('csrfToken')) ?>">
+    <meta name="csrfToken" content="<?= h($csrfToken) ?>">
     <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
             <?php $this->start('page_heading'); ?>
@@ -200,7 +204,6 @@ $noGoals     = ($goalsCount === 0);
 
                 $status  = $chipForStatus((string)$g->status);
                 $actsUrl = $this->Url->build(['controller'=>'Activities','action'=>'listForGoal',$g->id,'?' => ['limit'=>20]]);
-
                 $isArchivedEntity = $inArchived
                     || (string)($g->status ?? '') === 'archived'
                     || !empty($g->archived)
@@ -259,7 +262,7 @@ $noGoals     = ($goalsCount === 0);
                                                         'data-cancel-label'=> __('Cancel'),
                                                         'data-cancel-class'=> 'btn-outline',
                                                         'data-icon'        => $this->Url->image('icons/archive.png'),
-                                                        'data-method'      => 'post', // JS will POST with CSRF
+                                                        'data-method'      => 'post',
                                                     ]
                                                 ) ?>
                                             <?php elseif ($role === 'admin' && $isArchivedEntity): ?>
@@ -280,7 +283,6 @@ $noGoals     = ($goalsCount === 0);
                                                         'data-method'      => 'post',
                                                     ]
                                                 ) ?>
-
                                             <?php endif; ?>
 
                                             <?php if ($role === 'admin' && $inArchived): ?>
@@ -378,7 +380,11 @@ $noGoals     = ($goalsCount === 0);
     </div>
 </section>
 
-<!-- Search / filters / cards JS -->
+<script>
+    window.__ROLE_FLAGS__ = { canEditStatus: <?= $canEditStatus ? 'true' : 'false' ?> };
+    window.__ACT_UPDATE_BASE__ = <?= json_encode($actUpdateBase, JSON_UNESCAPED_SLASHES) ?>;
+</script>
+
 <script>
     (() => {
         const searchForm  = document.getElementById('goals-search-form');
@@ -433,10 +439,10 @@ $noGoals     = ($goalsCount === 0);
             params.set('page', '1');
 
             const base = searchForm.getAttribute('action') || window.location.pathname;
-            const url  = base + (base.includes('?') ? '&' : '?') + params.toString();
+            theUrl  = base + (base.includes('?') ? '&' : '?') + params.toString();
             if (inFlight) inFlight.abort();
             inFlight = new AbortController();
-            fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
+            fetch(theUrl, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
                 .then(r => r.text())
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -452,7 +458,7 @@ $noGoals     = ($goalsCount === 0);
                     const curCounter = document.querySelector('[data-goals-counter]');
                     if (newCounter && curCounter) curCounter.replaceWith(newCounter);
 
-                    history.replaceState(null, '', url);
+                    history.replaceState(null, '', theUrl);
                     syncTabLinks();
                     bindCards();
                     restoreOpenCard();
@@ -555,6 +561,7 @@ $noGoals     = ($goalsCount === 0);
                             body.innerHTML = html;
                             body.dataset.loaded = '1';
                             wireActivityLinks(card, body);
+                            if (window.enhanceRecentActivities) window.enhanceRecentActivities(body);
                         })
                         .catch(err => {
                             console.error('[listForGoal] fetch failed:', err);
@@ -562,6 +569,8 @@ $noGoals     = ($goalsCount === 0);
                             body.dataset.loaded = '1';
                         });
                 }
+            } else {
+                if (body && window.enhanceRecentActivities) window.enhanceRecentActivities(body);
             }
 
             if (opts.remember) {
@@ -609,7 +618,10 @@ $noGoals     = ($goalsCount === 0);
                 const body     = card.querySelector('[data-activities]');
                 if (!expander || !details) return;
                 let loaded = !!(body && body.children && body.children.length);
-                if (loaded && body) body.dataset.loaded = '1';
+                if (loaded && body) {
+                    body.dataset.loaded = '1';
+                    if (window.enhanceRecentActivities) window.enhanceRecentActivities(body);
+                }
                 expander.addEventListener('click', () => {
                     const open = expander.getAttribute('aria-expanded') === 'true';
                     if (open) {
@@ -718,7 +730,6 @@ $noGoals     = ($goalsCount === 0);
             }
         });
 
-        // Dashboard toggle
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('toggle-dashboard') && !e.target.disabled) {
                 const url = e.target.dataset.url;
@@ -751,7 +762,6 @@ $noGoals     = ($goalsCount === 0);
         syncTabLinks();
     })();
 </script>
-
 
 <script>
     (function initModalStack(){
@@ -804,9 +814,48 @@ $noGoals     = ($goalsCount === 0);
     })();
 </script>
 
-<!-- Add Goal modal loader -->
 <script>
     (() => {
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) { s.src = old.src; s.async = false; }
+                else { s.text = old.textContent || ''; }
+                document.body.appendChild(s);
+            });
+        }
+        function wireCancelableLite(modal){
+            if (!modal) return;
+            const mc = modal.querySelector('.modal-content');
+            if (mc){ mc.style.maxHeight = '92vh'; mc.style.overflow = 'auto'; }
+            const mb = modal.querySelector('.modal-body');
+            if (mb){ mb.style.maxHeight = 'calc(92vh - 80px)'; mb.style.overflow = 'auto'; }
+            const closeTop = () => (window.ModalStack && window.ModalStack.closeTop && window.ModalStack.closeTop());
+
+            const selectors = [
+                '[data-close-modal]',
+                '.modal-close',
+                '[data-close="1"]',
+                '.btn-cancel',
+                'button[name="cancel"]',
+                'button[type="button"].cancel',
+                'button[type="button"][data-action="cancel"]'
+            ];
+            selectors.forEach(sel=>{
+                modal.querySelectorAll(sel).forEach(btn=>{
+                    if(btn.__wired) return;
+                    btn.__wired = true;
+                    btn.addEventListener('click', (e)=>{ e.preventDefault(); closeTop(); });
+                });
+            });
+            if (!modal.__overlayWired) {
+                modal.__overlayWired = true;
+                modal.addEventListener('click', (e)=>{ if (e.target === modal) closeTop(); });
+            }
+        }
+
         function openGoalAdd() {
             const existing = document.getElementById('goalCreateModal');
             if (existing) existing.remove();
@@ -826,6 +875,10 @@ $noGoals     = ($goalsCount === 0);
                     document.body.appendChild(modal);
 
                     if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
+
+                    runScripts(tmp);
+                    runScripts(modal);
+                    wireCancelableLite(modal);
 
                     if (window.ModalStack) window.ModalStack.show(modal);
                     else modal.style.display = 'flex';
@@ -854,9 +907,7 @@ $noGoals     = ($goalsCount === 0);
             const scripts = container.querySelectorAll('script');
             scripts.forEach((old) => {
                 const s = document.createElement('script');
-                for (const {name, value} of Array.from(old.attributes)) {
-                    s.setAttribute(name, value);
-                }
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
                 if (old.src) { s.src = old.src; s.async = false; }
                 else { s.text = old.textContent || ''; }
                 document.body.appendChild(s);
@@ -913,7 +964,6 @@ $noGoals     = ($goalsCount === 0);
 </script>
 
 <script>
-    /* Patch: force character counters on ADD form without touching add_form.php */
     (function () {
         function hardCapToMax(el){
             const max = parseInt(el.getAttribute('maxlength')||'0',10);
@@ -972,8 +1022,388 @@ $noGoals     = ($goalsCount === 0);
     })();
 </script>
 
+<script>
+    (function(){
+        const I18N = {
+            Scheduled:  <?= json_encode(__('Scheduled')) ?>,
+            InProgress: <?= json_encode(__('In Progress')) ?>,
+            Completed:  <?= json_encode(__('Completed')) ?>,
+            Cancelled:  <?= json_encode(__('Cancelled')) ?>,
+            OnHold:     <?= json_encode(__('On Hold')) ?>,
+            ChangeTo:   <?= json_encode(__('Change status to')) ?>,
+            ConfirmUpd: <?= json_encode(__('Confirm status update')) ?>,
+            Update:     <?= json_encode(__('Update')) ?>,
+            Failed:     <?= json_encode(__('Update failed:')) ?>,
+            UpdateStatusLabel: "Update Status:"
+        };
+
+        const STATUS_LABELS = {
+            scheduled:   I18N.Scheduled,
+            in_progress: I18N.InProgress,
+            done:        I18N.Completed,
+            cancelled:   I18N.Cancelled,
+            on_hold:     I18N.OnHold,
+        };
+        const STATUS_OPTIONS = Object.entries(STATUS_LABELS);
+
+        const mapStatus = (raw) => {
+            const s = String(raw||'').trim().toLowerCase();
+            if (['done','completed','complete'].includes(s)) return 'done';
+            if (['in_progress','in progress'].includes(s))   return 'in_progress';
+            if (['scheduled'].includes(s))                   return 'scheduled';
+            if (['cancelled','canceled'].includes(s))        return 'cancelled';
+            if (['on_hold','on hold'].includes(s))           return 'on_hold';
+            return null;
+        };
+
+        function pickContainerForControls(row){
+            const pill = row.querySelector('.pill.status, .pill, .status, .badge');
+            if (pill && pill.parentElement) {
+                let holder = pill.parentElement.querySelector(':scope > .ra-controls');
+                if (!holder) {
+                    holder = document.createElement('div');
+                    holder.className = 'ra-controls';
+                    holder.style.display = 'flex';
+                    holder.style.alignItems = 'center';
+                    holder.style.gap = '12px';
+                    holder.style.marginTop = '10px';
+                    pill.parentElement.insertBefore(holder, pill.nextSibling);
+                }
+                return holder;
+            }
+            const actions = row.querySelector('.actions, .right, .pull-right, td:last-child');
+            if (actions) {
+                let wrap = actions.querySelector(':scope > .ra-controls');
+                if (!wrap) {
+                    wrap = document.createElement('div');
+                    wrap.className = 'ra-controls';
+                    wrap.style.display = 'flex';
+                    wrap.style.alignItems = 'center';
+                    wrap.style.gap = '12px';
+                    actions.prepend(wrap);
+                }
+                return wrap;
+            }
+            let tail = row.querySelector(':scope > .ra-controls');
+            if (!tail) {
+                tail = document.createElement('div');
+                tail.className = 'ra-controls';
+                tail.style.marginTop = '10px';
+                tail.style.display = 'flex';
+                tail.style.alignItems = 'center';
+                tail.style.gap = '12px';
+                row.appendChild(tail);
+            }
+            return tail;
+        }
+
+        function extractActivityId(row){
+            const d1 = row.getAttribute('data-activity-id') || row.dataset?.activityId;
+            if (d1 && /^\d+$/.test(d1)) return parseInt(d1,10);
+            const d2 = row.getAttribute('data-id') || row.dataset?.id;
+            if (d2 && /^\d+$/.test(d2)) return parseInt(d2,10);
+            const hid = row.querySelector('input[name="activity_id"], input[data-name="activity_id"]');
+            if (hid && /^\d+$/.test(hid.value||'')) return parseInt(hid.value,10);
+            const a = row.querySelector('a[href*="/activities/view/"], [data-href*="/activities/view/"]');
+            let href = a?.getAttribute?.('href') || a?.getAttribute?.('data-href') || '';
+            if (!href && a && 'dataset' in a && a.dataset.href) href = a.dataset.href;
+            const m = href && href.match(/\/activities\/view\/(\d+)/i);
+            if (m) return parseInt(m[1],10);
+            const txt = (row.textContent || '').trim();
+            const m2 = txt.match(/(?:ACT[-\s#:]*)?(\d{1,10})\b/);
+            if (m2) return parseInt(m2[1],10);
+            return null;
+        }
+
+        function detectCurrentStatus(row){
+            const d = row.getAttribute('data-status') || row.dataset?.status;
+            if (d) return mapStatus(d);
+            const pill = row.querySelector('.pill.status, .pill, .status, .badge');
+            if (pill) return mapStatus((pill.textContent||'').trim());
+            const cls = [
+                ...(row.className||'').split(/\s+/),
+                ...(row.querySelector('.status, .pill')?.className||'').split(/\s+/)
+            ];
+            const hit = cls.find(x=>/^st-/.test(x));
+            if (hit) return mapStatus(hit.replace(/^st-/, ''));
+            const txt = (row.textContent||'').toLowerCase();
+            if (/\bcompleted|done\b/.test(txt)) return 'done';
+            if (/\bin[- ]?progress\b/.test(txt)) return 'in_progress';
+            if (/\bscheduled\b/.test(txt))       return 'scheduled';
+            if (/\bon[- ]?hold\b/.test(txt))     return 'on_hold';
+            if (/\bcancel(l)?ed\b/.test(txt))    return 'cancelled';
+            return null;
+        }
+
+        function buildStatusDropdown(id, current){
+            const sel = document.createElement('select');
+            sel.className = 'form-select status-dropdown';
+            sel.style.minWidth = '220px';
+            sel.dataset.id = String(id);
+            sel.dataset.url = (window.__ACT_UPDATE_BASE__ || '') + String(id);
+            STATUS_OPTIONS.forEach(([val,label])=>{
+                const o = document.createElement('option');
+                o.value = val; o.textContent = label;
+                if (val === current) o.selected = true;
+                sel.appendChild(o);
+            });
+            sel.setAttribute('data-original', current || '');
+            return sel;
+        }
+
+        async function softRefreshRecentActivities(selectEl){
+            try{
+                const card = selectEl.closest('.goal-card');
+                const body = card?.querySelector('[data-activities]');
+                const url  = card?.getAttribute('data-activities-url') || card?.dataset?.activitiesUrl;
+                if (!card || !body || !url) { window.location.reload(); return; }
+                body.innerHTML = '<div style="padding:8px 0;color:#6b7280;">Refreshing…</div>';
+                const r = await fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} });
+                const html = await r.text();
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                body.innerHTML = html;
+                if (typeof window.enhanceRecentActivities === 'function') window.enhanceRecentActivities(body);
+            }catch(e){
+                console.warn('[recent-activities] soft refresh failed:', e);
+                window.location.reload();
+            }
+        }
+
+        function bindStatusDropdown(sel){
+            if (!sel || sel.dataset.bound === '1') return;
+            sel.dataset.bound = '1';
+            const csrf = document.querySelector('meta[name="csrfToken"]')?.content || '';
+
+            sel.addEventListener('mousedown', e => e.stopPropagation());
+            sel.addEventListener('click',     e => e.stopPropagation());
+
+            sel.addEventListener('change', function(){
+                const id = this.dataset.id;
+                const url = this.dataset.url;
+                const newStatus = this.value;
+                const original  = this.getAttribute('data-original') || '';
+                const label     = this.options[this.selectedIndex]?.text || newStatus;
+
+                const appModal = document.getElementById('appConfirmModal');
+                const appMsg   = document.getElementById('appConfirmText');
+                const appOk    = document.getElementById('appConfirmOk');
+                const message  = I18N.ChangeTo + ' "' + label + '"?';
+
+                const doUpdate = async () => {
+                    try {
+                        const res = await fetch(url, {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-Token': csrf
+                            },
+                            body: JSON.stringify({ status: newStatus })
+                        });
+                        const ct = res.headers.get('content-type') || '';
+                        if (!ct.includes('application/json')) {
+                            const text = await res.text();
+                            throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
+                        }
+                        const data = await res.json();
+                        if (!res.ok || !data?.success) throw new Error(data?.message || `HTTP ${res.status}`);
+
+                        const row  = sel.closest('[data-activity-id], tr, .card, .item, li') || document;
+                        const pill = row.querySelector('.pill.status, .pill, .status, .badge');
+                        if (pill && newStatus==='done') pill.textContent = I18N.Completed;
+
+                        sel.setAttribute('data-original', newStatus);
+
+                        await softRefreshRecentActivities(sel);
+
+                    } catch (err) {
+                        alert(I18N.Failed + ' ' + (err?.message || 'Unknown'));
+                        try { sel.value = original; } catch (_) {}
+                    }
+                };
+
+                if (appModal && appMsg && appOk) {
+                    appMsg.textContent = message;
+                    const titleEl   = appModal.querySelector('.modal-header h3');
+                    const prevTitle = titleEl?.textContent;
+                    const prevOkTxt = appOk?.textContent;
+                    if (titleEl) titleEl.textContent = I18N.ConfirmUpd;
+                    if (appOk)   appOk.textContent   = I18N.Update;
+
+                    const closeModal = () => { appModal.style.display = 'none'; };
+                    const restore = () => {
+                        if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
+                        if (appOk   && typeof prevOkTxt === 'string') appOk.textContent   = prevOkTxt;
+                        document.removeEventListener('click', onClose);
+                        document.removeEventListener('keydown', onEsc);
+                        appOk?.removeEventListener('click', onOk);
+                    };
+                    const onClose = (ev) => {
+                        if (ev.target === appModal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
+                            try { sel.value = original; } catch (_) {}
+                            restore(); closeModal();
+                        }
+                    };
+                    const onEsc = (ev) => {
+                        if (ev.key === 'Escape') {
+                            try { sel.value = original; } catch (_) {}
+                            restore(); closeModal();
+                        }
+                    };
+                    const onOk = async () => {
+                        document.removeEventListener('click', onClose);
+                        document.removeEventListener('keydown', onEsc);
+                        restore(); closeModal();
+                        await doUpdate();
+                    };
+
+                    document.addEventListener('click', onClose);
+                    document.addEventListener('keydown', onEsc);
+                    appOk?.addEventListener('click', onOk, { once: true });
+                    appModal.style.display = 'flex';
+                } else {
+                    if (window.confirm(message)) {
+                        doUpdate();
+                    } else {
+                        try { this.value = original; } catch (_) {}
+                    }
+                }
+            });
+        }
+
+        window.enhanceRecentActivities = function(root){
+            if (!window.__ROLE_FLAGS__?.canEditStatus) return;
+            const container = root && root.querySelector ? root : document;
+
+            const rows = Array.from(
+                container.querySelectorAll('[data-activity-id], tr, .activity-item, .card, li')
+            ).filter(el => !!extractActivityId(el));
+
+            rows.forEach(row => {
+                if (row.__raEnhanced) return;
+                row.__raEnhanced = true;
+
+                const id = extractActivityId(row);
+                if (!id) return;
+
+                const current = detectCurrentStatus(row) || 'scheduled';
+                const holder  = pickContainerForControls(row);
+
+                if (!holder.querySelector('.status-label')) {
+                    const label = document.createElement('span');
+                    label.className = 'status-label';
+                    label.textContent = I18N.UpdateStatusLabel;
+                    label.style.whiteSpace = 'nowrap';
+                    holder.appendChild(label);
+                }
+
+                if (!holder.querySelector('.status-dropdown')) {
+                    const sel = buildStatusDropdown(id, current);
+                    holder.appendChild(sel);
+                    bindStatusDropdown(sel);
+                }
+            });
+
+            if (!container.__raObserverBound) {
+                container.__raObserverBound = true;
+                const mo = new MutationObserver(muts=>{
+                    for (const m of muts) {
+                        for (const n of m.addedNodes) {
+                            if (!(n instanceof Element)) continue;
+                            n.querySelectorAll?.('.status-dropdown')?.forEach(bindStatusDropdown);
+                        }
+                    }
+                });
+                mo.observe(container, { childList: true, subtree: true });
+            }
+        };
+    })();
+</script>
+<script>
+    (() => {
+        if (window.__ACTIVITY_ADD_OPEN_HOOK_INSTALLED__) return;
+        window.__ACTIVITY_ADD_OPEN_HOOK_INSTALLED__ = true;
+
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) { s.src = old.src; s.async = false; document.body.appendChild(s); }
+                else { s.text = old.textContent || ''; document.body.appendChild(s); }
+            });
+        }
+
+        function wireCancelable(modal){
+            if (!modal) return;
+            const mc = modal.querySelector('.modal-content');
+            if (mc){ mc.style.maxHeight = '92vh'; mc.style.overflow = 'auto'; }
+            const mb = modal.querySelector('.modal-body');
+            if (mb){ mb.style.maxHeight = 'calc(92vh - 80px)'; mb.style.overflow = 'auto'; }
+            const closeTop = () => (window.ModalStack && window.ModalStack.closeTop && window.ModalStack.closeTop());
+            const selectors = [
+                '[data-close-modal]',
+                '.modal-close',
+                '[data-close="1"]',
+                '.btn-cancel',
+                'button[name="cancel"]',
+                'button[type="button"].cancel',
+                'button[type="button"][data-action="cancel"]'
+            ];
+            selectors.forEach(sel=>{
+                modal.querySelectorAll(sel).forEach(btn=>{
+                    if(btn.__wired) return;
+                    btn.__wired = true;
+                    btn.addEventListener('click', (e)=>{ e.preventDefault(); closeTop(); });
+                });
+            });
+            if (!modal.__overlayWired) {
+                modal.__overlayWired = true;
+                modal.addEventListener('click', (e)=>{ if (e.target === modal) closeTop(); });
+            }
+        }
+
+        async function openActivityAddModal(href){
+            const url = href.includes('?') ? (href + '&modal=1') : (href + '?modal=1');
+            try{
+                document.getElementById('activityAddModal')?.remove();
+                const r = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                    credentials: 'same-origin'
+                });
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+                const modal = tmp.querySelector('#activityAddModal') || tmp.firstElementChild;
+                if (!modal) throw new Error('Modal HTML not found (#activityAddModal)');
+                modal.classList.add('modal-overlay');
+                modal.setAttribute('data-remove-on-close', 'true');
+                document.body.appendChild(modal);
+
+                runScripts(tmp);
+                runScripts(modal);
+                wireCancelable(modal);
+                (window.ModalStack && window.ModalStack.show) ? window.ModalStack.show(modal) : modal.style.display='flex';
+            }catch(err){
+                console.error('[ActivityAddModal] load failed:', err);
+                window.location.assign(url);
+            }
+        }
+
+        document.addEventListener('click', function(e){
+            const a = e.target.closest('a[href*="/activities/add"]');
+            if (!a) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+            e.preventDefault();
+            openActivityAddModal(a.href);
+        });
+    })();
+</script>
+
 <style>
-    /* Details + menu */
     .details{display:none;padding:10px 12px 4px;border-top:1px dashed #eee;}
     .details.open{display:block;}
     .goal-card.row-link { cursor:pointer; transition: box-shadow .15s ease, transform .05s ease; }
@@ -1017,7 +1447,17 @@ $noGoals     = ($goalsCount === 0);
         cursor:pointer;
     }
     .modal-close:hover{ color:#111827; }
+
+    .ra-controls { display:flex; align-items:center; gap:12px; }
+    .ra-controls .status-label { font-weight:600; color:#374151; }
 </style>
+
+
+
+
+
+
+
 
 
 
