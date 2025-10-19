@@ -222,7 +222,14 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             </div>
 
             <?php if ($isAdmin || $isSupportWorker): ?>
-                <?= $this->Html->link(__('New Activity'), ['action' => 'add'], ['class' => 'btn rf-btn primary']) ?>
+                <a
+                    href="<?= $this->Url->build(['action' => 'add']) ?>"
+                    class="btn rf-btn primary js-open-activity-add"
+                    data-view="<?= h($viewMode) ?>"
+                    data-participant="<?= (int)($this->request->getQuery('participant_id') ?? 0) ?>"
+                    data-goal="<?= (int)($this->request->getQuery('goal_id') ?? 0) ?>"
+                    aria-haspopup="dialog"
+                ><?= __('New Activity') ?></a>
             <?php endif; ?>
         </div>
     </header>
@@ -313,15 +320,21 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     <div class="menu-list">
                                         <?= $this->Html->link(__('View'), ['action' => 'view', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
                                         <?php if ($can('edit', $a)) : ?>
-                                            <?= $this->Html->link(__('Edit'), ['action' => 'edit', $a->id], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                            <?= $this->Html->link(
+                                                __('Edit'),
+                                                ['action' => 'edit', $a->id, '?' => ['modal' => 1, 'back' => $this->request->getRequestTarget()]],
+                                                ['role' => 'menuitem', 'class' => 'menu-item js-open-activity-edit']
+                                            ) ?>
                                         <?php endif; ?>
 
                                         <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
-                                            <?= $this->Html->link(__('Add Shift Note'), [
-                                                'controller' => 'ProgressUpdates',
-                                                'action' => 'add',
-                                                '?' => ['activity_id' => $a->id]
-                                            ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
+                                            <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
+                                               role="menuitem"
+                                               class="menu-item js-open-shiftnote-add"
+                                               data-activity-id="<?= (int)$a->id ?>"
+                                               aria-haspopup="dialog">
+                                                <?= __('Add Shift Note') ?>
+                                            </a>
                                         <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
                                             <?= $this->Html->link(__('View Shift Note'), [
                                                 'controller' => 'ProgressUpdates',
@@ -438,11 +451,13 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                             </div>
 
                             <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
-                                <?= $this->Html->link(__('Add Shift Note'), [
-                                    'controller' => 'ProgressUpdates',
-                                    'action' => 'add',
-                                    '?' => ['activity_id' => $a->id]
-                                ], ['class' => 'btn rf-btn primary', 'style' => 'margin-top:.5rem;']) ?>
+                                <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
+                                   class="btn rf-btn primary js-open-shiftnote-add"
+                                   data-activity-id="<?= (int)$a->id ?>"
+                                   aria-haspopup="dialog"
+                                   style="margin-top:.5rem;">
+                                    <?= __('Add Shift Note') ?>
+                                </a>
                             <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
                                 <?= $this->Html->link(__('View Shift Note'), [
                                     'controller' => 'ProgressUpdates',
@@ -1012,4 +1027,192 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
+</style>
+<script>
+    (function(){
+        function msOpen(el){
+            const MS = window.ModalStack||{};
+            if (typeof MS.show==='function') MS.show(el);
+            else if (typeof MS.open==='function') MS.open(el);
+            else if (el) el.style.display='flex';
+        }
+
+        // Re-run inline/external scripts embedded in fetched HTML
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                // copy attributes (src, type, etc)
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) {
+                    s.src = old.src; s.async = false;
+                    document.body.appendChild(s);
+                } else {
+                    s.text = old.textContent || '';
+                    document.body.appendChild(s);
+                }
+            });
+        }
+
+        async function openActivityAddModal(params){
+            // remove any previous modal instance
+            document.getElementById('activityAddModal')?.remove();
+
+            const addBase = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
+            const view    = encodeURIComponent(params?.view || 'cards');
+            const pid     = Number(params?.participant || 0) || 0;
+            const gid     = Number(params?.goal || 0) || 0;
+
+            // Preserve where to return after save
+            const backUrl = encodeURIComponent(window.location.href);
+
+            const qs = [
+                'modal=1',
+                'view=' + view,
+                pid ? ('participant_id=' + pid) : '',
+                gid ? ('goal_id=' + gid) : '',
+                'back=' + backUrl
+            ].filter(Boolean).join('&');
+
+            const url = addBase + (addBase.includes('?') ? '&' : '?') + qs;
+
+            try {
+                const r = await fetch(url, {
+                    headers: { 'X-Requested-With':'XMLHttpRequest', 'Accept':'text/html' },
+                    credentials: 'same-origin'
+                });
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+
+                const modal = tmp.querySelector('#activityAddModal');
+                if (!modal) throw new Error('Modal HTML not found (#activityAddModal)');
+
+                modal.setAttribute('data-remove-on-close', 'true');
+                document.body.appendChild(modal);
+
+                // run any inline scripts the element ships with
+                runScripts(tmp);
+                runScripts(modal);
+
+                // If your add modal exposes an init hook, call it safely
+                if (typeof window.initActivityAddModal === 'function') {
+                    try { window.initActivityAddModal(modal); } catch (e) { console.warn(e); }
+                }
+
+                msOpen(modal);
+            } catch (err){
+                console.error('[AddActivityModal] load failed:', err);
+                // graceful fallback to full page add
+                const fallback = addBase + (addBase.includes('?') ? '&' : '?')
+                    + (pid ? ('participant_id='+pid+'&') : '')
+                    + (gid ? ('goal_id='+gid+'&') : '')
+                    + 'back=' + encodeURIComponent(window.location.href);
+                window.location.assign(fallback);
+            }
+        }
+
+        // Intercept clicks on the "New Activity" button
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.js-open-activity-add');
+            if (!btn) return;
+
+            // Let cmd/ctrl+click open in a new tab as normal
+            if (e.metaKey || e.ctrlKey) return;
+
+            e.preventDefault();
+            openActivityAddModal({
+                view: btn.getAttribute('data-view') || 'cards',
+                participant: btn.getAttribute('data-participant') || '0',
+                goal: btn.getAttribute('data-goal') || '0'
+            });
+        });
+    })();
+</script>
+<script>
+    (function(){
+        function msOpen(el){
+            const MS = window.ModalStack||{};
+            if (typeof MS.show==='function') MS.show(el);
+            else if (typeof MS.open==='function') MS.open(el);
+            else if (el) el.style.display='flex';
+        }
+
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
+                if (old.src) { s.src = old.src; s.async = false; document.body.appendChild(s); }
+                else { s.text = old.textContent || ''; document.body.appendChild(s); }
+            });
+        }
+
+        async function openShiftNoteAddModal(activityId){
+            // Remove previous instance if any
+            document.getElementById('shiftNoteAddModal')?.remove();
+
+            const addBase = <?= json_encode($this->Url->build(['controller'=>'ProgressUpdates','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
+            const backUrl = encodeURIComponent(window.location.href);
+            const qs = [
+                'modal=1',
+                activityId ? ('activity_id=' + encodeURIComponent(activityId)) : '',
+                'back=' + backUrl
+            ].filter(Boolean).join('&');
+            const url = addBase + (addBase.includes('?') ? '&' : '?') + qs;
+
+            try {
+                const r = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                    credentials: 'same-origin'
+                });
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+
+                const modal = tmp.querySelector('#shiftNoteAddModal');
+                if (!modal) throw new Error('Modal HTML not found (#shiftNoteAddModal)');
+
+                modal.setAttribute('data-remove-on-close', 'true');
+                document.body.appendChild(modal);
+
+                runScripts(tmp);
+                runScripts(modal);
+
+                if (typeof window.initShiftNoteAddModal === 'function') {
+                    try { window.initShiftNoteAddModal(modal); } catch (e) { console.warn(e); }
+                }
+                msOpen(modal);
+            } catch (err){
+                console.error('[AddShiftNoteModal] load failed:', err);
+                // graceful fallback: full page add
+                const fallback = addBase + (addBase.includes('?') ? '&' : '?')
+                    + 'modal=1&'
+                    + (activityId ? ('activity_id=' + encodeURIComponent(activityId) + '&') : '')
+                    + 'back=' + encodeURIComponent(window.location.href);
+                window.location.assign(fallback);
+            }
+        }
+
+        // Intercept clicks on “Add Shift Note”
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.js-open-shiftnote-add');
+            if (!btn) return;
+            if (e.metaKey || e.ctrlKey) return; // allow new tab
+            e.preventDefault();
+            const id = btn.getAttribute('data-activity-id') || '';
+            openShiftNoteAddModal(id);
+        });
+    })();
+</script>
+<style>
+    #shiftNoteAddModal input[type="time"].rf-input,
+    #shiftNoteAddModal select.rf-input,
+    #shiftNoteAddModal textarea.rf-textarea {
+        min-height:42px;
+    }
 </style>

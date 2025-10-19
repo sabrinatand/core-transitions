@@ -544,18 +544,38 @@ class ActivitiesController extends AppController
      */
     public function add()
     {
-        $activity  = $this->Activities->newEmptyEntity();
-        $identity  = $this->request->getAttribute('identity');
-        $role      = strtolower((string)($identity?->get('role') ?? ''));
+        $activity = $this->Activities->newEmptyEntity();
+        $identity = $this->request->getAttribute('identity');
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
         $accountId = (int)($identity?->get('id') ?? 0);
 
         $goalIdQuery        = (int)($this->request->getQuery('goal_id') ?? 0);
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
         $viewMode           = (string)($this->request->getQuery('view') ?? 'cards');
 
-        $contextGoal        = null;
+        $contextGoal = null;
         $contextParticipant = null;
 
+        // --- Modal gating: only allow ?modal=1 for GET, and AJAX (or ?modal=1) for POST ---
+        $modal = ((int)$this->request->getQuery('modal') === 1);
+        if ($this->request->is('get') && !$modal) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
+        }
+        if ($this->request->is('post') && !$this->request->is('ajax') && !$modal) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
+        }
+
+        // Treat only POST+AJAX as JSON mode
+        $isAjaxPost = $this->request->is('post') && $this->request->is('ajax');
+        if ($isAjaxPost) {
+            $this->autoRender = false;
+            $this->viewBuilder()->disableAutoLayout();
+            $this->response = $this->response
+                ->withType('json')
+                ->withHeader('X-Content-Type-Options', 'nosniff');
+        }
+
+        // Pre-fill context (goal or participant)
         if ($goalIdQuery) {
             $contextGoal = $this->Activities->NdisGoals->find()
                 ->where(['NdisGoals.id' => $goalIdQuery])
@@ -563,6 +583,13 @@ class ActivitiesController extends AppController
                 ->first();
 
             if ($contextGoal && !$this->isGoalActive($contextGoal)) {
+                if ($isAjaxPost) {
+                    return $this->response->withStatus(422)->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => __('You cannot add activities to an inactive goal.'),
+                        'errors'  => ['goal_id' => [__('You cannot add activities to an inactive goal.')]],
+                    ]));
+                }
                 $this->Flash->error(__('You cannot add activities to an inactive goal.'));
                 $contextGoal = null;
             }
@@ -583,66 +610,113 @@ class ActivitiesController extends AppController
             }
         }
 
+        // SW locked to self
         if ($role === 'supportworker') {
             $activity->account_id = $accountId;
         }
 
+        // Reasonable defaults
         if ($this->request->is('get')) {
-            $activity->status       = $activity->status ?: 'scheduled';
+            $activity->status       = $activity->status ?? 'scheduled';
             $activity->is_milestone = 0;
         }
 
-        $backUrl = $this->request->getQuery('back')
-            ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
+        // Where to go after save (back param or referer)
+        $backUrl = (string)(
+            $this->request->getQuery('back')
+            ?? $this->getRequest()->referer(true)
+            ?? \Cake\Routing\Router::url(['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]], true)
+        );
 
+        // Policy
         $this->Authorization->authorize($activity, 'add');
 
+        // ---------- Save ----------
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
+            // Respect context locks
             if ($contextGoal) {
                 $activity->goal_id        = (int)$contextGoal->id;
                 $activity->participant_id = (int)$contextGoal->participant_id;
             } elseif ($contextParticipant) {
                 $activity->participant_id = (int)$contextParticipant->id;
             }
-
             if ($role === 'supportworker') {
                 $activity->account_id = $accountId;
             }
 
+            // Normalise boolean
             $activity->is_milestone = (int)!!($activity->is_milestone ?? 0);
 
+            // Ensure goal is active and belongs to chosen participant
             if (!empty($activity->goal_id)) {
                 $goal = $this->Activities->NdisGoals->find()
-                    ->select(['id','participant_id','is_archived','status'])
+                    ->select(['id', 'participant_id', 'is_archived', 'status'])
                     ->where(['id' => (int)$activity->goal_id])
                     ->first();
 
                 if (!$goal || !$this->isGoalActive($goal)) {
+                    if ($isAjaxPost) {
+                        return $this->response->withStatus(422)->withStringBody(json_encode([
+                            'success' => false,
+                            'message' => __('The selected goal is inactive. Please choose an active goal.'),
+                            'errors'  => ['goal_id' => [__('The selected goal is inactive. Please choose an active goal.')]],
+                        ]));
+                    }
                     $this->Flash->error(__('The selected goal is inactive. Please choose an active goal.'));
                     return $this->redirect($this->request->getRequestTarget());
                 }
 
                 if (!empty($activity->participant_id) && (int)$activity->participant_id !== (int)$goal->participant_id) {
+                    if ($isAjaxPost) {
+                        return $this->response->withStatus(422)->withStringBody(json_encode([
+                            'success' => false,
+                            'message' => __('The selected goal does not belong to the chosen participant.'),
+                            'errors'  => ['goal_id' => [__('The selected goal does not belong to the chosen participant.')]],
+                        ]));
+                    }
                     $this->Flash->error(__('The selected goal does not belong to the chosen participant.'));
                     return $this->redirect($this->request->getRequestTarget());
                 }
             }
 
+            // Persist
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
-                $back = $this->resolveBackAfterSave($contextGoal, $contextParticipant, $viewMode);
-                return $this->redirect($back);
+                // Prefer the explicit ?back= URL sent from the opener; fall back to referer string we computed above
+                $redirectUrl = $backUrl;
+
+                if ($isAjaxPost) {
+                    return $this->response->withStringBody(json_encode([
+                        'success'  => true,
+                        'created'  => true,
+                        'id'       => (int)$activity->id,
+                        'redirect' => $redirectUrl,
+                    ]));
+                }
+
+                return $this->redirect($redirectUrl);
+            }
+
+            // Save failed: return field errors if any
+            if ($isAjaxPost) {
+                return $this->response->withStatus(422)->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => __('The activity could not be saved. Please, try again.'),
+                    'errors'  => $activity->getErrors(),
+                ]));
             }
 
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
+        // ---------- Options for selects ----------
         if ($role === 'supportworker') {
+            // participants assigned to this SW
             $participants = $this->fetchTable('Accounts')->find('list', [
-                'keyField'   => 'id',
+                'keyField' => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
             ])
                 ->matching('ParticipantSupportWorkers', function ($q) use ($accountId) {
@@ -652,24 +726,27 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
+            // goals for those participants (active)
             $goals = $this->Activities->NdisGoals->find('list', [
-                'keyField'   => 'id',
+                'keyField' => 'id',
                 'valueField' => 'title',
             ])
                 ->where([
                     'participant_id IN' => array_keys($participants) ?: [0],
                     'is_archived' => 0,
-                    'status IN' => ['planned','in_progress','on_hold'],
+                    'status IN' => ['planned', 'in_progress', 'on_hold'],
                 ])
                 ->orderByAsc('title')
                 ->toArray();
 
+            // SW list is locked to self
             $supportWorkers = [
                 $accountId => trim(($identity->get('first_name') ?? '') . ' ' . ($identity->get('last_name') ?? '')),
             ];
         } else {
+            // admins/others
             $participants = $this->fetchTable('Accounts')->find('list', [
-                'keyField'   => 'id',
+                'keyField' => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
             ])
                 ->where(['role' => 'participant'])
@@ -677,18 +754,18 @@ class ActivitiesController extends AppController
                 ->toArray();
 
             $goals = $this->Activities->NdisGoals->find('list', [
-                'keyField'   => 'id',
+                'keyField' => 'id',
                 'valueField' => 'title',
             ])
                 ->where([
                     'is_archived' => 0,
-                    'status IN' => ['planned','in_progress','on_hold'],
+                    'status IN' => ['planned', 'in_progress', 'on_hold'],
                 ])
                 ->orderByAsc('title')
                 ->toArray();
 
             $supportWorkers = $this->fetchTable('Accounts')->find('list', [
-                'keyField'   => 'id',
+                'keyField' => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
             ])
                 ->where(['role' => 'supportworker'])
@@ -696,7 +773,7 @@ class ActivitiesController extends AppController
                 ->toArray();
         }
 
-        // --- FORCE FILTER SW LIST WHEN CONTEXT IS LOCKED (Goal or Participant) ---
+        // If context locks participant, and user is not SW, restrict SW list to assigned SWs for that participant
         if (($contextGoal || $contextParticipant) && $role !== 'supportworker') {
             $pidToRestrict = $contextGoal
                 ? (int)$contextGoal->participant_id
@@ -713,7 +790,7 @@ class ActivitiesController extends AppController
 
             if (!empty($assignedSwIds)) {
                 $supportWorkers = $this->fetchTable('Accounts')->find('list', [
-                    'keyField'   => 'id',
+                    'keyField' => 'id',
                     'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
                 ])
                     ->where([
@@ -727,10 +804,11 @@ class ActivitiesController extends AppController
             }
         }
 
+        // Build SW→Participants map and Participant→Goals map for client filtering
         $swParticipantsMap = [];
         try {
             $PSW = $this->fetchTable('ParticipantSupportWorkers');
-            $rows = $PSW->find()->select(['participant_id','account_id'])->all();
+            $rows = $PSW->find()->select(['participant_id', 'account_id'])->all();
 
             $lockedPid = $contextGoal
                 ? (int)$contextGoal->participant_id
@@ -739,11 +817,7 @@ class ActivitiesController extends AppController
             foreach ($rows as $r) {
                 $swId = (int)$r->account_id;
                 $pid  = (int)$r->participant_id;
-
-                if (!$lockedPid && !array_key_exists($pid, $participants)) {
-                    continue;
-                }
-
+                if (!$lockedPid && !array_key_exists($pid, $participants)) continue;
                 $swParticipantsMap[$swId] ??= [];
                 $swParticipantsMap[$swId][] = $pid;
             }
@@ -753,20 +827,21 @@ class ActivitiesController extends AppController
 
         $participantGoalsMap = [];
         $goalRows = $this->Activities->NdisGoals->find()
-            ->select(['id','participant_id'])
+            ->select(['id', 'participant_id'])
             ->where([
                 'is_archived' => 0,
-                'status IN' => ['planned','in_progress','on_hold'],
+                'status IN' => ['planned', 'in_progress', 'on_hold'],
             ])
             ->all();
         foreach ($goalRows as $g) {
             $pid = (int)$g->participant_id;
             $gid = (int)$g->id;
-            if (!array_key_exists($gid, $goals)) continue;
+            if (!array_key_exists($gid, $goals)) continue; // only include listed goals
             $participantGoalsMap[$pid] ??= [];
             $participantGoalsMap[$pid][] = $gid;
         }
 
+        // View vars for page or modal
         $this->set(compact(
             'activity',
             'backUrl',
@@ -782,7 +857,24 @@ class ActivitiesController extends AppController
             'swParticipantsMap',
             'participantGoalsMap'
         ));
+
+        // Modal render when ?modal=1 (element)
+        if ((int)$this->request->getQuery('modal') === 1) {
+            $this->viewBuilder()->setLayout('ajax');
+
+            // 100-year max like edit()
+            $tz = new \DateTimeZone('Australia/Melbourne');
+            $maxDate = \Cake\I18n\FrozenDate::today($tz)->addYears(100)->format('Y-m-d');
+
+            $this->set(compact('maxDate'));
+            return $this->render('/element/add_activity_modal');
+        }
+
+        // No full-page add – force modal-only usage
+        throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
     }
+
+
     private function sanitizeBackUrl(?string $back): ?string
     {
         $back = trim((string)$back);
@@ -863,6 +955,18 @@ class ActivitiesController extends AppController
 
         // Is this the modal’s fetch() save?
         $isAjax = $this->request->is(['patch','post','put']) && $this->request->is('ajax');
+
+        // Hard-block direct page loads. Only allow ?modal=1 (for GET) and AJAX postbacks.
+        if ($this->request->is('get') && (int)$this->request->getQuery('modal') !== 1) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
+        }
+        // Also block non-AJAX writes unless they come from the modal route (?modal=1).
+        if ($this->request->is(['patch','post','put'])
+            && !$this->request->is('ajax')
+            && (int)$this->request->getQuery('modal') !== 1) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
+        }
+
         if ($isAjax) {
             $this->autoRender = false;
             $this->viewBuilder()->disableAutoLayout();
@@ -986,7 +1090,9 @@ class ActivitiesController extends AppController
 
                     $backUrl     = $this->request->getQuery('back');
                     $redirect    = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
-                    $redirectUrl = $this->Url->build($redirect, ['fullBase' => false]);
+
+                    // FIX: Use Router::url in controllers (UrlHelper isn't available here)
+                    $redirectUrl = Router::url($redirect, true);
 
                     if ($isAjax) {
                         return $this->response->withStringBody(json_encode([
@@ -1024,13 +1130,8 @@ class ActivitiesController extends AppController
             return $this->render('/element/edit_activity_modal');
         }
 
-        // Full page fallback
-        $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
-        $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
-        $isAdmin = ($role === 'admin');
-        $this->set(compact(
-            'activity','backUrl','goals','participants','viewMode','currentGoalInactive','assignedSw','isAdmin','currentSupportWorkerName','maxDate'
-        ));
+        // No full-page edit – force modal-only usage
+        throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
     }
 
     /**

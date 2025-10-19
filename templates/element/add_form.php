@@ -47,7 +47,14 @@ $this->Form->setTemplates([
 
             <?= $this->Form->create($entity, [
                 'id'  => 'goalCreateForm',
-                'url' => ['controller' => 'NdisGoals', 'action' => 'add', '?' => ['redirect' => $this->request->getRequestTarget()]],
+                'url' => [
+                    'controller' => 'NdisGoals',
+                    'action'     => 'add',
+                    '?'          => [
+                        'modal'    => 1,  // <-- ensure the controller sees this is a modal flow
+                        'redirect' => $this->request->getRequestTarget(),
+                    ],
+                ],
             ]) ?>
             <div id="goalCreateAlert" class="rf-alert" style="display:none"></div>
 

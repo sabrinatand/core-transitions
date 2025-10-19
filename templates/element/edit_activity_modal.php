@@ -51,7 +51,7 @@ $this->Form->unlockField('account_id');
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Edit Activity') ?></h2>
             <button type="button" class="modal-close ico-btn" data-close-modal="activityEditModal" aria-label="<?= h(__('Close')) ?>">
-                <?= $this->Html->image('close.png', ['alt' => '']) ?>
+                <span aria-hidden="true" style="font-size:22px;line-height:1;">×</span>
             </button>
         </header>
 
@@ -96,7 +96,7 @@ $this->Form->unlockField('account_id');
                                 'class'    => 'rf-input',
                                 'required' => true,
                             ]) ?>
-                            <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                            <span class="rf-select-icon" aria-hidden="true">▾</span>
                         </div>
                         <small class="muted"><?= __('Only support workers assigned to this participant are available.') ?></small>
                     <?php else: ?>
@@ -287,6 +287,11 @@ $this->Form->unlockField('account_id');
             if (!topMsg) return;
             topMsg.style.display = 'none';
             topMsg.textContent = '';
+        }
+        function clearFieldErrors(){
+            if (!form) return;
+            form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
+            form.querySelectorAll('.rf-error.__js, .rf-error').forEach(el => el.remove());
         }
         function clearFieldError(el){
             const wrap = el?.closest('.rf-field') || el?.parentElement || null;

@@ -343,12 +343,15 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
 <script>
     (function(){
+        const ACT_ID = <?= (int)$activity->id ?>;
+        const KEY_PER_ACT = 'ACT:back:' + ACT_ID;        // per-activity back target
+        const KEY_LASTLIST = 'ACT:lastList';             // optional global last-list (your existing key)
+
         function isSameOriginUrl(u){
-            try{
-                const url = new URL(u, location.origin);
-                return url.origin === location.origin;
-            }catch(e){ return false; }
+            try{ const url = new URL(u, location.origin); return url.origin === location.origin; }
+            catch(e){ return false; }
         }
+        // pages we never consider “list-like”
         function isChildPage(u){
             try{
                 const url = new URL(u, location.origin);
@@ -356,36 +359,82 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 return /(progress[-_]updates|shift[-_]notes|activities\/(add|edit))/.test(p);
             }catch(e){ return false; }
         }
+        // /activities/view/:id
+        function activityViewId(u){
+            try{
+                const url = new URL(u, location.origin);
+                const m = url.pathname.match(/\/activities\/view\/(\d+)(?:\/|$)/i);
+                return m ? m[1] : null;
+            }catch(e){ return null; }
+        }
 
-        (function rememberListLikeReferrer(){
-            const key = 'ACT:lastList';
-            if (document.referrer && isSameOriginUrl(document.referrer) && !isChildPage(document.referrer)) {
-                try { sessionStorage.setItem(key, document.referrer); } catch(_) {}
+        const explicitBack = (new URL(location.href)).searchParams.get('back') || '';
+
+        // ----- Establish the per-activity back target (idempotent) -----
+        (function establishPerActivityBack(){
+            let stored = '';
+            try{ stored = sessionStorage.getItem(KEY_PER_ACT) || ''; } catch(_){}
+
+            // If a ?back= is present, it wins and (re)sets the per-activity target.
+            if (explicitBack && isSameOriginUrl(explicitBack)) {
+                try { sessionStorage.setItem(KEY_PER_ACT, explicitBack); } catch(_){}
+                return;
+            }
+
+            // If we already have a per-activity target, do NOT overwrite on reloads (e.g. after modal save).
+            if (stored) return;
+
+            const ref = document.referrer || '';
+            const canUseRef = ref && isSameOriginUrl(ref) && !isChildPage(ref) &&
+                (activityViewId(ref) !== activityViewId(location.href));
+
+            // Fall back to your global last-list if present.
+            let lastList = '';
+            try { lastList = sessionStorage.getItem(KEY_LASTLIST) || ''; } catch(_){}
+
+            const candidate = canUseRef ? ref : (isSameOriginUrl(lastList) ? lastList : '');
+
+            if (candidate) {
+                try { sessionStorage.setItem(KEY_PER_ACT, candidate); } catch(_){}
             }
         })();
 
+        // (Optional) keep your global "last list" memory, but never store the same view page as current.
+        (function rememberGlobalList(){
+            const ref = document.referrer || '';
+            if (!ref || !isSameOriginUrl(ref) || isChildPage(ref)) return;
+            const curViewId = activityViewId(location.href);
+            const refViewId = activityViewId(ref);
+            if (curViewId && refViewId && curViewId === refViewId) return;
+            try { sessionStorage.setItem(KEY_LASTLIST, ref); } catch(_){}
+        })();
+
+        // ----- Back click -> prefer per-activity target, else fallback to your existing chain -----
         document.addEventListener('click', function(e){
             const a = e.target.closest('a[data-smart-back="1"]');
             if (!a) return;
 
             e.preventDefault();
 
-            const fallback   = a.getAttribute('data-fallback') || '/';
-            const explicit   = a.getAttribute('data-explicit-back') || '';
-            let   stored     = '';
-            try { stored = sessionStorage.getItem('ACT:lastList') || ''; } catch(_) {}
+            const fallback = a.getAttribute('data-fallback') || '/';
+            const explicitAttr = a.getAttribute('data-explicit-back') || '';
+
+            let perAct = '';
+            let lastList = '';
+            try { perAct   = sessionStorage.getItem(KEY_PER_ACT)   || ''; } catch(_){}
+            try { lastList = sessionStorage.getItem(KEY_LASTLIST)  || ''; } catch(_){}
 
             const ref = document.referrer || '';
 
             const candidates = [
-                explicit,
-                stored,
+                explicitAttr,
+                perAct,                                  // <— strongest persisted target for this activity
+                isSameOriginUrl(lastList) ? lastList : '',
                 (ref && isSameOriginUrl(ref) && !isChildPage(ref)) ? ref : '',
                 fallback
             ].filter(Boolean);
 
             const dest = candidates.find(isSameOriginUrl) || fallback;
-
             location.assign(dest);
         });
     })();
