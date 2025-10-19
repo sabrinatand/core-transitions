@@ -343,10 +343,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
 <style>
     /* minimal modal look used by add/edit modals (from your index.php) */
-    .modal-overlay{
-        position: fixed; inset: 0; display: none; z-index: 2000;
-        align-items: center; justify-content: center; background: rgba(0,0,0,.35);
-    }
+
     .modal-overlay[style*="display: flex"] { display:flex; }
     .modal-content{
         max-height: 92vh; display:flex; flex-direction:column;

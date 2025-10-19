@@ -54,7 +54,11 @@ if (!empty($crumbs)) {
                 <li class="breadcrumbs__item">
                     <?= $this->Html->link(h($homeLabel), $homeUrl, ['class' => 'breadcrumbs__link']) ?>
                 </li>
-                <li class="breadcrumbs__sep" aria-hidden="true">/</li>
+                <li class="breadcrumbs__sep" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="14" height="14" focusable="false" aria-hidden="true">
+                        <path d="M6 3l4 5-4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </li>
             <?php endif; ?>
 
             <?php foreach ($crumbs as $i => $c): ?>
@@ -79,32 +83,47 @@ if (!empty($crumbs)) {
 <?php endif; ?>
 
 <style>
-    /* Minimal, unobtrusive styling */
     .breadcrumbs{
-        --bc-text:#6b7280;       /* muted */
-        --bc-link:#374151;       /* dark slate */
-        font-size:.95rem;
-        margin:.25rem 0 0;
+        --bc-theme: #5B4424;
+        --bc-muted: #9aa3af;
+        --bc-sep:   #cfd6dd;
+        font-size: .95rem;
+        margin: .25rem 0 0;
     }
     .breadcrumbs__list{
-        list-style:none;
-        display:flex;
-        align-items:center;
-        gap:.5rem;
-        padding:0;
-        margin:0;
-        color:var(--bc-text);
+        list-style: none;
+        display: flex;
+        align-items: center;
+        gap: .4rem .6rem;
+        padding: 0;
+        margin: 0;
     }
-    .breadcrumbs__sep{ opacity:.6; }
     .breadcrumbs__link{
-        color:var(--bc-link);
-        text-decoration:none;
+        color: var(--bc-theme);
+        font-weight: 700;
+        text-decoration: none;
     }
-    .breadcrumbs__link:hover{ text-decoration:underline; }
+    .breadcrumbs__link:hover,
+    .breadcrumbs__link:focus{
+        text-decoration: underline;
+        outline: none;
+    }
     .breadcrumbs__current{
-        color:var(--bc-text);
-        font-weight:600;
+        color: var(--bc-muted);
+        font-weight: 700;
     }
+
+    /* Chevron separator */
+    .breadcrumbs__sep{
+        line-height: 0;
+        display: inline-flex;
+        align-items: center;
+        color: var(--bc-sep);
+    }
+    .breadcrumbs__sep svg{
+        display: block;
+    }
+
     @media (max-width:480px){
         .breadcrumbs{ font-size:.9rem; }
     }

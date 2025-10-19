@@ -213,8 +213,6 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         white-space: nowrap;          /* ensure the parentheses themselves never break */
     }
 
-    /* Confirm modal must always be on top of nested modals */
-    #appConfirmModal.modal-overlay { z-index: 2147483647 !important; }
 
 </style>
 

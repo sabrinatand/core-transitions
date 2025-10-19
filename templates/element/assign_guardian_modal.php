@@ -92,7 +92,6 @@ $csrf = $csrf ?? '';
     #assignModal.modal-overlay{
         position:fixed; inset:0; background:rgba(17,24,39,.45);
         display:flex; align-items:center; justify-content:center;
-        z-index:1000;
     }
     #assignModal .modal-header{
         position: relative;
@@ -329,10 +328,6 @@ $csrf = $csrf ?? '';
     /* Keep your existing combo-list visuals */
     /* Hide the caret when a value is selected so we never show two icons */
     #assignModal #gcombo.has-value::after{ display:none; }
-
-    /* Confirm modal must always be on top of nested modals */
-    #appConfirmModal.modal-overlay { z-index: 2147483647 !important; }
-
 
 </style>
 

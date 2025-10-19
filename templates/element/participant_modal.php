@@ -370,7 +370,7 @@ echo $this->Html->css('support');
         position: fixed; right: 16px; bottom: 16px;
         background: #222; color: #fff; padding: 8px 12px; border-radius: 8px;
         opacity: 0; pointer-events:none; transition: opacity .2s ease-in-out;
-        z-index: 9999; font-size:.85rem;
+        font-size:.85rem;
     }
     .toast.show { opacity: .95; }
     .toast.error { background: #b00020; }
@@ -575,6 +575,7 @@ echo $this->Html->css('support');
             handle(el);
         }, true);
     })();
+
 </script>
 
 <!-- Status dropdown handler (same behavior as Activities page) -->

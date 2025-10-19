@@ -30,6 +30,25 @@
     --sb-fg-dim: rgba(255,255,255,.85);
     --sb-hover: rgba(255,255,255,.12);
 }
+
+
+.topbar{ position: sticky; top: 0; z-index: var(--z-topbar); }
+.sidebar{ z-index: var(--z-sidebar); }
+.sidebar__scrim{ z-index: calc(var(--z-sidebar) - 1); }
+.sb-tip{ z-index: calc(var(--z-sidebar) + 1); } /* the tiny hover tip */
+
+/* Filter popovers / menus */
+.filter-popover{ z-index: var(--z-popover); }
+
+/* Flash / Toast stack is highest */
+#toast-stack{ z-index: var(--z-toast); }
+
+/* Every modal overlay (assign, SW, confirm, participant view, etc.) */
+.modal-overlay{ z-index: var(--z-modal) !important; }
+/* Confirm modal skin */
+#appConfirmModal.modal-overlay{ z-index: var(--z-modal) !important; }
+
+
 html {
     font-size: 12px;
     height: 100%
@@ -71,7 +90,7 @@ button, input, select, textarea, .sidebar__link, .btn {
     font-weight: 500;
 }
 
-.sidebar__launcher{ z-index: 3050; }
+.sidebar__launcher{  z-index: var(--z-topbar);}
 .sidebar__launcher,
 .sidebar__toggle{
     background:transparent;border:0;box-shadow:none;border-radius:0;
@@ -86,7 +105,7 @@ button, input, select, textarea, .sidebar__link, .btn {
 }
 
 .sidebar{
-    position:fixed;top:0;left:0;height:100%;z-index:6000;
+    position:fixed;top:0;left:0;height:100%;
     background:var(--sidebar-bg);color:var(--sidebar-fg);
     display:flex;flex-direction:column;overflow-x:visible;overflow-y:auto;
     transition:width .25s ease,left .25s ease;
@@ -115,7 +134,6 @@ button, input, select, textarea, .sidebar__link, .btn {
 .sidebar__text{transition:opacity .18s ease,visibility .18s ease}
 
 .main-content{flex:1;padding:1rem;transition:margin-left .25s ease,transform .25s ease;
-    z-index: 0;
     position: relative;
     transform: none;  }
 .sb-tip{
@@ -132,7 +150,6 @@ button, input, select, textarea, .sidebar__link, .btn {
     font-size: 13px;
     line-height: 1;
     display: none;
-    z-index: 6500;
     pointer-events: none;
 }
 .sb-tip::after{
@@ -194,7 +211,7 @@ button, input, select, textarea, .sidebar__link, .btn {
         }
 }
 
-.sidebar__scrim{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35);display:none;border:0}
+.sidebar__scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;border:0}
 .sidebar-open .sidebar__scrim{display:block}
 
 .skip-link{position:absolute;left:-9999px}
@@ -374,7 +391,6 @@ button, input, select, textarea, .sidebar__link, .btn {
 .topbar{
     position: sticky;
     top: 0;
-    z-index: 900;
     align-items: center;
     justify-content: space-between;
     padding: 10px 16px;
@@ -447,7 +463,7 @@ button, input, select, textarea, .sidebar__link, .btn {
         background: transparent;
         border: 0;
         box-shadow: none;
-        filter: none;pointer-events:auto; z-index:910;
+        filter: none;pointer-events:auto;
         -webkit-tap-highlight-color: transparent;
         transition: border-color .15s ease, color .15s ease, transform .05s ease;
         color: var(--sidebar-bg);
@@ -578,7 +594,7 @@ button, input, select, textarea, .sidebar__link, .btn {
     position:absolute; right:0; top:calc(100% + 8px);
     min-width:220px; background:#fff; border:1px solid var(--line,#E8E0D6);
     border-radius:14px; box-shadow:0 10px 24px rgba(0,0,0,.08);
-    padding:10px; display:none; z-index:1200;
+    padding:10px; display:none; z-index:var(--z-popover);
 }
 .userchip.is-open .userpanel{ display:block; }
 
