@@ -851,22 +851,19 @@ class ActivitiesController extends AppController
         // If you prefer to preserve view mode, use this instead:
         // return ['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]];
     }
-
-
     public function edit($id = null)
     {
-        $activity = $this->Activities->get($id, contain: ['SupportWorkers']);
-        $identity = $this->request->getAttribute('identity');
-        $role     = strtolower((string)($identity?->get('role') ?? ''));
+        $activity  = $this->Activities->get($id, contain: ['SupportWorkers']);
+        $identity  = $this->request->getAttribute('identity');
+        $role      = strtolower((string)($identity?->get('role') ?? ''));
         $accountId = (int)($identity?->get('id') ?? 0);
         $viewMode  = (string)($this->request->getQuery('view') ?? 'cards');
 
         $this->Authorization->authorize($activity, 'edit');
 
-        // Are we saving via the modal's fetch() call?
+        // Is this the modal’s fetch() save?
         $isAjax = $this->request->is(['patch','post','put']) && $this->request->is('ajax');
         if ($isAjax) {
-            // prevent any template output and force JSON for the whole request path
             $this->autoRender = false;
             $this->viewBuilder()->disableAutoLayout();
             $this->response = $this->response
@@ -878,12 +875,12 @@ class ActivitiesController extends AppController
         $originalAccountId     = (int)$activity->account_id;
         $originalGoalId        = (int)$activity->goal_id;
 
-        // ----- Form data (unchanged) -----
+        // -------- View data (unchanged) --------
         $participants = $this->fetchTable('Accounts')->find('list', [
             'keyField'   => 'id',
             'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
         ])->where([
-            'id' => (int)$activity->participant_id,
+            'id'   => (int)$activity->participant_id,
             'role' => 'participant'
         ])->toArray();
 
@@ -892,8 +889,8 @@ class ActivitiesController extends AppController
             'valueField' => 'title'
         ])->where([
             'participant_id' => (int)$activity->participant_id,
-            'is_archived' => 0,
-            'status IN' => ['planned','in_progress','on_hold'],
+            'is_archived'    => 0,
+            'status IN'      => ['planned','in_progress','on_hold'],
         ])->orderByAsc('title')->toArray();
 
         $goals = $activeGoals;
@@ -920,82 +917,98 @@ class ActivitiesController extends AppController
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
             ])->where([
-                'Accounts.role' => 'supportworker',
-                'Accounts.id IN' => $swIds,
+                'Accounts.role'   => 'supportworker',
+                'Accounts.id IN'  => $swIds,
             ])->orderByAsc('first_name')->toArray();
         }
 
-        // ----- Save (HTML + AJAX) -----
+        // Compute the "max future" date for UI (100 years)
+        $tz      = new \DateTimeZone('Australia/Melbourne');
+        $minDate = \Cake\I18n\FrozenDate::today($tz)->format('Y-m-d');
+        $maxDate = \Cake\I18n\FrozenDate::today($tz)->addYears(100)->format('Y-m-d');
+
+        // -------- Save (HTML + AJAX) --------
         if ($this->request->is(['patch','post','put'])) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
-            // If nothing actually changed, short-circuit (no save, no success flash)
+            // If nothing changed, return 422 for AJAX so the client shows the summary nicely
             if (!$activity->isDirty()) {
                 $msg = __('No changes to save.');
                 if ($isAjax) {
-                    return $this->response->withStringBody(json_encode([
+                    return $this->response->withStatus(422)->withStringBody(json_encode([
                         'success' => false,
-                        'noChange' => true,
                         'message' => (string)$msg,
+                        'errors'  => [], // none
                     ]));
                 }
                 $this->Flash->info($msg);
-                // Stay on the same page or go back to view; choose what you prefer:
                 return $this->redirect($this->request->getRequestTarget());
             }
 
-            if ($role === 'supportworker') {
-                $activity->participant_id = $originalParticipantId;
-                $activity->account_id     = $accountId ?: $originalAccountId;
-            } else {
-                if (!empty($activity->account_id) && !array_key_exists((int)$activity->account_id, $assignedSw)) {
-                    $msg = __('Selected support worker is not assigned to this participant.');
-                    if ($isAjax) {
-                        return $this->response->withStatus(422)->withStringBody(json_encode([
-                            'success' => false,
-                            'message' => $msg,
-                            'errors'  => ['account_id' => [$msg]],
-                        ]));
-                    }
-                    $this->Flash->error($msg);
-                    return $this->redirect($this->request->getRequestTarget());
-                }
-            }
-
-            // Preserve goal and normalise boolean
-            $activity->goal_id = $originalGoalId;
-            $activity->setDirty('goal_id', false);
-            $activity->is_milestone = (int)!!($activity->is_milestone ?? 0);
-
-            if ($this->Activities->save($activity)) {
-                // set the flash NOW so it shows after we navigate
-                $this->Flash->success(__('The activity has been saved.'));
-
-                // where to go after save
-                $backUrl     = $this->request->getQuery('back');
-                $redirect    = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
-                $redirectUrl = $this->Url->build($redirect, ['fullBase' => false]);
-
+            // If validator already has errors (e.g., date too far in the future), short-circuit with 422 JSON
+            if (!empty($activity->getErrors())) {
                 if ($isAjax) {
-                    // return JSON only; the client JS will close modal + navigate
-                    return $this->response->withStringBody(json_encode([
-                        'success'  => true,
-                        'redirect' => $redirectUrl,
+                    return $this->response->withStatus(422)->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => __('The activity could not be saved. Please fix the highlighted fields.'),
+                        'errors'  => $activity->getErrors(),
                     ]));
                 }
+                $this->Flash->error(__('The activity could not be saved. Please, try again.'));
+                // fall through to standard render
+            } else {
+                // Role-based field protection
+                if ($role === 'supportworker') {
+                    $activity->participant_id = $originalParticipantId;
+                    $activity->account_id     = $accountId ?: $originalAccountId;
+                } else {
+                    if (!empty($activity->account_id) && !array_key_exists((int)$activity->account_id, $assignedSw)) {
+                        $msg = __('Selected support worker is not assigned to this participant.');
+                        if ($isAjax) {
+                            return $this->response->withStatus(422)->withStringBody(json_encode([
+                                'success' => false,
+                                'message' => $msg,
+                                'errors'  => ['account_id' => [$msg]],
+                            ]));
+                        }
+                        $this->Flash->error($msg);
+                        return $this->redirect($this->request->getRequestTarget());
+                    }
+                }
 
-                return $this->redirect($redirect);
-            }
+                // Preserve goal and normalise boolean
+                $activity->goal_id = $originalGoalId;
+                $activity->setDirty('goal_id', false);
+                $activity->is_milestone = (int) !!($activity->is_milestone ?? 0);
 
-            $errorMsg = __('The activity could not be saved. Please, try again.');
-            if ($isAjax) {
-                return $this->response->withStatus(422)->withStringBody(json_encode([
-                    'success' => false,
-                    'message' => (string)$errorMsg,
-                    'errors'  => $activity->getErrors(),
-                ]));
+                if ($this->Activities->save($activity)) {
+                    $this->Flash->success(__('The activity has been saved.'));
+
+                    $backUrl     = $this->request->getQuery('back');
+                    $redirect    = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
+                    $redirectUrl = $this->Url->build($redirect, ['fullBase' => false]);
+
+                    if ($isAjax) {
+                        return $this->response->withStringBody(json_encode([
+                            'success'  => true,
+                            'redirect' => $redirectUrl,
+                        ]));
+                    }
+
+                    return $this->redirect($redirect);
+                }
+
+                // Save failed (rules/DB/etc.). Return 422 JSON either way.
+                $errorMsg = __('The activity could not be saved. Please, try again.');
+                if ($isAjax) {
+                    return $this->response->withStatus(422)->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => (string)$errorMsg,
+                        'errors'  => $activity->getErrors(), // may be empty
+                    ]));
+                }
+                $this->Flash->error($errorMsg);
             }
-            $this->Flash->error($errorMsg);
         }
 
         // ----- Modal render when ?modal=1 -----
@@ -1006,20 +1019,19 @@ class ActivitiesController extends AppController
             $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'view', $activity->id], true);
             $this->set(compact(
                 'activity','goals','participants','assignedSw','currentGoalInactive',
-                'currentSupportWorkerName','isAdmin','backUrl'
+                'currentSupportWorkerName','isAdmin','backUrl','maxDate'
             ));
             return $this->render('/element/edit_activity_modal');
         }
 
-        // Full-page fallback
+        // Full page fallback
         $backUrl = $this->request->getQuery('back') ?? $this->referer(['action' => 'index', '?' => ['view' => $viewMode]], true);
         $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
         $isAdmin = ($role === 'admin');
         $this->set(compact(
-            'activity','backUrl','goals','participants','viewMode','currentGoalInactive','assignedSw','isAdmin','currentSupportWorkerName'
+            'activity','backUrl','goals','participants','viewMode','currentGoalInactive','assignedSw','isAdmin','currentSupportWorkerName','maxDate'
         ));
     }
-
 
     /**
      * Delete method
