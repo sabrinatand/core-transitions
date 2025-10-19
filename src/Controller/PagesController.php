@@ -344,8 +344,14 @@ class PagesController extends AppController
                     ->all()
                     ->toList();
             }
+            $NewsEvents = $this->fetchTable('NewsEvents');
+            $newsEvents = $NewsEvents->find()
+                ->select(['id','title','slug','kind','created','image_path','image_alt'])
+                ->order(['created' => 'DESC'])
+                ->limit(4)
+                ->all();
 
-            $this->set(compact('supportWorker', 'assignedParticipants'));
+            $this->set(compact('supportWorker', 'assignedParticipants', 'newsEvents'));
 
             return $this->render('home_support_workers');
         }
