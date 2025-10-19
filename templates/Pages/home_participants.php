@@ -100,17 +100,41 @@ $trophyIcon = $this->Url->image('trophy.png');
 
             <div class="support-card card">
                 <?php if (!empty($supportTeam)): ?>
-                    <div class="sw-grid">
-                        <?php foreach ($supportTeam as $u):
-                            $nm  = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: ($u->email ?? ('#' . (int)($u->id ?? 0)));
-                            $ini = strtoupper(mb_substr(($u->first_name ?? $nm), 0, 1));
-                            ?>
-                            <div class="sw-card">
-                                <div class="sw-avatar" aria-hidden="true"><?= h($ini) ?></div>
-                                <div class="sw-name"><?= h($nm) ?></div>
+                    <?php
+                    $swCount = is_array($supportTeam)
+                        ? count($supportTeam)
+                        : ((is_countable($supportTeam) ? count($supportTeam) : 0));
+                    ?>
+
+                    <?php if ($swCount > 2): ?>
+                        <!-- ONLY scroll if >2; keeps your original item markup untouched -->
+                        <div class="sw-viewport">
+                            <div class="sw-grid">
+                                <?php foreach ($supportTeam as $u):
+                                    $nm  = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: ($u->email ?? ('#' . (int)($u->id ?? 0)));
+                                    $ini = strtoupper(mb_substr(($u->first_name ?? $nm), 0, 1));
+                                    ?>
+                                    <div class="sw-card">
+                                        <div class="sw-avatar" aria-hidden="true"><?= h($ini) ?></div>
+                                        <div class="sw-name"><?= h($nm) ?></div>
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
+                        </div>
+                    <?php else: ?>
+                        <!-- ≤2: original layout, no scroll -->
+                        <div class="sw-grid">
+                            <?php foreach ($supportTeam as $u):
+                                $nm  = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) ?: ($u->email ?? ('#' . (int)($u->id ?? 0)));
+                                $ini = strtoupper(mb_substr(($u->first_name ?? $nm), 0, 1));
+                                ?>
+                                <div class="sw-card">
+                                    <div class="sw-avatar" aria-hidden="true"><?= h($ini) ?></div>
+                                    <div class="sw-name"><?= h($nm) ?></div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                 <?php else: ?>
                     <span class="muted"><?= __('No support workers assigned.') ?></span>
                 <?php endif; ?>
@@ -493,6 +517,32 @@ $trophyIcon = $this->Url->image('trophy.png');
     function closeGoalModal(){ document.getElementById('goalModal').style.display = 'none'; }
 
 </script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.support-card .sw-viewport').forEach(function (vp) {
+            const grid = vp.querySelector('.sw-grid');
+            if (!grid) return;
+
+            const items = Array.from(grid.children).filter(el => el.classList.contains('sw-card'));
+            if (items.length <= 2) return;
+
+            function clamp() {
+                // clear, measure first row (first two tiles), then clamp
+                vp.style.maxHeight = '';
+                const firstRow = items.slice(0, 2);
+                const rowHeight = Math.max(...firstRow.map(el => el.getBoundingClientRect().height));
+                if (rowHeight > 0) vp.style.maxHeight = Math.ceil(rowHeight) + 'px';
+            }
+
+            clamp();
+            // keep accurate on resize/zoom/font changes
+            const ro = new ResizeObserver(clamp);
+            items.slice(0, 2).forEach(el => ro.observe(el));
+            window.addEventListener('resize', clamp);
+        });
+    });
+</script>
+
 
 <!-- Tiny modal -->
 <div id="goalModal" class="gmodal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="gmTitle">
@@ -544,6 +594,8 @@ $trophyIcon = $this->Url->image('trophy.png');
     .goals-section + .upcoming-section{
         margin-top: 12px;
     }
+    /* Only enables scrolling when the wrapper exists. No sizing or style overrides. */
+    .support-card .sw-viewport { overflow: auto; }
 
     /* Responsive: stack everything on small screens */
     @media (max-width: 900px){
@@ -556,4 +608,6 @@ $trophyIcon = $this->Url->image('trophy.png');
             grid-column: 1;
             margin-top: 10px;
         }
+
 </style>
+
