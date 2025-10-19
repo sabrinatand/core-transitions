@@ -100,7 +100,21 @@ $noGoals     = ($goalsCount === 0);
             <?= $this->Form->end() ?>
 
             <div class="filters-wrap">
-                <button id="goalsFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
+                <button
+                    id="goalsFiltersBtn"
+                    class="btn-icon-filter"
+                    type="button"
+                    aria-label="<?= h(__('Filters')) ?>"
+                    title="<?= h(__('Filters')) ?>"
+                >
+                    <img
+                        src="<?= $this->Url->image('icons/sort.png') ?>"
+                        alt=""
+                        width="18"
+                        height="18"
+                    />
+                </button>
+
                 <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
@@ -144,9 +158,9 @@ $noGoals     = ($goalsCount === 0);
 
             <?php if ($role === 'admin'): ?>
                 <?= $this->Html->link(
-                    __('New goal'),
+                    __('+ New goal'),
                     ['action' => 'add', '?' => ['modal' => 1]],
-                    ['class' => 'btn rf-btn primary js-open-goal-add']
+                    ['class' => 'btn rf-btn primary js-open-goal-add','id' => 'newAccountBtn']
                 ) ?>
             <?php endif; ?>
         </div>

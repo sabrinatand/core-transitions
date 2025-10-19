@@ -103,6 +103,11 @@ $hiName = $admin->first_name ?: $prettyFromEmail;
                 ['controller' => 'NdisGoals', 'action' => 'add'],
                 ['class' => 'qa-btn success', 'escape' => false]
             ) ?>
+            <?= $this->Html->link(
+                '📰  Manage News & Events',
+                ['controller' => 'NewsEvents', 'action' => 'manage'],
+                ['class' => 'qa-btn warn'] // reuse your button styles; change class if needed
+            ) ?>
         </aside>
     </div>
 </section>

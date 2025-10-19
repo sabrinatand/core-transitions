@@ -91,6 +91,46 @@ $getProp = function($obj, string $path, $fallback = null) {
         </div>
     </header>
 
+    <!-- News & Events -->
+
+    <section class="card gdb-news" style="margin-top:18px;">
+        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;"><?= __('News & Events') ?></h3>
+            <?= $this->Html->link(
+                __('View All'),
+                ['controller' => 'NewsEvents', 'action' => 'index'],
+                ['class' => 'btn btn-sm outline']
+            ) ?>
+        </div>
+
+        <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
+            <p class="muted" style="margin-top:6px;"><?= __('No news yet.') ?></p>
+        <?php else: ?>
+            <ul class="g-news-list">
+                <?php foreach ($newsEvents as $n):
+                    $href  = $this->Url->build(['controller'=>'NewsEvents','action'=>'view',$n->slug]);
+                    $src   = $n->image_path ? ltrim((string)$n->image_path, '/') : 'placeholder-news.png';
+                    $alt   = $n->image_alt ?: $n->title;
+                    ?>
+                    <li class="g-news-item">
+                        <a href="<?= $href ?>" class="g-news-thumb">
+                            <?= $this->Html->image($src, ['alt' => $alt, 'loading' => 'lazy']) ?>
+                        </a>
+                        <div class="g-news-info">
+                            <a href="<?= $href ?>" class="g-news-title"><?= h($n->title) ?></a>
+                            <div class="g-news-meta">
+                                <?= $n->created?->i18nFormat('d MMM y') ?>
+                                <?php if ($n->kind === 'event'): ?>
+                                    <span class="pill" style="margin-left:6px;"><?= __('Event') ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
+
     <!-- Recent Updates -->
     <?php
     if (!isset($getProp) || !is_callable($getProp)) {
@@ -134,7 +174,7 @@ $getProp = function($obj, string $path, $fallback = null) {
     };
     ?>
 
-    <section class="card" style="margin-top:18px;">
+    <section class="card gdb-updates" style="margin-top:0">
         <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
             <h3 style="margin:0;"><?= __('Recent Updates') ?></h3>
             <?= $this->Html->link(
@@ -232,7 +272,7 @@ $getProp = function($obj, string $path, $fallback = null) {
     </section>
 
     <!-- Linked participants + active goals -->
-    <section class="card" style="margin-top:18px;">
+    <section class="card gdb-linked"  style="margin-top:0">
         <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
             <h3 style="margin:0;"><?= __('Your Linked Participants') ?></h3>
         </div>
@@ -358,6 +398,8 @@ $getProp = function($obj, string $path, $fallback = null) {
     </section>
 </section>
 
+
+
 <!-- PV MODAL -->
 <div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
     <div class="modal-content modal-xl">
@@ -415,6 +457,82 @@ $getProp = function($obj, string $path, $fallback = null) {
     .progress .bar{position:relative;flex:1;height:8px;background:#f1f5f9;border-radius:999px;overflow:hidden}
     .progress .bar > span{position:absolute;left:0;top:0;bottom:0;background:#10b981;border-radius:999px}
     .progress .percent{font-size:.9rem;color:#374151}
+
+    /*news and events*/
+    /* Make the page body (inside the shell) a 2-column grid */
+    .gdb-shell > .container{
+        display:grid;
+        grid-template-columns: 320px 1fr;  /* left sidebar | right content */
+        gap:16px;
+        align-items:start;
+        margin-top:18px;
+    }
+
+    /* Assume the three big cards are direct children of .container in this order:
+       1) News card  2) Recent Updates  3) Linked Participants
+       Place #1 in the left column; #2 and #3 stack in the right column. */
+    .gdb-shell > .container > .card:nth-of-type(1){ grid-column: 1; }
+    .gdb-shell > .container > .card:nth-of-type(2){ grid-column: 2; }
+    .gdb-shell > .container > .card:nth-of-type(3){ grid-column: 2; }
+
+    /* Mobile: stack everything */
+    @media (max-width: 980px){
+        .gdb-shell > .container{ grid-template-columns: 1fr; }
+        .gdb-shell > .container > .card:nth-of-type(1),
+        .gdb-shell > .container > .card:nth-of-type(2),
+        .gdb-shell > .container > .card:nth-of-type(3){
+            grid-column: 1;
+        }
+    }
+
+    /* Optional niceties for the news list (if you use it) */
+    .g-news-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+    .g-news-item{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center}
+    .g-news-thumb img{width:84px;height:64px;object-fit:cover;border-radius:8px;display:block}
+    .g-news-title{font-weight:700;text-decoration:none;color:inherit}
+    .g-news-title:hover{text-decoration:underline}
+    .g-news-meta{color:#6b7280;font-size:.9rem}
+
+
+</style>
+
+<style>
+/*    news and events*/
+    /* 2-col layout: left = News, right = Updates + Linked Participants stacked */
+    .gdb-shell{
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        column-gap: 16px;
+        row-gap: 0;                /* no vertical gap between rows */
+        align-items: start;
+    }
+
+    /* ensure header spans both columns (if used) */
+    .gdb-shell > .gdb-header{ grid-column: 1 / -1; }
+
+    /* place the three cards */
+    .gdb-shell > .gdb-news{    grid-column: 1; }
+    .gdb-shell > .gdb-updates{ grid-column: 2; }
+    .gdb-shell > .gdb-linked{  grid-column: 2; }
+
+    .gdb-shell > .gdb-updates,
+    .gdb-shell > .gdb-linked{
+        margin: 0 !important;                /* frameworks often add margin to .card */
+    }
+
+    /* some CSS libs add .card + .card { margin-top: … } — override it here */
+    .gdb-shell .card + .card{ margin-top: 0 !important; }
+
+    /* also remove heading block margins that can push the card edges */
+    .gdb-shell h3,
+    .gdb-shell .section-title{ margin-top: 0 !important; margin-bottom: 8px; }
+
+    /* mobile: stack everything */
+    @media (max-width: 980px){
+        .gdb-shell{
+            grid-template-columns: 1fr;
+        }
+        .gdb-shell > *{ grid-column: 1 !important; }
 </style>
 
 <script>

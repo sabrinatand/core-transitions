@@ -55,6 +55,7 @@ return function (RouteBuilder $routes): void {
 
 //    $routes->connect('/activities/calendar', ['controller' => 'Activities', 'action' => 'calendar']);
     $routes->connect('/activities/sw-feed',  ['controller' => 'Activities', 'action' => 'swFeed', '_ext' => 'json']);
+
     $routes->connect(
         '/activities/update-status/:id',
         ['controller' => 'Activities', 'action' => 'updateStatus']
@@ -122,6 +123,9 @@ return function (RouteBuilder $routes): void {
             '/guardian/recent-updates',
             ['controller' => 'Pages', 'action' => 'recentUpdates']
         );
+
+
+
 
 
         /*

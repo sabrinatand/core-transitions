@@ -8,11 +8,29 @@ $this->assign('title', $this->fetch('title') ?: 'Oops!');
 $cakeDescription = 'Core Transitions - Align with your CORE, navigate transitions with confidence';
 
 // Do NOT use $this->Identity here (helper may not be loaded during exceptions)
-$req        = $this->getRequest();
-$identity   = $req->getAttribute('identity'); // Authentication\IdentityInterface|null
-$isLoggedIn = (bool)$identity;
-$role       = $isLoggedIn ? strtolower((string)$identity->get('role')) : 'public';
-$isLogin    = false;
+$req      = $this->getRequest();
+$identity = $req->getAttribute('identity'); // may exist even for guests
+
+// helper to read fields from array/ArrayAccess/entity
+$get = function ($src, $key) {
+    if (is_array($src)) return $src[$key] ?? null;
+    if ($src instanceof ArrayAccess) return $src[$key] ?? null;
+    if (is_object($src) && method_exists($src, 'get')) return $src->get($key);
+    if (is_object($src) && property_exists($src, $key)) return $src->$key;
+    return null;
+};
+
+$role = strtolower((string)($get($identity, 'role') ?? 'public'));
+$identifier = (is_object($identity) && method_exists($identity, 'getIdentifier'))
+    ? $identity->getIdentifier()
+    : ($get($identity, 'id') ?? null);
+
+// Logged-in only if an identifier exists AND role isn’t a guest/public role
+$isLoggedIn = !empty($identifier) && !in_array($role, ['public','guest','anonymous'], true);
+
+// Show nav only for authenticated users
+$showNav = $isLoggedIn;
+
 
 // Menus (same as your default layout)
 $menus = [
@@ -89,18 +107,12 @@ $asset = function (string $path): string {
     <link rel="stylesheet" href="<?= h($asset('css/forms.css')) ?>">
 
     <?php
-    // Optional site bundles (uncomment if these files exist in webroot/css)
-    // echo '<link rel="stylesheet" href="'.h($asset('css/rf-base.css')).'">';
-    // echo '<link rel="stylesheet" href="'.h($asset('css/rf-layout.css')).'">';
-    // echo '<link rel="stylesheet" href="'.h($asset('css/rf-components.css')).'">';
-
     // Per-role CSS (if present)
     if (isset($roleCssMap[$role])) {
         foreach ($roleCssMap[$role] as $cssFile) {
             echo '<link rel="stylesheet" href="' . h($asset('css/' . $cssFile . '.css')) . '">' . PHP_EOL;
         }
     }
-
     // Any view-pushed CSS
     echo $this->fetch('css');
     ?>
@@ -108,7 +120,7 @@ $asset = function (string $path): string {
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<?php if (!$isLogin): ?>
+<?php if ($showNav): ?>
     <button
         class="sidebar__launcher js-sidebar-toggle"
         aria-controls="sidebar-nav"
@@ -118,14 +130,15 @@ $asset = function (string $path): string {
     </button>
 
     <?php
-    // Render your existing navbar; guard so errors here never break the page
+    // Render navbar only for authenticated users
     try {
         echo $this->element('navbar', [
-            'brand'     => 'Core Transitions',
-            'links'     => $links,
-            'authLinks' => $authLinks,
-            'identity'  => $isLoggedIn ? $identity : null, // pass identity explicitly
-            'errorMode' => true, // you can use this in the element to skip heavy checks
+            'brand'        => 'Core Transitions',
+            'links'        => $links,
+            'authLinks'    => $authLinks,
+            'identity'     => $isLoggedIn ? $identity : null, // pass only when logged in
+            'showUserChip' => $isLoggedIn,                     // render chip only if logged in
+            'errorMode'    => true,
         ]);
     } catch (\Throwable $e) {
         // \Cake\Log\Log::error('[error_layout] navbar failed: ' . $e->getMessage());
@@ -133,12 +146,10 @@ $asset = function (string $path): string {
     ?>
 <?php endif; ?>
 
-<main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
+<main id="main" class="main-content<?= !$showNav ? ' main-content--flush' : '' ?>" tabindex="-1">
     <?= $this->fetch('content') ?>
 
-    <?php if (!$isLogin): ?>
-        <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
-    <?php endif; ?>
+    <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
 </main>
 
 <!-- JS (from webroot/js) -->

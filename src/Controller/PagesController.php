@@ -304,8 +304,16 @@ class PagesController extends AppController
                     ->all()
                     ->toList();
             }
+            // ---- Latest News & Events for participant dashboard ----
+            $NewsEvents = $this->fetchTable('NewsEvents');
 
-            $this->set(compact('participant', 'goals', 'activities', 'supportTeam'));
+            $newsEvents = $NewsEvents->find()
+                ->select(['id','title','slug','kind','created','image_path','image_alt','body'])
+                ->order(['created' => 'DESC'])
+                ->limit(4)
+                ->all();
+
+            $this->set(compact('participant', 'goals', 'activities', 'supportTeam', 'newsEvents'));
             return $this->render('home_participants');
         }
 
@@ -336,8 +344,14 @@ class PagesController extends AppController
                     ->all()
                     ->toList();
             }
+            $NewsEvents = $this->fetchTable('NewsEvents');
+            $newsEvents = $NewsEvents->find()
+                ->select(['id','title','slug','kind','created','image_path','image_alt'])
+                ->order(['created' => 'DESC'])
+                ->limit(4)
+                ->all();
 
-            $this->set(compact('supportWorker', 'assignedParticipants'));
+            $this->set(compact('supportWorker', 'assignedParticipants', 'newsEvents'));
 
             return $this->render('home_support_workers');
         }
@@ -552,6 +566,13 @@ class PagesController extends AppController
                 }
                 $recentUpdates = $tmp;
             }
+            // Latest News & Events for guardians (top 4)
+            $NewsEvents = $this->fetchTable('NewsEvents');
+            $newsEvents = $NewsEvents->find()
+                ->select(['id','title','slug','kind','created','image_path','image_alt'])
+                ->order(['created' => 'DESC'])
+                ->limit(4)
+                ->all();
 
             $this->set(compact(
                 'participants',
@@ -564,6 +585,7 @@ class PagesController extends AppController
                 'q',
                 'recentUpdates',
                 'hasNextUpdates',
+                'newsEvents'
             ));
 
             return $this->render('home_guardians');
