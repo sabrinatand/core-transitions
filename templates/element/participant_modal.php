@@ -8,7 +8,6 @@ $goals    = $participant->ndis_goals ?? [];
 
 $identity = $this->request->getAttribute('identity');
 $role = strtolower((string)($identity?->get('role') ?? ''));
-
 $roleKey = preg_replace('/[^a-z]/', '', $role);
 
 // goal status pill
@@ -86,7 +85,7 @@ echo $this->Html->css('support');
             <?= __('Goals') ?>
         </button>
 
-        <?php if ($roleKey === 'admin'): ?> <!-- 只有 admin 能看到 Connections 按钮 -->
+        <?php if ($roleKey === 'admin'): ?>
             <button id="tab-connections" type="button" class="pvm-tab"
                     data-tab="connections" aria-controls="pv-connections" aria-selected="false">
                 <?= __('Connections') ?>
@@ -157,122 +156,130 @@ echo $this->Html->css('support');
                         'action'     => 'toggleDashboard',
                         (int)$g->id
                     ], ['_full' => true]);
+
+                    // activity progress for label
+                    $actTotal = $actCount;
+                    $actDone  = 0;
+                    foreach ((array)$acts as $__a) { if (($__a->status ?? '') === 'done') { $actDone++; } }
+                    $actPct = $actTotal > 0 ? (int)round(($actDone / $actTotal) * 100) : 0;
                     ?>
-                    <article class="pvm-goal">
-                        <div class="pvm-goal-top">
-                            <a class="pvm-goal-title-link" href="<?= $viewUrl ?>">
-                                <div class="pvm-goal-title"><?= h($g->title ?: __('Goal')) ?></div>
-                            </a>
-                            <div class="pvm-goal-right">
+                    <!-- GOAL CARD (wireframe hierarchy) -->
+                    <article class="goal-card" aria-labelledby="goal-ttl-<?= $gid ?>">
+                        <header class="goal-card__head">
+                            <div class="goal-card__title-wrap">
+                                <a class="goal-card__title-link" href="<?= $viewUrl ?>">
+                                    <h4 id="goal-ttl-<?= $gid ?>" class="goal-card__title"><?= h($g->title ?: __('Goal')) ?></h4>
+                                </a>
+                            </div>
+
+                            <div class="goal-card__topright">
+                                <span class="<?= $statusClass($g->status) ?>"><?= h($g->status_label ?? ucfirst((string)$g->status)) ?></span>
+                                <a class="goal-card__view" href="<?= $viewUrl ?>" aria-label="<?= h(__('View goal')) ?>">⋯</a>
+                            </div>
+
+                            <!-- second row: toggle on the right, below the pill/kebab -->
+                            <div class="goal-card__meta-left"></div>
+                            <div class="goal-card__meta-right">
                                 <?php if ($roleKey === 'admin'): ?>
-                                    <label class="dash-toggle" title="<?= h(__('Show this goal on participant dashboard')) ?>">
+                                    <label class="pd-toggle">
                                         <input
                                             type="checkbox"
                                             class="js-toggle-dashboard"
                                             data-goal-id="<?= (int)$g->id ?>"
                                             data-endpoint="<?= h($endpoint) ?>"
-                                            <?php if ($showOnDash): ?>checked<?php endif; ?>
+                                            <?= $showOnDash ? 'checked' : '' ?>
                                             aria-label="<?= h(__('Show on participant dashboard')) ?>">
-                                        <span class="dash-toggle-text"><?= __('Show on participant dashboard') ?></span>
+                                        <?= __('Show on participant dashboard') ?>
                                     </label>
                                 <?php endif; ?>
+                            </div>
+                        </header>
 
-                                <span class="<?= $statusClass($g->status) ?>"><?= h($g->status_label ?? ucfirst((string)$g->status)) ?></span>
 
-                                <a class="pvm-goal-arrow" href="<?= $viewUrl ?>" aria-label="<?= h(__('View goal')) ?>">
-                                    <span class="pvm-open" aria-hidden="true">›</span>
-                                </a>
+                        <div class="goal-card__progress" role="group" aria-label="<?= h(__('Goal progress')) ?>">
+                            <div class="pvm-bar"><span style="width:<?= $actTotal ? $actPct : $pct ?>%"></span></div>
+                            <div class="goal-card__progress-label">
+                                <?= $actTotal ? h("{$actDone}/{$actTotal} " . __('activities')) : h(__('No activities yet')) ?>
                             </div>
                         </div>
 
-                        <div class="pvm-progress">
-                            <div class="pvm-bar"><span style="width:<?= $pct ?>%"></span></div>
-                        </div>
-                    </article>
-
-                    <div class="pvm-goal-acts">
-                        <div class="pvm-goal-acts__head">
-                            <h4 class="sub-title" style="margin:0;"><?= __('Recent activities') ?></h4>
-                            <div class="goal-actions">
+                        <div class="goal-card__subhead">
+                            <h5 class="goal-card__subttl"><?= __('Activities') ?></h5>
+                            <div class="goal-card__cta">
                                 <?php if ($roleKey !== 'guardian'): ?>
                                     <?= $this->Html->link(
                                         __('New Activity'),
                                         ['controller'=>'Activities','action'=>'add','?' => [
-                                            'modal'   => 1,
-                                            'goal_id' => $gid,
-                                            'view'    => 'cards',
-                                            'back'    => $this->request->getRequestTarget(), // graceful fallback
+                                            'modal'=>1,'goal_id'=>$gid,'view'=>'cards','back'=>$this->request->getRequestTarget()
                                         ]],
-                                        [
-                                            'class'          => 'btn rf-btn primary js-open-activity-add',
-                                            'data-view'      => 'cards',
-                                            'data-participant' => (int)$participant->id,
-                                            'data-goal'        => (int)$gid,
-                                            'aria-haspopup'     => 'dialog',
-                                        ]
+                                        ['class'=>'btn rf-btn primary js-open-activity-add','data-view'=>'cards','data-participant'=>(int)$participant->id,'data-goal'=>(int)$gid,'aria-haspopup'=>'dialog']
                                     ) ?>
                                 <?php endif; ?>
-
-                                <?php if ($hasActs): ?>
-                                    <?= $this->Html->link(
-                                        __('View'),
-                                        ['controller'=>'Activities','action'=>'index','?' => ['goal_id'=>$gid,'view'=>'cards']],
-                                        ['class'=>'btn rf-btn', 'aria-label'=>__('View activities for this goal')]
-                                    ) ?>
+                                <?php if ($actTotal > 0): ?>
+                                    <?= $this->Html->link(__('View'), ['controller'=>'Activities','action'=>'index','?' => ['goal_id'=>$gid,'view'=>'cards']], ['class'=>'btn rf-btn']) ?>
                                 <?php endif; ?>
                             </div>
                         </div>
 
-                        <?php if (count($acts) === 0): ?>
-                            <div class="muted"><?= __('No activities yet for this goal.') ?></div>
+                        <?php if ($actTotal === 0): ?>
+                            <div class="empty muted"><?= __('No activities yet for this goal.') ?></div>
                         <?php else: ?>
-                            <ul class="pvm-act-ul">
+                            <ul class="act-list" aria-label="<?= h(__('Activities list')) ?>">
                                 <?php foreach ($acts as $a): ?>
                                     <?php
                                     $labelPretty = $prettyStatus($a->status ?? '');
-                                    $updateUrl   = $this->Url->build(['controller' => 'Activities', 'action' => 'updateStatus', $a->id]);
+                                    $updateUrl   = $this->Url->build(['controller'=>'Activities','action'=>'updateStatus',$a->id]);
                                     ?>
-                                    <li class="pvm-act-li">
-                                        <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>">
-                                            <?= h($labelPretty) ?>
-                                        </span>
-                                        <span class="date">
-                                            <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
-                                        </span>
-                                        <a class="title js-activity-view" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
-                                            <?= h($a->title ?: ('ACT-'.$a->id)) ?>
-                                        </a>
-                                        <span class="time">
-                                            <?php if ($a->start_time || $a->finish_time): ?>
-                                                (<?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>)
-                                            <?php endif; ?>
-                                        </span>
+                                    <li class="act-row">
+                                        <div class="act-row__left">
+                                            <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>"><?= h($labelPretty) ?></span>
+                                        </div>
+
+                                        <div class="act-row__main">
+                                            <a class="act-row__title js-activity-view" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
+                                                <?= h($a->title ?: ('ACT-'.$a->id)) ?>
+                                            </a>
+                                            <div class="act-row__meta">
+                                  <span class="meta-badge">
+                                    <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
+                                  </span>
+                                                <?php if ($a->start_time || $a->finish_time): ?>
+                                                    <span class="meta-badge">
+                                      <?= h(($a->start_time ?: '—') . '–' . ($a->finish_time ?: '—')) ?>
+                                    </span>
+                                                <?php endif; ?>
+                                                <?php if (!empty($a->location)): ?>
+                                                    <span class="meta-text"><?= h($a->location) ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
 
                                         <?php if ($roleKey !== 'guardian'): ?>
-                                            <span class="muted" style="margin-left:10px;"><?= __('Update status') ?>:</span>
-                                            <select
-                                                class="form-select status-dropdown"
-                                                data-id="<?= (int)$a->id ?>"
-                                                data-url="<?= $updateUrl ?>"
-                                                aria-label="<?= h(__('Change status for {0}', $a->title ?: ('ACT-'.$a->id))) ?>"
-                                                style="min-width:160px;margin-left:6px;">
-                                                <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                                                <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                                                <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                                                <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                                <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
-                                            </select>
+                                            <div class="act-row__right">
+                                                <label class="act-row__label"><?= __('Update status') ?></label>
+                                                <select
+                                                    class="form-select status-dropdown"
+                                                    data-id="<?= (int)$a->id ?>"
+                                                    data-url="<?= $updateUrl ?>"
+                                                    aria-label="<?= h(__('Change status for {0}', $a->title ?: ('ACT-'.$a->id))) ?>">
+                                                    <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                                                    <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                                                    <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                                                    <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                                                    <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
+                                                </select>
+                                            </div>
                                         <?php endif; ?>
                                     </li>
                                 <?php endforeach; ?>
                             </ul>
                         <?php endif; ?>
-                    </div>
+                    </article>
                 <?php endforeach; ?>
             <?php endif; ?>
         </section>
 
-        <?php if ($roleKey === 'admin'): ?> <!-- 只有 admin 渲染 Connections 整个分区 -->
+        <?php if ($roleKey === 'admin'): ?>
             <section id="pv-connections" class="pvm-panel" role="tabpanel" aria-labelledby="tab-connections" hidden>
                 <h3 class="pvm-conn-title"><?= __('Guardian') ?></h3>
 
@@ -339,41 +346,109 @@ echo $this->Html->css('support');
 
 <style>
     .pvm-panel[hidden]{display:none}
-    .pvm-goal { margin-bottom: 12px; }
-
-    .pvm-goal-top{ display:flex; align-items:center; gap:12px; }
-    .pvm-goal-title-link{ text-decoration:none; color:inherit; flex:1; min-width:0; }
-    .pvm-goal-title{ font-weight:600; }
-    .pvm-goal-right{ display:flex; align-items:center; gap:12px; margin-left:8px; }
-    .pvm-goal-arrow{ text-decoration:none; color:inherit; display:flex; align-items:center; }
-    .pvm-open{ font-size:1.25rem; line-height:1; opacity:.7; }
-
-    .pvm-goal-acts { padding:10px 12px 4px; border-top:1px dashed #eee; }
-    .pvm-goal-acts__head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;}
-    .pvm-act-ul{ list-style:none; padding:0; margin:0; }
-    .pvm-act-li{ display:flex; gap:8px; align-items:center; padding:6px 0; flex-wrap:wrap; }
-    .pill{ padding:2px 8px; border-radius:12px; font-size:.75rem; }
+    /* legacy pills + bits kept */
+    .pill{ padding:2px 8px; border-radius:12px; font-size:.95rem;color: #605e5b; }
     .st-in-progress{ background:#e7f3ff; }
     .st-scheduled{ background:#f0f4f8; }
     .st-done{ background:#e9f9ef; }
     .st-cancelled{ background:#fdecec; }
     .pvm-act-li .date{ color:#666; }
     .pvm-act-li .time{ color:#999; }
-
     .goal-actions .btn{ margin-left:6px; }
-
-    .dash-toggle{ display:flex; align-items:center; gap:6px; font-size:.85rem; white-space:nowrap; }
+    .dash-toggle{ display:flex; align-items:center; gap:6px; font-size:1.1rem; white-space:nowrap; }
     .dash-toggle input[type="checkbox"]{ transform: scale(1.05); cursor:pointer; }
     .dash-toggle-text{ opacity:.85; }
-
-    .toast {
-        position: fixed; right: 16px; bottom: 16px;
-        background: #222; color: #fff; padding: 8px 12px; border-radius: 8px;
-        opacity: 0; pointer-events:none; transition: opacity .2s ease-in-out;
-        font-size:.85rem;
-    }
+    .toast { position: fixed; right: 16px; bottom: 16px; background: #222; color: #fff; padding: 8px 12px; border-radius: 8px; opacity: 0; pointer-events:none; transition: opacity .2s ease-in-out; font-size:.85rem;}
     .toast.show { opacity: .95; }
     .toast.error { background: #b00020; }
+
+    /* ===== Shell / Overview (unchanged essentials) ===== */
+    .pvm-shell{ display: grid; grid-template-columns: 300px 1fr; min-height: 560px; }
+    @media (max-width: 880px){ .pvm-shell{ grid-template-columns: 1fr; } }
+    .pvm-side{ display:flex; flex-direction:column; gap:14px; background:#f7f4ef; border-right:1px solid #eee6d9; padding:16px; }
+    .pvm-side .pvm-tab{ display:flex; align-items:center; justify-content:center; height:48px; padding:0 16px; width:100%; border:1px solid transparent; border-radius:14px; background:#f3efe7; color:#3b2f1c; font-weight:700; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; transition:background .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease; }
+    .pvm-side .pvm-tab:hover{ background:#ece4d5; }
+    .pvm-side .pvm-tab.is-active, .pvm-side .pvm-tab[aria-selected="true"]{ background:#7a5a2e; color:#fff; border-color:transparent; box-shadow:none; }
+    .pvm-side .pvm-tab:focus-visible{ outline:3px solid #d6c6a8; outline-offset:2px; }
+    .pvm-main{ padding:18px; overflow:auto }
+    .pv-head{ display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+    .pv-avatar{ width:60px; height:60px; border-radius:999px; background:#e9e2d6; border:2px solid #fff; display:grid; place-items:center; font:800 24px/1 "Poppins", system-ui; color:#5B4424; box-shadow:0 2px 6px rgba(0,0,0,.06); }
+    .pv-title{ margin:0; font-weight:800; }
+    .pv-sub{ color:#6B5E52; font-size:14px; }
+    .pv-grid{ display:grid; gap:12px; grid-template-columns:1fr; max-width:760px; }
+    .pvm-sec{ font-size:20px; font-weight:800; color:#5b4631; letter-spacing:.02em; text-transform:uppercase; margin:16px 0 6px; }
+    .pv-label, .pvm-field-label{ font-size:12px; font-weight:800; color:#7b6a56; text-transform:uppercase; letter-spacing:.06em; margin:0 0 4px; }
+    .pv-value, .pvm-field-value{ font-size:16px; line-height:1.55; color:#2b2a28; font-weight:500; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .pvm-field{ margin-top:14px; }
+    .pvm-note{ font-size:14px; color:#6B5E52; }
+
+    /* ====== NEW: Wireframe goal/activities hierarchy ====== */
+    .goal-card{
+        background:#fff;border:1px solid #E8E0D6;border-radius:16px;
+        padding:16px;margin:14px 0 18px;
+    }
+    .goal-card__head{
+        display:grid;
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        column-gap:12px;
+        row-gap:10px;
+        align-items:center;
+    }
+    .goal-card__title-wrap{ grid-column:1 / 2; grid-row:1 / 2; }
+    .goal-card__topright{
+        grid-column: 2 / 3;
+        grid-row: 1 / 2;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        justify-content: flex-end;   /* push contents to the right */
+        justify-self: end;           /* push the whole group to the right edge of the grid cell */
+    }
+
+
+    .goal-card__meta-left{ grid-column:1 / 2; grid-row:2 / 3; }
+    .goal-card__meta-right{
+        grid-column: 2 / 3;
+        grid-row: 2 / 3;
+        display: flex;
+        justify-content: flex-end;   /* align the toggle to the right */
+        margin-top: 8px;             /* space between pill/kebab and toggle */
+    }
+    @media (max-width: 560px){
+        .goal-card__meta-right{ justify-content: flex-start; margin-top: 6px; }
+    }
+    .goal-card__title{ margin:0;font:800 22px/1.25 "Poppins",system-ui;color:#2B2B2B }
+    .goal-card__title-link{ color:inherit;text-decoration:none }
+    .goal-card__title-link:focus-visible{ outline:3px solid #cdb898;outline-offset:3px;border-radius:10px }
+    .goal-card__actions{ display:flex;align-items:center;gap:12px }
+    .goal-card__view{ display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;text-decoration:none;color:#6B5E52;background:#F6F2EA }
+    .goal-card__view:hover{ background:#EFE6D7 }
+
+    .goal-card__progress{ margin-top:10px }
+    .pvm-bar{ height:12px; border-radius:999px; background:#f2ede6; border:1px solid #e6e0d6; overflow:hidden; }
+    .pvm-bar > span{ display:block; height:100%; background:#6b5125; }
+    .goal-card__progress .pvm-bar{ height:14px }
+    .goal-card__progress-label{ margin-top:6px; font-weight:700; color:#6B5E52; font-size:1.4rem; }
+
+    .goal-card__subhead{ margin-top:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; border-top:1px solid #bcb3a9; padding-top:10px; }
+    .goal-card__subttl{ margin:0; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#6B5E52; font-size:1.6rem; }
+
+    .act-list{ list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px }
+    .act-row{
+        display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center;
+        padding:10px 8px; border-radius:12px; background:#FAF8F4; border:1px solid #EEE6D9;
+    }
+    @media(max-width:760px){ .act-row{ grid-template-columns:1fr; align-items:start } }
+    .act-row__left{ display:flex; align-items:center }
+    .act-row__main{ min-width:0 }
+    .act-row__title{ display:inline-block; margin:0 0 2px; font:700 18px/1.3 "Poppins",system-ui; color:#2B2B2B; text-decoration:none; }
+    .act-row__title:hover{ text-decoration:underline }
+    .act-row__meta{ display:flex; flex-wrap:wrap; gap:8px; color:#6B5E52 }
+    .meta-badge{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; border:1px solid #E6E0D6; background:#FFF }
+    .meta-text{ opacity:.9 }
+    .act-row__right{ display:flex; align-items:center; gap:8px }
+    .act-row__label{ font-size:12px; font-weight:800; color:#7b6a56; text-transform:uppercase }
 </style>
 
 <!-- Tabs + deep-link persistence -->
@@ -390,9 +465,7 @@ echo $this->Html->css('support');
         }
 
         function showTab(tabName){
-            // safety: if missing (e.g., Connections hidden for SW), fallback
             if (!tabExists(tabName)) tabName = 'overview';
-
             const targetId = 'pv-' + tabName;
             tabs.forEach(b=>{
                 const on = b.getAttribute('data-tab') === tabName;
@@ -434,19 +507,13 @@ echo $this->Html->css('support');
 <!-- Preserve back link when opening activity -->
 <script>
     (function(){
-        function buildBack(){
-            return location.pathname + location.search + location.hash;
-        }
+        function buildBack(){ return location.pathname + location.search + location.hash; }
         function withBack(href){
             try{
                 const u = new URL(href, window.location.origin);
-                if (!u.origin || u.origin === window.location.origin) {
-                    u.searchParams.set('back', buildBack());
-                }
+                if (!u.origin || u.origin === window.location.origin) { u.searchParams.set('back', buildBack()); }
                 return u.toString();
-            }catch(e){
-                return href;
-            }
+            }catch(e){ return href; }
         }
 
         document.addEventListener('click', function(e){
@@ -575,7 +642,6 @@ echo $this->Html->css('support');
             handle(el);
         }, true);
     })();
-
 </script>
 
 <!-- Status dropdown handler (same behavior as Activities page) -->
@@ -749,7 +815,7 @@ echo $this->Html->css('support');
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.js-open-activity-add');
             if (!btn) return;
-            if (e.metaKey || e.ctrlKey) return; // allow new tab
+            if (e.metaKey || e.ctrlKey) return;
             e.preventDefault();
             openActivityAddModal({
                 view: btn.getAttribute('data-view') || 'cards',
@@ -759,5 +825,3 @@ echo $this->Html->css('support');
         });
     })();
 </script>
-
-

@@ -25,14 +25,30 @@
     --z-sidebar:  300;
     --z-popover:  800;
     --z-modal:   5000;
-    --z-toast:   9000;
+    --z-toast:   100000;
 }
 .modal-overlay,
 .gmodal,
 .rf-modal {
     z-index: var(--z-modal) !important;
 }
-#toast-stack { z-index: var(--z-toast); }
+#toast-stack{
+    position: fixed;
+    z-index: var(--z-toast);
+    top: max(18px, env(safe-area-inset-top)); /* respect iOS notch */
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    pointer-events: none;             /* clicks pass through */
+    width: min(96vw, 500px);
+}
+
+/* each toast can still be clickable */
+#toast-stack .toast{
+    pointer-events: auto;
+}
 html {
     font-size: 12px;
     height: 100%

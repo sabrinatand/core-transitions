@@ -7,6 +7,13 @@
 
 $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
+
+
+$this->set('breadcrumbs', [
+    ['title' => __('Activities'), 'url' => ['controller' => 'Activities', 'action' => 'index']],
+]);
+
+
 $activityCode  = 'ACT-' . (string)$activity->id;
 $activityTitle = (string)($activity->title ?? '');
 $activityLabel = $activityTitle !== '' ? ($activityTitle . ' (' . $activityCode . ')') : $activityCode;

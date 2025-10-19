@@ -6,7 +6,9 @@
  */
 
 $this->assign('title', h($ndisGoal->title));
-
+$this->set('breadcrumbs', [
+    ['title' => __('NDIS Goals'), 'url' => ['controller' => 'NdisGoals', 'action' => 'index']],
+]);
 $chipForStatus = fn (?string $s) => match ($s) {
     'planned'     => 'chip chip-red',
     'in_progress' => 'chip chip-blue',
