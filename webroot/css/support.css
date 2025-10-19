@@ -212,13 +212,17 @@
     display: none;
     z-index: 20;
 }
-#goalsFiltersBtn, #plFiltersBtn {
+
+#goalsFiltersBtn, #filtersBtn {
     position: relative; top: 2px;}
 #newAccountBtn {
     position: relative; top: -5px;
   }
 #newActivityBtn {
-    position: relative; top: -15px;
+    position: relative; top: -13px;
+}
+#plFiltersBtn{
+    position: relative; top: -8px;
 }
 
 #newBtn {
@@ -622,8 +626,6 @@
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; justify-content: center; align-items: center; z-index: 999; }
 .modal-content { background: #fff; border-radius: 12px; padding: 20px; width: min(600px, 92vw); max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 .modal-header { display: flex; justify-content: space-between; align-items: center; }
-.modal-close { background: none; border: none; font-size: 24px; cursor: pointer; }
-
 
 /* ===========================
    PARTICIPANTS — LIST GRID
@@ -862,17 +864,24 @@
 
 /* Participant view modal */
 .modal-header.center-title{ position: relative; display:flex; align-items:center; justify-content:center; }
-.modal-header.center-title .modal-close{ position:absolute; right:12px; top:8px; z-index:3; }
+.modal-header.center-title .modal-close{ position:absolute; right:12px; top:4px; z-index:3; }
 .modal-close.ico-btn{
     background:transparent; border:0; box-shadow:none; padding:6px;
-    width:36px; height:36px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center;
+    width:32px; height:32px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center;
     line-height:0; cursor:pointer; appearance:none;
 }
 .modal-close.ico-btn img{ display:block; width:20px; height:20px; }
-.modal-close.ico-btn:hover{ opacity:.85; }
+.modal-close.ico-btn:hover{ opacity:.75; }
 .modal-close.ico-btn:focus-visible{ outline:3px solid #cdb898; outline-offset:2px; }
 
-.modal-content.modal-xl{ width: 1200px; max-width: 96vw; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-content.modal-xl{
+    width: 1200px;
+    max-width: 96vw;
+    max-height: 80vh;
+    height: 70vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; }
 .modal-body.is-pv{ padding: 0; flex: 1 1 auto; overflow: auto; }
 
 .pvm-shell{ display: grid; grid-template-columns: 300px 1fr; min-height: 560px; }

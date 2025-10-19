@@ -130,8 +130,23 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             </div>
             <?= $this->Form->end() ?>
 
-            <div class="filters-wrap" style="position:relative;">
-                <button id="filtersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
+            <div class="filters-wrap">
+                <button
+                    id="plFiltersBtn"
+                    class="btn-icon-filter"
+                    type="button"
+                    aria-label="<?= h(__('Filters')) ?>"
+                    title="<?= h(__('Filters')) ?>"
+                >
+                    <img
+                        src="<?= $this->Url->image('icons/sort.png') ?>"
+                        alt=""
+                        width="18"
+                        height="18"
+                    />
+                </button>
+
+
                 <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
@@ -225,11 +240,12 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 <a
                     href="<?= $this->Url->build(['action' => 'add']) ?>"
                     class="btn rf-btn primary js-open-activity-add"
+                    id="newAccountBtn"
                     data-view="<?= h($viewMode) ?>"
                     data-participant="<?= (int)($this->request->getQuery('participant_id') ?? 0) ?>"
                     data-goal="<?= (int)($this->request->getQuery('goal_id') ?? 0) ?>"
                     aria-haspopup="dialog"
-                ><?= __('New Activity') ?></a>
+                ><?= __('+ New Activity') ?></a>
             <?php endif; ?>
         </div>
     </header>
