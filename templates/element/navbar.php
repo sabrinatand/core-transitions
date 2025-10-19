@@ -6,19 +6,37 @@
  * - string $brand
  * - array<int, array{label:string,url:mixed,match:array{0:string,1:?string},icon?:string}> $links
  * - array<int, array{label:string,url:mixed,method?:string,confirm?:string,icon?:string}> $authLinks
+ * - (optional) \Authentication\IdentityInterface|array|null $identity  // pass from layout when possible
+ * - (optional) bool $showUserChip  // default: true if identity present
+ * - (optional) bool $errorMode     // if set, you can adjust styling/behavior (not required here)
  */
 
-$identity = $this->getRequest()->getAttribute('identity');
+$req = $this->getRequest();
+
+
 [$currentController, $currentAction] = [
-    $this->getRequest()->getParam('controller'),
-    $this->getRequest()->getParam('action')
+    (string)$req->getParam('controller'),
+    (string)$req->getParam('action'),
 ];
 
-$links     = $links ?? [];
-$authLinks = $authLinks ?? [];
-$brand     = $brand ?? 'App';
-$menuId    = 'sidebar-nav';
+$identity = isset($identity) ? $identity : $req->getAttribute('identity');
 
+$roleForChip = strtolower((string)(
+    (is_array($identity) ? ($identity['role'] ?? null)
+        : (is_object($identity) && method_exists($identity, 'get') ? $identity->get('role') : null))
+    ?? 'public'
+));
+
+$showUserChip = isset($showUserChip)
+    ? (bool)$showUserChip
+    : ($identity && !in_array($roleForChip, ['public','guest','anonymous'], true));
+
+$links       = $links ?? [];
+$authLinks   = $authLinks ?? [];
+$brand       = $brand ?? 'App';
+$menuId      = 'sidebar-nav';
+
+// Safely read identity fields (works for ArrayAccess identities too)
 $first = trim((string)($identity['first_name'] ?? ''));
 $last  = trim((string)($identity['last_name'] ?? ''));
 $email = trim((string)($identity['email'] ?? ''));
@@ -66,7 +84,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
     </div>
 
     <div class="topbar__right">
-        <?php if ($identity): ?>
+        <?php if ($showUserChip && $identity): ?>
             <div class="userchip" id="userchip" aria-haspopup="true" aria-expanded="false">
                 <div class="userchip__frame">
                     <div class="userchip__avatar" aria-hidden="true"><?= h($initials) ?></div>
@@ -99,9 +117,6 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                             'data-method'       => 'post'
                         ]
                     ) ?>
-
-
-
                 </div>
             </div>
         <?php else: ?>
@@ -149,13 +164,13 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                     '</li>';
             endforeach; ?>
 
-            <?php if (!empty($authLinks) && $identity): ?>
+            <?php if (!empty($authLinks) && $showUserChip): ?>
                 <?php foreach ($authLinks as $link):
                     $iconPath = $resolveIcon($link);
                     $iconHtml = $this->Html->image($iconPath, ['class'=>'sidebar__icon','alt'=>'']);
                     $labelHtml = '<span class="sidebar__text">'.h($link['label']).'</span>';
                     echo '<li>';
-                    // REPLACE the whole if/else with this:
+
                     $attrs = [
                         'escape'            => false,
                         'class'             => 'sidebar__link',
@@ -172,9 +187,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                         'data-method'       => (!empty($link['method']) && strtolower($link['method']) === 'post') ? 'post' : null,
                     ];
 
-
                     echo $this->Html->link($iconHtml.$labelHtml, $link['url'], $attrs);
-
                     echo '</li>';
                 endforeach; ?>
             <?php else: ?>
@@ -193,6 +206,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 </nav>
 
 <script>
+    /* (unchanged) sidebar + userchip JS from your version */
     (function () {
         const BODY    = document.body;
         const KEY     = 'sbState';
@@ -202,15 +216,12 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 
         if (!sidebar || !toggles.length) return;
 
-        // ---- desktop state helpers (persisted)
         function setDesktop(state){
             BODY.classList.toggle('sidebar-expanded', state === 'expanded');
             BODY.classList.toggle('sidebar-collapsed', state === 'collapsed');
             localStorage.setItem(KEY, state);
             toggles.forEach(btn => btn.setAttribute('aria-expanded', state === 'expanded' ? 'true' : 'false'));
         }
-
-        // ---- mobile slide-in
         function openMobile(){
             sidebar.setAttribute('data-open', 'true');
             BODY.classList.add('sidebar-open');
@@ -225,16 +236,14 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             (sidebar.getAttribute('data-open') === 'true') ? closeMobile() : openMobile();
         }
 
-        // ---- init
         const saved = localStorage.getItem(KEY);
         if (MOBILE.matches) {
             closeMobile();
-            setDesktop('collapsed'); // ensure consistent layout when resizing back
+            setDesktop('collapsed');
         } else {
             setDesktop(saved === 'expanded' ? 'expanded' : 'collapsed');
         }
 
-        // ---- toggle clicks
         toggles.forEach(btn => {
             btn.addEventListener('click', () => {
                 if (MOBILE.matches) {
@@ -243,14 +252,12 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                     const now = BODY.classList.contains('sidebar-expanded') ? 'expanded' : 'collapsed';
                     setDesktop(now === 'expanded' ? 'collapsed' : 'expanded');
                 }
-                // update any modal offset that depends on sidebar width
                 setTimeout(() => {
                     if (window.updateSidebarOffsetForModal) window.updateSidebarOffsetForModal();
                 }, 260);
             });
         });
 
-        // ---- switch behavior at breakpoint
         MOBILE.addEventListener('change', (e) => {
             if (e.matches) {
                 closeMobile();
@@ -262,11 +269,9 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             if (window.updateSidebarOffsetForModal) window.updateSidebarOffsetForModal();
         });
 
-        // ---- userchip open/close (from your version)
         (function(){
             const chip = document.getElementById('userchip');
             if (!chip) return;
-
             function close() {
                 chip.classList.remove('is-open');
                 chip.setAttribute('aria-expanded','false');
@@ -275,24 +280,18 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                 chip.classList.toggle('is-open');
                 chip.setAttribute('aria-expanded', chip.classList.contains('is-open') ? 'true' : 'false');
             });
-            document.addEventListener('click', (e) => {
-                if (!chip.contains(e.target)) close();
-            });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') close();
-            });
+            document.addEventListener('click', (e) => { if (!chip.contains(e.target)) close(); });
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
         })();
     })();
     (function(){
         const BODY = document.body;
         const sidebar = document.querySelector('nav.sidebar');
         const MOBILE  = window.matchMedia('(max-width: 768px)');
-
         if (!sidebar) return;
 
-        // Mark aria-expanded while hovering (desktop only) and shift layout
         function armHoverOpen(){
-            if (MOBILE.matches) return; // mobile untouched
+            if (MOBILE.matches) return;
             sidebar.addEventListener('mouseenter', onEnter);
             sidebar.addEventListener('mouseleave', onLeave);
         }
@@ -313,33 +312,21 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             syncAria(false);
         }
         function syncAria(expanded){
-            // Keep aria consistent with hover state for a11y
             document.querySelectorAll('.js-sidebar-toggle').forEach(btn=>{
                 btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
             });
         }
 
-        // React to your breakpoint switcher
-        MOBILE.addEventListener('change', (e)=>{
-            if (e.matches) {
-                disarmHoverOpen();
-            } else {
-                armHoverOpen();
-            }
-        });
-
-        // Initial arm/disarm
-        if (MOBILE.matches){ disarmHoverOpen(); } else { armHoverOpen(); }
+        MOBILE.addEventListener('change', (e)=>{ e.matches ? disarmHoverOpen() : armHoverOpen(); });
+        MOBILE.matches ? disarmHoverOpen() : armHoverOpen();
     })();
     document.addEventListener('DOMContentLoaded', function(){
         const BODY     = document.body;
         const sidebar  = document.querySelector('nav.sidebar');
         const toggles  = document.querySelectorAll('.js-sidebar-toggle');
         const MOBILE   = window.matchMedia('(max-width: 768px)');
-
         if (!sidebar || !toggles.length) return;
 
-        // add scrim if missing
         let scrim = document.querySelector('.sidebar__scrim');
         if (!scrim){
             scrim = document.createElement('button');
@@ -349,29 +336,16 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             document.body.appendChild(scrim);
         }
 
-        function openMobile(){
-            sidebar.setAttribute('data-open','true');
-            BODY.classList.add('sidebar-open');
-            toggles.forEach(b=>b.setAttribute('aria-expanded','true'));
-        }
-        function closeMobile(){
-            sidebar.setAttribute('data-open','false');
-            BODY.classList.remove('sidebar-open');
-            toggles.forEach(b=>b.setAttribute('aria-expanded','false'));
-        }
-        function toggleMobile(){
-            (sidebar.getAttribute('data-open') === 'true') ? closeMobile() : openMobile();
-        }
+        function openMobile(){ sidebar.setAttribute('data-open','true'); BODY.classList.add('sidebar-open'); toggles.forEach(b=>b.setAttribute('aria-expanded','true')); }
+        function closeMobile(){ sidebar.setAttribute('data-open','false'); BODY.classList.remove('sidebar-open'); toggles.forEach(b=>b.setAttribute('aria-expanded','false')); }
+        function toggleMobile(){ (sidebar.getAttribute('data-open') === 'true') ? closeMobile() : openMobile(); }
 
-        // (Re)bind clicks
         toggles.forEach(btn => {
             btn.addEventListener('click', function(ev){
-                // prevent accidental form submits if a button sits in a form
                 ev.preventDefault();
                 if (MOBILE.matches) {
                     toggleMobile();
                 } else {
-                    // desktop: keep your expand/collapse behavior
                     const expanded = BODY.classList.contains('sidebar-expanded');
                     BODY.classList.toggle('sidebar-expanded', !expanded);
                     BODY.classList.toggle('sidebar-collapsed',  expanded);
@@ -381,18 +355,14 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             }, { passive: true });
         });
 
-        // tap scrim to close on mobile
         scrim.addEventListener('click', closeMobile);
 
-        // keep states clean when crossing the breakpoint
         MOBILE.addEventListener('change', (e)=>{
             if (e.matches){
-                // entering mobile
                 closeMobile();
                 BODY.classList.remove('sidebar-expanded');
                 BODY.classList.add('sidebar-collapsed');
             } else {
-                // leaving mobile – restore saved state
                 const saved = localStorage.getItem('sbState') || 'collapsed';
                 BODY.classList.toggle('sidebar-expanded', saved === 'expanded');
                 BODY.classList.toggle('sidebar-collapsed', saved !== 'expanded');
@@ -400,7 +370,6 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             }
         });
 
-        // initial state
         if (MOBILE.matches){
             closeMobile();
             BODY.classList.add('sidebar-collapsed');
@@ -417,7 +386,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                 const i = btn.querySelector('i');
                 if (!i) return;
                 i.classList.remove('fa-times','fa-close','fa-xmark');
-                i.classList.add('fa-bars'); // lock to bars
+                i.classList.add('fa-bars');
             });
         });
     });
