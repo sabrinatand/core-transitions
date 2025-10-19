@@ -546,15 +546,24 @@ class ActivitiesController extends AppController
     {
         $activity = $this->Activities->newEmptyEntity();
         $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
+        $role     = strtolower((string)($identity?->get('role') ?? ''));
         $accountId = (int)($identity?->get('id') ?? 0);
 
-        $goalIdQuery = (int)($this->request->getQuery('goal_id') ?? 0);
+        $goalIdQuery        = (int)($this->request->getQuery('goal_id') ?? 0);
         $participantIdQuery = (int)($this->request->getQuery('participant_id') ?? 0);
-        $viewMode = (string)($this->request->getQuery('view') ?? 'cards');
+        $viewMode           = (string)($this->request->getQuery('view') ?? 'cards');
 
         $contextGoal = null;
         $contextParticipant = null;
+
+        // --- Modal gating: only allow ?modal=1 for GET, and AJAX (or ?modal=1) for POST ---
+        $modal = ((int)$this->request->getQuery('modal') === 1);
+        if ($this->request->is('get') && !$modal) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
+        }
+        if ($this->request->is('post') && !$this->request->is('ajax') && !$modal) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
+        }
 
         // Treat only POST+AJAX as JSON mode
         $isAjaxPost = $this->request->is('post') && $this->request->is('ajax');
@@ -578,7 +587,7 @@ class ActivitiesController extends AppController
                     return $this->response->withStatus(422)->withStringBody(json_encode([
                         'success' => false,
                         'message' => __('You cannot add activities to an inactive goal.'),
-                        'errors' => ['goal_id' => [__('You cannot add activities to an inactive goal.')]],
+                        'errors'  => ['goal_id' => [__('You cannot add activities to an inactive goal.')]],
                     ]));
                 }
                 $this->Flash->error(__('You cannot add activities to an inactive goal.'));
@@ -586,7 +595,7 @@ class ActivitiesController extends AppController
             }
 
             if ($contextGoal) {
-                $activity->goal_id = (int)$contextGoal->id;
+                $activity->goal_id        = (int)$contextGoal->id;
                 $activity->participant_id = (int)$contextGoal->participant_id;
             }
         }
@@ -608,14 +617,15 @@ class ActivitiesController extends AppController
 
         // Reasonable defaults
         if ($this->request->is('get')) {
-            $activity->status = $activity->status ?: 'scheduled';
+            $activity->status       = $activity->status ?? 'scheduled';
             $activity->is_milestone = 0;
         }
 
         // Where to go after save (back param or referer)
         $backUrl = (string)(
             $this->request->getQuery('back')
-            ?? $this->referer(['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]], true)
+            ?? $this->getRequest()->referer(true)
+            ?? \Cake\Routing\Router::url(['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]], true)
         );
 
         // Policy
@@ -627,7 +637,7 @@ class ActivitiesController extends AppController
 
             // Respect context locks
             if ($contextGoal) {
-                $activity->goal_id = (int)$contextGoal->id;
+                $activity->goal_id        = (int)$contextGoal->id;
                 $activity->participant_id = (int)$contextGoal->participant_id;
             } elseif ($contextParticipant) {
                 $activity->participant_id = (int)$contextParticipant->id;
@@ -651,7 +661,7 @@ class ActivitiesController extends AppController
                         return $this->response->withStatus(422)->withStringBody(json_encode([
                             'success' => false,
                             'message' => __('The selected goal is inactive. Please choose an active goal.'),
-                            'errors' => ['goal_id' => [__('The selected goal is inactive. Please choose an active goal.')]],
+                            'errors'  => ['goal_id' => [__('The selected goal is inactive. Please choose an active goal.')]],
                         ]));
                     }
                     $this->Flash->error(__('The selected goal is inactive. Please choose an active goal.'));
@@ -663,7 +673,7 @@ class ActivitiesController extends AppController
                         return $this->response->withStatus(422)->withStringBody(json_encode([
                             'success' => false,
                             'message' => __('The selected goal does not belong to the chosen participant.'),
-                            'errors' => ['goal_id' => [__('The selected goal does not belong to the chosen participant.')]],
+                            'errors'  => ['goal_id' => [__('The selected goal does not belong to the chosen participant.')]],
                         ]));
                     }
                     $this->Flash->error(__('The selected goal does not belong to the chosen participant.'));
@@ -675,14 +685,14 @@ class ActivitiesController extends AppController
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
-                // Prefer the explicit ?back= URL sent from the opener; fall back to referer
+                // Prefer the explicit ?back= URL sent from the opener; fall back to referer string we computed above
                 $redirectUrl = $backUrl;
 
                 if ($isAjaxPost) {
                     return $this->response->withStringBody(json_encode([
-                        'success' => true,
-                        'created' => true,
-                        'id' => (int)$activity->id,
+                        'success'  => true,
+                        'created'  => true,
+                        'id'       => (int)$activity->id,
                         'redirect' => $redirectUrl,
                     ]));
                 }
@@ -695,7 +705,7 @@ class ActivitiesController extends AppController
                 return $this->response->withStatus(422)->withStringBody(json_encode([
                     'success' => false,
                     'message' => __('The activity could not be saved. Please, try again.'),
-                    'errors' => $activity->getErrors(),
+                    'errors'  => $activity->getErrors(),
                 ]));
             }
 
@@ -806,7 +816,7 @@ class ActivitiesController extends AppController
 
             foreach ($rows as $r) {
                 $swId = (int)$r->account_id;
-                $pid = (int)$r->participant_id;
+                $pid  = (int)$r->participant_id;
                 if (!$lockedPid && !array_key_exists($pid, $participants)) continue;
                 $swParticipantsMap[$swId] ??= [];
                 $swParticipantsMap[$swId][] = $pid;
@@ -860,8 +870,10 @@ class ActivitiesController extends AppController
             return $this->render('/element/add_activity_modal');
         }
 
-        // Otherwise, fall back to the full-page template (templates/Activities/add.php)
+        // No full-page add – force modal-only usage
+        throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
     }
+
 
     private function sanitizeBackUrl(?string $back): ?string
     {
