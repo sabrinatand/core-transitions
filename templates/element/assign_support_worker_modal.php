@@ -699,61 +699,56 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
         });
 
         // ---- Submit: POST addLink, after validation ----
-        $('#psw_submit', modal)?.addEventListener('click', async ()=>{
+        $('#psw_submit', modal)?.addEventListener('click', async () => {
+            // must have a selection and valid dates
             if (!hidden.value) { alert(T_PLEASE_PICK); return; }
-            if (!validateDates()){ updateSubmitState(); return; }
+            if (!validateDates()) { updateSubmitState(); return; }
 
             const pid   = $('#psw_participant_id', modal)?.value || '';
-            const aid   = hidden.value;
+            const aid   = String(hidden.value || '');
             let   start = startEl?.value || '';
             const end   = endEl?.value   || '';
-            const ctx   = (ctxEl?.value || '').toLowerCase(); // 'index' | 'profile'
+            if (!pid || !aid) { alert(T_PLEASE_PICK); return; }
+            if (!start) { start = '<?= h($todayYmd) ?>'; if (startEl) startEl.value = start; }
 
-            if (!aid || !pid) { alert(T_PLEASE_PICK); return; }
-            if (!start){ start = '<?= h($todayYmd) ?>'; if (startEl) startEl.value = start; }
-
-            // --- Confirm before assigning (format "Name (email)") ---
-            const aidStr = String(aid);
-
-            // Build display as "Name (email)" using known pools first; fall back to parsing input label
+            // Build "Name (email)" for confirm text
             let swDisplay = '';
             try {
                 const pools = [items, baseItems, preload].filter(Boolean);
                 for (const pool of pools) {
-                    const f = pool.find(x => String(x.id) === aidStr);
+                    const f = pool.find(x => String(x.id) === aid);
                     if (f) {
-                        const rawLabel = String(f.label || '');
+                        const rawLabel    = String(f.label || '');
                         const parsedEmail = (rawLabel.match(/—\s*([^\s<>@]+@[^\s<>@]+)/) || [])[1] || '';
-                        const email = String(f.email || parsedEmail || '');
-                        const name  = rawLabel.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim() || rawLabel.trim();
-                        swDisplay = email ? `${name} (${email})` : name;
+                        const email       = String(f.email || parsedEmail || '');
+                        const name        = rawLabel.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim() || rawLabel.trim();
+                        swDisplay         = email ? `${name} (${email})` : name;
                         break;
                     }
                 }
             } catch {}
 
-            // Fallback: parse the input field value "Name — email ..."
             if (!swDisplay) {
-                const raw = (input?.value || '').trim();
+                // Fallback: parse from the input text
+                const raw   = (input?.value || '').trim();
                 const email = (raw.match(/—\s*([^\s<>@]+@[^\s<>@]+)/) || [])[1] || '';
                 const name  = raw.replace(/\s*—\s*[^\s<>@]+@[^\s<>@]+.*$/, '').trim() || raw;
                 swDisplay   = email ? `${name} (${email})` : name;
             }
 
-            // Participant label (strip leading "Participant:")
+            // Participant display (strip leading "Participant:")
             const partLabel = (labelEl?.textContent || '').trim().replace(/^<?= preg_quote(__('Participant:'), '/') ?>\s*/i, '');
-            const startDMY = toDMY(start);
-            const endDMY   = toDMY(end);
 
-            const datePart = end
-                ? ' <?= __('from') ?> ' + startDMY + ' <?= __('to') ?> ' + endDMY
-                : ' <?= __('starting') ?> ' + startDMY;
+            const niceStart = toDMY(start);
+            const niceEnd   = end ? toDMY(end) : '';
+            const datePart  = end
+                ? ` <?= __('from') ?> ${niceStart} <?= __('to') ?> ${niceEnd}`
+                : ` <?= __('starting') ?> ${niceStart}`;
 
             const msg = <?= json_encode(__('Assign {0} to {1}{2}?')) ?>
                 .replace('{0}', swDisplay || <?= json_encode(__('the selected support worker')) ?>)
                 .replace('{1}', partLabel || <?= json_encode(__('this participant')) ?>)
                 .replace('{2}', datePart);
-
 
             const ok = await confirmViaAppModal(msg, {
                 title: <?= json_encode(__('Confirm assignment')) ?>,
@@ -762,54 +757,43 @@ $todayYmd = (new \DateTimeImmutable('today'))->format('Y-m-d');
             });
             if (!ok) return;
 
-            const body = new URLSearchParams({ account_id: aid, participant_id: pid, start_date: start, end_date: end });
+            // POST
+            const body = new URLSearchParams({ account_id: aid, participant_id: pid, start_date: start });
+            if (end) body.append('end_date', end);
 
-            let res, raw='';
-            try{
-                res = await fetch(<?= json_encode($this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'addLink'])) ?>, {
-                    method:'POST', credentials:'same-origin',
-                    headers:{
-                        'X-CSRF-Token': CSRF,
-                        'Content-Type':'application/x-www-form-urlencoded',
-                        'Accept':'application/json',
-                        'X-Requested-With':'XMLHttpRequest'
-                    },
-                    body: body.toString()
-                });
-                raw = await res.text();
-            }catch(err){
-                console.error('[SW addLink] network error', err);
-                alert('Network error talking to server. Please check your localhost/server and try again.');
-                return;
-            }
+            try {
+                const res = await fetch(
+                    '<?= $this->Url->build(['controller' => 'ParticipantSupportWorkers', 'action' => 'addLink']) ?>',
+                    {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-CSRF-Token': CSRF || '',
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: body.toString()
+                    }
+                );
 
-            let payload={}; try{ payload=JSON.parse(raw);}catch{}
-            if (!(res.ok && payload && payload.ok)) {
-                let messages = [];
-                if (payload && payload.errors){
-                    const errs = payload.errors;
-                    if (errs.start_date?.length){ showErr(startErr, errs.start_date[0]); messages.push('Start date: ' + errs.start_date[0]); }
-                    if (errs.end_date?.length){   showErr(endErr,   errs.end_date[0]);   messages.push('End date: '   + errs.end_date[0]); }
-                    if (errs.account_id?.length){ messages.push('Support worker: ' + errs.account_id[0]); }
-                    if (errs.participant_id?.length){ messages.push('Participant: ' + errs.participant_id[0]); }
+                const raw = await res.text();
+                let data = {}; try { data = JSON.parse(raw); } catch {}
+
+                if (!res.ok || data?.ok !== true) {
+                    console.error('[psw addLink] status', res.status, 'response:', raw);
+                    alert(T_FAILED_SAVE);
+                    return;
                 }
-                if (!messages.length && payload && payload.message) messages.push(String(payload.message));
-                if (!messages.length) messages.push(`Server error (HTTP ${res.status})`);
-                alert(messages.join('\n'));
-                updateSubmitState();
-                return;
-            }
 
-            // --- SUCCESS: mirror Activities pattern (add ?flash=..., let controller show flash, then clean URL) ---
-            if ((ctx || '').toLowerCase() === 'index') {
+                // SUCCESS → add one-time flash flag like the index pages and reload
                 const next = new URL(window.location.href);
                 next.searchParams.set('flash', 'psw-assigned');
                 window.location.assign(next.toString());
-                return;
+            } catch (err) {
+                console.error('[psw addLink] fetch error:', err);
+                alert(T_FAILED_SAVE);
             }
-
-            // If this modal was opened from elsewhere, just close it.
-            try { msClose(modal); } catch {}
         });
 
         // Close modal buttons (use stack)

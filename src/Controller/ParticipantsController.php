@@ -22,6 +22,28 @@ class ParticipantsController extends AppController
         $identity = $this->request->getAttribute('identity');
         $role     = strtolower((string)($identity?->get('role') ?? ''));
 
+        // ── NEW: turn ?flash=... into a one-time Cake Flash, then clean the URL ──
+        $flag = (string)$this->request->getQuery('flash', '');
+        if ($flag !== '') {
+            $map = [
+                'psw-assigned' => __('Support worker assigned.'),
+                'psw-removed'  => __('Support worker removed.'),
+                'gp-assigned'  => __('Guardian connected.'),
+                'gp-removed'   => __('Guardian removed.'),
+            ];
+            if (isset($map[$flag])) {
+                $this->Flash->success($map[$flag]);
+            }
+            // If it's a normal page load, redirect to the same page without the flag
+            if (!$this->request->is('ajax')) {
+                $q = $this->request->getQueryParams();
+                unset($q['flash']);
+                return $this->redirect(['action' => 'index', '?' => $q]);
+            }
+            // If it's an AJAX fetch, just continue (no redirect)
+        }
+        // ── /NEW ──
+
         $A     = $this->fetchTable('Accounts');
         $Goals = $A->NdisGoals; // hasMany via participant_id
 
@@ -61,11 +83,9 @@ class ParticipantsController extends AppController
             $query->where([$A->aliasField('id') . ' IN' => $ids ?: [0]]);
         }
 
-
         if ($role === 'participant') {
             $query->where([$A->aliasField('id') => (int)$identity->get('id')]);
         }
-
 
         $query = $this->Authorization->applyScope($query, 'index');
 
@@ -129,7 +149,6 @@ class ParticipantsController extends AppController
             ];
         }
 
-
         $swQ = $A->find()
             ->select(['id','first_name','last_name','email'])
             ->where([$A->aliasField('role') => 'supportworker'])
@@ -150,8 +169,6 @@ class ParticipantsController extends AppController
 
         $this->set(compact('participants', 'q', 'goalFilter', 'sortOpt', 'allGuardians', 'allSupportWorkers'));
     }
-
-
 
     /**
      * View method
