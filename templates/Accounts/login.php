@@ -16,7 +16,7 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
         </div>
 
         <div class="login-hero__copy">
-            <h1 class="hero-title">Welcome Back!</h1>
+            <h1 class="hero-title">WELCOME TO CORE TRANSITIONS PORTAL</h1>
             <p class="hero-sub">You can login to access your account</p>
         </div>
         <!-- <?= $this->Html->image('/img/login-hero.jpg', ['alt' => '', 'class' => 'hero-bg', 'aria-hidden' => 'true']) ?> -->
