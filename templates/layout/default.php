@@ -106,7 +106,7 @@ if (isset($roleCssMap[$role])) {
     <?php // queue scripts for later (do not render here) ?>
     <?= $this->Html->script('ui-confirm.js', ['block' => true]) ?>
 </head>
-<body>
+<body class="<?= $isLogin ? 'is-auth no-chrome' : '' ?>">
 <a class="skip-link" href="#main">Skip to content</a>
 
 <?php if (!$isLogin): ?>
@@ -133,9 +133,6 @@ if (isset($roleCssMap[$role])) {
 
     <?= $this->fetch('content') ?>
 
-    <?php if (!$isLogin): ?>
-        <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
-    <?php endif; ?>
 
     <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
 
@@ -352,6 +349,10 @@ if (isset($roleCssMap[$role])) {
             --title-col: #7f1d1d;
             --text-col:  #7f1d1d;
         }
+        body.is-auth .topbar,
+        body.is-auth .sidebar,
+        body.is-auth .sidebar__launcher { display: none !important; }
+        body.is-auth .main-content { padding: 0 !important; background: transparent !important; }
     </style>
 </main>
 

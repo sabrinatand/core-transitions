@@ -29,12 +29,18 @@
     --sb-bg-active: #B98C3E;
     --sb-fg-dim: rgba(255,255,255,.85);
     --sb-hover: rgba(255,255,255,.12);
+    --z-base:   0;
+    --z-popover:800;
+    --z-modal:  5000;
+    --z-toast:  100000;
+    --z-topbar: 600;     /* topbar stays clickable */
+    --z-sidebar: 800;    /* sidebar above everything */
+    --z-scrim: 700;
 }
 
 
 .topbar{ position: sticky; top: 0; z-index: var(--z-topbar); }
 .sidebar{ z-index: var(--z-sidebar); }
-.sidebar__scrim{ z-index: calc(var(--z-sidebar) - 1); }
 .sb-tip{ z-index: calc(var(--z-sidebar) + 1); } /* the tiny hover tip */
 
 /* Filter popovers / menus */
@@ -67,11 +73,7 @@ body {
     min-height: 100vh;
 }
 body.is-auth {
-    /* gradient overlay on top of photo for readability */
-    background:
-        linear-gradient(180deg, rgba(0,0,0,.06), rgba(0,0,0,.06)),
-        url('../img/login-bg.png') center / cover no-repeat fixed,
-        #eef3f9; /* fallback color */
+    background: var(--paper) !important;
 }
 
 h1, h2, h3, h4, h5, h6,
@@ -104,6 +106,7 @@ button, input, select, textarea, .sidebar__link, .btn {
     background:transparent;box-shadow:none;color:#fff;
 }
 
+
 .sidebar{
     position:fixed;top:0;left:0;height:100%;
     background:var(--sidebar-bg);color:var(--sidebar-fg);
@@ -126,6 +129,17 @@ button, input, select, textarea, .sidebar__link, .btn {
     background: rgba(255,255,255,.15);
     border-radius: 10px;
 }
+.sidebar__scrim{
+    position: fixed;
+    inset: 0;
+    display: none;
+    background: rgba(0,0,0,.45);
+    z-index: var(--z-scrim);
+    pointer-events: auto;  /* catch clicks to close */
+    border: 0;
+}
+
+.sidebar-open .sidebar__scrim{ display: block; }
 @media (min-width:769px){
     body.sidebar-collapsed .sidebar__list .sidebar__link:hover{
         background: rgba(255,255,255,.18);
@@ -185,7 +199,12 @@ button, input, select, textarea, .sidebar__link, .btn {
 
 
 @media (max-width:768px){
-    .sidebar{width:var(--sidebar-w);left:calc(-1 * var(--sidebar-w))}
+    .sidebar{
+        left: calc(-1 * var(--sidebar-w,260px));
+        width: var(--sidebar-w,260px);
+        height: 100dvh;
+        transition:left .25s ease;
+    }
     .sidebar[data-open="true"]{left:0}
     .sidebar__toggle{display:inline-flex;align-items:center}
     .main-content{margin-left:0}
@@ -209,10 +228,15 @@ button, input, select, textarea, .sidebar__link, .btn {
         .sidebar__launcher:focus{
             background: transparent;
         }
+    body.sidebar-open{ overflow:hidden; }
+    body.sidebar-open .sidebar__scrim{ display:block; }
+    body.sidebar-open .main-content{ pointer-events:none; }
+    body.sidebar-open .topbar{ pointer-events:auto; }
+    .topbar, .main-content{
+        transition: transform .25s ease;
+        will-change: transform;
+    }
 }
-
-.sidebar__scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;border:0}
-.sidebar-open .sidebar__scrim{display:block}
 
 .skip-link{position:absolute;left:-9999px}
 .skip-link:focus{position:static;background:#fff;color:#000;padding:.5rem}
@@ -225,17 +249,47 @@ button, input, select, textarea, .sidebar__link, .btn {
 }
 
 /** Login Page **/
-.login-hero { display: none !important; }
 
 
 .login-shell{
-    grid-template-columns: 1fr !important;
-    min-height: 100vh;
+
+    min-height: 100dvh;
     display: grid;
-    place-items: center;
-    padding: 24px;
+    grid-template-columns: minmax(320px, 45%) 1fr; /* left hero | right panel */
+    align-items: stretch;
+    background: none !important;
+
+}
+.login-hero{
+    position: relative;
+    background:#523e19;
+    color:#fff;
+    padding:56px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
 }
 
+.login-panel{
+    /* center the card in the right column */
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+
+    min-height:100dvh;
+    padding:40px clamp(24px, 4vw, 56px);
+
+    /* kill the “shadow on top/left” and the border */
+    background: var(--paper);
+    box-shadow:none !important;
+    border:0 !important;
+
+    /* if you had a fixed width earlier, let the form size itself */
+    width: 100%;
+}
+
+.login-form{ width:min(560px, 100%); }
 
 .login-hero__brand{
     position: absolute;
@@ -245,6 +299,53 @@ button, input, select, textarea, .sidebar__link, .btn {
 .login-hero__brand .brand{height:28px}
 .login-hero__copy{ max-width: 520px; }
 
+/* === Mobile: keep a thin left hero with smaller curve + knob === */
+@media (max-width: 768px){
+    /* stack: panel then hero */
+    .login-shell{
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        grid-template-areas:
+      "panel"
+      "hero";
+        min-height: 100svh;
+    }
+
+    /* form area: smaller + centered */
+    .login-panel{
+        width: min(520px, 94vw);
+        margin-inline: auto;
+        padding: 18px 16px;
+        min-height: auto;
+        background: var(--paper);
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+    .panel-title{ font-size: 22px; margin: 6px 0 10px; text-align: center; }
+    .login-form{ width: 100%; gap: 12px; }
+    .field__label{ font-size: 14px; }
+    .input{ font-size: 15px; padding: 12px 14px; border-radius: 12px; }
+    .login-form .btn{ width: 100%; }
+    .g-recaptcha{ transform: scale(.9); transform-origin: center top; }
+
+    /* hero under the form: keep logo, hide long copy */
+    .login-hero{
+        padding: 20px 16px;
+        min-height: 240px;             /* tweak if you want it shorter/taller */
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .login-hero__brand{ position: static; margin-bottom: 8px; }
+    .login-hero__brand .brand{ height: 24px; }
+    .login-hero__copy{ display: none; } /* hide big headline on phones */
+}
+
+/* Very small phones: even tighter */
+@media (max-width: 380px){
+    .panel-title{ display: none; }
+    .login-panel{ width: 95vw; padding: 14px; }
+}
 .password-wrapper {
     position: relative;
     display: flex;
@@ -270,30 +371,30 @@ button, input, select, textarea, .sidebar__link, .btn {
     opacity: 1;
 }
 
+body.is-auth .topbar,
+body.is-auth .sidebar,
+body.is-auth .sidebar__launcher { display: none !important; }
+
+body.is-auth .main-content{
+    padding: 0 !important;        /* remove the 1rem inner padding */
+    margin-left: 0 !important;    /* remove the 64px sidebar offset on desktop */
+    background: transparent !important;
+}
+
+/* If your <main> has main-content--flush, keep this as a safety net */
+.main-content--flush { padding: 0 !important; }
+
+/* Make the hero truly touch the left edge */
+.login-shell{ padding: 0 !important; }
 
 .hero-title{
-    color: #ffffff;
+    color: #e9d6b3;
     font-family:"Poppins", system-ui, sans-serif;
     font-weight:700; font-size:40px; margin:0 0 8px;
 }
 .hero-sub{font: 400 20px/1.5 "Inter", system-ui, sans-serif; margin:0}
 .hero-bg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.08;}
 
-.login-panel{
-    width: min(92vw, 440px);
-    min-height: initial;
-    align-items: stretch;
-    justify-content: initial;
-
-
-    background: var(--card, #fff);
-    border: 1px solid var(--line, #E8E0D6);
-    border-radius: 18px;
-    box-shadow: 0 18px 40px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.06);
-    padding: 24px 22px;
-    text-align: left;
-}
-.login-form{ width: 100%; }
 .login-panel .login-form button[type="submit"]{
     display: block;
     margin: 28px auto 0;
@@ -380,13 +481,6 @@ button, input, select, textarea, .sidebar__link, .btn {
 .login-form .btn { align-self:center; }
 
 .g-recaptcha{margin-top:8px}
-
-@media (max-width: 960px){
-    .login-shell{grid-template-columns: 1fr}
-    .login-hero{min-height:220px; padding:28px 24px}
-    .login-panel{padding:40px 24px}
-    .panel-title{font-size:28px}
-}
 
 .topbar{
     position: sticky;
@@ -632,3 +726,6 @@ button, input, select, textarea, .sidebar__link, .btn {
 @media (max-width: 640px){
     .crumbs{ font-size: .9rem; gap:6px; }
 }
+/* Layer sanity everywhere */
+.topbar{ position: sticky; top: 0; z-index: var(--z-topbar); }
+.sidebar{ z-index: var(--z-sidebar); }
