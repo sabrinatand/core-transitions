@@ -96,7 +96,7 @@ $actionUrl = [
                         <?= $this->Form->hidden('account_id', ['value' => (int)$activity->account_id]) ?>
                         <div class="rf-locked">
                             <strong><?= h(trim(($identity?->get('first_name') ?? '').' '.($identity?->get('last_name') ?? ''))) ?></strong>
-                            <span class="muted"><?= __('Locked to your account') ?></span>
+                            <span class="muted"><?= __('(You)') ?></span>
                         </div>
                     <?php else: ?>
                         <div class="rf-select-wrapper">
