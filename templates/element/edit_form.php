@@ -44,10 +44,20 @@ $this->Form->setTemplates([
         </header>
         <div class="modal-body">
             <?php endif; ?>
-
+            <?php
+            $incomingRedirect   = (string)($this->getRequest()->getQuery('redirect') ?? '');
+            $redirectAfterSave  = $incomingRedirect !== ''
+                ? $incomingRedirect
+                : $this->referer(['controller' => 'NdisGoals', 'action' => 'index'], true);
+            ?>
             <?= $this->Form->create($ndisGoal, [
                 'id'  => 'goalEditForm',
-                'url' => ['controller' => 'NdisGoals', 'action' => 'edit', $ndisGoal->id, '?' => ['redirect' => $this->request->getRequestTarget()]],
+                'url' => [
+                    'controller' => 'NdisGoals',
+                    'action'     => 'edit',
+                    $ndisGoal->id,
+                    '?'          => ['redirect' => $redirectAfterSave],
+                ],
             ]) ?>
 
             <div id="goalEditAlert" class="rf-alert" style="display:none"></div>

@@ -46,38 +46,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         </div>
     </header>
 
-<!--    <div id="clientFlashMount" style="margin:10px 0;"></div>-->
-<!--    <script>-->
-<!--        (function () {-->
-<!--            try {-->
-<!--                const raw = sessionStorage.getItem('flashOnce');-->
-<!--                if (!raw) return;-->
-<!--                sessionStorage.removeItem('flashOnce');-->
-<!---->
-<!--                const payload = JSON.parse(raw) || {};-->
-<!--                const text = payload.text || '';-->
-<!--                if (!text) return;-->
-<!---->
-<!--                const mount = document.getElementById('clientFlashMount') || document.body;-->
-<!--                const box = document.createElement('div');-->
-<!--                box.className = 'rf-alert rf-alert--success';-->
-<!--                box.setAttribute('role', 'status');-->
-<!--                box.style.display = 'block';-->
-<!--                box.style.margin = '8px 0';-->
-<!--                box.style.padding = '10px 12px';-->
-<!--                box.style.borderRadius = '10px';-->
-<!--                box.style.border = '1px solid #d1fae5';-->
-<!--                box.style.background = '#ecfdf5';-->
-<!--                box.style.color = '#065f46';-->
-<!--                box.textContent = text;-->
-<!--                mount.prepend(box);-->
-<!---->
-<!--                setTimeout(() => box.remove(), 5000);-->
-<!--            } catch (_) {}-->
-<!--        })();-->
-<!--    </script>-->
-
-
     <?php
     $goalTabs = ['active' => __('Active Goals')];
     if ($role === 'admin') {
@@ -964,7 +932,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'text/html'
-                    }
+                    },
+                    credentials: 'same-origin'
                 });
                 const html = await res.text();
                 const tmp  = document.createElement('div');
@@ -993,8 +962,18 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             const a = e.target.closest('.js-goal-edit');
             if (!a) return;
             e.preventDefault();
-            const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
-            if (url) openGoalEdit(url);
+
+            const base = a.getAttribute('data-edit-url') || a.getAttribute('href') || '';
+            if (!base) return;
+
+            const u = new URL(base, window.location.origin);
+            // ensure the element renders its modal wrapper
+            u.searchParams.set('modal', '1');
+            // and come back to the current index state after save
+            if (!u.searchParams.has('redirect')) {
+                u.searchParams.set('redirect', window.location.href);
+            }
+            openGoalEdit(u.toString());
         });
 
         document.addEventListener('click', (e) => {
