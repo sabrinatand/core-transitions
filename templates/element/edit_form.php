@@ -342,11 +342,15 @@ $this->Form->setTemplates([
 
             <!-- Async submit (mirrors add_form; closes modal and reloads on success) -->
             <script>
-                document.addEventListener('submit', async (e) => {
-                    const form = e.target.closest('#goalEditForm');
+                (function () {
+                    const form = document.getElementById('goalEditForm');
                     if (!form) return;
-                    e.preventDefault();
 
+                    // prevent duplicate wiring if the fragment is injected again
+                    if (form.__boundSubmit) return;
+                    form.__boundSubmit = true;
+
+                    // util fns (unchanged)
                     const clearErrors = () => {
                         form.querySelectorAll('.rf-field.error').forEach(el => el.classList.remove('error'));
                         form.querySelectorAll('.rf-error').forEach(el => el.remove());
@@ -378,35 +382,60 @@ $this->Form->setTemplates([
                         (actions?.parentNode || form).insertBefore(bar, actions || null);
                     };
 
-                    clearErrors();
+                    // guard against double-click submits
+                    let submitting = false;
 
-                    try {
-                        const csrf = document.querySelector('meta[name="csrfToken"]')?.content || '';
-                        const res  = await fetch(form.action, {
-                            method: 'POST',
-                            headers: { 'X-Requested-With':'XMLHttpRequest', 'X-CSRF-Token': csrf },
-                            body: new FormData(form)
-                        });
-                        const type = res.headers.get('content-type') || '';
-                        const data = type.includes('application/json') ? await res.json() : {};
+                    form.addEventListener('submit', async (e) => {
+                        console.count('[goalEdit] submit fired');
 
-                        if (!res.ok || data.success === false) {
-                            if (data?.errors) applyErrors(data.errors);
-                            const msg = data?.message || '<?= h(__('The goal could not be updated. Please, try again.')) ?>';
-                            showSummary(msg);
+                        // keep your "no changes" blocker
+                        const saveBt = document.getElementById('goalEditSave');
+                        if (saveBt && saveBt.disabled) {
+                            e.preventDefault();
+                            const top = document.getElementById('goalEditAlert');
+                            if (top){ top.style.display='block'; top.textContent='<?= h(__('No changes to save.')) ?>'; }
                             return;
                         }
 
-                        // success
-                        const modal = document.getElementById('goalEditModal');
-                        if (window.RFGoalModal && modal) RFGoalModal.close(modal);
-                        else modal?.remove();
-                        window.location.reload();
+                        e.preventDefault();
+                        if (submitting) return;
+                        submitting = true;
 
-                    } catch {
-                        showSummary('<?= h(__('Network error. Please try again.')) ?>');
-                    }
-                });
+                        clearErrors();
+
+                        try {
+                            const csrf = document.querySelector('meta[name="csrfToken"]')?.content || '';
+                            const res  = await fetch(form.action, {
+                                method: 'POST',
+                                headers: { 'X-Requested-With':'XMLHttpRequest', 'X-CSRF-Token': csrf },
+                                body: new FormData(form),
+                                credentials: 'same-origin'
+                            });
+
+                            const type = res.headers.get('content-type') || '';
+                            const data = type.includes('application/json') ? await res.json() : {};
+
+                            if (!res.ok || data.success === false) {
+                                if (data?.errors) applyErrors(data.errors);
+                                const msg = data?.message || '<?= h(__('The goal could not be updated. Please, try again.')) ?>';
+                                showSummary(msg);
+                                submitting = false;
+                                return;
+                            }
+
+                            // close modal then navigate like "add"
+                            const modal = document.getElementById('goalEditModal');
+                            if (window.RFGoalModal && modal) RFGoalModal.close(modal); else modal?.remove();
+
+                            const target = (data && data.redirect) || window.location.href;
+                            window.location.assign(target);
+
+                        } catch {
+                            showSummary('<?= h(__('Network error. Please try again.')) ?>');
+                            submitting = false;
+                        }
+                    });
+                })();
             </script>
             <script>
                 // Local-only helper for this goal edit modal (no global ModalStack).

@@ -507,14 +507,16 @@ class NdisGoalsController extends AppController
      */
     public function edit($id = null)
     {
+        $isAjax = $this->request->is('ajax');
+        $isGet  = $this->request->is('get');
+
         $ndisGoal = $this->NdisGoals->get($id, contain: ['Participants']);
         $this->Authorization->authorize($ndisGoal, 'edit');
 
-        // === 归档拦截开始 ===
+        // Block editing archived goals
         if ($this->isArchivedGoal($ndisGoal)) {
             $msg = __('Archived goals cannot be edited.');
-            // AJAX/Modal：返回一小段错误HTML，供前端直接塞入弹窗体
-            if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+            if ($isAjax) {
                 $this->viewBuilder()->disableAutoLayout();
                 $html = '<div class="rf-error-summary" role="alert" style="margin:12px 0;padding:10px 12px;border:1px solid #ef4444;background:#fef2f2;border-radius:10px;">'
                     . '<span class="icon" aria-hidden="true" style="font-weight:700;margin-right:8px;">!</span>'
@@ -522,13 +524,16 @@ class NdisGoalsController extends AppController
                     . '</div>';
                 return $this->response->withStatus(403)->withType('html')->withStringBody($html);
             }
-            // 普通请求：Flash + 跳回
             $this->Flash->error($msg);
-            return $this->redirect($this->referer(['action' => 'index'], true));
+            return $this->redirect(['action' => 'index']);
         }
-        // === 归档拦截结束 ===
 
-        // Provide participants list (from MAIN) for forms that need it
+        // No full-page edit: any non-AJAX GET should go back to index
+        if ($isGet && !$isAjax) {
+            return $this->redirect(['action' => 'index']);
+        }
+
+        // Participants list (if your form needs it)
         $Participants = $this->NdisGoals->Participants;
         $listQuery = $Participants->find('participants')
             ->select(['id','first_name','last_name'])
@@ -541,12 +546,12 @@ class NdisGoalsController extends AppController
             ->combine('id', fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')))
             ->toArray();
 
+        // Save
         if ($this->request->is(['patch','post','put'])) {
             $data = $this->request->getData();
+            $pid  = $ndisGoal->participant_id;
 
-            $pid = $ndisGoal->participant_id;
-
-            // MAIN logic: enforce 5 active goals max when result stays active
+            // Enforce 5 active goals cap (excluding this goal)
             if ((int)($data['is_archived'] ?? $ndisGoal->is_archived) === 0) {
                 $activeCount = $this->NdisGoals->find()
                     ->where([
@@ -558,15 +563,14 @@ class NdisGoalsController extends AppController
 
                 if ($activeCount >= 5) {
                     $msg = __('This participant already has the maximum of 5 active goals.');
-                    // JSON (UI_V2) + HTML paths
-                    if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                    if ($isAjax || $this->request->accepts('application/json')) {
                         return $this->response
                             ->withType('application/json')
                             ->withStatus(422)
                             ->withStringBody(json_encode([
-                                'success'=>false,
-                                'errors'=>['limit'=>'max_active_goals'],
-                                'message'=>$msg,
+                                'success' => false,
+                                'errors'  => ['limit' => 'max_active_goals'],
+                                'message' => $msg,
                             ]));
                     }
                     $this->Flash->error($msg);
@@ -582,23 +586,39 @@ class NdisGoalsController extends AppController
 
             if ($this->NdisGoals->save($ndisGoal)) {
                 $msg = __('The goal "{0}" was updated.', (string)$ndisGoal->title);
-                $this->Flash->success($msg);
 
-                if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                if ($isAjax || $this->request->accepts('application/json')) {
+                    $this->Flash->success($msg);
+
+                    // Prefer ?redirect=, else referer/index
+                    $redirect = (string)(
+                    $this->request->getQuery('redirect')
+                        ?: $this->referer(['action' => 'index'], true)
+                    );
+
+                    try {
+                        $redirect = \Cake\Routing\Router::url($redirect, true);
+                    } catch (\Throwable $e) {
+                        $redirect = $this->Url->build(['action' => 'index'], ['fullBase' => true]);
+                    }
+
                     return $this->response
-                        ->withHeader('X-Flash', $msg)
                         ->withType('application/json')
                         ->withStringBody(json_encode([
-                            'success' => true,
-                            'id'      => $ndisGoal->id,
-                            'message' => $msg,
+                            'success'  => true,
+                            'id'       => $ndisGoal->id,
+                            'message'  => $msg,
+                            'redirect' => $redirect,
                         ]));
                 }
 
+                // Non-AJAX: never render edit.php — just go back
+                $this->Flash->success($msg);
                 return $this->redirect(['action' => 'index']);
             }
 
-            if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+            // Validation / save error
+            if ($isAjax || $this->request->accepts('application/json')) {
                 return $this->response
                     ->withType('application/json')
                     ->withStatus(422)
@@ -610,20 +630,23 @@ class NdisGoalsController extends AppController
             }
 
             $this->Flash->error(__('The goal could not be updated. Please, try again.'));
+            return $this->redirect(['action' => 'index']);
         }
 
+        // Vars for the modal element
         $backUrl = $this->referer(['action' => 'index'], true);
-
         $this->set(compact('ndisGoal', 'participants', 'backUrl'));
 
-        // UI_V2 behavior: modal/element for AJAX/modal requests
-        if ($this->request->is('ajax') || $this->request->getQuery('modal')) {
+        // Only AJAX renders the modal fragment
+        if ($isAjax) {
             $this->viewBuilder()->disableAutoLayout();
             return $this->render('/element/edit_form');
         }
 
-        return $this->render('edit');
+        // Absolute fallback: never show a full-page edit
+        return $this->redirect(['action' => 'index']);
     }
+
 
     /**
      * Delete
