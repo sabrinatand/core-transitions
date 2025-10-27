@@ -240,6 +240,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                                         'data-edit-url' => $this->Url->build(['action' => 'edit', $g->id, '?' => ['modal' => 1]])
                                                     ]
                                                 ) ?>
+                                            <?php endif; ?>
+
+                                            <?php if (!$isArchivedEntity && in_array($role, ['supportworker','admin'], true)): ?>
                                                 <?= $this->Html->link(
                                                     __('Add Activity'),
                                                     ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]],
@@ -766,6 +769,18 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         syncTabLinks();
     })();
 </script>
+<script>
+    // Close any open action menus (goal "•••" dropdowns)
+    window.closeAllMenus = function(){
+        document.querySelectorAll('.menu-pop.open').forEach(pop => {
+            pop.classList.remove('open');
+            const btn = pop.previousElementSibling;
+            if (btn && btn.classList && btn.classList.contains('menu-btn')) {
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    };
+</script>
 
 <script>
     (function initModalStack(){
@@ -793,6 +808,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         }
         function show(el){
             wire(el);
+            // ensure background action menus are closed before any modal shows
+            try { if (typeof closeAllMenus === 'function') closeAllMenus(); } catch(_) {}
             if (getComputedStyle(el).display === 'none') el.style.display = 'flex';
             stack.push(el);
         }
@@ -890,6 +907,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     runScripts(modal);
                     wireCancelableLite(modal);
 
+                    closeAllMenus(); // close any open dropdowns before showing the modal
                     if (window.ModalStack) window.ModalStack.show(modal);
                     else modal.style.display = 'flex';
                 })
@@ -951,6 +969,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                 if (window.initGoalEditForm) window.initGoalEditForm(modal);
 
+                closeAllMenus(); // close any open dropdowns before showing the modal
                 if (window.ModalStack) window.ModalStack.show(modal);
                 else modal.style.display = 'flex';
             } catch (e) {
@@ -1411,6 +1430,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 runScripts(tmp);
                 runScripts(modal);
                 wireCancelable(modal);
+                closeAllMenus(); // close any open dropdowns before showing the modal
                 (window.ModalStack && window.ModalStack.show) ? window.ModalStack.show(modal) : modal.style.display='flex';
             }catch(err){
                 console.error('[ActivityAddModal] load failed:', err);
@@ -1447,7 +1467,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     .menu-list{display:flex;flex-direction:column;padding:6px}
 
     .modal-overlay{
-        position: fixed; inset: 0; display: none; z-index: 2000;
+        position: fixed; inset: 0; display: none; z-index: 5000;
         align-items: center; justify-content: center; background: rgba(0,0,0,.35);
     }
     .modal-overlay[style*="display: flex"] { display:flex; }
