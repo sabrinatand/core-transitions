@@ -794,29 +794,9 @@ echo $this->Html->css('support');
             const view = encodeURIComponent(params?.view || 'cards');
             const pid  = Number(params?.participant || 0) || 0;
             const gid  = Number(params?.goal || 0) || 0;
-            // always route back to the participant modal + goals tab
             const backUrl = encodeURIComponent(window.location.href);
-
-// force the “goals” tab to be the active one in the return URL
-            let returnUrl;
-            try {
-                const u = new URL(window.location.href);
-                // expect #pv/<pid>/goals — keep any search params
-                if (pid) u.hash = `#pv/${pid}/goals`;
-                returnUrl = u.toString();
-            } catch {
-                returnUrl = window.location.href;
-            }
-
-            const encReturn = encodeURIComponent(returnUrl);
-            const qs = [
-                'modal=1',
-                'view=' + view,
-                pid ? ('participant_id=' + pid) : '',
-                gid ? ('goal_id=' + gid) : '',
-                'back=' + encReturn,
-                'redirect=' + encReturn
-            ].filter(Boolean).join('&');
+            const qs = ['modal=1','view='+view, pid?('participant_id='+pid):'', gid?('goal_id='+gid):'', 'back='+backUrl]
+                .filter(Boolean).join('&');
             const url = addBase + (addBase.includes('?') ? '&' : '?') + qs;
 
             try{
