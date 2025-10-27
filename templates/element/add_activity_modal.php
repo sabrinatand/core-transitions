@@ -742,20 +742,72 @@ $actionUrl = [
         /* ========== Submit (AJAX) ========== */
 
         // Helpers so we always get back to the opener page even if server 5xx's after save
-        function parseBackFromAction(actionUrl){
-            try {
+        function parseParamFromAction(actionUrl, name){
+            try{
                 const u = new URL(actionUrl, window.location.origin);
-                const v = u.searchParams.get('back');
-                return v ? decodeURIComponent(v) : null;
-            } catch { return null; }
+                // handle array-y params if Cake emitted them (e.g., redirect[0])
+                const direct = u.searchParams.get(name);
+                if (direct) return decodeURIComponent(direct);
+                // best-effort: scan all params that start with name[
+                for (const [k,v] of u.searchParams.entries()){
+                    if (k === name || k.startsWith(name + '[')) return decodeURIComponent(v);
+                }
+                return null;
+            }catch{ return null; }
         }
+
+        function withFlash(url){
+            try{
+                const u = new URL(url, window.location.origin);
+                // make the URL different and carry a hint your layout can read
+                if (!u.searchParams.has('flash')) u.searchParams.set('flash', 'activity-created');
+                return u.toString();
+            }catch{ return url; }
+        }
+
+        function synthesizeReturnFromHash(){
+            // fallback: keep user on Participants page, PV modal, Goals tab
+            try {
+                const u = new URL(window.location.href);
+                // ensure hash stays like #pv/<id>/goals
+                const m = (u.hash || '').match(/^#pv\/(\d+)/i);
+                if (m) {
+                    u.hash = `#pv/${m[1]}/goals`;
+                }
+                return u.toString();
+            } catch { return window.location.href; }
+        }
+
         function computeReturnUrl(serverData){
-            if (serverData && serverData.redirect) return serverData.redirect;
-            const fromForm = parseBackFromAction(form.action);
-            if (fromForm) return fromForm;
-            return window.location.href;
+            // 1) server-provided redirect wins
+            if (serverData && serverData.redirect) return withFlash(serverData.redirect);
+
+            // 2) prefer explicit ?redirect= we attached when opening the modal
+            const fromRedirect = parseParamFromAction(form.action, 'redirect');
+            if (fromRedirect) return withFlash(fromRedirect);
+
+            // 3) fall back to ?back=, then synthesize, then current
+            const fromBack = parseParamFromAction(form.action, 'back');
+            if (fromBack) return withFlash(fromBack);
+
+            return withFlash(synthesizeReturnFromHash());
         }
-        function navigateReplace(url){ window.location.assign(url); }
+        function navigateReplace(url){
+            const cur = window.location.href;
+            try {
+                const target = new URL(url, window.location.origin).toString();
+                const current = new URL(cur, window.location.origin).toString();
+                if (target === current) {
+                    // same URL => force hard refresh so PV re-renders the Goals tab
+                    window.location.reload();
+                } else {
+                    window.location.assign(target);
+                }
+            } catch {
+                if (String(url || '') === cur) window.location.reload();
+                else window.location.assign(url);
+            }
+        }
 
         function validateAll(){
             form.querySelectorAll('.rf-error.__js').forEach(n=>n.remove());
@@ -856,6 +908,7 @@ $actionUrl = [
             }
         });
     })();
+
 </script>
 
 <style>
