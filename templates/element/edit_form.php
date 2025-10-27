@@ -235,8 +235,34 @@ $this->Form->setTemplates([
                 .char-hint{display:block;margin-top:4px;font-size:12px;color:#6b7280;}
                 /* Local scroll lock used while this modal is open */
                 .rf-modal-open { overflow: hidden !important; }
-            </style>
 
+                /* ===== Match Activity/Add Goal text + placeholder colors (scoped to edit form) ===== */
+
+                /* Base: inputs look dark when they have a real value */
+                #goalEditForm .rf-input,
+                #goalEditForm .rf-textarea {
+                    color:#111827; /* dark text */
+                }
+                #goalEditForm .rf-input::placeholder,
+                #goalEditForm .rf-textarea::placeholder {
+                    color:#9ca3af; /* light placeholder */
+                    opacity:1;
+                }
+
+                /* Dropdown list: make every option dark... */
+                #goalEditForm select.rf-input option { color:#111827; }
+                /* ...except any empty placeholder row, which is light grey (future-safe) */
+                #goalEditForm select.rf-input option[value=""] { color:#9ca3af; }
+
+                /* Closed <select>: if an empty option is selected, show light grey in the control */
+                #goalEditForm select.rf-input.placeholder,
+                #goalEditForm select.rf-input:has(> option[value=""]:checked) {
+                    color:#9ca3af;
+                }
+
+                /* Read-only participant label stays dark/legible */
+                #goalEditForm .rf-locked strong { color:#111827; }
+            </style>
 
             <!-- Robust, modal-safe character counters (same as add_form) -->
             <script>
