@@ -2,13 +2,12 @@
 .pw-wrap { position: relative; }
 .pw-input { padding-right: 2.5rem; }
 
-/* kill framework button styles and position the icon */
-button.pw-eye-btn {
-    all: unset;                         /* neutralize global .button, button, etc */
+button.pw-eye-btn{
+    all: unset;
     position: absolute;
     right: .75rem;
-    top: 50%;
-    transform: translateY(-50%);
+    top: 40%;
+    transform: translateY(calc(-50% - 2px));
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -22,3 +21,32 @@ button.pw-eye-btn:focus {
     border-radius: 50%;
 }
 button.pw-eye-btn i { pointer-events: none; } /* makes clicks land on the button */
+
+
+.panel-sub{
+    margin: 7px 0 20px;
+    color: #6b5e52;
+    font-size: 14px;
+}
+.panel-back{
+    margin-top: 10px;
+}
+.back-link{
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    font-weight: 700;
+    color: #6b5e52;              /* same muted tone as login */
+}
+.back-link:hover{
+    color: #111827;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.back-link .ico{
+    font-size: 16px;             /* the arrow */
+    line-height: 1;
+    transform: translateY(1px);  /* tiny optical nudge */
+}
