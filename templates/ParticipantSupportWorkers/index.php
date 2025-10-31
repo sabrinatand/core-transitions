@@ -1,6 +1,6 @@
 <?php
 /**
- * View: ParticipantSupportWorkers/index
+ * View: ParticipantSupportWorkers/index (ASW clean version)
  *
  * @var \App\View\AppView $this
  * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Account[] $participants
@@ -12,7 +12,6 @@ $this->assign('title', __('Assign Support Workers'));
 $today = new \DateTimeImmutable('today');
 $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 
-/** helpers */
 $getVal = static function ($src, array $keys) {
     foreach ($keys as $k) {
         if ($src === null) continue;
@@ -34,95 +33,101 @@ $toDate = static function ($v): ?\DateTimeImmutable {
 $fmtDate = static fn(?\DateTimeImmutable $d): string => $d ? $d->format('d/m/Y') : '—';
 $fmtDT   = static fn(?\DateTimeImmutable $d): string => $d ? $d->format('d/m/Y, h:i a') : '—';
 
-
 $status = (string)($this->request->getQuery('status') ?? 'all'); // all | has-sw | no-sw
 $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_asc | name_desc | newest | oldest
 ?>
 
-<section class="gp container psw-page">
-    <header class="gp-head" style="align-items: center;">
+<section class="asw-shell" aria-label="<?= h(__('Assign Support Workers')) ?>">
+    <header class="asw-head">
         <?php $this->start('page_heading'); ?>
-        <h1 class="topbar__title">
+        <h1 class="asw-title">
             <?= __('Assign Support Worker') ?>
-            <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-            </span>
+            <span class="asw-count" data-accounts-counter>
+        <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+      </span>
         </h1>
         <?php $this->end(); ?>
 
-        <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;">
-            <div class="filters-wrap" style="position:relative;">
-                <button id="pswFiltersBtn" class="btn rf-btn" type="button"><?= __('Filters') ?></button>
-                <div id="pswFilterPopover" class="filter-popover" aria-hidden="true"
-                     style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
-                    <?= $this->Form->create(null, [
-                        'type' => 'get',
-                        'url'  => ['action' => 'index'],
-                        'class'=> 'filter-form',
-                        'id'   => 'psw-filter-form',
-                        'autocomplete' => 'off'
-                    ]) ?>
-                    <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
-                        <div class="form-group">
-                            <label class="rf-label" for="psw_status"><?= __('Status') ?></label>
-                            <select id="psw_status" name="status" class="form-select">
-                                <option value="all"   <?= $status==='all'   ? 'selected' : '' ?>><?= __('All') ?></option>
-                                <option value="has-sw"<?= $status==='has-sw'? 'selected' : '' ?>><?= __('With support workers') ?></option>
-                                <option value="no-sw" <?= $status==='no-sw' ? 'selected' : '' ?>><?= __('Without support workers') ?></option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="rf-label" for="psw_sort"><?= __('Sort By') ?></label>
-                            <select id="psw_sort" name="sort" class="form-select">
-                                <option value=""          <?= $sort===''          ? 'selected' : '' ?>><?= __('Default') ?></option>
-                                <option value="name_asc"  <?= $sort==='name_asc'  ? 'selected' : '' ?>><?= __('Name A-Z') ?></option>
-                                <option value="name_desc" <?= $sort==='name_desc' ? 'selected' : '' ?>><?= __('Name Z-A') ?></option>
-                                <option value="newest"    <?= $sort==='newest'    ? 'selected' : '' ?>><?= __('Newest') ?></option>
-                                <option value="oldest"    <?= $sort==='oldest'    ? 'selected' : '' ?>><?= __('Oldest') ?></option>
-                            </select>
-                        </div>
-                    </div>
+        <p class="asw-sub">
+            <?= __('Select a participant to assign or remove support workers. Use Filters to focus on who needs attention.') ?>
+        </p>
 
-                    <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
-                        <button class="btn rf-btn primary" type="submit" id="pswFilterApply"><?= __('Apply') ?></button>
-                        <button class="btn rf-btn" type="button" id="pswFilterClear"><?= __('Clear') ?></button>
+        <div class="asw-toolbar" role="toolbar" aria-label="<?= h(__('Filters')) ?>">
+            <button id="aswFiltersBtn" class="asw-btn asw-btn--ghost" type="button"
+                    aria-haspopup="dialog" aria-expanded="false" aria-controls="aswFilterPopover">
+                <?= __('Filters') ?>
+            </button>
+
+            <div id="aswFilterPopover" class="asw-popover" aria-hidden="true" role="dialog"
+                 aria-label="<?= h(__('Filter participants')) ?>">
+                <?= $this->Form->create(null, [
+                    'type' => 'get',
+                    'url'  => ['action' => 'index'],
+                    'class'=> 'asw-filter-form',
+                    'id'   => 'asw-filter-form',
+                    'autocomplete' => 'off'
+                ]) ?>
+                <div class="asw-pop-grid">
+                    <div class="asw-field">
+                        <label class="asw-label" for="asw_status"><?= __('Status') ?></label>
+                        <select id="asw_status" name="status" class="asw-select">
+                            <option value="all"   <?= $status==='all'   ? 'selected' : '' ?>><?= __('All') ?></option>
+                            <option value="has-sw"<?= $status==='has-sw'? 'selected' : '' ?>><?= __('With support workers') ?></option>
+                            <option value="no-sw" <?= $status==='no-sw' ? 'selected' : '' ?>><?= __('Without support workers') ?></option>
+                        </select>
                     </div>
-                    <?= $this->Form->end() ?>
+                    <div class="asw-field">
+                        <label class="asw-label" for="asw_sort"><?= __('Sort By') ?></label>
+                        <select id="asw_sort" name="sort" class="asw-select">
+                            <option value=""          <?= $sort===''          ? 'selected' : '' ?>><?= __('Default') ?></option>
+                            <option value="name_asc"  <?= $sort==='name_asc'  ? 'selected' : '' ?>><?= __('Name A-Z') ?></option>
+                            <option value="name_desc" <?= $sort==='name_desc' ? 'selected' : '' ?>><?= __('Name Z-A') ?></option>
+                            <option value="newest"    <?= $sort==='newest'    ? 'selected' : '' ?>><?= __('Newest') ?></option>
+                            <option value="oldest"    <?= $sort==='oldest'    ? 'selected' : '' ?>><?= __('Oldest') ?></option>
+                        </select>
+                    </div>
                 </div>
+                <div class="asw-pop-actions">
+                    <button class="asw-btn asw-btn--primary" type="submit" id="aswFilterApply"><?= __('Apply') ?></button>
+                    <button class="asw-btn" type="button" id="aswFilterClear"><?= __('Clear') ?></button>
+                </div>
+                <?= $this->Form->end() ?>
             </div>
         </div>
     </header>
 
-    <div id="pswContainer" data-psw-container>
+    <div id="aswContainer" data-asw-container>
         <?php if (empty($participants) || (is_countable($participants) && count($participants) === 0)): ?>
-            <p class="muted" style="margin:10px 0;">
-                <?= __('No participants found.') ?>
-            </p>
+            <div class="asw-card asw-card--empty">
+                <p class="asw-empty-text"><?= __('No participants found.') ?></p>
+            </div>
         <?php else: ?>
-            <div class="gp-grid">
+            <div class="asw-grid">
                 <?php foreach ($participants as $p): ?>
                     <?php
                     $pid   = (int)$p->id;
                     $pname = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) ?: ($p->email ?? ('#' . $pid));
                     $links = $p->support_workers ?? [];
                     ?>
-                    <article class="gp-card">
-                        <header class="gp-card-head">
-                            <h2 class="gp-card-title">
-                                <?= h($pname) ?> <span class="muted">#<?= $pid ?></span>
-                            </h2>
+                    <article class="asw-card" aria-labelledby="asw-title-<?= $pid ?>">
+                        <header class="asw-card-head">
+                            <div class="asw-card-titles">
+                                <h2 id="asw-title-<?= $pid ?>" class="asw-card-title"><?= h($pname) ?></h2>
+                                <span class="asw-id">#<?= $pid ?></span>
+                            </div>
+
                             <button
-                                class="btn rf-btn small js-open-psw-add psv-connect-btn"
+                                class="asw-btn asw-btn--primary asw-btn--sm js-open-psw-add psv-connect-btn"
                                 data-participant-id="<?= $pid ?>"
                                 data-participant-name="<?= h($pname) ?>"
                                 type="button"
                             ><?= __('Assign support worker') ?></button>
                         </header>
 
-                        <div class="gp-card-body">
-                            <ul class="psw-list" id="swlist-<?= $pid ?>">
+                        <div class="asw-card-body">
+                            <ul class="asw-list" id="swlist-<?= $pid ?>">
                                 <?php if (empty($links)): ?>
-                                    <li class="muted psv-note"><?= __('No support workers yet.') ?></li>
+                                    <li class="asw-list-empty"><?= __('No support workers yet.') ?></li>
                                 <?php else: foreach ($links as $L): ?>
                                     <?php
                                     $J = $getVal($L, ['_joinData']);
@@ -142,7 +147,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                     );
 
                                     $isActive    = !$endDt || $endDt >= $today;
-                                    $statusClass = $isActive ? 'chip chip-green' : 'chip chip-grey';
+                                    $statusClass = $isActive ? 'asw-chip asw-chip--green' : 'asw-chip asw-chip--grey';
 
                                     $accountUrl = $this->Url->build([
                                         'controller' => 'Accounts',
@@ -154,22 +159,26 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                         ]),
                                     ]);
                                     ?>
-                                    <li class="sw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
-                                        <div class="sw-left">
-                                            <a class="pvm-person" href="<?= $accountUrl ?>">
-                                                <span class="pvm-person-name"><?= h($display) ?></span>
+                                    <li class="asw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
+                                        <div class="asw-left">
+                                            <a class="asw-person" href="<?= $accountUrl ?>">
+                                                <span class="asw-person-name"><?= h($display) ?></span>
                                                 <?php if ($email !== ''): ?>
-                                                    <span class="pvm-person-email"><?= h($email) ?></span>
+                                                    <span class="asw-person-email"><?= h($email) ?></span>
                                                 <?php endif; ?>
                                             </a>
                                         </div>
-                                        <div class="sw-right">
-                                            <span class="chip"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
-                                            <span class="chip"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
+
+                                        <div class="asw-right">
+                                            <span class="asw-chip"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
+                                            <span class="asw-chip"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
                                             <span class="<?= $statusClass ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
-                                            <span class="chip" title="<?= h(__('Assigned at')) ?>"><?= __('Assigned:') ?> <?= h($fmtDT($createdDt)) ?></span>
-                                            <span class="chip" title="<?= h(__('Last updated')) ?>"><?= __('Updated:') ?> <?= h($fmtDT($modifiedDt)) ?></span>
-                                            <button class="link danger js-psw-remove" type="button" data-link-id="<?= $linkId ?>"><?= __('Remove') ?></button>
+                                            <span class="asw-chip" title="<?= h(__('Assigned at')) ?>"><?= __('Assigned:') ?> <?= h($fmtDT($createdDt)) ?></span>
+                                            <span class="asw-chip" title="<?= h(__('Last updated')) ?>"><?= __('Updated:') ?> <?= h($fmtDT($modifiedDt)) ?></span>
+
+                                            <button class="asw-link asw-link--danger js-psw-remove" type="button" data-link-id="<?= $linkId ?>">
+                                                <?= __('Remove') ?>
+                                            </button>
                                         </div>
                                     </li>
                                 <?php endforeach; endif; ?>
@@ -179,18 +188,16 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                 <?php endforeach; ?>
             </div>
 
-            <?php
-            $this->Paginator->options(['url' => ['action' => 'index', '?' => $this->request->getQueryParams()]]);
-            ?>
-            <div class="paginator" style="margin-top:12px;">
-                <ul class="pagination">
+            <?php $this->Paginator->options(['url' => ['action' => 'index', '?' => $this->request->getQueryParams()]]); ?>
+            <nav class="asw-pager" aria-label="<?= h(__('Pagination')) ?>">
+                <ul class="asw-pagination">
                     <?= $this->Paginator->first('<< ' . __('first')) ?>
                     <?= $this->Paginator->prev('< ' . __('previous')) ?>
                     <?= $this->Paginator->numbers() ?>
                     <?= $this->Paginator->next(__('next') . ' >') ?>
                     <?= $this->Paginator->last(__('last') . ' >>') ?>
                 </ul>
-            </div>
+            </nav>
         <?php endif; ?>
     </div>
 </section>
@@ -200,89 +207,63 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
     'csrf' => $csrf ?? ''
 ]) ?>
 
-<style>
-    .gp.container { padding: 8px 0 16px; }
-    .gp-head { display:flex; gap:12px; margin: 4px 0 14px; }
-    .gp-title { margin:0; font-size:1.2rem; font-weight:700; color:#2b2b2b; }
-    .gp-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:12px; }
-    .gp-card { background:#fff; border:1px solid #eee; border-radius:12px; }
-    .gp-card-head { display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid #eee; }
-    .gp-card-title { margin:0; font-size:1rem; font-weight:700; }
-    .gp-card-title .muted { font-weight:400; margin-left:6px; }
-    .gp-card-body { padding:10px 14px 12px; }
-    .muted { color:#6b7280; }
-    .psw-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
-    .sw-item { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .sw-left .pvm-person { text-decoration:none; }
-    .pvm-person-name { font-weight:600; }
-    .pvm-person-email { display:block; font-size:.9em; color:#6b7280; }
-    .sw-right { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
-    .chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:.9rem; background:#f3f4f6; color:#111827; }
-    .chip-green{ background:#dcfce7; }
-    .chip-grey{ background:#e5e7eb; }
-    .link.danger { color:#b91c1c; background:transparent; border:0; cursor:pointer; }
-    .btn.small { padding:6px 10px; font-size:.95rem; }
-
-    .psw-page .gp-grid{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    @media (max-width: 1100px){ .psw-page .gp-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 680px){ .psw-page .gp-grid{ grid-template-columns: 1fr; } }
-</style>
-
 <script>
+    // Filters / AJAX refresh (new selectors, same behaviour)
     (() => {
-        const filtersBtn  = document.getElementById('pswFiltersBtn');
-        const popover     = document.getElementById('pswFilterPopover');
-        const filterForm  = document.getElementById('psw-filter-form');
-        const clearBtn    = document.getElementById('pswFilterClear');
+        const filtersBtn  = document.getElementById('aswFiltersBtn');
+        const popover     = document.getElementById('aswFilterPopover');
+        const filterForm  = document.getElementById('asw-filter-form');
+        const clearBtn    = document.getElementById('aswFilterClear');
 
-        function openPopover(){ if (!popover) return; popover.style.display='block'; filtersBtn?.setAttribute('aria-expanded','true'); (popover.querySelector('select, input, button')||popover).focus(); }
-        function closePopover(){ if (!popover) return; popover.style.display='none';  filtersBtn?.setAttribute('aria-expanded','false'); }
+        function openPopover(){
+            if (!popover) return;
+            popover.classList.add('asw-popover--open');
+            popover.setAttribute('aria-hidden','false');
+            filtersBtn?.setAttribute('aria-expanded','true');
+            (popover.querySelector('select, input, button')||popover).focus();
+        }
+        function closePopover(){
+            if (!popover) return;
+            popover.classList.remove('asw-popover--open');
+            popover.setAttribute('aria-hidden','true');
+            filtersBtn?.setAttribute('aria-expanded','false');
+        }
 
-        function fetchAndReplace(params){
+        async function fetchAndReplace(params){
             const actionAttr = filterForm.getAttribute('action') || window.location.pathname;
             const baseUrl    = new URL(actionAttr, window.location.href);
-
-            const fetchUrl = new URL(baseUrl);
-            const qs = new URLSearchParams(params);
-            qs.set('page', '1');
-            fetchUrl.search = qs.toString();
+            const fetchUrl   = new URL(baseUrl);
+            const qs         = new URLSearchParams(params);
+            qs.set('page','1'); fetchUrl.search = qs.toString();
 
             const cleanUrl = new URL(fetchUrl);
+            const r = await fetch(fetchUrl.toString(), { headers:{'X-Requested-With':'XMLHttpRequest'} });
+            const html = await r.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
 
-            return fetch(fetchUrl.toString(), { headers:{'X-Requested-With':'XMLHttpRequest'} })
-                .then(r => r.text())
-                .then(html => {
-                    const doc = new DOMParser().parseFromString(html, 'text/html');
+            const swap = (sel) => {
+                const next = doc.querySelector(sel);
+                const cur  = document.querySelector(sel);
+                if (next && cur) cur.replaceWith(next);
+            };
+            swap('[data-asw-container]');
+            swap('[data-accounts-counter]');
+            swap('.asw-pager');
 
-                    const newWrap = doc.querySelector('[data-psw-container]');
-                    const curWrap = document.querySelector('[data-psw-container]');
-                    if (newWrap && curWrap) curWrap.replaceWith(newWrap);
-
-                    const newCounter = doc.querySelector('[data-accounts-counter]');
-                    const curCounter = document.querySelector('[data-accounts-counter]');
-                    if (newCounter && curCounter) curCounter.replaceWith(newCounter);
-
-                    // 同步分页
-                    const newPager = doc.querySelector('.paginator');
-                    const curPager = document.querySelector('.paginator');
-                    if (newPager && curPager) curPager.replaceWith(newPager);
-
-                    history.replaceState(null, '', cleanUrl.toString());
-                });
+            history.replaceState(null, '', cleanUrl.toString());
         }
 
         filtersBtn?.addEventListener('click', (e) => {
             e.preventDefault(); e.stopPropagation();
-            const open = popover && popover.style.display !== 'none';
+            const open = popover && popover.classList.contains('asw-popover--open');
             open ? closePopover() : openPopover();
         });
 
         document.addEventListener('click', (e) => {
-            if (!popover || popover.style.display === 'none') return;
-            if (e.target.closest('#pswFilterPopover') || e.target.closest('#pswFiltersBtn')) return;
+            if (!popover || !popover.classList.contains('asw-popover--open')) return;
+            if (e.target.closest('#aswFilterPopover') || e.target.closest('#aswFiltersBtn')) return;
             closePopover();
         });
-
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
         filterForm?.addEventListener('submit', (e) => {
@@ -313,6 +294,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
 </script>
 
 <script>
+    // Keep your existing hooks for modal + removal
     (function(){
         const CSRF = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
         const T_FAILED_REM  = <?= json_encode(__('Failed to remove link.')) ?>;
@@ -381,7 +363,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
             }
         });
 
-        // ESC 关闭逻辑
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
             const modal = document.getElementById('assignSWModal');
@@ -400,11 +381,3 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         });
     })();
 </script>
-
-
-
-
-
-
-
-

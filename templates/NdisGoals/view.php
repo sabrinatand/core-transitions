@@ -34,7 +34,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 ?>
 
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
-<?= $this->Html->script('goal-edit-form', ['block' => true]) ?>
+<?php //= $this->Html->script('goal-edit-form', ['block' => true]) ?>
 
 <head>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
@@ -78,7 +78,17 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
 
             <?php if ($isAdmin && !$isArchived): ?>
-                <?php $editUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'edit',$ndisGoal->id,'?' => ['modal'=>1]]); ?>
+                <?php
+                $editUrl = $this->Url->build([
+                    'controller' => 'NdisGoals',
+                    'action'     => 'edit',
+                    $ndisGoal->id,
+                    '?'          => [
+                        'modal'    => 1,
+                        'redirect' => $this->request->getRequestTarget(), // come back to THIS view after save
+                    ]
+                ]);
+                ?>
                 <a href="<?= h($editUrl) ?>"
                    class="btn rf-btn primary js-goal-edit"
                    data-edit-url="<?= h($editUrl) ?>"><?= __('Edit Goal') ?></a>
@@ -252,7 +262,8 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'text/html'
-                    }
+                    },
+                    credentials: 'same-origin'
                 });
                 const html = await res.text();
 
@@ -280,8 +291,16 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             const a = e.target.closest('.js-goal-edit');
             if (!a) return;
             e.preventDefault();
-            const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
-            if (url) openGoalEdit(url);
+
+            const base = a.getAttribute('data-edit-url') || a.getAttribute('href') || '';
+            if (!base) return;
+
+            const u = new URL(base, window.location.origin);
+            // ensure we only add redirect once (and point back to THIS view page)
+            if (!u.searchParams.has('redirect')) {
+                u.searchParams.set('redirect', window.location.href);
+            }
+            openGoalEdit(u.toString());
         });
 
         // close handlers (backdrop / X / Cancel inside injected form)

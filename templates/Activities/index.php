@@ -34,7 +34,7 @@ $prettyStatus = function (?string $s): string {
         'in_progress' => __('In Progress'),
         'done'        => __('Completed'),
         'cancelled'   => __('Cancelled'),
-        'on_hold'   => __('On Hold'),
+        'on_hold'     => __('On Hold'),
         default       => (string)$s,
     };
 };
@@ -146,7 +146,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     />
                 </button>
 
-
                 <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
                     <?= $this->Form->create(null, [
                         'type' => 'get',
@@ -206,7 +205,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
                                 <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
                                 <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                <option value="on_hold"   <?= $curStatus==='on_hold'   ? 'selected' : '' ?>><?= __('On Hold') ?></option>
+                                <option value="on_hold"     <?= $curStatus==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
                             </select>
                         </div>
 
@@ -274,7 +273,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
                         $firstLetter = strtoupper(mb_substr($a->title ?: 'A', 0, 1));
                         $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
-                        $updateUrl = $this->Url->build(['controller' => 'Activities', 'action' => 'updateStatus', $a->id]);
                         ?>
                         <tr class="row-link" data-href="<?= $viewUrl ?>" role="link" tabindex="0">
                             <td>
@@ -313,20 +311,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     <?php else: ?>
                                         <span class="muted">—</span>
                                     <?php endif; ?>
-
-                                    <?php if ($isAdmin || $isSupportWorker): ?>
-                                        <select class="form-select status-dropdown"
-                                                data-id="<?= (int)$a->id ?>"
-                                                data-url="<?= $updateUrl ?>"
-                                                aria-label="<?= h(__('Change status for {0}', $a->title ?: $activityCode)) ?>"
-                                                style="min-width:160px;">
-                                            <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                                            <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                                            <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                                            <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                            <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
-                                        </select>
-                                    <?php endif; ?>
+                                    <!-- Table view: status dropdown removed -->
                                 </div>
                             </td>
 
@@ -408,7 +393,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
                         $desc  = $shortPlain($a->description ?? '');
                         $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
-                        $updateUrl = $this->Url->build(['controller' => 'Activities', 'action' => 'updateStatus', $a->id]);
                         ?>
                         <article class="card act-card row-link"
                                  data-href="<?= $viewUrl ?>"
@@ -456,21 +440,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 <?= __('Activity Code: {0}', h($activityCode)) ?>
                             </div>
 
-                            <!-- 改动点 #2：卡片视图的更新状态区块仅对 admin/support worker 可见 -->
-                            <?php if ($isAdmin || $isSupportWorker): ?>
-                                <div style="margin-top:.5rem;display:flex;align-items:center;gap:8px;">
-                                    <label for="status-<?= (int)$a->id ?>" class="muted" ><?= __('Update status') ?>:</label>
-                                    <select id="status-<?= (int)$a->id ?>" class="form-select status-dropdown"
-                                            data-id="<?= (int)$a->id ?>" data-url="<?= $updateUrl ?>" style="min-width:180px;">
-                                        <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                                        <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                                        <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                                        <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                        <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
-                                    </select>
-                                </div>
-                            <?php endif; ?>
-
+                            <!-- Cards view: status dropdown removed -->
                             <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
                                 <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
                                    class="btn rf-btn primary js-open-shiftnote-add"
@@ -501,7 +471,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     </div>
 
     <?php
-    // Keep URL clean in paginator: only pass state; Cake adds page=N.
     $this->Paginator->options([
         'url' => ['action' => 'index', '?' => ['state' => $stateToken ?? '']],
     ]);
@@ -525,7 +494,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
 
-    /* subtle grey button for View Shift Note */
     .btn.rf-btn.gray {
         background:#e5e7eb;
         color:#111827;
@@ -534,7 +502,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .btn.rf-btn.gray:hover { background:#d1d5db; }
 </style>
 
-<!-- Payload for dependent goal dropdown -->
 <script>
     window.__ACT_FILTER_DATA__ = {
         goalsByParticipant: <?= json_encode($goalsByParticipant ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
@@ -554,7 +521,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         const searchForm  = document.getElementById('act-search-form');
         const searchInput = document.getElementById('actSearchInput');
 
-        const filtersBtn  = document.getElementById('filtersBtn');
+        const filtersBtn  = document.getElementById('plFiltersBtn');
         const popover     = document.getElementById('filterPopover');
         const filterForm  = document.getElementById('act-filter-form');
         const clearBtn    = document.getElementById('actFilterClear');
@@ -562,7 +529,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         const csrf = <?= json_encode($csrfToken, JSON_UNESCAPED_SLASHES) ?>;
         const updateBase = <?= json_encode($updateUrlBase, JSON_UNESCAPED_SLASHES) ?>;
 
-        // Shared confirmation modal elements
         const appModal = document.getElementById('appConfirmModal');
         const appMsg   = document.getElementById('appConfirmText');
         const appOk    = document.getElementById('appConfirmOk');
@@ -666,7 +632,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
         document.addEventListener('click', (e) => {
             if (!popover || popover.style.display === 'none') return;
-            if (e.target.closest('#filterPopover') || e.target.closest('#filtersBtn')) return;
+            if (e.target.closest('#filterPopover') || e.target.closest('#plFiltersBtn')) return;
             closePopover();
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
@@ -905,131 +871,13 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
         });
 
-        // ===== Status dropdown: confirm -> save -> reload with flash =====
+        // status-dropdown handlers 保留但在页面上没有该元素时不会触发，避免影响其它功能
         function attachStatusHandlers(ctx){
             (ctx || document).querySelectorAll('.status-dropdown').forEach(function(sel){
                 if (sel.dataset.bound === '1') return;
                 sel.dataset.bound = '1';
-
-                sel.setAttribute('data-original', sel.value);
-
-                sel.addEventListener('mousedown', e => e.stopPropagation());
-                sel.addEventListener('click',     e => e.stopPropagation());
-
-                sel.addEventListener('change', function(){
-                    const id = this.dataset.id;
-                    const url = this.dataset.url || (updateBase + id);
-                    const newStatus = this.value;
-                    const original  = this.getAttribute('data-original') || '';
-                    const label = this.options[this.selectedIndex]?.text || newStatus;
-
-                    const getActivityLabel = (sel) => {
-                        const aria = sel.getAttribute('aria-label');
-                        if (aria) {
-                            return aria.replace(/^<?= addslashes(__('Change status for')) ?>\s*/i, '').trim();
-                        }
-                        const card = sel.closest('.act-card');
-                        const cardTitle = card?.querySelector('.act-card__title')?.textContent?.trim();
-                        if (cardTitle) return cardTitle;
-                        const row = sel.closest('tr');
-                        const rowTitle = row?.querySelector('.txt-strong')?.textContent?.trim();
-                        if (rowTitle) return rowTitle;
-                        return '';
-                    };
-
-                    const subject = getActivityLabel(this);
-                    const message = subject
-                        ? `<?= addslashes(__('Change status for')) ?> ${subject} <?= addslashes(__('to')) ?> "${label}"?`
-                        : `<?= addslashes(__('Change status to')) ?> "${label}"?`;
-
-                    const doUpdate = async () => {
-                        try {
-                            const res = await fetch(url, {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'Accept': 'application/json',
-                                    'X-Requested-With': 'XMLHttpRequest',
-                                    'X-CSRF-Token': csrf
-                                },
-                                body: JSON.stringify({ status: newStatus })
-                            });
-
-                            const ct = res.headers.get('content-type') || '';
-                            if (!ct.includes('application/json')) {
-                                const text = await res.text();
-                                throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
-                            }
-                            const data = await res.json();
-                            if (!res.ok || !data?.success) {
-                                throw new Error(data?.message || `HTTP ${res.status}`);
-                            }
-
-                            const next = new URL(window.location.href);
-                            next.searchParams.set('flash', 'status-updated');
-                            window.location.assign(next.toString());
-
-                        } catch (err) {
-                            alert('<?= addslashes(__('Update failed:')) ?> ' + (err?.message || 'Unknown'));
-                            // rollback selection
-                            try { this.value = original; } catch (_) {}
-                        }
-                    };
-
-                    // Use app modal if available, else native confirm
-                    if (appModal && appMsg && appOk) {
-                        appMsg.textContent = message;
-                        const titleEl   = appModal.querySelector('.modal-header h3');
-                        const prevTitle = titleEl?.textContent;
-                        const prevOkTxt = appOk?.textContent;
-                        if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm status update')) ?>';
-                        if (appOk)   appOk.textContent   = '<?= addslashes(__('Update')) ?>';
-
-                        const closeModal = () => { appModal.style.display = 'none'; };
-                        const openModal  = () => { appModal.style.display = 'flex'; };
-                        const restore = () => {
-                            if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
-                            if (appOk   && typeof prevOkTxt === 'string') appOk.textContent   = prevOkTxt;
-                            document.removeEventListener('click', onClose);
-                            document.removeEventListener('keydown', onEsc);
-                            appOk?.removeEventListener('click', onOk);
-                        };
-                        const onClose = (ev) => {
-                            if (ev.target === appModal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
-                                try { this.value = original; } catch (_) {}
-                                restore(); closeModal();
-                            }
-                        };
-                        const onEsc = (ev) => {
-                            if (ev.key === 'Escape') {
-                                try { this.value = original; } catch (_) {}
-                                restore(); closeModal();
-                            }
-                        };
-                        const onOk = async () => {
-                            document.removeEventListener('click', onClose);
-                            document.removeEventListener('keydown', onEsc);
-                            restore(); closeModal();
-                            await doUpdate();
-                        };
-
-                        document.addEventListener('click', onClose);
-                        document.addEventListener('keydown', onEsc);
-                        appOk?.addEventListener('click', onOk, { once: true });
-                        openModal();
-                    } else {
-                        if (window.confirm(message)) {
-                            doUpdate();
-                        } else {
-                            try { this.value = original; } catch (_) {}
-                        }
-                    }
-                });
             });
         }
-
-        // initial bind
         attachStatusHandlers(document);
 
         const observer = new MutationObserver(muts => {
@@ -1048,6 +896,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
 </style>
+
 <script>
     (function(){
         function msOpen(el){
@@ -1057,33 +906,23 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             else if (el) el.style.display='flex';
         }
 
-        // Re-run inline/external scripts embedded in fetched HTML
         function runScripts(container){
             const scripts = container.querySelectorAll('script');
             scripts.forEach((old) => {
                 const s = document.createElement('script');
-                // copy attributes (src, type, etc)
                 for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
-                if (old.src) {
-                    s.src = old.src; s.async = false;
-                    document.body.appendChild(s);
-                } else {
-                    s.text = old.textContent || '';
-                    document.body.appendChild(s);
-                }
+                if (old.src) { s.src = old.src; s.async = false; document.body.appendChild(s); }
+                else { s.text = old.textContent || ''; document.body.appendChild(s); }
             });
         }
 
         async function openActivityAddModal(params){
-            // remove any previous modal instance
             document.getElementById('activityAddModal')?.remove();
 
             const addBase = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
             const view    = encodeURIComponent(params?.view || 'cards');
             const pid     = Number(params?.participant || 0) || 0;
             const gid     = Number(params?.goal || 0) || 0;
-
-            // Preserve where to return after save
             const backUrl = encodeURIComponent(window.location.href);
 
             const qs = [
@@ -1113,11 +952,9 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 modal.setAttribute('data-remove-on-close', 'true');
                 document.body.appendChild(modal);
 
-                // run any inline scripts the element ships with
                 runScripts(tmp);
                 runScripts(modal);
 
-                // If your add modal exposes an init hook, call it safely
                 if (typeof window.initActivityAddModal === 'function') {
                     try { window.initActivityAddModal(modal); } catch (e) { console.warn(e); }
                 }
@@ -1125,7 +962,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 msOpen(modal);
             } catch (err){
                 console.error('[AddActivityModal] load failed:', err);
-                // graceful fallback to full page add
                 const fallback = addBase + (addBase.includes('?') ? '&' : '?')
                     + (pid ? ('participant_id='+pid+'&') : '')
                     + (gid ? ('goal_id='+gid+'&') : '')
@@ -1134,14 +970,10 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
         }
 
-        // Intercept clicks on the "New Activity" button
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.js-open-activity-add');
             if (!btn) return;
-
-            // Let cmd/ctrl+click open in a new tab as normal
             if (e.metaKey || e.ctrlKey) return;
-
             e.preventDefault();
             openActivityAddModal({
                 view: btn.getAttribute('data-view') || 'cards',
@@ -1151,6 +983,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
     })();
 </script>
+
 <script>
     (function(){
         function msOpen(el){
@@ -1171,7 +1004,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         }
 
         async function openShiftNoteAddModal(activityId){
-            // Remove previous instance if any
             document.getElementById('shiftNoteAddModal')?.remove();
 
             const addBase = <?= json_encode($this->Url->build(['controller'=>'ProgressUpdates','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
@@ -1209,7 +1041,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 msOpen(modal);
             } catch (err){
                 console.error('[AddShiftNoteModal] load failed:', err);
-                // graceful fallback: full page add
                 const fallback = addBase + (addBase.includes('?') ? '&' : '?')
                     + 'modal=1&'
                     + (activityId ? ('activity_id=' + encodeURIComponent(activityId) + '&') : '')
@@ -1218,11 +1049,10 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
         }
 
-        // Intercept clicks on “Add Shift Note”
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.js-open-shiftnote-add');
             if (!btn) return;
-            if (e.metaKey || e.ctrlKey) return; // allow new tab
+            if (e.metaKey || e.ctrlKey) return;
             e.preventDefault();
             const id = btn.getAttribute('data-activity-id') || '';
             openShiftNoteAddModal(id);
@@ -1236,4 +1066,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         min-height:42px;
     }
 </style>
+
+
 

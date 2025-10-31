@@ -29,7 +29,7 @@ $actUpdateBase   = rtrim($this->Url->build(['controller'=>'Activities','action'=
 $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin'], true);
 ?>
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
-<?= $this->Html->script('goal-edit-form', ['block' => true]) ?>
+<?php //= $this->Html->script('goal-edit-form', ['block' => true]) ?>
 
 <section class="goals-shell container">
     <meta name="csrfToken" content="<?= h($csrfToken) ?>">
@@ -240,6 +240,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                                         'data-edit-url' => $this->Url->build(['action' => 'edit', $g->id, '?' => ['modal' => 1]])
                                                     ]
                                                 ) ?>
+                                            <?php endif; ?>
+
+                                            <?php if (!$isArchivedEntity && in_array($role, ['supportworker','admin'], true)): ?>
                                                 <?= $this->Html->link(
                                                     __('Add Activity'),
                                                     ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]],
@@ -300,7 +303,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                                         'role'             => 'menuitem',
                                                         'data-confirm'     => true,
                                                         'data-title'       => __('Confirm deletion'),
-                                                        'data-message'     => __('Delete “{0}”? This cannot be undone.', (string)$g->title),
+                                                        'data-message'     => __('Are you sure you want to permanently delete this goal: "{0}"? This action cannot be undone.', (string)$g->title),
                                                         'data-ok-label'    => __('Delete'),
                                                         'data-ok-class'    => 'btn-danger',
                                                         'data-cancel-label'=> __('Cancel'),
@@ -633,6 +636,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                 card.querySelectorAll('a[href]').forEach(a => {
                     a.addEventListener('click', () => {
+                        // Skip remembering state for the Edit action
+                        if (a.classList?.contains('js-goal-edit') || a.hasAttribute('data-edit-url')) return;
+
                         const id = card.getAttribute('data-goal-id');
                         if (id) {
                             sessionStorage.setItem(OPEN_KEY, String(id));
@@ -640,6 +646,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                         }
                     });
                 });
+
             });
         }
 
@@ -762,6 +769,18 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         syncTabLinks();
     })();
 </script>
+<script>
+    // Close any open action menus (goal "•••" dropdowns)
+    window.closeAllMenus = function(){
+        document.querySelectorAll('.menu-pop.open').forEach(pop => {
+            pop.classList.remove('open');
+            const btn = pop.previousElementSibling;
+            if (btn && btn.classList && btn.classList.contains('menu-btn')) {
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    };
+</script>
 
 <script>
     (function initModalStack(){
@@ -789,6 +808,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         }
         function show(el){
             wire(el);
+            // ensure background action menus are closed before any modal shows
+            try { if (typeof closeAllMenus === 'function') closeAllMenus(); } catch(_) {}
             if (getComputedStyle(el).display === 'none') el.style.display = 'flex';
             stack.push(el);
         }
@@ -886,6 +907,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     runScripts(modal);
                     wireCancelableLite(modal);
 
+                    closeAllMenus(); // close any open dropdowns before showing the modal
                     if (window.ModalStack) window.ModalStack.show(modal);
                     else modal.style.display = 'flex';
                 })
@@ -928,7 +950,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'text/html'
-                    }
+                    },
+                    credentials: 'same-origin'
                 });
                 const html = await res.text();
                 const tmp  = document.createElement('div');
@@ -946,6 +969,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                 if (window.initGoalEditForm) window.initGoalEditForm(modal);
 
+                closeAllMenus(); // close any open dropdowns before showing the modal
                 if (window.ModalStack) window.ModalStack.show(modal);
                 else modal.style.display = 'flex';
             } catch (e) {
@@ -957,8 +981,18 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             const a = e.target.closest('.js-goal-edit');
             if (!a) return;
             e.preventDefault();
-            const url = a.getAttribute('data-edit-url') || a.getAttribute('href');
-            if (url) openGoalEdit(url);
+
+            const base = a.getAttribute('data-edit-url') || a.getAttribute('href') || '';
+            if (!base) return;
+
+            const u = new URL(base, window.location.origin);
+            // ensure the element renders its modal wrapper
+            u.searchParams.set('modal', '1');
+            // and come back to the current index state after save
+            if (!u.searchParams.has('redirect')) {
+                u.searchParams.set('redirect', window.location.href);
+            }
+            openGoalEdit(u.toString());
         });
 
         document.addEventListener('click', (e) => {
@@ -1396,6 +1430,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 runScripts(tmp);
                 runScripts(modal);
                 wireCancelable(modal);
+                closeAllMenus(); // close any open dropdowns before showing the modal
                 (window.ModalStack && window.ModalStack.show) ? window.ModalStack.show(modal) : modal.style.display='flex';
             }catch(err){
                 console.error('[ActivityAddModal] load failed:', err);
@@ -1432,7 +1467,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     .menu-list{display:flex;flex-direction:column;padding:6px}
 
     .modal-overlay{
-        position: fixed; inset: 0; display: none; z-index: 2000;
+        position: fixed; inset: 0; display: none; z-index: 5000;
         align-items: center; justify-content: center; background: rgba(0,0,0,.35);
     }
     .modal-overlay[style*="display: flex"] { display:flex; }

@@ -108,6 +108,9 @@ if (isset($roleCssMap[$role])) {
 </head>
 <body class="<?= $isLogin ? 'is-auth no-chrome' : '' ?>">
 <a class="skip-link" href="#main">Skip to content</a>
+<div id="toast-stack" aria-live="polite" aria-atomic="true">
+    <?= $this->Flash->render() ?>
+</div>
 
 <?php if (!$isLogin): ?>
     <button
@@ -127,12 +130,12 @@ if (isset($roleCssMap[$role])) {
 <?php endif; ?>
 
 <main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
-    <div id="toast-stack" aria-live="polite" aria-atomic="true">
-        <?= $this->Flash->render() ?>
-    </div>
-
     <?= $this->fetch('content') ?>
 
+
+    <?php if (!$isLogin): ?>
+        <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
+    <?php endif; ?>
 
     <?= $this->element('confirm_modal') ?> <!-- inject modal once -->
 
@@ -247,6 +250,7 @@ if (isset($roleCssMap[$role])) {
             gap: 14px;
             pointer-events: none;
             width: min(96vw, 500px);
+            z-index: 2147483000; /* ABOVE all modals/backdrops */
         }
         #toast-stack .toast{ pointer-events: auto; }
 
@@ -355,6 +359,14 @@ if (isset($roleCssMap[$role])) {
         body.is-auth .main-content { padding: 0 !important; background: transparent !important; }
     </style>
 </main>
+<script>
+    (function(){
+        const host = document.getElementById('toast-stack');
+        if (host && host.parentElement !== document.body) {
+            document.body.appendChild(host);
+        }
+    })();
+</script>
 
 <?= $this->fetch('script') ?>
 </body>

@@ -777,8 +777,19 @@ echo $this->Html->css('support');
                 else { s.text = old.textContent || ''; document.body.appendChild(s); }
             });
         }
+
+        // ---- GLOBAL RE-ENTRANCY/IN-FLIGHT LOCKS ----
+        // Prevent parallel loads and accidental double-fires
+        window.__ACT_ADD_INFLIGHT__ = window.__ACT_ADD_INFLIGHT__ || false;
+        window.__ACT_ADD_CLICK_LOCK__ = window.__ACT_ADD_CLICK_LOCK__ || false;
+
         async function openActivityAddModal(params){
+            if (window.__ACT_ADD_INFLIGHT__) return;           // ignore duplicates
+            window.__ACT_ADD_INFLIGHT__ = true;
+
+            // remove any previous instance
             document.getElementById('activityAddModal')?.remove();
+
             const addBase = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
             const view = encodeURIComponent(params?.view || 'cards');
             const pid  = Number(params?.participant || 0) || 0;
@@ -810,18 +821,47 @@ echo $this->Html->css('support');
                 const fallback = addBase + (addBase.includes('?') ? '&' : '?')
                     + (pid?('participant_id='+pid+'&'):'') + (gid?('goal_id='+gid+'&'):'') + 'back=' + encodeURIComponent(window.location.href);
                 window.location.assign(fallback);
+            } finally {
+                // small defer so rapid clicks still collapse into one
+                setTimeout(()=>{ window.__ACT_ADD_INFLIGHT__ = false; }, 250);
             }
         }
-        document.addEventListener('click', function(e){
-            const btn = e.target.closest('.js-open-activity-add');
-            if (!btn) return;
-            if (e.metaKey || e.ctrlKey) return;
-            e.preventDefault();
-            openActivityAddModal({
-                view: btn.getAttribute('data-view') || 'cards',
-                participant: btn.getAttribute('data-participant') || '0',
-                goal: btn.getAttribute('data-goal') || '0'
-            });
-        });
+
+        // ---- SINGLETON BIND for the delegated click listener ----
+        if (!window.__ACT_ADD_HANDLER_BOUND__) {
+            window.__ACT_ADD_HANDLER_BOUND__ = true;
+
+            document.addEventListener('click', function(e){
+                const btn = e.target.closest && e.target.closest('.js-open-activity-add');
+                if (!btn) return;
+
+                // ignore new tab / ctrl-click
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+                // click burst guard (handles multiple document listeners too)
+                if (window.__ACT_ADD_CLICK_LOCK__) { e.preventDefault(); e.stopImmediatePropagation?.(); return; }
+                window.__ACT_ADD_CLICK_LOCK__ = true;
+                setTimeout(()=>{ window.__ACT_ADD_CLICK_LOCK__ = false; }, 300);
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                // Temp disable the button to avoid double taps
+                const reenable = (()=> {
+                    const prev = btn.getAttribute('aria-disabled');
+                    btn.setAttribute('aria-disabled','true');
+                    btn.style.pointerEvents = 'none';
+                    return ()=>{ if (prev===null) btn.removeAttribute('aria-disabled'); else btn.setAttribute('aria-disabled', prev);
+                        btn.style.pointerEvents = ''; };
+                })();
+
+                openActivityAddModal({
+                    view: btn.getAttribute('data-view') || 'cards',
+                    participant: btn.getAttribute('data-participant') || '0',
+                    goal: btn.getAttribute('data-goal') || '0'
+                }).finally(reenable);
+            }, true); // capture phase helps beat other bubbling listeners
+        }
     })();
 </script>
+

@@ -523,9 +523,13 @@ body.is-auth .main-content{
         width: var(--sidebar-w, 260px);
     }
 
-    body.sidebar-collapsed .sidebar:hover .sidebar__brand,
-    body.sidebar-collapsed .sidebar:hover .sidebar__text{
-        display:inline;
+    /* NEW: when we persist hover across navigation, expand the sidebar */
+    body.sidebar-hover .sidebar{
+        width: var(--sidebar-w, 260px);
+    }
+    body.sidebar-hover .sidebar__brand,
+    body.sidebar-hover .sidebar__text{
+        display: inline;
     }
 
     body.sidebar-collapsed .sidebar:not(:hover) .sidebar__header{
@@ -544,6 +548,7 @@ body.is-auth .main-content{
         margin-left: var(--sidebar-w, 260px);
     }
 }
+
 
 
 @media (max-width: 768px){

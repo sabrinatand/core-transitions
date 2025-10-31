@@ -147,8 +147,11 @@ $this->Form->setTemplates([
                             'label'    => false,
                             'required' => true,
                             'empty'    => __('Select participant'),
-                            'options'  => $participants
+                            'options'  => $participants,
+                            // NOTE: add a leading space so your template 'class="rf-input{{class}}"' becomes 'rf-input placeholder'
+                            'class'    => ' placeholder',
                         ]) ?>
+
                     <?php endif; ?>
                 </div>
             </div>
@@ -160,7 +163,9 @@ $this->Form->setTemplates([
                     <a href="<?= $this->Url->build(['controller'=>'NdisGoals','action'=>'index']) ?>" class="btn rf-btn"><?= __('Cancel') ?></a>
                 <?php endif; ?>
 
-                <button type="submit" class="btn rf-btn primary"><?= __('Create Goal') ?></button>
+                <button type="submit" id="goalCreateSave" class="btn rf-btn primary" disabled aria-disabled="true">
+                    <?= __('Create Goal') ?>
+                </button>
             </div>
 
             <?= $this->Form->end() ?>
@@ -168,7 +173,33 @@ $this->Form->setTemplates([
             <!-- Hint styling -->
             <style>
                 .char-hint{display:block;margin-top:4px;font-size:12px;color:#6b7280;}
+
+                /* Base: inputs look dark when they have a real value */
+                #goalCreateForm .rf-input,
+                #goalCreateForm .rf-textarea {
+                    color:#111827; /* dark text */
+                }
+                #goalCreateForm .rf-input::placeholder,
+                #goalCreateForm .rf-textarea::placeholder {
+                    color:#9ca3af; /* light placeholder */
+                    opacity:1;
+                }
+
+                /* Dropdown list: make every option dark... */
+                #goalCreateForm select.rf-input option { color:#111827; }
+                /* ...except the empty placeholder row, which is light grey */
+                #goalCreateForm select.rf-input option[value=""] { color:#9ca3af; }
+
+                /* Closed <select>: show light grey when the empty option is selected */
+                #goalCreateForm select.rf-input.placeholder,
+                #goalCreateForm select.rf-input:has(> option[value=""]:checked) {
+                    color:#9ca3af; /* light for "Select participant" shown in control */
+                }
+                /* (when a real option is selected, base dark color applies) */
             </style>
+
+
+
 
             <!-- Robust, modal-safe character counters -->
             <script>
@@ -295,6 +326,78 @@ $this->Form->setTemplates([
                     });
                 })();
             </script>
+            <script>
+                (function () {
+                    const form = document.getElementById('goalCreateForm');
+                    if (!form) return;
+
+                    // prevent duplicate wiring if fragment is injected again
+                    if (form.__createGuardBound) return;
+                    form.__createGuardBound = true;
+
+                    const saveBt = form.querySelector('#goalCreateSave');
+                    if (!saveBt) return;
+
+                    // Helpers
+                    function trimmedVal(el){
+                        return String(el?.value ?? '').replace(/\s+/g, ' ').trim();
+                    }
+                    function hasValue(el){
+                        return !!trimmedVal(el);
+                    }
+
+                    // Determine if participant is a selectable field (vs locked hidden input)
+                    const participantSelect = form.querySelector('select[name="participant_id"]');
+
+                    // Core completeness check: rely on HTML5 validity + a trimmed title check
+                    function isComplete(){
+                        const title = form.querySelector('#goal-create-title');
+                        if (title && trimmedVal(title) === '') return false;
+
+                        // If participant is a select and required, ensure user chose something
+                        if (participantSelect && participantSelect.required && !hasValue(participantSelect)) return false;
+
+                        // Let the browser validate required/select/regex/pattern etc
+                        return form.checkValidity();
+                    }
+
+                    function updateButton(){
+                        const ok = isComplete();
+                        saveBt.disabled = !ok;
+                        saveBt.setAttribute('aria-disabled', String(!ok));
+                    }
+
+                    // Wire up a broad set of events to feel snappy (incl. IME end)
+                    const EVENTS = ['input','change','blur','keyup','paste','compositionend'];
+                    EVENTS.forEach(evt => form.addEventListener(evt, updateButton, true));
+
+                    // First paint: run twice to catch any late DOM tweaks
+                    setTimeout(updateButton, 0);
+                    requestAnimationFrame(updateButton);
+
+                    // Guard: block submit if incomplete, show top inline alert (same style as edit)
+                    form.addEventListener('submit', (e) => {
+                        if (saveBt.disabled) {
+                            e.preventDefault();
+                            const top = document.getElementById('goalCreateAlert');
+                            if (top){
+                                top.style.display = 'block';
+                                top.textContent = '<?= h(__('Please fill out all required fields.')) ?>';
+                            }
+                        }
+                    });
+                })();
+            </script>
+
+            <style>
+                /* Optional: ensure the disabled look matches your edit modal */
+                .btn.rf-btn[disabled],
+                .btn.rf-btn[aria-disabled="true"] {
+                    opacity: .55;
+                    cursor: not-allowed;
+                }
+            </style>
+
 
             <?php if ($isModal): ?>
         </div> <!-- /.modal-body -->

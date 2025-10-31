@@ -206,7 +206,56 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 </nav>
 
 <script>
-    /* (unchanged) sidebar + userchip JS from your version */
+    /* === SB HOVER HOLD BOOT (must run first) === */
+    (function(){
+        try{
+            const MOBILE = window.matchMedia('(max-width: 768px)');
+            const saved  = localStorage.getItem('sbState') || 'collapsed';
+            document.body.classList.toggle('sidebar-expanded', saved === 'expanded');
+            document.body.classList.toggle('sidebar-collapsed', saved !== 'expanded');
+
+            // NEW: session flag = immediate one-shot force (no timing race)
+            const force = sessionStorage.getItem('sbForceHover') === '1';
+            // fallback: time-window hold
+            const holdUntil = Number(localStorage.getItem('sbHoverHoldUntil') || 0);
+            const validHold = holdUntil && Date.now() < holdUntil;
+
+            if (!MOBILE.matches && saved !== 'expanded' && (force || validHold)){
+                document.body.classList.add('sidebar-hover');
+                document.body.dataset.sbHold = '1';
+            }
+
+            // one-shot; clear force so only this page load uses it
+            if (force) sessionStorage.removeItem('sbForceHover');
+        }catch(e){}
+    })();
+    /* === SB HOVER HANDOFF (keep open if actually hovered) === */
+    (function handoffToRealHover(){
+        try {
+            const MOBILE  = window.matchMedia('(max-width: 768px)');
+            if (MOBILE.matches) return;
+            const sidebar = document.querySelector('nav.sidebar');
+            if (!sidebar) return;
+
+            // Wait two frames so :hover is computed
+            requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                const isHovered = sidebar.matches(':hover');
+                if (isHovered) {
+                    // Cursor is still over the sidebar → stay open without any timeout
+                    document.body.classList.add('sidebar-hover');
+                    document.body.dataset.sbHold = '1';
+                } else {
+                    // Not hovered → drop the forced hold so it can collapse normally
+                    if (document.body.dataset.sbHold === '1') {
+                        document.body.classList.remove('sidebar-hover');
+                        delete document.body.dataset.sbHold;
+                    }
+                }
+            }));
+        } catch(e){}
+    })();
+
+    /* sidebar + userchip JS from your version */
     (function () {
         const BODY    = document.body;
         const KEY     = 'sbState';
@@ -285,23 +334,30 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
         })();
     })();
     (function(){
-        const BODY = document.body;
+        const BODY    = document.body;
         const sidebar = document.querySelector('nav.sidebar');
         const MOBILE  = window.matchMedia('(max-width: 768px)');
         if (!sidebar) return;
 
-        function armHoverOpen(){
-            if (MOBILE.matches) return;
-            sidebar.addEventListener('mouseenter', onEnter);
-            sidebar.addEventListener('mouseleave', onLeave);
+        const HOLD_KEY = 'sbHoverHoldUntil';
+        const HOLD_MS  = 2500; // keep expanded across navigation for ~2.5s
+
+        function setHold(ms = HOLD_MS){
+            localStorage.setItem(HOLD_KEY, String(Date.now() + ms));
         }
-        function disarmHoverOpen(){
-            sidebar.removeEventListener('mouseenter', onEnter);
-            sidebar.removeEventListener('mouseleave', onLeave);
-            BODY.classList.remove('sidebar-hover');
-            syncAria(false);
+        function clearHold(){
+            localStorage.removeItem(HOLD_KEY);
+            delete BODY.dataset.sbHold;
         }
+
+        function syncAria(expanded){
+            document.querySelectorAll('.js-sidebar-toggle').forEach(btn=>{
+                btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            });
+        }
+
         function onEnter(){
+            if (MOBILE.matches) return;
             if (BODY.classList.contains('sidebar-collapsed')){
                 BODY.classList.add('sidebar-hover');
                 syncAria(true);
@@ -310,16 +366,52 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
         function onLeave(){
             BODY.classList.remove('sidebar-hover');
             syncAria(false);
+            clearHold();
         }
-        function syncAria(expanded){
-            document.querySelectorAll('.js-sidebar-toggle').forEach(btn=>{
-                btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-            });
+
+        function armHoverOpen(){
+            if (MOBILE.matches) return;
+
+            // Standard hover behaviour
+            sidebar.addEventListener('mouseenter', onEnter);
+            sidebar.addEventListener('mouseleave', onLeave);
+
+            // NEW: when clicking a sidebar link in collapsed mode, set a short-lived hold
+            sidebar.addEventListener('mousedown', (e)=>{
+                const a = e.target && e.target.closest('a.sidebar__link');
+                if (!a) return;
+                if (BODY.classList.contains('sidebar-collapsed')){
+                    // one-shot immediate force for the next page
+                    sessionStorage.setItem('sbForceHover','1');
+                    // timed fallback in case of slower nav
+                    localStorage.setItem('sbHoverHoldUntil', String(Date.now() + 2500));
+                    BODY.dataset.sbHold = '1';
+                }
+            }, { passive: true });
+
+            // If we arrived with a hold (set by previous page), keep aria in sync.
+            // We now stay open until a real mouseleave happens (no timers).
+            if (BODY.dataset.sbHold === '1' && BODY.classList.contains('sidebar-collapsed')){
+                syncAria(true);
+            }
+
+        }
+
+        function disarmHoverOpen(){
+            sidebar.removeEventListener('mouseenter', onEnter);
+            sidebar.removeEventListener('mouseleave', onLeave);
+            // Don't forcibly remove hover if a hold marker is present
+            if (!BODY.dataset.sbHold){
+                BODY.classList.remove('sidebar-hover');
+                syncAria(false);
+            }
         }
 
         MOBILE.addEventListener('change', (e)=>{ e.matches ? disarmHoverOpen() : armHoverOpen(); });
         MOBILE.matches ? disarmHoverOpen() : armHoverOpen();
     })();
+
+
     document.addEventListener('DOMContentLoaded', function(){
         const BODY     = document.body;
         const sidebar  = document.querySelector('nav.sidebar');
