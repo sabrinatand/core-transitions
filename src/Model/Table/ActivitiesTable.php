@@ -14,9 +14,13 @@ use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use App\Model\Entity\Activity;
 
 class ActivitiesTable extends Table
 {
+    public const STATUS_SCHEDULED = 'scheduled';
+    public const STATUS_DONE = 'done';
+
     private function tz(): \DateTimeZone
     {
         $tzId = Configure::read('App.defaultTimezone') ?: 'Australia/Melbourne';
@@ -33,8 +37,7 @@ class ActivitiesTable extends Table
 
         $this->addBehavior('Timestamp');
 
-        // --- Associations ----------------------------------------------------
-        // Support worker (account_id)
+        // Associations
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',
             'joinType'   => 'LEFT',
@@ -53,7 +56,6 @@ class ActivitiesTable extends Table
             'joinType'   => 'LEFT',
         ]);
 
-        // Participant (Accounts with role=participant)
         $this->belongsTo('Participants', [
             'className'    => 'Accounts',
             'foreignKey'   => 'participant_id',
@@ -66,7 +68,7 @@ class ActivitiesTable extends Table
             'propertyName' => 'progress_update',
         ]);
 
-        // Default order (when not specified)
+        // Default ordering if none is specified
         $this->getEventManager()->on('Model.beforeFind', function ($event, SelectQuery $q) {
             if (!$q->clause('order')) {
                 $q->orderByDesc('Activities.occurred_at');
@@ -76,17 +78,17 @@ class ActivitiesTable extends Table
 
     public function validationDefault(Validator $validator): Validator
     {
-        // shared rules
+        // Shared helpers
         $notWhitespaceOnly = static fn($v) => $v === '' || trim((string)$v) !== '';
         $noTags            = static fn($v) => $v === null || $v === '' || strip_tags((string)$v) === (string)$v;
         $noControlChars    = static fn($v) => $v === null || $v === '' || !preg_match('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u', (string)$v);
 
-        // foreign keys
+        // Foreign keys
         $validator->integer('goal_id')->notEmptyString('goal_id', __('Goal is required.'));
         $validator->integer('participant_id')->notEmptyString('participant_id', __('Participant is required.'));
         $validator->integer('account_id')->allowEmptyString('account_id');
 
-        // title
+        // Title
         $validator
             ->scalar('title')
             ->maxLength('title', 60, __('Title cannot exceed 60 characters.'))
@@ -96,18 +98,17 @@ class ActivitiesTable extends Table
             ->add('title', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in title.')])
             ->add('title', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Title contains invalid characters.')]);
 
-        // description
+        // Description (no longer requirePresence on update)
         $validator
             ->scalar('description')
             ->requirePresence('description', 'create')
-            ->requirePresence('description', 'update')
             ->notEmptyString('description', __('Description is required.'))
             ->maxLength('description', 400, __('Description must be 400 characters or fewer.'))
             ->add('description', 'notWhitespaceOnly', ['rule' => $notWhitespaceOnly, 'message' => __('Description cannot be only spaces.'), 'last' => true])
             ->add('description', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in description.')])
             ->add('description', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Description contains invalid characters.')]);
 
-        // location
+        // Location
         $validator
             ->scalar('location')
             ->allowEmptyString('location')
@@ -116,7 +117,7 @@ class ActivitiesTable extends Table
             ->add('location', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in location.')])
             ->add('location', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Location contains invalid characters.')]);
 
-        // ===== Dates / times / status =====
+        // Dates / status
         $validator
             ->date('activity_date', ['ymd','dmy'], __('Activity date must be a valid date.'))
             ->requirePresence('activity_date', 'create')
@@ -131,7 +132,7 @@ class ActivitiesTable extends Table
                             ? \DateTime::createFromImmutable($value)
                             : $value;
                         $d  = FrozenDate::createFromMutable($dt)->setTimezone($tz);
-                        return $d >= $today; // allow today
+                        return $d >= $today;
                     }
 
                     if (is_array($value) && isset($value['year'], $value['month'], $value['day'])) {
@@ -146,14 +147,11 @@ class ActivitiesTable extends Table
 
                     if (is_string($value)) {
                         $raw = trim($value);
-
-                        // dd/mm/yyyy -> yyyy-mm-dd
                         if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $raw, $m)) {
                             $raw = sprintf('%04d-%02d-%02d', (int)$m[3], (int)$m[2], (int)$m[1]);
                         } elseif (preg_match('/^\d{4}\/\d{1,2}\/\d{1,2}$/', $raw)) {
                             $raw = str_replace('/', '-', $raw);
                         }
-
                         try {
                             $d = new FrozenDate($raw, $tz);
                             return $d >= $today;
@@ -170,16 +168,14 @@ class ActivitiesTable extends Table
                 'rule' => function ($value) {
                     $tz    = new \DateTimeZone('Australia/Melbourne');
                     $today = FrozenDate::today($tz);
-                    $limit = $today->addYears(100); // <-- 100-year cap
+                    $limit = $today->addYears(100);
 
-                    // Normalise $value to a FrozenDate in AU tz
                     if ($value instanceof \DateTimeInterface) {
                         $v = FrozenDate::createFromFormat('Y-m-d', $value->format('Y-m-d'), $tz);
                     } elseif (is_array($value) && isset($value['year'], $value['month'], $value['day'])) {
                         $v = new FrozenDate(sprintf('%04d-%02d-%02d', (int)$value['year'], (int)$value['month'], (int)$value['day']), $tz);
                     } else {
                         $raw = (string)$value;
-                        // dd/mm/yyyy -> yyyy-mm-dd (same flexibility as above)
                         if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/', $raw, $m)) {
                             $raw = sprintf('%04d-%02d-%02d', (int)$m[3], (int)$m[2], (int)$m[1]);
                         } elseif (preg_match('/^\d{4}\/\d{1,2}\/\d{1,2}$/', $raw)) {
@@ -198,20 +194,18 @@ class ActivitiesTable extends Table
                 'last'    => true,
             ]);
 
-        // --- Times: required on create & update ---
+        // Times (no longer requirePresence on update)
         $validator
             ->time('start_time')
             ->requirePresence('start_time', 'create')
-            ->requirePresence('start_time', 'update')
             ->notEmptyTime('start_time', __('Start time is required.'));
 
         $validator
             ->time('finish_time')
             ->requirePresence('finish_time', 'create')
-            ->requirePresence('finish_time', 'update')
             ->notEmptyTime('finish_time', __('Finish time is required.'));
 
-        // When both present, finish >= start (keep equal; change to ">" if you want strictly after)
+        // When both present, finish must be after start
         $validator->add('finish_time', 'afterOrEqualStart', [
             'rule' => function ($finish, $context) {
                 $data  = $context['data'] ?? [];
@@ -237,16 +231,15 @@ class ActivitiesTable extends Table
                 $fm = $toMinutes($finish);
                 if ($sm === null || $fm === null) return false;
 
-                return $fm > $sm; // STRICTLY after now
+                return $fm > $sm;
             },
             'message' => __('Finish time must be after start time.'),
         ]);
 
-
-        // status（补充 on_hold）
+        // Status
         $validator
             ->scalar('status')
-            ->inList('status', ['scheduled','in_progress','done','cancelled','on_hold'], __('Invalid status.'))
+            ->inList('status', [self::STATUS_SCHEDULED, self::STATUS_DONE], __('Invalid status.'))
             ->notEmptyString('status', __('Status is required.'));
 
         $validator->dateTime('occurred_at')->allowEmptyDateTime('occurred_at');
@@ -255,7 +248,7 @@ class ActivitiesTable extends Table
         return $validator;
     }
 
-    // --- Normalization -------------------------------------------------------
+    // Normalization
     public function beforeMarshal(EventInterface $event, ArrayObject $data, ArrayObject $options): void
     {
         foreach (['title','description','location'] as $f) {
@@ -264,7 +257,7 @@ class ActivitiesTable extends Table
             }
         }
 
-        // normalize is_milestone to 0/1
+        // Normalize is_milestone to 0/1
         $hasMilestone = $data->offsetExists('is_milestone');
         if (!$hasMilestone || $data['is_milestone'] === '' || $data['is_milestone'] === null) {
             $data['is_milestone'] = 0;
@@ -289,7 +282,7 @@ class ActivitiesTable extends Table
         }
     }
 
-    // --- Rules ---------------------------------------------------------------
+    // Rules
     public function buildRules(RulesChecker $rules): RulesChecker
     {
         $rules->add($rules->existsIn(['goal_id'], 'NdisGoals'));
@@ -330,7 +323,7 @@ class ActivitiesTable extends Table
             'message'    => __('You can only link activities to active goals.'),
         ]);
 
-        // If account_id is present, it must be a support worker assigned to this participant
+        // account_id (if provided) must be a support worker assigned to this participant
         $rules->add(function ($entity) {
             $aid = (int)($entity->account_id ?? 0);
             $pid = (int)($entity->participant_id ?? 0);
@@ -359,18 +352,13 @@ class ActivitiesTable extends Table
         return $rules;
     }
 
-    // ---------------- Finder: role based visibility --------------------------
-
+    // Role-based visibility (kept simple for scheduled/done)
     public function findVisibleForRole(Query $query, array $options)
     {
-        $role = strtolower((string)($options['role'] ?? ''));
-        if (in_array($role, ['participant', 'guardian'], true)) {
-            $query->where([$this->aliasField('status') . ' !=' => 'on_hold']);
-        }
         return $query;
     }
 
-    // --- Finders -------------------------------------------------------------
+    // Finders
     public function findRecentForParticipant(Query $q, array $opts)
     {
         $pid  = (int)$opts['participant_id'];
@@ -409,8 +397,8 @@ class ActivitiesTable extends Table
             return $q->where(['1 = 0']);
         }
 
-        $from = $opts['from'] ?? null; // 'Y-m-d'
-        $to   = $opts['to']   ?? null; // 'Y-m-d'
+        $from = $opts['from'] ?? null;
+        $to   = $opts['to']   ?? null;
 
         $q->where(['Activities.account_id' => $accountId])
             ->contain([
@@ -456,7 +444,7 @@ class ActivitiesTable extends Table
     {
         $goalId = (int)($options['goal_id'] ?? 0);
         $limit  = (int)($options['limit'] ?? 5);
-        $role   = strtolower((string)($options['role'] ?? '')); // 可选
+        $role   = strtolower((string)($options['role'] ?? ''));
 
         if ($role !== '') {
             $query = $this->find('visibleForRole', ['role' => $role]);
@@ -469,5 +457,32 @@ class ActivitiesTable extends Table
             ->orderByDesc('Activities.created')
             ->limit($limit);
     }
+
+    /**
+     * Find the previous activity for the same participant and goal with an earlier activity_date.
+     * Returns null if none exists or if participant/goal/date is missing.
+     */
+    public function findPreviousFor(Activity $activity): ?Activity
+    {
+        $pid = (int)($activity->participant_id ?? 0);
+        $gid = (int)($activity->goal_id ?? 0);
+        $date = $activity->activity_date ?? null;
+
+        if (!$pid || !$gid || !$date) {
+            return null;
+        }
+
+        return $this->find()
+            ->where([
+                'Activities.participant_id' => $pid,
+                'Activities.goal_id'        => $gid,
+                'Activities.activity_date <' => $date,
+            ])
+            ->order(['Activities.activity_date' => 'DESC', 'Activities.id' => 'DESC'])
+            ->limit(1)
+            ->first();
+    }
 }
+
+
 

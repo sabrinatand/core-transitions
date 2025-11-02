@@ -29,7 +29,6 @@ $actUpdateBase   = rtrim($this->Url->build(['controller'=>'Activities','action'=
 $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin'], true);
 ?>
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
-<?php //= $this->Html->script('goal-edit-form', ['block' => true]) ?>
 
 <section class="goals-shell container">
     <meta name="csrfToken" content="<?= h($csrfToken) ?>">
@@ -111,12 +110,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     aria-label="<?= h(__('Filters')) ?>"
                     title="<?= h(__('Filters')) ?>"
                 >
-                    <img
-                        src="<?= $this->Url->image('icons/sort.png') ?>"
-                        alt=""
-                        width="18"
-                        height="18"
-                    />
+                    <img src="<?= $this->Url->image('icons/sort.png') ?>" alt="" width="18" height="18" />
                 </button>
 
                 <div id="goalsFilterPopover" class="filter-popover" aria-hidden="true">
@@ -384,6 +378,53 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 </section>
 
 <script>
+    /* === Minimal, drop-in helpers for this page === */
+    (function () {
+        // ---- CSRF helpers ----
+        const __csrf =
+            document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
+        function getCsrfToken() { return __csrf; }
+
+        // ---- URL helper (FIXED) ----
+        function toUrl(path) {
+            const base = '<?= $this->Url->build("/", ["escape" => false]) ?>'.replace(/\/+$/, '');
+            if (!path) return base + '/';
+            if (/^https?:\/\//i.test(path)) return path;     // full url
+            if (String(path).startsWith('/')) return String(path);
+            return base + '/' + String(path).replace(/^\/+/, '');
+        }
+
+        // ---- POST JSON helper ----
+        async function postJSON(pathOrUrl, data) {
+            const url = toUrl(pathOrUrl);
+            const res = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': getCsrfToken()
+                },
+                body: JSON.stringify(data || {})
+            });
+
+            const text = await res.text();
+            let payload;
+            try { payload = text ? JSON.parse(text) : {}; } catch { payload = { message: text }; }
+            if (!res.ok) throw new Error(payload?.message || ('HTTP ' + res.status));
+            return payload;
+        }
+
+        window.getCsrfToken = getCsrfToken;
+        window.postJSON = postJSON;
+        window.postJson = postJSON;
+        window.toUrl = toUrl;
+    })();
+</script>
+
+
+<script>
     window.__ROLE_FLAGS__ = { canEditStatus: <?= $canEditStatus ? 'true' : 'false' ?> };
     window.__ACT_UPDATE_BASE__ = <?= json_encode($actUpdateBase, JSON_UNESCAPED_SLASHES) ?>;
 </script>
@@ -442,10 +483,10 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             params.set('page', '1');
 
             const base = searchForm.getAttribute('action') || window.location.pathname;
-            theUrl  = base + (base.includes('?') ? '&' : '?') + params.toString();
+            const theUrl  = base + (base.includes('?') ? '&' : '?') + params.toString();
             if (inFlight) inFlight.abort();
             inFlight = new AbortController();
-            fetch(theUrl, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
+            fetch(theUrl, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal, credentials:'same-origin' })
                 .then(r => r.text())
                 .then(html => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -533,6 +574,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             e.stopPropagation();
             openMenus.forEach(m=>m.classList.remove('open'));
             btn.nextElementSibling?.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
         });
         document.addEventListener('keydown', e => {
             if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open'));
@@ -557,7 +599,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     body.innerHTML = '<div style="color:#b91c1c">No activities URL</div>';
                     body.dataset.loaded = '1';
                 } else {
-                    fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} })
+                    fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'}, credentials:'same-origin' })
                         .then(async r => {
                             const html = await r.text();
                             if (!r.ok) throw new Error(`${r.status} ${r.statusText}\n${html.slice(0, 300)}`);
@@ -636,9 +678,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                 card.querySelectorAll('a[href]').forEach(a => {
                     a.addEventListener('click', () => {
-                        // Skip remembering state for the Edit action
                         if (a.classList?.contains('js-goal-edit') || a.hasAttribute('data-edit-url')) return;
-
                         const id = card.getAttribute('data-goal-id');
                         if (id) {
                             sessionStorage.setItem(OPEN_KEY, String(id));
@@ -646,7 +686,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                         }
                     });
                 });
-
             });
         }
 
@@ -743,16 +782,19 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 const checked = e.target.checked;
                 fetch(url, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
+                        'Accept': 'application/json',
                         'Content-Type': 'application/json',
-                        'X-CSRF-Token': document.querySelector('meta[name="csrfToken"]')?.content || ''
+                        'X-CSRF-Token': getCsrfToken(),
+                        'X-Requested-With': 'XMLHttpRequest'
                     },
                     body: JSON.stringify({ checked })
                 })
                     .then(r => r.json())
                     .then(data => {
-                        if (!data.success) {
-                            alert('Update failed');
+                        if (!data?.success) {
+                            alert(data?.message || 'Update failed');
                             e.target.checked = !checked;
                         }
                     })
@@ -769,8 +811,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         syncTabLinks();
     })();
 </script>
+
 <script>
-    // Close any open action menus (goal "•••" dropdowns)
     window.closeAllMenus = function(){
         document.querySelectorAll('.menu-pop.open').forEach(pop => {
             pop.classList.remove('open');
@@ -808,7 +850,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         }
         function show(el){
             wire(el);
-            // ensure background action menus are closed before any modal shows
             try { if (typeof closeAllMenus === 'function') closeAllMenus(); } catch(_) {}
             if (getComputedStyle(el).display === 'none') el.style.display = 'flex';
             stack.push(el);
@@ -881,14 +922,11 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             const existing = document.getElementById('goalCreateModal');
             if (existing) existing.remove();
 
-            // redirect back to this exact page (keeps filters/pagination)
             const redirect = window.location.href;
-
             const url = '<?= $this->Url->build(['controller' => 'NdisGoals', 'action' => 'add']) ?>'
-                + '?modal=1'
-                + '&redirect=' + encodeURIComponent(redirect);
+                + '?modal=1&redirect=' + encodeURIComponent(redirect);
 
-            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials:'same-origin' })
                 .then(r => r.text())
                 .then(html => {
                     const tmp = document.createElement('div');
@@ -907,7 +945,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     runScripts(modal);
                     wireCancelableLite(modal);
 
-                    closeAllMenus(); // close any open dropdowns before showing the modal
+                    closeAllMenus();
                     if (window.ModalStack) window.ModalStack.show(modal);
                     else modal.style.display = 'flex';
                 })
@@ -930,6 +968,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 </script>
 
 <script>
+    // ===== Edit Goal  =====
     (() => {
         function runScripts(container){
             const scripts = container.querySelectorAll('script');
@@ -969,7 +1008,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                 if (window.initGoalEditForm) window.initGoalEditForm(modal);
 
-                closeAllMenus(); // close any open dropdowns before showing the modal
+                closeAllMenus();
                 if (window.ModalStack) window.ModalStack.show(modal);
                 else modal.style.display = 'flex';
             } catch (e) {
@@ -986,9 +1025,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             if (!base) return;
 
             const u = new URL(base, window.location.origin);
-            // ensure the element renders its modal wrapper
             u.searchParams.set('modal', '1');
-            // and come back to the current index state after save
             if (!u.searchParams.has('redirect')) {
                 u.searchParams.set('redirect', window.location.href);
             }
@@ -1063,80 +1100,30 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 </script>
 
 <script>
-    (function(){
-        const I18N = {
-            Scheduled:  <?= json_encode(__('Scheduled')) ?>,
-            InProgress: <?= json_encode(__('In Progress')) ?>,
-            Completed:  <?= json_encode(__('Completed')) ?>,
-            Cancelled:  <?= json_encode(__('Cancelled')) ?>,
-            OnHold:     <?= json_encode(__('On Hold')) ?>,
-            ChangeTo:   <?= json_encode(__('Change status to')) ?>,
-            ConfirmUpd: <?= json_encode(__('Confirm status update')) ?>,
-            Update:     <?= json_encode(__('Update')) ?>,
-            Failed:     <?= json_encode(__('Update failed:')) ?>,
-            UpdateStatusLabel: "Update Status:"
+    // ===== Recent Activities behavior (Complete/Add/View shift notes) =====
+    (function () {
+        const CSRF = getCsrfToken();
+        const TEXT = {
+            complete: <?= json_encode(__('Complete Activity')) ?>,
+            addNotes: <?= json_encode(__('Add Shift Notes')) ?>,
+            viewNote: <?= json_encode(__('View Shift Note')) ?>,
+            confirmComplete: <?= json_encode(__('Mark this activity as Completed?')) ?>,
+            mustCompletePrev: <?= json_encode(__('Please complete the previous activity first.')) ?>,
+            completed: <?= json_encode(__('Activity has been marked as Completed.')) ?>,
+            serverError: <?= json_encode(__('Server error')) ?>,
+            ok: <?= json_encode(__('OK')) ?>,
         };
 
-        const STATUS_LABELS = {
-            scheduled:   I18N.Scheduled,
-            in_progress: I18N.InProgress,
-            done:        I18N.Completed,
-            cancelled:   I18N.Cancelled,
-            on_hold:     I18N.OnHold,
-        };
-        const STATUS_OPTIONS = Object.entries(STATUS_LABELS);
-
-        const mapStatus = (raw) => {
-            const s = String(raw||'').trim().toLowerCase();
-            if (['done','completed','complete'].includes(s)) return 'done';
-            if (['in_progress','in progress'].includes(s))   return 'in_progress';
-            if (['scheduled'].includes(s))                   return 'scheduled';
-            if (['cancelled','canceled'].includes(s))        return 'cancelled';
-            if (['on_hold','on hold'].includes(s))           return 'on_hold';
+        function qsa(root, sel){ return Array.from((root || document).querySelectorAll(sel)); }
+        function detectStatus(el){
+            const d = el.getAttribute('data-status') || el.dataset?.status || '';
+            const s = d.trim().toLowerCase();
+            if (s) return s;
+            const txt = (el.textContent || '').toLowerCase();
+            if (/\bcompleted|done\b/.test(txt)) return 'done';
+            if (/\bscheduled\b/.test(txt)) return 'scheduled';
             return null;
-        };
-
-        function pickContainerForControls(row){
-            const pill = row.querySelector('.pill.status, .pill, .status, .badge');
-            if (pill && pill.parentElement) {
-                let holder = pill.parentElement.querySelector(':scope > .ra-controls');
-                if (!holder) {
-                    holder = document.createElement('div');
-                    holder.className = 'ra-controls';
-                    holder.style.display = 'flex';
-                    holder.style.alignItems = 'center';
-                    holder.style.gap = '12px';
-                    holder.style.marginTop = '10px';
-                    pill.parentElement.insertBefore(holder, pill.nextSibling);
-                }
-                return holder;
-            }
-            const actions = row.querySelector('.actions, .right, .pull-right, td:last-child');
-            if (actions) {
-                let wrap = actions.querySelector(':scope > .ra-controls');
-                if (!wrap) {
-                    wrap = document.createElement('div');
-                    wrap.className = 'ra-controls';
-                    wrap.style.display = 'flex';
-                    wrap.style.alignItems = 'center';
-                    wrap.style.gap = '12px';
-                    actions.prepend(wrap);
-                }
-                return wrap;
-            }
-            let tail = row.querySelector(':scope > .ra-controls');
-            if (!tail) {
-                tail = document.createElement('div');
-                tail.className = 'ra-controls';
-                tail.style.marginTop = '10px';
-                tail.style.display = 'flex';
-                tail.style.alignItems = 'center';
-                tail.style.gap = '12px';
-                row.appendChild(tail);
-            }
-            return tail;
         }
-
         function extractActivityId(row){
             const d1 = row.getAttribute('data-activity-id') || row.dataset?.activityId;
             if (d1 && /^\d+$/.test(d1)) return parseInt(d1,10);
@@ -1154,214 +1141,169 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             if (m2) return parseInt(m2[1],10);
             return null;
         }
-
-        function detectCurrentStatus(row){
-            const d = row.getAttribute('data-status') || row.dataset?.status;
-            if (d) return mapStatus(d);
-            const pill = row.querySelector('.pill.status, .pill, .status, .badge');
-            if (pill) return mapStatus((pill.textContent||'').trim());
-            const cls = [
-                ...(row.className||'').split(/\s+/),
-                ...(row.querySelector('.status, .pill')?.className||'').split(/\s+/)
-            ];
-            const hit = cls.find(x=>/^st-/.test(x));
-            if (hit) return mapStatus(hit.replace(/^st-/, ''));
-            const txt = (row.textContent||'').toLowerCase();
-            if (/\bcompleted|done\b/.test(txt)) return 'done';
-            if (/\bin[- ]?progress\b/.test(txt)) return 'in_progress';
-            if (/\bscheduled\b/.test(txt))       return 'scheduled';
-            if (/\bon[- ]?hold\b/.test(txt))     return 'on_hold';
-            if (/\bcancel(l)?ed\b/.test(txt))    return 'cancelled';
-            return null;
+        function hasNoteInfo(row){
+            const id = row.getAttribute('data-progress-id') || row.dataset?.progressId;
+            if (id && /^\d+$/.test(id)) return { has:true, id: parseInt(id,10) };
+            const link = row.querySelector('a[href*="/progress-updates/view/"]');
+            if (link){
+                const m = (link.getAttribute('href')||'').match(/\/progress-updates\/view\/(\d+)/i);
+                if (m) return { has:true, id: parseInt(m[1],10) };
+                return { has:true, id:null };
+            }
+            return { has:false, id:null };
+        }
+        function controlsHost(row){
+            let host = row.querySelector('.ra-controls');
+            if (!host){
+                host = document.createElement('div');
+                host.className = 'ra-controls';
+                host.style.display = 'flex';
+                host.style.alignItems = 'center';
+                host.style.gap = '8px';
+                host.style.marginTop = '8px';
+                row.appendChild(host);
+            } else {
+                host.innerHTML = '';
+            }
+            return host;
+        }
+        function btn(label, variant='primary'){
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `btn rf-btn ${variant}`;
+            b.textContent = label;
+            return b;
+        }
+        function linkBtn(label, href){
+            const a = document.createElement('a');
+            a.className = 'btn rf-btn';
+            a.textContent = label;
+            a.href = href;
+            return a;
         }
 
-        function buildStatusDropdown(id, current){
-            const sel = document.createElement('select');
-            sel.className = 'form-select status-dropdown';
-            sel.style.minWidth = '220px';
-            sel.dataset.id = String(id);
-            sel.dataset.url = (window.__ACT_UPDATE_BASE__ || '') + String(id);
-            STATUS_OPTIONS.forEach(([val,label])=>{
-                const o = document.createElement('option');
-                o.value = val; o.textContent = label;
-                if (val === current) o.selected = true;
-                sel.appendChild(o);
-            });
-            sel.setAttribute('data-original', current || '');
-            return sel;
+        async function refreshActivitiesWithin(node){
+            const card = node.closest('article.goal-card');
+            const body = card?.querySelector('[data-activities]');
+            const url  = card?.getAttribute('data-activities-url') || card?.dataset?.activitiesUrl;
+            if (!card || !body || !url) { window.location.reload(); return; }
+            const prevY = window.scrollY;
+            body.innerHTML = '<div style="padding:8px 0;color:#6b7280;">Refreshing…</div>';
+            const r = await fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'}, credentials:'same-origin' });
+            const html = await r.text();
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            body.innerHTML = html;
+            enhanceRecentActivities(body);
+            window.scrollTo(0, prevY);
         }
 
-        async function softRefreshRecentActivities(selectEl){
-            try{
-                const card = selectEl.closest('.goal-card');
-                const body = card?.querySelector('[data-activities]');
-                const url  = card?.getAttribute('data-activities-url') || card?.dataset?.activitiesUrl;
-                if (!card || !body || !url) { window.location.reload(); return; }
-                body.innerHTML = '<div style="padding:8px 0;color:#6b7280;">Refreshing…</div>';
-                const r = await fetch(url, { headers:{'X-Requested-With':'XMLHttpRequest'} });
-                const html = await r.text();
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                body.innerHTML = html;
-                if (typeof window.enhanceRecentActivities === 'function') window.enhanceRecentActivities(body);
-            }catch(e){
-                console.warn('[recent-activities] soft refresh failed:', e);
-                window.location.reload();
+        async function handleComplete(row){
+            const id = extractActivityId(row);
+            if (!id) return alert(TEXT.serverError);
+            try {
+                const check = await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'completeCheck'], ['escape'=>false]) ?>/'+id, {});
+                if (!check?.ok) {
+                    alert(check?.message || TEXT.mustCompletePrev);
+                    return;
+                }
+            } catch(e) {
+                alert(TEXT.serverError);
+                return;
+            }
+            if (!confirm(TEXT.confirmComplete)) return;
+            try {
+                await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'complete'], ['escape'=>false]) ?>/'+id, {});
+                alert(TEXT.completed);
+                await refreshActivitiesWithin(row);
+            } catch(e){
+                alert((e && e.message) ? e.message : TEXT.serverError);
             }
         }
 
-        function bindStatusDropdown(sel){
-            if (!sel || sel.dataset.bound === '1') return;
-            sel.dataset.bound = '1';
-            const csrf = document.querySelector('meta[name="csrfToken"]')?.content || '';
+        async function openAddNotesModal(activityId){
+            const url = '<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add'], ['escape'=>false]) ?>'
+                + '?modal=1&activity_id=' + encodeURIComponent(activityId);
+            try{
+                document.getElementById('progressUpdateAddModal')?.remove();
+                const r = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                    credentials: 'same-origin'
+                });
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+                const modal = tmp.querySelector('#progressUpdateAddModal') || tmp.firstElementChild;
+                if (!modal) throw new Error('Modal HTML not found');
+                modal.classList.add('modal-overlay');
+                modal.setAttribute('data-remove-on-close', 'true');
+                document.body.appendChild(modal);
 
-            sel.addEventListener('mousedown', e => e.stopPropagation());
-            sel.addEventListener('click',     e => e.stopPropagation());
+                const mc = modal.querySelector('.modal-content');
+                if (mc){ mc.style.maxHeight='92vh'; mc.style.overflow='auto'; }
+                modal.addEventListener('click', (e)=>{ if (e.target === modal) (window.ModalStack?.closeTop?.()); });
 
-            sel.addEventListener('change', function(){
-                const id = this.dataset.id;
-                const url = this.dataset.url;
-                const newStatus = this.value;
-                const original  = this.getAttribute('data-original') || '';
-                const label     = this.options[this.selectedIndex]?.text || newStatus;
+                if (window.ModalStack) window.ModalStack.show(modal); else modal.style.display='flex';
 
-                const appModal = document.getElementById('appConfirmModal');
-                const appMsg   = document.getElementById('appConfirmText');
-                const appOk    = document.getElementById('appConfirmOk');
-                const message  = I18N.ChangeTo + ' "' + label + '"?';
-
-                const doUpdate = async () => {
-                    try {
-                        const res = await fetch(url, {
-                            method: 'POST',
-                            credentials: 'same-origin',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'X-CSRF-Token': csrf
-                            },
-                            body: JSON.stringify({ status: newStatus })
+                const form = modal.querySelector('form');
+                if (form && !form.__wired){
+                    form.__wired = true;
+                    form.addEventListener('submit', async (e)=>{
+                        e.preventDefault();
+                        const fd = new FormData(form);
+                        const r2 = await fetch(form.action || url, {
+                            method: (form.method || 'post').toUpperCase(),
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF, 'Accept':'text/html' },
+                            body: fd,
+                            credentials: 'same-origin'
                         });
-                        const ct = res.headers.get('content-type') || '';
-                        if (!ct.includes('application/json')) {
-                            const text = await res.text();
-                            throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
+                        const t = await r2.text();
+                        if (r2.ok) {
+                            try{ window.ModalStack?.closeTop?.(); }catch(_){}
+                            alert('<?= h(__('Shift notes saved.')) ?>');
+                            const anchor = document.querySelector(`[data-activity-id="${activityId}"], [data-id="${activityId}"]`);
+                            await refreshActivitiesWithin(anchor || document.body);
+                        } else {
+                            const wrap = modal.querySelector('.modal-body') || modal;
+                            wrap.innerHTML = t;
                         }
-                        const data = await res.json();
-                        if (!res.ok || !data?.success) throw new Error(data?.message || `HTTP ${res.status}`);
-
-                        const row  = sel.closest('[data-activity-id], tr, .card, .item, li') || document;
-                        const pill = row.querySelector('.pill.status, .pill, .status, .badge');
-                        if (pill && newStatus==='done') pill.textContent = I18N.Completed;
-
-                        sel.setAttribute('data-original', newStatus);
-
-                        await softRefreshRecentActivities(sel);
-
-                    } catch (err) {
-                        alert(I18N.Failed + ' ' + (err?.message || 'Unknown'));
-                        try { sel.value = original; } catch (_) {}
-                    }
-                };
-
-                if (appModal && appMsg && appOk) {
-                    appMsg.textContent = message;
-                    const titleEl   = appModal.querySelector('.modal-header h3');
-                    const prevTitle = titleEl?.textContent;
-                    const prevOkTxt = appOk?.textContent;
-                    if (titleEl) titleEl.textContent = I18N.ConfirmUpd;
-                    if (appOk)   appOk.textContent   = I18N.Update;
-
-                    const closeModal = () => { appModal.style.display = 'none'; };
-                    const restore = () => {
-                        if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
-                        if (appOk   && typeof prevOkTxt === 'string') appOk.textContent   = prevOkTxt;
-                        document.removeEventListener('click', onClose);
-                        document.removeEventListener('keydown', onEsc);
-                        appOk?.removeEventListener('click', onOk);
-                    };
-                    const onClose = (ev) => {
-                        if (ev.target === appModal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
-                            try { sel.value = original; } catch (_) {}
-                            restore(); closeModal();
-                        }
-                    };
-                    const onEsc = (ev) => {
-                        if (ev.key === 'Escape') {
-                            try { sel.value = original; } catch (_) {}
-                            restore(); closeModal();
-                        }
-                    };
-                    const onOk = async () => {
-                        document.removeEventListener('click', onClose);
-                        document.removeEventListener('keydown', onEsc);
-                        restore(); closeModal();
-                        await doUpdate();
-                    };
-
-                    document.addEventListener('click', onClose);
-                    document.addEventListener('keydown', onEsc);
-                    appOk?.addEventListener('click', onOk, { once: true });
-                    appModal.style.display = 'flex';
-                } else {
-                    if (window.confirm(message)) {
-                        doUpdate();
-                    } else {
-                        try { this.value = original; } catch (_) {}
-                    }
+                    });
                 }
-            });
+            }catch(e){
+                alert(TEXT.serverError);
+            }
         }
 
         window.enhanceRecentActivities = function(root){
-            if (!window.__ROLE_FLAGS__?.canEditStatus) return;
-            const container = root && root.querySelector ? root : document;
-
-            const rows = Array.from(
-                container.querySelectorAll('[data-activity-id], tr, .activity-item, .card, li')
-            ).filter(el => !!extractActivityId(el));
-
-            rows.forEach(row => {
-                if (row.__raEnhanced) return;
-                row.__raEnhanced = true;
-
+            if (!root) return;
+            const items = qsa(root, '[data-activity-id], tr, .activity-item, .card, li').filter(el => !!extractActivityId(el));
+            items.forEach(row => {
                 const id = extractActivityId(row);
-                if (!id) return;
+                const status = (detectStatus(row) || 'scheduled');
+                const note = hasNoteInfo(row);
+                const host = controlsHost(row);
 
-                const current = detectCurrentStatus(row) || 'scheduled';
-                const holder  = pickContainerForControls(row);
-
-                if (!holder.querySelector('.status-label')) {
-                    const label = document.createElement('span');
-                    label.className = 'status-label';
-                    label.textContent = I18N.UpdateStatusLabel;
-                    label.style.whiteSpace = 'nowrap';
-                    holder.appendChild(label);
-                }
-
-                if (!holder.querySelector('.status-dropdown')) {
-                    const sel = buildStatusDropdown(id, current);
-                    holder.appendChild(sel);
-                    bindStatusDropdown(sel);
+                if (status === 'scheduled') {
+                    const c = btn(TEXT.complete, 'primary');
+                    c.addEventListener('click', () => handleComplete(row));
+                    host.appendChild(c);
+                } else { // done/completed
+                    if (note.has) {
+                        const v = linkBtn(TEXT.viewNote, note.id ? ('<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'view'], ['escape'=>false]) ?>/'+note.id) : '#');
+                        host.appendChild(v);
+                    } else {
+                        const a = btn(TEXT.addNotes, 'primary');
+                        a.addEventListener('click', () => openAddNotesModal(id));
+                        host.appendChild(a);
+                    }
                 }
             });
-
-            if (!container.__raObserverBound) {
-                container.__raObserverBound = true;
-                const mo = new MutationObserver(muts=>{
-                    for (const m of muts) {
-                        for (const n of m.addedNodes) {
-                            if (!(n instanceof Element)) continue;
-                            n.querySelectorAll?.('.status-dropdown')?.forEach(bindStatusDropdown);
-                        }
-                    }
-                });
-                mo.observe(container, { childList: true, subtree: true });
-            }
         };
     })();
 </script>
+
 <script>
+    // ===== Activities Add  =====
     (() => {
         if (window.__ACTIVITY_ADD_OPEN_HOOK_INSTALLED__) return;
         window.__ACTIVITY_ADD_OPEN_HOOK_INSTALLED__ = true;
@@ -1426,11 +1368,10 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 modal.setAttribute('data-remove-on-close', 'true');
                 document.body.appendChild(modal);
 
-
                 runScripts(tmp);
                 runScripts(modal);
                 wireCancelable(modal);
-                closeAllMenus(); // close any open dropdowns before showing the modal
+                closeAllMenus();
                 (window.ModalStack && window.ModalStack.show) ? window.ModalStack.show(modal) : modal.style.display='flex';
             }catch(err){
                 console.error('[ActivityAddModal] load failed:', err);
@@ -1496,6 +1437,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     .ra-controls { display:flex; align-items:center; gap:12px; }
     .ra-controls .status-label { font-weight:600; color:#374151; }
 </style>
+
+
+
 
 
 

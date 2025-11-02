@@ -12,6 +12,7 @@
 use Cake\Collection\CollectionInterface;
 use Cake\I18n\FrozenDate;
 use Cake\I18n\FrozenTime;
+use Cake\ORM\TableRegistry;
 
 $prettyStatus = static function (?string $s): string {
     return match ((string)$s) {
@@ -53,6 +54,7 @@ if (!isset($goalId)) {
     $goalId = (int)($first->ndis_goal_id ?? $first->goal_id ?? 0) ?: null;
 }
 
+$ProgressUpdates = TableRegistry::getTableLocator()->get('ProgressUpdates');
 $back = (string)($this->getRequest()->getQuery('back') ?? '');
 ?>
 
@@ -66,13 +68,16 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
     <ul class="goal-acts-ul" data-goal-id="<?= (int)$goalId ?>">
         <?php foreach ($activities as $a): ?>
             <?php
+            $aid   = (int)$a->id;
             $title = trim((string)($a->title ?? ''));
-            if ($title === '') $title = 'ACT-' . (int)$a->id;
+            if ($title === '') $title = 'ACT-' . $aid;
 
             $date   = $a->activity_date instanceof FrozenDate ? $a->activity_date->i18nFormat('dd MMM yyyy') : (string)($a->activity_date ?? '');
             $start  = $a->start_time   instanceof FrozenTime ? $a->start_time->i18nFormat('h:mm a')         : (string)($a->start_time ?? '');
             $finish = $a->finish_time  instanceof FrozenTime ? $a->finish_time->i18nFormat('h:mm a')        : (string)($a->finish_time ?? '');
+            $status = strtolower((string)($a->status ?? 'scheduled'));
 
+            // Chips
             $chips = [];
             if (!empty($a->status)) {
                 $chips[] = '<span class="pill '.$statusClass($a->status).'">'.h($prettyStatus($a->status)).'</span>';
@@ -84,27 +89,61 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
                 $chips[] = '<span class="pill">'.h(__('Due: {0}', $a->due_date->i18nFormat('dd MMM yyyy'))).'</span>';
             }
 
+            // Assignees
             $assignees = [];
             if (!empty($a->assignees) && is_iterable($a->assignees)) {
                 foreach ($a->assignees as $acc) $assignees[] = $assigneeName($acc);
             }
 
-            // Only the title is a link.
+            // Robust "has shift note" detection + first note id (for View link)
+            $hasNote = false;
+            $firstNoteId = null;
+
+            if (isset($a->progress_updates_count)) {
+                $hasNote = ((int)$a->progress_updates_count) > 0;
+            }
+            if (!$hasNote && !empty($a->progress_updates)) {
+                $list = is_array($a->progress_updates)
+                    ? $a->progress_updates
+                    : (is_iterable($a->progress_updates) ? iterator_to_array($a->progress_updates) : []);
+                if (!empty($list)) {
+                    $hasNote = true;
+                    $first   = reset($list);
+                    if (!empty($first->id)) $firstNoteId = (int)$first->id;
+                }
+            }
+            if (!$hasNote) {
+                $hasNote = $ProgressUpdates->exists(['activity_id' => $aid]);
+                if ($hasNote) {
+                    $row = $ProgressUpdates->find()
+                        ->select(['id'])
+                        ->where(['activity_id' => $aid])
+                        ->orderDesc('created')
+                        ->first();
+                    $firstNoteId = $row?->id ? (int)$row->id : null;
+                }
+            }
+
+            // View link for title
             $viewUrl = [
                 'controller' => 'Activities',
-                'action' => 'view',
-                $a->id,
+                'action'     => 'view',
+                $aid,
                 '?' => array_filter(['back' => $back ?: null]),
             ];
             ?>
-            <li class="goal-acts-li" data-activity-id="<?= (int)$a->id ?>">
+            <li class="goal-acts-li"
+                data-activity-id="<?= $aid ?>"
+                data-status="<?= h($status) ?>"
+                <?= $hasNote && $firstNoteId ? 'data-progress-id="'.(int)$firstNoteId.'"' : '' ?>
+            >
                 <span class="marker" aria-hidden="true">•</span>
 
                 <div class="mid">
                     <h5 class="act-title">
                         <?= $this->Html->link($title, $viewUrl, [
                             'data-activity-link' => '1',
-                            'data-goal-id' => (int)$goalId,
+                            'data-goal-id'       => (int)$goalId,
                         ]) ?>
                     </h5>
 
@@ -120,6 +159,13 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
                     <?php if ($chips): ?>
                         <div class="chips"><?= $this->Html->tag('span', implode('', $chips), ['escape'=>false]) ?></div>
                     <?php endif; ?>
+
+                    <?php if ($hasNote && $firstNoteId): ?>
+                        <!-- Hidden anchor helps front-end detector render "View Shift Note" -->
+                        <a class="hidden-note-link"
+                           href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'view',$firstNoteId]) ?>"
+                           style="display:none">View Shift Note</a>
+                    <?php endif; ?>
                 </div>
 
                 <div class="right wrap-ellipsis-lg" title="<?= h(implode(', ', $assignees)) ?>">
@@ -130,18 +176,18 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
                         <span class="muted">—</span>
                     <?php endif; ?>
                 </div>
+
+                <!-- Controls will be injected by enhanceRecentActivities() -->
+                <div class="ra-controls" style="margin-top:8px;"></div>
             </li>
         <?php endforeach; ?>
     </ul>
 <?php endif; ?>
 
 <style>
-    .goal-acts-head{
-        display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;
-    }
-
+    .goal-acts-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
     .goal-acts-ul{ list-style:none; padding:0; margin:0; }
-    .goal-acts-li{ display:flex; gap:10px; align-items:flex-start; padding:8px 0; }
+    .goal-acts-li{ display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-top:1px dashed #eee; }
     .goal-acts-li .marker{ width:16px; text-align:center; color:#9CA3AF; line-height:1.6; }
     .goal-acts-li .mid{ flex:1 1 auto; min-width:0; }
     .goal-acts-li .right{ flex:0 0 auto; max-width:46%; text-align:right; }
@@ -154,16 +200,12 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
     .st-done{        background:#e9f9ef; }
     .st-cancelled{   background:#fdecec; }
     .st-on-hold{     background:#fff7e6; }
-    .avatar{
-        display:inline-flex; align-items:center; justify-content:center;
-        width:22px; height:22px; border-radius:999px; background:#E5E7EB; margin-right:6px; font-size:.8rem;
-    }
-    .wrap-ellipsis-lg{
-        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-    }
+    .avatar{ display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:999px; background:#E5E7EB; margin-right:6px; font-size:.8rem; }
+    .wrap-ellipsis-lg{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 </style>
 
 <script>
+    /* Keep goal expanded after clicking into activity and navigating back */
     (function(){
         var list = document.querySelector('.goal-acts-ul[data-goal-id]');
         if (!list) return;
@@ -203,6 +245,7 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
 </script>
 
 <script>
+    /* Click-outside / Esc to collapse details (but not when a modal is open) */
     (function(){
         var bodyList = document.querySelector('.goal-acts-ul[data-goal-id]');
         if (!bodyList) return;
@@ -216,21 +259,15 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
         function isDetailsOpen(){
             return !!(details && details.classList.contains('open') && details.getAttribute('aria-hidden') !== 'true');
         }
-
         function hasOpenModal(){
             try {
-                if (window.ModalStack && typeof window.ModalStack.isOpen === 'function' && window.ModalStack.isOpen()) {
-                    return true;
-                }
+                if (window.ModalStack && typeof window.ModalStack.isOpen === 'function' && window.ModalStack.isOpen()) return true;
             } catch(_) {}
             var any = document.querySelector('.modal-overlay');
-            if (any && getComputedStyle(any).display !== 'none') return true;
-            return false;
+            return !!(any && getComputedStyle(any).display !== 'none');
         }
-
         function closeDetails(){
-            if (!isDetailsOpen()) return;
-            if (!card || !expander || !details) return;
+            if (!isDetailsOpen() || !card || !expander || !details) return;
             expander.setAttribute('aria-expanded', 'false');
             details.classList.remove('open');
             details.setAttribute('aria-hidden', 'true');
@@ -240,29 +277,22 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
         details.dataset.dismissWired = '1';
 
         document.addEventListener('keydown', function(e){
-            if (e.key === 'Escape' || e.key === 'Esc') {
-                if (hasOpenModal()) return;
-                if (isDetailsOpen()) {
-                    e.stopPropagation();
-                    closeDetails();
-                }
+            if ((e.key === 'Escape' || e.key === 'Esc') && !hasOpenModal() && isDetailsOpen()) {
+                e.stopPropagation();
+                closeDetails();
             }
         });
 
         document.addEventListener('click', function(e){
-            if (!isDetailsOpen()) return;
-            if (hasOpenModal()) return;
-
+            if (!isDetailsOpen() || hasOpenModal()) return;
             if (e.target.closest('.details') === details) return;
-
             if (e.target.closest('.card-foot .expander')) return;
             if (e.target.closest('.menu-pop')) return;
-
             closeDetails();
         }, true);
-
     })();
 </script>
+
 
 
 
