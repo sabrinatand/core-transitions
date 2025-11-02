@@ -54,111 +54,172 @@ class ProgressUpdatesController extends AppController
 
     public function add()
     {
-        $request   = $this->request;
+        $request        = $this->request;
         $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
 
         $activityId = (int)($request->getQuery('activity_id') ?? 0);
         $isModal    = ((string)$request->getQuery('modal') === '1');
         $backUrl    = $request->getQuery('back') ?: $request->getData('back');
-        $isAjax     = $request->is('ajax') || str_contains(strtolower($request->getHeaderLine('Accept')), 'application/json');
+        $accept     = strtolower($request->getHeaderLine('Accept'));
+        $isAjax     = $request->is('ajax') || str_contains($accept, 'application/json');
 
-        // Non-modal GET should be a 500 (unchanged)
         if (!$isModal && $request->is('get')) {
-            throw new InternalErrorException('Direct access to this endpoint is not allowed.');
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to this endpoint is not allowed.');
         }
 
-        // Lock fields if launched from an Activity (so policy has context)
         $activity = null;
         $locked   = false;
         if ($activityId) {
             $activity = $this->ProgressUpdates->Activities->find()
-                ->contain(['Participants', 'SupportWorkers'])
+                ->contain([
+                    'Participants',
+                    'Accounts' => function ($q) {
+                        return $q->select(['id','first_name','last_name','email','role']);
+                    }
+                ])
+                ->select([
+                    'Activities.id','Activities.participant_id','Activities.account_id',
+                    'Activities.start_time','Activities.finish_time','Activities.title','Activities.status'
+                ])
                 ->where(['Activities.id' => $activityId])
                 ->first();
 
             if ($activity) {
                 $locked = true;
-                $progressUpdate->activity_id    = (int)$activity->id;
-                $progressUpdate->participant_id = (int)$activity->participant_id;
-                $progressUpdate->account_id     = (int)$activity->account_id;
-                $progressUpdate->start_time     = $activity->start_time;
-                $progressUpdate->finish_time    = $activity->finish_time;
             }
         }
 
-        // Authorize ONLY when we have enough context
-        // - GET modal with locked activity: OK to authorize now (participant_id is set)
-        if ($request->is('get') && $isModal && $locked) {
+        // GET (modal) -> render element
+        if ($request->is('get') && $isModal) {
             $this->Authorization->authorize($progressUpdate, 'add');
+
+            $participants = $locked ? [] : $this->ProgressUpdates->Participants->find('list', ['limit' => 200])->toArray();
+            $accounts     = $locked ? [] : $this->ProgressUpdates->Accounts->find('list', [
+                'limit'      => 200,
+                'conditions' => ['role' => 'supportworker']
+            ])->toArray();
+            $activities   = $locked ? [] : $this->ProgressUpdates->Activities->find('list', ['limit' => 200])->toArray();
+
+            $this->viewBuilder()->setLayout('ajax');
+            $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked','backUrl'));
+            return $this->render('/element/add_shift_note_modal');
         }
 
-        if ($request->is(['post', 'put', 'patch'])) {
-            // Apply posted data
-            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $request->getData());
+        // POST/PUT/PATCH -> create
+        if ($request->is(['post','put','patch'])) {
+            $postData = (array)$request->getData();
 
-            // If locked to an activity, re-enforce server-side (don’t trust client)
             if ($locked && $activity) {
-                $progressUpdate->activity_id    = (int)$activity->id;
-                $progressUpdate->participant_id = (int)$activity->participant_id;
-                $progressUpdate->account_id     = (int)$activity->account_id;
-                $progressUpdate->start_time     = $activity->start_time;
-                $progressUpdate->finish_time    = $activity->finish_time;
+
+                $postData['activity_id']    = (int)$activity->id;
+                $postData['participant_id'] = (int)$activity->participant_id;
+
+                $accountId = (int)($activity->account_id ?? 0);
+                if ($accountId <= 0) {
+                    $identity  = $this->request->getAttribute('identity');
+                    $idRole    = strtolower((string)($identity?->get('role') ?? ''));
+                    $idAccount = (int)($identity?->get('id') ?? 0);
+
+                    if ($idAccount > 0 && in_array($idRole, ['supportworker','admin','administrator','superadmin'], true)) {
+                        $accountId = $idAccount;
+                    } else {
+                        $errPayload = [
+                            'success' => false,
+                            'message' => __('This activity has no assigned support worker. Please assign one first.'),
+                            'errors'  => ['account_id' => [__('Support worker is required for a shift note.')]],
+                        ];
+                        if ($isAjax || $isModal) {
+                            return $this->response->withStatus(422)->withType('application/json')
+                                ->withStringBody(json_encode($errPayload, JSON_UNESCAPED_UNICODE));
+                        }
+                        $this->Flash->error($errPayload['message']);
+                        return $this->redirect($this->referer(true));
+                    }
+                }
+                $postData['account_id']  = $accountId;
+
+                $postData['start_time']  = $activity->start_time;
+                $postData['finish_time'] = $activity->finish_time;
             }
 
-            // Authorize on POST after patching (participant_id now set for policy)
+            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $postData);
             $this->Authorization->authorize($progressUpdate, 'add');
 
             if ($this->ProgressUpdates->save($progressUpdate)) {
-                // Always set flash so the next page can show it
-                $this->Flash->success(__('The shift note has been saved.'));
 
-                // Compute return target
-                $ref    = $this->getRequest()->referer(true);
-                $target = $backUrl ?: ($ref ?: ['controller' => 'Activities', 'action' => 'index']);
+                $actId = (int)($progressUpdate->activity_id ?? 0);
+                if ($actId > 0) {
+                    $Activities = $this->ProgressUpdates->Activities;
+                    $act        = $activity ?: $Activities->get($actId);
+                    $curStatus  = strtolower((string)($act->status ?? ''));
+                    if (!in_array($curStatus, ['done','completed'], true)) {
+                        $act = $Activities->patchEntity($act, ['status' => 'done'], ['validate' => false]);
+                        // 忽略失败，不阻断主流程
+                        try { $Activities->save($act); } catch (\Throwable $e) {}
+                    }
+                }
+
+                $target = $backUrl ?: $this->getRequest()->referer(true);
+                if (!$target) {
+                    if (!empty($progressUpdate->participant_id)) {
+                        $target = [
+                            'controller' => 'Participants',
+                            'action'     => 'view',
+                            (int)$progressUpdate->participant_id,
+                            '?' => ['modal' => 1, 'tab' => 'goals']
+                        ];
+                    } else {
+                        $target = ['controller' => 'Activities', 'action' => 'index'];
+                    }
+                }
+                $redirect = \Cake\Routing\Router::url($target, false);
 
                 if ($isAjax || $isModal) {
-                    $redirect = is_string($target) ? $target : $this->Url->build($target);
+                    $viewUrl = $actId > 0
+                        ? \Cake\Routing\Router::url([
+                            'controller' => 'Activities',
+                            'action'     => 'viewShiftNote',
+                            $actId,
+                            '?' => ['modal' => 1, 'back' => $backUrl ?: $this->getRequest()->referer(true)]
+                        ], false)
+                        : null;
+
                     return $this->response->withType('application/json')
                         ->withStringBody(json_encode([
-                            'success'  => true,
-                            'redirect' => $redirect,
-                            'reload'   => true,
-                            'id'       => (int)$progressUpdate->id,
+                            'success'       => true,
+                            'created'       => true,
+                            'activity_id'   => $actId,
+                            'shift_note_id' => (int)$progressUpdate->id,
+                            'view_url'      => $viewUrl,
+                            'reload'        => ($actId <= 0)
                         ], JSON_UNESCAPED_UNICODE));
                 }
 
-                return $this->redirect($target);
+                $this->Flash->success(__('The shift note has been saved.'));
+                return $this->redirect($redirect);
             }
 
-            // Validation / save failed
+            $errors = $progressUpdate->getErrors();
             if ($isAjax || $isModal) {
                 return $this->response->withStatus(422)
                     ->withType('application/json')
                     ->withStringBody(json_encode([
+                        'success' => false,
                         'message' => __('Please fix the highlighted fields.'),
-                        'errors'  => $progressUpdate->getErrors()
+                        'errors'  => $errors
                     ], JSON_UNESCAPED_UNICODE));
             }
 
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
-        // Select options (only when not locked)
         $participants = $locked ? [] : $this->ProgressUpdates->Participants->find('list', ['limit' => 200])->toArray();
         $accounts     = $locked ? [] : $this->ProgressUpdates->Accounts->find('list', [
-            'limit' => 200,
+            'limit'      => 200,
             'conditions' => ['role' => 'supportworker']
         ])->toArray();
         $activities   = $locked ? [] : $this->ProgressUpdates->Activities->find('list', ['limit' => 200])->toArray();
 
-        if ($isModal) {
-            // Render the modal element on GET ?modal=1 (and also on failed POST if you want)
-            $this->viewBuilder()->setLayout('ajax');
-            $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked','backUrl'));
-            return $this->render('/element/add_shift_note_modal');
-        }
-
-        // Full-page fallback (only reachable after non-AJAX POST failure)
         $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked'));
     }
 

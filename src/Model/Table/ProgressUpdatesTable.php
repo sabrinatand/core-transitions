@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use ArrayObject;
 use Cake\Datasource\EntityInterface;
 use Cake\Event\EventInterface;
+use Cake\I18n\FrozenTime;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
-use Cake\I18n\FrozenTime;
-use ArrayObject;
 
 class ProgressUpdatesTable extends Table
 {
@@ -23,15 +23,16 @@ class ProgressUpdatesTable extends Table
 
         $this->addBehavior('Timestamp');
 
+        // Participant is an Account (role may vary), do NOT filter here
         $this->belongsTo('Participants', [
             'className' => 'Accounts',
             'foreignKey' => 'participant_id',
             'joinType' => 'INNER',
         ]);
 
+        // Do NOT restrict by role at the association level; enforce via buildRules()
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',
-            'conditions' => ['Accounts.role' => 'supportworker'],
         ]);
 
         $this->belongsTo('Activities', [
@@ -42,7 +43,7 @@ class ProgressUpdatesTable extends Table
 
     public function validationDefault(Validator $validator): Validator
     {
-        // helpers
+        // Helpers
         $notWhitespaceOnly = static fn($v) => is_string($v) && trim($v) !== '';
         $noTags            = static fn($v) => $v === null || strip_tags((string)$v) === (string)$v;
         $noControlChars    = static fn($v) => $v === null || !preg_match('/[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u', (string)$v);
@@ -60,7 +61,7 @@ class ProgressUpdatesTable extends Table
 
         $validator->integer('activity_id')->allowEmptyString('activity_id');
 
-        // Title (REQUIRED, 5–60)
+        // Title (required, 5–60)
         $validator
             ->scalar('title')
             ->requirePresence('title', 'create')
@@ -71,7 +72,7 @@ class ProgressUpdatesTable extends Table
             ->add('title', 'noTags',            ['rule' => $noTags,         'message' => __('HTML is not allowed in title.')])
             ->add('title', 'noControlChars',    ['rule' => $noControlChars, 'message' => __('Title contains invalid characters.')]);
 
-        // Long text fields (REQUIRED, 15–400)
+        // Long text fields (required, 15–400)
         $longTextFields = [
             'support_provided',
             'overall_wellbeing',
@@ -109,8 +110,6 @@ class ProgressUpdatesTable extends Table
                 $data  = $context['data'] ?? [];
                 $start = $data['start_time'] ?? null;
                 if (!$start || !$finish) return true;
-
-                // Coerce to today + time for comparison
                 try {
                     $s = new FrozenTime('today ' . (string)$start);
                     $f = new FrozenTime('today ' . (string)$finish);
@@ -163,7 +162,7 @@ class ProgressUpdatesTable extends Table
             }
         }
 
-        // ✅ Use offsetExists on ArrayObject (fixes TypeError)
+        // Use offsetExists for ArrayObject
         foreach (['start_time','finish_time'] as $tf) {
             if ($data->offsetExists($tf)) {
                 $coerced = $this->coerceTime($data[$tf]);
@@ -196,6 +195,7 @@ class ProgressUpdatesTable extends Table
 
     public function buildRules(RulesChecker $rules): RulesChecker
     {
+        // FK existence (no role filter here)
         $rules->add($rules->existsIn(['participant_id'], 'Participants'), ['errorField' => 'participant_id']);
         $rules->add($rules->existsIn(['account_id'], 'Accounts'), ['errorField' => 'account_id']);
         $rules->add($rules->existsIn(['activity_id'], 'Activities'), ['errorField' => 'activity_id']);
@@ -206,14 +206,25 @@ class ProgressUpdatesTable extends Table
             'Each activity can only have one shift note.'
         ));
 
-        // Activity must be completed (done)
+        // Account must be a support worker (role check decoupled from association)
+        $rules->add(function ($entity) {
+            if (!$entity->account_id) return false;
+            $acc = $this->Accounts->find()
+                ->select(['id','role'])
+                ->where(['id' => $entity->account_id])
+                ->first();
+            return $acc && $acc->role === 'supportworker';
+        }, 'accountRoleIsSupportWorker', [
+            'errorField' => 'account_id',
+            'message'    => 'Account must be a support worker.',
+        ]);
+
+        // Activity must be completed
         $rules->add(function ($entity) {
             if (!$entity->activity_id) {
                 return true; // allow free-form notes without activity
             }
-
-            $Activities = $this->getAssociation('Activities')->getTarget();
-            $activity = $Activities->find()
+            $activity = $this->Activities->find()
                 ->select(['id', 'status'])
                 ->where(['id' => $entity->activity_id])
                 ->first();
@@ -222,12 +233,14 @@ class ProgressUpdatesTable extends Table
                 return false;
             }
 
-            return $activity->status === 'done';
+            // Accept several "done" variants
+            return in_array($activity->status, ['done', 'completed', 'complete'], true);
         }, 'activityCompleted', [
             'errorField' => 'activity_id',
-            'message' => 'Shift note can only be added when the activity is completed.'
+            'message' => 'Shift note can only be added when the activity is completed.',
         ]);
 
         return $rules;
     }
 }
+
