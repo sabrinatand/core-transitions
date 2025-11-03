@@ -163,5 +163,14 @@ return [
             'edit'   => ['admin'],
             'delete' => ['admin'],
         ],
+        'contentblocks' => [
+            // UI pages
+            'index'   => ['admin'],      // list & manage blocks
+            'edit'    => ['admin'],
+            'restore' => ['admin'],
+
+
+            'upload'  => ['admin'],
+        ],
     ],
 ];
