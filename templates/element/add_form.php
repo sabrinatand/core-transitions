@@ -93,6 +93,7 @@ $this->Form->setTemplates([
                         'rows'        => 4,
                         'maxlength'   => 200,                 // 200-char limit
                         'placeholder' => __('Add more details…'),
+                        'required'    => true,
                     ]) ?>
                     <small class="char-hint" data-for="goal-create-description"></small>
                 </div>
@@ -110,7 +111,8 @@ $this->Form->setTemplates([
                             'in_progress' => __('In Progress'),
                             'on_hold'     => __('On Hold'),
                             'completed'   => __('Completed'),
-                        ]
+                        ],
+                        'default'  => 'planned' // << ensure a concrete value is selected on render
                     ]) ?>
                 </div>
                 <div class="rf-col rf-col-4">
@@ -129,17 +131,29 @@ $this->Form->setTemplates([
                         'easy'   => __('Easy'),
                         'medium' => __('Medium'),
                         'hard'   => __('Hard'),
-                    ], ['required' => true]) ?>
+                    ], [
+                        'required' => true,
+                        'default'  => 'easy' // << ensure a concrete value is selected on render
+                    ]) ?>
                 </div>
             </div>
 
             <div class="rf-row rf-gap">
                 <div class="rf-col rf-col-12">
                     <?= $this->Form->label('participant_id', __('Participant*'), ['class' => 'rf-label']) ?>
+                    <?php
+                    $qpPid = (string)($this->request->getQuery('participant_id') ?? '');
+                    $qpPid = preg_replace('/\D+/', '', $qpPid); // keep digits only
+                    ?>
                     <?php if (!empty($lockedParticipant)): ?>
                         <?= $this->Form->hidden('participant_id', ['value' => $lockedParticipant->id]) ?>
                         <div class="rf-locked">
                             <strong><?= h($lockedParticipant->first_name . ' ' . $lockedParticipant->last_name) ?></strong>
+                        </div>
+                    <?php elseif ($qpPid !== ''): ?>
+                        <?= $this->Form->hidden('participant_id', ['value' => $qpPid]) ?>
+                        <div class="rf-locked">
+                            <strong><?= h(sprintf(__('Selected participant (#%s)'), $qpPid)) ?></strong>
                         </div>
                     <?php else: ?>
                         <?= $this->Form->control('participant_id', [
@@ -148,10 +162,8 @@ $this->Form->setTemplates([
                             'required' => true,
                             'empty'    => __('Select participant'),
                             'options'  => $participants,
-                            // NOTE: add a leading space so your template 'class="rf-input{{class}}"' becomes 'rf-input placeholder'
                             'class'    => ' placeholder',
                         ]) ?>
-
                     <?php endif; ?>
                 </div>
             </div>
@@ -328,64 +340,113 @@ $this->Form->setTemplates([
             </script>
             <script>
                 (function () {
-                    const form = document.getElementById('goalCreateForm');
-                    if (!form) return;
+                    // Bind logic to a form instance
+                    function bindCreateGuard(form){
+                        if (!form || form.__createGuardBound) return;
+                        form.__createGuardBound = true;
 
-                    // prevent duplicate wiring if fragment is injected again
-                    if (form.__createGuardBound) return;
-                    form.__createGuardBound = true;
+                        const saveBt = form.querySelector('#goalCreateSave');
+                        if (!saveBt) return;
 
-                    const saveBt = form.querySelector('#goalCreateSave');
-                    if (!saveBt) return;
+                        // Fields we care about
+                        const titleInput = form.querySelector('#goal-create-title');
+                        const descInput  = form.querySelector('#goal-create-description');
+                        const statusSel     = form.querySelector('select[name="status"]');
+                        const difficultySel = form.querySelector('select[name="difficulty"]');
 
-                    // Helpers
-                    function trimmedVal(el){
-                        return String(el?.value ?? '').replace(/\s+/g, ' ').trim();
-                    }
-                    function hasValue(el){
-                        return !!trimmedVal(el);
-                    }
 
-                    // Determine if participant is a selectable field (vs locked hidden input)
-                    const participantSelect = form.querySelector('select[name="participant_id"]');
-
-                    // Core completeness check: rely on HTML5 validity + a trimmed title check
-                    function isComplete(){
-                        const title = form.querySelector('#goal-create-title');
-                        if (title && trimmedVal(title) === '') return false;
-
-                        // If participant is a select and required, ensure user chose something
-                        if (participantSelect && participantSelect.required && !hasValue(participantSelect)) return false;
-
-                        // Let the browser validate required/select/regex/pattern etc
-                        return form.checkValidity();
-                    }
-
-                    function updateButton(){
-                        const ok = isComplete();
-                        saveBt.disabled = !ok;
-                        saveBt.setAttribute('aria-disabled', String(!ok));
-                    }
-
-                    // Wire up a broad set of events to feel snappy (incl. IME end)
-                    const EVENTS = ['input','change','blur','keyup','paste','compositionend'];
-                    EVENTS.forEach(evt => form.addEventListener(evt, updateButton, true));
-
-                    // First paint: run twice to catch any late DOM tweaks
-                    setTimeout(updateButton, 0);
-                    requestAnimationFrame(updateButton);
-
-                    // Guard: block submit if incomplete, show top inline alert (same style as edit)
-                    form.addEventListener('submit', (e) => {
-                        if (saveBt.disabled) {
-                            e.preventDefault();
-                            const top = document.getElementById('goalCreateAlert');
-                            if (top){
-                                top.style.display = 'block';
-                                top.textContent = '<?= h(__('Please fill out all required fields.')) ?>';
-                            }
+                        // Helpers
+                        function trimmedVal(el){
+                            return String(el?.value ?? '').replace(/\s+/g, ' ').trim();
                         }
+                        function hasValue(el){
+                            return !!trimmedVal(el);
+                        }
+
+                        // Participant can be either a visible <select> or a hidden prefilled input
+                        const participantSelect = form.querySelector('select[name="participant_id"]');
+                        const participantHidden = form.querySelector('input[type="hidden"][name="participant_id"]');
+
+                        function hasParticipant(){
+                            if (participantHidden && hasValue(participantHidden)) return true;        // prefilled (participant modal)
+                            if (participantSelect  && hasValue(participantSelect))  return true;      // chosen from dropdown (goals index)
+                            return false;
+                        }
+
+                        /**
+                         * Completion rules:
+                         * - If participant is prefilled (hidden has value): require Title + Description.
+                         * - Otherwise (no hidden participant): require Participant + Title + Description.
+                         * Status/Difficulty are still native-required and handled by form.checkValidity().
+                         */
+                        function isComplete(){
+                            const titleOk = !!titleInput && hasValue(titleInput);
+                            const descOk  = !!descInput  && hasValue(descInput);
+
+                            // Participant can be hidden (prefilled) OR selected
+                            const hiddenHasVal = participantHidden && hasValue(participantHidden);
+                            const selectHasVal = participantSelect && hasValue(participantSelect);
+
+                            // Participant rule:
+                            // - If hidden participant exists -> only need Title + Description.
+                            // - Else -> need Participant + Title + Description.
+                            if (hiddenHasVal) {
+                                if (!titleOk || !descOk) return false;
+                            } else {
+                                if (!(titleOk && descOk)) return false;
+                                if (!(selectHasVal || (participantSelect && !participantSelect.required))) return false;
+                            }
+
+                            // Explicitly require status & difficulty to have values (don’t rely on checkValidity in nested modals)
+                            const statusOk     = !statusSel     || hasValue(statusSel);
+                            const difficultyOk = !difficultySel || hasValue(difficultySel);
+
+                            return statusOk && difficultyOk;
+                        }
+
+                        // expose for late-injected modal HTML
+                        window.__bindGoalCreateGuard = bindCreateGuard;
+
+                        function updateButton(){
+                            const ok = isComplete();
+                            saveBt.disabled = !ok;
+                            saveBt.setAttribute('aria-disabled', String(!ok));
+                        }
+
+                        // Events to keep state fresh
+                        const EVENTS = ['input','change','blur','keyup','paste','compositionend'];
+                        EVENTS.forEach(evt => form.addEventListener(evt, updateButton, true));
+
+                        // Initial runs
+                        setTimeout(updateButton, 0);
+                        requestAnimationFrame(updateButton);
+                        setTimeout(updateButton, 150);
+
+                        // Prevent submit if incomplete, show alert
+                        form.addEventListener('submit', (e) => {
+                            if (saveBt.disabled) {
+                                e.preventDefault();
+                                const top = document.getElementById('goalCreateAlert');
+                                if (top){
+                                    top.style.display = 'block';
+                                    top.textContent = '<?= h(__('Please fill out all required fields.')) ?>';
+                                }
+                            }
+                        });
+                    }
+
+                    // Try immediate bind (works on full page like NDIS Goals index)
+                    const immediateForm = document.getElementById('goalCreateForm');
+                    if (immediateForm) {
+                        bindCreateGuard(immediateForm);
+                    }
+
+                    // Also observe DOM for dynamically-injected modals (Participant index modal)
+                    const mo = new MutationObserver(() => {
+                        const modalForm = document.getElementById('goalCreateForm');
+                        if (modalForm) bindCreateGuard(modalForm);
                     });
+                    mo.observe(document.body, { childList: true, subtree: true });
                 })();
             </script>
 
