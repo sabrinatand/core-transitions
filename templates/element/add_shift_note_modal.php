@@ -90,7 +90,7 @@ $this->Form->setTemplates([
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Add Shift Note') ?></h2>
             <button type="button" class="modal-close ico-btn" data-close-modal="shiftNoteAddModal" aria-label="<?= h(__('Close')) ?>">
-                <?= $this->Html->image('close.png', ['alt' => '']) ?>
+                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
             </button>
         </header>
 
@@ -584,11 +584,3 @@ $this->Form->setTemplates([
         });
     })();
 </script>
-
-
-
-
-
-
-
-
