@@ -66,11 +66,67 @@ class NewsEventsController extends AppController
     public function manage()
     {
         $this->requireAdmin();
-        $items = $this->NewsEvents->find()
-            ->order(['created' => 'DESC'])
-            ->all();
-        $this->set(compact('items'));
-        $this->render('manage'); // admin list view
+
+        // Mirror Accounts controller query params
+        $q = trim((string)$this->request->getQuery('q', ''));
+        $kind = strtolower((string)$this->request->getQuery('kind', 'all')); // all|news|event
+        $sortBy = (string)$this->request->getQuery('sort_by', '');            // dropdown
+        $sort = $this->request->getQuery('sort');                           // paginator headers
+        $direction = $this->request->getQuery('direction');
+
+        $N = $this->NewsEvents;
+        $query = $N->find()
+            ->select(['id', 'title', 'slug', 'kind', 'created', 'image_path']);
+
+        // Filter by kind (popover)
+        if (in_array($kind, ['news', 'event'], true)) {
+            $query->where([$N->aliasField('kind') => $kind]);
+        }
+
+        // Free-text search (title/body)
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $query->where(function ($exp) use ($like, $N) {
+                return $exp->or_([
+                    $N->aliasField('title') . ' LIKE' => $like,
+                    $N->aliasField('body') . ' LIKE' => $like,
+                ]);
+            });
+        }
+
+        // If user did NOT click table headers, apply dropdown sort_by
+        if (!$sort && $sortBy !== '') {
+            switch ($sortBy) {
+                case 'name_asc':  // compatibility with Accounts naming, if you reuse UI
+                case 'az':
+                    $query->orderAsc($N->aliasField('title'));
+                    break;
+                case 'name_desc':
+                case 'za':
+                    $query->orderDesc($N->aliasField('title'));
+                    break;
+                case 'oldest':
+                    $query->orderAsc($N->aliasField('created'));
+                    break;
+                case 'newest':
+                default:
+                    $query->orderDesc($N->aliasField('created'));
+                    break;
+            }
+        }
+
+        // Default pagination (like Accounts)
+        $this->paginate = $this->paginate + [
+                'limit' => 10,
+                'order' => [$N->aliasField('created') => 'DESC'],
+            ];
+
+        $items = $this->paginate($query);
+
+        $this->set(compact('items', 'q', 'kind', 'sortBy'));
+
+        // use your manage template
+        $this->render('manage');
     }
 
     public function add()

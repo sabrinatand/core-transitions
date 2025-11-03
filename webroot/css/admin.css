@@ -1137,8 +1137,6 @@
     border:1px dashed #e6e0d6; background:#fbf7f1; padding:10px 12px; border-radius:10px;
 }
 /** Account Index */
-
-/* Control height baseline (adjusted via media queries below) */
 :root { --ctl-h: 46px; }
 
 /* ---------- Toolbar layout ---------- */
@@ -1585,4 +1583,8 @@
     overflow-wrap: anywhere;
     word-break: break-word;
 }
+
+/** Manage News **/
+
+
 
