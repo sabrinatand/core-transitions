@@ -87,12 +87,13 @@ class NewsEventsController extends AppController
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
             $query->where(function ($exp) use ($like, $N) {
-                return $exp->or_([
+                return $exp->or([
                     $N->aliasField('title') . ' LIKE' => $like,
-                    $N->aliasField('body') . ' LIKE' => $like,
+                    $N->aliasField('body')  . ' LIKE' => $like,
                 ]);
             });
         }
+
 
         // If user did NOT click table headers, apply dropdown sort_by
         if (!$sort && $sortBy !== '') {
