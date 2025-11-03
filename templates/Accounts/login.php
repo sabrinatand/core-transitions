@@ -85,10 +85,13 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
     $this->Form->unlockField('g-recaptcha-response');
     ?>
 
-    <?= $this->Recaptcha->display([
-        'theme' => Configure::read('Recaptcha.theme') ?? 'light',
-        'size'  => Configure::read('Recaptcha.size') ?? 'normal',
-    ]) ?>
+        <div class="captcha-row">
+            <?= $this->Recaptcha->display([
+                'theme' => Configure::read('Recaptcha.theme') ?? 'light',
+                'size'  => Configure::read('Recaptcha.size') ?? 'normal',
+            ]) ?>
+        </div>
+
 
         <?= $this->Form->button(__('LOG IN'), ['class' => 'btn btn-primary btn-md btn-auto']) ?>
     <?= $this->Form->end() ?>
