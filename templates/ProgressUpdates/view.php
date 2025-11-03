@@ -4,32 +4,51 @@
  * @var \App\Model\Entity\ProgressUpdate $progressUpdate
  */
 
+use Cake\Routing\Router;
+
 $this->assign('title', h($progressUpdate->title ?: __('Shift Note')));
 
-$backParam     = (string)($this->getRequest()->getQuery('back') ?? '');
-$fallbackIndex = $this->Url->build(['controller' => 'Activities', 'action' => 'index']);
-$backResolved  = $backParam !== '' ? $backParam : ($this->request->referer(true) ?: $fallbackIndex);
+$backParam = (string)($this->getRequest()->getQuery('back') ?? '');
+$fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
 
-// Self URL for piping into "Edit" links, so returning here preserves the user journey.
-$selfUrl = $this->Url->build([
+if ($backParam !== '') {
+    if (!preg_match('#^https?://#i', $backParam)) {
+        $backParam = Router::url($backParam, true);
+    }
+}
+
+$ref = (string)$this->request->referer(true);
+$backResolvedAbs = $backParam !== ''
+    ? $backParam
+    : ($ref !== '' ? (preg_match('#^https?://#i', $ref) ? $ref : Router::url($ref, true)) : $fallbackIndexAbs);
+
+
+$selfUrlAbs = Router::url([
     'action' => 'view',
     $progressUpdate->id,
-    '?' => array_filter(['back' => $backParam]),
-]);
+    '?' => array_filter(['back' => $backParam])
+], true);
+
+
+$editUrl = Router::url([
+    'action' => 'edit',
+    $progressUpdate->id,
+    '?' => ['back' => $this->getRequest()->getUri()->__toString()]
+], true);
 
 $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
 ?>
 <section class="pul-shell container">
-    <!-- Header with smart back (matches Activity view style) -->
+    <!-- Header with smart back -->
     <header class="pul-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
         <div style="display:flex;align-items:center;gap:10px;">
             <a
-                href="<?= h($backResolved) ?>"
+                href="<?= h($backResolvedAbs) ?>"
                 class="rf-back-link"
                 aria-label="<?= h(__('Back')) ?>"
                 id="puSmartBackTop"
                 data-smart-back="1"
-                data-fallback="<?= h($fallbackIndex) ?>"
+                data-fallback="<?= h($fallbackIndexAbs) ?>"
                 data-explicit-back="<?= h($backParam) ?>"
                 title="<?= h(__('Back')) ?>"
             >
@@ -42,8 +61,7 @@ $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
         </div>
 
         <div class="pul-actions" style="display:flex;gap:8px;">
-            <a href="<?= $this->Url->build(['action'=>'edit', $progressUpdate->id, '?' => ['back' => $selfUrl]]) ?>"
-               class="btn rf-btn primary"><?= __('Edit') ?></a>
+            <a href="<?= h($editUrl) ?>" class="btn rf-btn primary"><?= __('Edit') ?></a>
         </div>
     </header>
 
@@ -119,38 +137,30 @@ $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
     <!-- Bottom actions with smart back -->
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
         <a
-            href="<?= h($backResolved) ?>"
+            href="<?= h($backResolvedAbs) ?>"
             class="btn rf-btn"
             id="puSmartBackBottom"
             data-smart-back="1"
-            data-fallback="<?= h($fallbackIndex) ?>"
+            data-fallback="<?= h($fallbackIndexAbs) ?>"
             data-explicit-back="<?= h($backParam) ?>"
         ><?= h(__('Back')) ?></a>
     </div>
 </section>
 
 <script>
-    /**
-     * Smart Back — mirrors Activities view:
-     * Priority: explicit ?back → remembered list page → safe referrer → fallback (/activities)
-     */
+
     (function(){
         function isSameOriginUrl(u){
-            try{
-                const url = new URL(u, location.origin);
-                return url.origin === location.origin;
-            }catch(e){ return false; }
+            try{ return new URL(u, location.origin).origin === location.origin; }
+            catch(e){ return false; }
         }
         function isChildPage(u){
             try{
-                const url = new URL(u, location.origin);
-                const p = url.pathname.toLowerCase();
-                // treat these as “child” pages we don’t want to bounce back to
+                const p = new URL(u, location.origin).pathname.toLowerCase();
                 return /(progress[-_]updates|shift[-_]notes|activities\/(add|edit))/.test(p);
             }catch(e){ return false; }
         }
 
-        // On entry: if the referrer looks like a list/parent page, remember it.
         (function rememberListLikeReferrer(){
             const key = 'ACT:lastList';
             if (document.referrer && isSameOriginUrl(document.referrer) && !isChildPage(document.referrer)) {
@@ -183,3 +193,4 @@ $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
         });
     })();
 </script>
+
