@@ -1199,26 +1199,40 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
         async function handleComplete(row){
             const id = extractActivityId(row);
-            if (!id) return alert(TEXT.serverError);
+            if (!id) { alert(TEXT.serverError); return; }
+
+            // Pre-check (keep your existing rule)
             try {
                 const check = await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'completeCheck'], ['escape'=>false]) ?>/'+id, {});
-                if (!check?.ok) {
-                    alert(check?.message || TEXT.mustCompletePrev);
-                    return;
-                }
+                if (!check?.ok) { alert(check?.message || TEXT.mustCompletePrev); return; }
             } catch(e) {
                 alert(TEXT.serverError);
                 return;
             }
+
+            // Confirm
             if (!confirm(TEXT.confirmComplete)) return;
+
+            // Remember open card + scroll, so restoreOpenCard() can bring the user back after reload
+            try {
+                const card = row.closest('article.goal-card');
+                const goalId = card?.getAttribute('data-goal-id');
+                if (goalId) {
+                    sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                    sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
+                }
+            } catch(_) {}
+
+            // Complete → server sets Flash → hard reload to show a SINGLE success flash
             try {
                 await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'complete'], ['escape'=>false]) ?>/'+id, {});
-                alert(TEXT.completed);
-                await refreshActivitiesWithin(row);
+                // No alert here. Let Cake’s Flash render after navigation.
+                window.location.assign(window.location.href);
             } catch(e){
                 alert((e && e.message) ? e.message : TEXT.serverError);
             }
         }
+
 
         async function openAddNotesModal(activityId){
             const url = '<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add'], ['escape'=>false]) ?>'
