@@ -70,6 +70,7 @@ class Application extends BaseApplication implements AuthenticationServiceProvid
 //        Configure::write('DebugKit.ignoreAuthorization', true);
         $this->addPlugin('Authentication');
         $this->addPlugin('Authorization'); // security - authorisation
+        $this->addPlugin('ContentBlocks');
 
         if (PHP_SAPI !== 'cli') {
             // The bake plugin requires fallback table classes to work properly

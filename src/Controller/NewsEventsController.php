@@ -43,17 +43,12 @@ class NewsEventsController extends AppController
         $this->set(compact('items'));
     }
 
-    public function view(string $slug)
+    public function view(int $id)
     {
         $this->Authorization->skipAuthorization();
-        $item = $this->NewsEvents->find()
-            ->where(['slug' => $slug])
-            ->firstOrFail();
-
+        $item = $this->NewsEvents->get($id);
         $this->set(compact('item'));
     }
-
-    /* ---------- Admin-only ---------- */
 
     private function requireAdmin(): void
     {

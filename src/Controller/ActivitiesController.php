@@ -128,14 +128,13 @@ class ActivitiesController extends AppController
 
         $Accounts    = $this->fetchTable('Accounts');
         $participant = null;
-        $access      = new AssignmentAccess();
+        $access      = new \App\Service\Access\AssignmentAccess();
 
         $stateTokenQuery = (string)($this->request->getQuery('state') ?? '');
 
         $readState = function(string $token): array {
             return (array)$this->getRequest()->getSession()->read("act_state.$token") ?: [];
         };
-
         $persistState = function(string $token, array $params): void {
             $filters = [
                 'view'           => (string)($params['view'] ?? 'cards'),
@@ -217,10 +216,31 @@ class ActivitiesController extends AppController
             ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
 
         } elseif ($role === 'supportworker') {
+            $selfId       = (int)$identity->get('id');
+            $assignedPids = (array)$access->assignedParticipantIdsForTodayByAccount($selfId);
+
             $query = $this->Activities->find()
                 ->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates'])
                 ->orderByDesc('Activities.activity_date')
                 ->orderByDesc('Activities.created');
+
+            $or = [['Activities.account_id' => $selfId]];
+            if (!empty($assignedPids)) {
+                $or[] = ['Activities.participant_id IN' => $assignedPids];
+            }
+            $query->where(['OR' => $or]);
+
+            if ($participantIdQuery > 0) {
+                $isAllowed =
+                    $participantIdQuery === $selfId
+                    || in_array($participantIdQuery, $assignedPids, true);
+
+                if ($isAllowed) {
+                    $query->where(['Activities.participant_id' => $participantIdQuery]);
+                } else {
+                    $query->where(['1 = 0']);
+                }
+            }
 
             if ($goalId)  { $query->where(['Activities.goal_id' => (int)$goalId]); }
             if ($fromDate){ $query->where(['Activities.activity_date >=' => $fromDate]); }
@@ -247,7 +267,7 @@ class ActivitiesController extends AppController
                 if ($toDate)   { $query->where(['Activities.activity_date <=' => $toDate]); }
             }
 
-        } else {
+        } else { // admin
             if ($participantIdQuery) {
                 $participant = $Accounts->find()
                     ->select(['id', 'first_name', 'last_name'])
@@ -305,6 +325,7 @@ class ActivitiesController extends AppController
             ]);
         }
 
+        // 仍然保留授权收紧（双保险）
         $query = $this->Authorization->applyScope($query, 'index');
 
         $activities = $this->paginate($query, ['limit' => 20]);
@@ -415,6 +436,7 @@ class ActivitiesController extends AppController
             'currentPidForced'
         ));
     }
+
 
     /**
      * AJAX pre-check before completing an activity.

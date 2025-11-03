@@ -108,6 +108,7 @@ $hiName = $admin->first_name ?: $prettyFromEmail;
                 ['controller' => 'NewsEvents', 'action' => 'manage'],
                 ['class' => 'qa-btn warn'] // reuse your button styles; change class if needed
             ) ?>
+            <?= $this->Html->link('Content Blocks', ['plugin' => 'ContentBlocks', 'controller' => 'ContentBlocks', 'action' => 'index']) ?>
         </aside>
     </div>
 </section>
