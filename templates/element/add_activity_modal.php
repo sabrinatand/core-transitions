@@ -34,14 +34,6 @@ $this->Form->setTemplates([
 // expose these so JS can enable/disable correctly
 $this->Form->unlockField('goal_id');
 
-$statusOptions = [
-    'scheduled'   => __('Scheduled'),
-    'in_progress' => __('In Progress'),
-    'done'        => __('Done'),
-    'cancelled'   => __('Cancelled'),
-    'on_hold'     => __('On hold'),
-];
-
 // Context locks
 $lockedPid = $contextGoal
     ? (int)$contextGoal->participant_id
@@ -60,7 +52,7 @@ $actionUrl = [
         'goal_id'        => $contextGoal?->id,
         'participant_id' => $contextParticipant?->id,
         'back'           => $backUrl,
-        'redirect'       => $backUrl, // keep intent explicit; backUrl may include #pv/...
+        'redirect'       => $backUrl,
     ], fn($v) => $v !== null && $v !== ''),
 ];
 ?>
@@ -85,7 +77,6 @@ $actionUrl = [
                 'id'         => 'activityAddForm',
                 'novalidate' => true,
             ]) ?>
-            <!-- optional hidden _csrfToken so non-AJAX would also work -->
             <?= $this->Form->hidden('_csrfToken', ['value' => $this->request->getAttribute('csrfToken')]) ?>
 
             <div class="rf-row rf-gap">
@@ -182,19 +173,13 @@ $actionUrl = [
             </div>
 
             <div class="rf-row rf-gap">
+                <!-- Status (LOCKED to scheduled) -->
                 <div class="rf-col rf-col-6">
-                    <?= $this->Form->label('status', __('Status*')) ?>
-                    <div class="rf-select-wrapper">
-                        <?= $this->Form->control('status', [
-                            'type'     => 'select',
-                            'label'    => false,
-                            'options'  => $statusOptions,
-                            'empty'    => false,
-                            'class'    => 'rf-input',
-                            'required' => true,
-                            'value'    => $activity->status ?? 'scheduled',
-                        ]) ?>
-                        <span class="rf-select-icon" aria-hidden="true">▾</span>
+                    <?= $this->Form->hidden('status', ['value' => 'scheduled', 'id' => 'statusHidden']) ?>
+                    <label class="rf-label"><?= __('Status*') ?></label>
+                    <div class="rf-locked" id="statusLockedView">
+                        <strong><?= __('Scheduled') ?></strong>
+                        <span class="muted" style="margin-left:6px;"><?= __('(Locked)') ?></span>
                     </div>
                 </div>
 
@@ -302,6 +287,13 @@ $actionUrl = [
         const form   = root.querySelector('#activityAddForm');
         const topMsg = root.querySelector('#activityAddTopMsg');
 
+        /* ===== NEW: hard-lock status to scheduled (double safety) ===== */
+        function forceScheduled(){
+            const hid = form.querySelector('#statusHidden');
+            if (hid) hid.value = 'scheduled';
+        }
+        forceScheduled();
+
         /* ========== UI helpers ========== */
         function showSummary(msg, kind = 'error'){
             if (!topMsg) return;
@@ -369,10 +361,8 @@ $actionUrl = [
                 case 'account_id':
                 case 'participant_id':
                 case 'goal_id':
-                case 'status': {
-                    if (el.tagName === 'SELECT'){
-                        const r = V.required(name, el, label); if (r) return r;
-                    }
+                case 'status': { // status 是隐藏字段，但保留必填校验，值我们已强制为 scheduled
+                    const r = V.required(name, el, label); if (r) return r;
                     break;
                 }
                 case 'title': {
@@ -466,449 +456,7 @@ $actionUrl = [
             trim(); el.addEventListener('change', trim); el.addEventListener('input', trim);
         });
 
-        /* ========== Cascading selects (robust) ========== */
-        const SW_TO_PARTS   = <?= json_encode($swParticipantsMap   ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
-        const PART_TO_GOALS = <?= json_encode($participantGoalsMap ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
-        const LABELS = {
-            participants:   <?= json_encode($participants ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>,
-            goals:          <?= json_encode($goals        ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>,
-            supportWorkers: <?= json_encode($supportWorkers ?? [], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>,
-        };
-        function q(selectorList, ctx=root){
-            for (const sel of selectorList.split(',')){
-                const el = ctx.querySelector(sel.trim());
-                if (el) return el;
-            }
-            return null;
-        }
-        function isSelect(el){ return el && el.tagName === 'SELECT'; }
-        function ensureId(el, id){ if(el && !el.id) el.id = id; }
-        function setHint(el, msg){ if (el) el.textContent = msg || ''; }
-        function optionsToMap(select){
-            const map = {};
-            if (!isSelect(select)) return map;
-            Array.from(select.options).forEach(opt => { if (opt.value !== '') map[opt.value] = opt.text; });
-            return map;
-        }
-        function subsetMap(fullMap, allowedIds){
-            const out = {};
-            (allowedIds || []).forEach(id => { const k = String(id); if (fullMap[k] != null) out[k] = fullMap[k]; });
-            return out;
-        }
-        function rebuildOptions(select, idToLabel, placeholder, emptyTextIfNone){
-            if (!isSelect(select)) return;
-            const current = select.value;
-            const frag = document.createDocumentFragment();
-            const ph = document.createElement('option'); ph.value = ''; ph.textContent = placeholder; frag.appendChild(ph);
-            const ids = Object.keys(idToLabel || {});
-            if (ids.length === 0) {
-                const none = document.createElement('option');
-                none.value = ''; none.textContent = emptyTextIfNone; none.disabled = true; frag.appendChild(none);
-            } else {
-                ids.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = idToLabel[id]; frag.appendChild(o); });
-            }
-            select.innerHTML = ''; select.appendChild(frag);
-            if (current && idToLabel[current]) select.value = current; else select.value = '';
-        }
-        function disableSelect(select){ if (select){ select.disabled = true; select.classList.add('rf-disabled'); } }
-        function enableSelect(select){ if (select){ select.disabled = false; select.classList.remove('rf-disabled'); } }
-
-        const swSel   = q('select#accountSelect, select[name="account_id"], [name="account_id"]');
-        const partSel = q('#participantSelect, select[name="participant_id"], [name="participant_id"]');
-        const goalSel = q('#goalSelect, select[name="goal_id"], [name="goal_id"]');
-
-        const swHint   = q('#swHint');
-        const partHint = q('#participantHint');
-        const goalHint = q('#goalHint');
-
-        ensureId(swSel,   'accountSelect');
-        ensureId(partSel, 'participantSelect');
-        ensureId(goalSel, 'goalSelect');
-
-        const ALL_SWS   = isSelect(swSel)   ? optionsToMap(swSel)   : (LABELS.supportWorkers || {});
-        const ALL_PARTS = isSelect(partSel) ? optionsToMap(partSel) : (LABELS.participants   || {});
-        const ALL_GOALS = isSelect(goalSel) ? optionsToMap(goalSel) : (LABELS.goals          || {});
-
-        function disableGoal(reset){
-            if (goalSel && isSelect(goalSel)) {
-                disableSelect(goalSel);
-                if (reset) {
-                    rebuildOptions(
-                        goalSel, {}, '<?= addslashes(__('Select goal')) ?>',
-                        '<?= addslashes(__('Select a participant first')) ?>'
-                    );
-                    clearFieldError(goalSel);
-                }
-            }
-            setHint(goalHint, '');
-        }
-
-        function onSupportWorkerChange(){
-            if (!swSel) return;
-            const swId = String(swSel.value || '');
-            const prevPart = isSelect(partSel) ? String(partSel.value || '') : String(partSel?.value || '');
-
-            // If participant is locked (hidden), just refresh goals
-            if (!isSelect(partSel)){ onParticipantChange(); return; }
-
-            if (!swId) {
-                rebuildOptions(
-                    partSel, ALL_PARTS, '<?= addslashes(__('Select participant')) ?>',
-                    '<?= addslashes(__('No participants available')) ?>'
-                );
-                repaint(partSel);
-                setHint(partHint, '');
-                if (!prevPart) disableGoal(true); else onParticipantChange();
-                return;
-            }
-
-            const allowedPids = (SW_TO_PARTS && SW_TO_PARTS[swId]) ? SW_TO_PARTS[swId] : [];
-            const partsSubset = subsetMap(ALL_PARTS, allowedPids);
-
-            rebuildOptions(
-                partSel, partsSubset, '<?= addslashes(__('Select participant')) ?>',
-                '<?= addslashes(__('No participants for this support worker')) ?>'
-            );
-            repaint(partSel);
-
-            if (Object.keys(partsSubset).length === 0) {
-                setHint(partHint, '<?= addslashes(__('No participants are assigned to this support worker.')) ?>');
-            } else if (prevPart && !partsSubset[prevPart]) {
-                setHint(partHint, '<?= addslashes(__('Previous participant isn’t assigned to this support worker and was cleared.')) ?>');
-            } else {
-                setHint(partHint, '');
-            }
-
-            const curPartNow = isSelect(partSel) ? partSel.value : prevPart;
-            if (!curPartNow || curPartNow !== prevPart) {
-                disableGoal(true);
-            } else {
-                onParticipantChange();
-            }
-        }
-
-        function onParticipantChange(){
-            const pid = isSelect(partSel) ? String(partSel.value || '') : String(partSel?.value || '');
-            if (!pid) { disableGoal(true); return; }
-
-            const allowedGoalIds = (PART_TO_GOALS && PART_TO_GOALS[pid]) ? PART_TO_GOALS[pid] : [];
-            const goalSubset = subsetMap(ALL_GOALS, allowedGoalIds);
-
-            if (isSelect(goalSel)) {
-                rebuildOptions(
-                    goalSel, goalSubset, '<?= addslashes(__('Select goal')) ?>',
-                    '<?= addslashes(__('No goals for this participant')) ?>'
-                );
-                enableSelect(goalSel);
-                clearFieldError(goalSel);
-            }
-
-            if (Object.keys(goalSubset).length === 0) {
-                setHint(goalHint, '<?= addslashes(__('This participant has no active goals yet — you cannot create an activity until an active goal exists.')) ?>');
-            } else {
-                setHint(goalHint, '');
-            }
-        }
-
-        function filterSupportWorkersForLockedParticipant(){
-            const participantLocked = !!<?= $lockedPid ? 'true' : 'false' ?>;
-            if (!participantLocked || !isSelect(swSel)) return;
-
-            const pid = String(<?= $lockedPid ? (int)$lockedPid : 0 ?>);
-            if (!pid || pid === '0') return;
-
-            const allowedSwIds = [];
-            Object.keys(SW_TO_PARTS || {}).forEach(swId => {
-                const pids = SW_TO_PARTS[swId] || [];
-                if (pids.map(String).includes(pid)) allowedSwIds.push(swId);
-            });
-
-            const subset = subsetMap(ALL_SWS, allowedSwIds);
-
-            rebuildOptions(
-                swSel, subset, '<?= addslashes(__('Select support worker')) ?>',
-                '<?= addslashes(__('No support workers assigned to this participant')) ?>'
-            );
-
-            if (Object.keys(subset).length === 0) {
-                setHint(swHint, '<?= addslashes(__('No support workers are assigned to this participant.')) ?>');
-            } else {
-                setHint(swHint, '<?= addslashes(__('Filtered to support workers assigned to this participant.')) ?>');
-            }
-        }
-
-        // Bind & initial state
-        if (isSelect(swSel))   swSel.addEventListener('change', onSupportWorkerChange);
-        if (isSelect(partSel)) partSel.addEventListener('change', onParticipantChange);
-        filterSupportWorkersForLockedParticipant();
-        if (isSelect(partSel) && partSel.value) onParticipantChange();
-        if (isSelect(swSel)   && swSel.value)   onSupportWorkerChange();
-        if (isSelect(goalSel) && !(isSelect(partSel) ? partSel.value : (partSel?.value || ''))) disableGoal(true);
-
-        /* ========== Live validation bindings ========== */
-        (function bindLiveValidation(){
-            function paintSingle(el){
-                if (!el) return;
-                if (el.name === 'start_time' || el.name === 'finish_time') return;
-                if (el.disabled) { clearFieldError(el); return; }
-                const msg  = validateField(el);
-                const wrap = el.closest?.('.rf-field') || el.parentElement;
-                wrap?.classList.remove('error');
-                wrap?.querySelectorAll('.rf-error.__js').forEach(n=>n.remove());
-                if (msg) addFieldError(el, msg);
-            }
-            form?.querySelectorAll('input, textarea, select').forEach((el)=>{
-                ['focus','input','change','blur'].forEach(evt=>{
-                    el.addEventListener(evt, ()=>paintSingle(el));
-                });
-            });
-            const s = form?.querySelector('[name="start_time"]');
-            const f = form?.querySelector('[name="finish_time"]');
-            function markTouchedAndValidate(which){
-                if (which === 'start' && s){ touched.start_time = true;  validateTimes('start'); }
-                else if (which === 'finish' && f){ touched.finish_time = true; validateTimes('finish'); }
-            }
-            s && s.addEventListener('focus',        ()=>markTouchedAndValidate('start'));
-            f && f.addEventListener('focus',        ()=>markTouchedAndValidate('finish'));
-            s && s.addEventListener('input',        ()=>markTouchedAndValidate('start'));
-            f && f.addEventListener('input',        ()=>markTouchedAndValidate('finish'));
-            s && s.addEventListener('change',       ()=>markTouchedAndValidate('start'));
-            f && f.addEventListener('change',       ()=>markTouchedAndValidate('finish'));
-            s && s.addEventListener('blur',         ()=>markTouchedAndValidate('start'));
-            f && f.addEventListener('blur',         ()=>markTouchedAndValidate('finish'));
-            s && s.addEventListener('pointerdown',  ()=>markTouchedAndValidate('start'));
-            f && f.addEventListener('pointerdown',  ()=>markTouchedAndValidate('finish'));
-            root.querySelectorAll('.rf-select-wrapper').forEach((wrap)=>{
-                wrap.addEventListener('pointerdown', ()=>{
-                    const sel = wrap.querySelector('select');
-                    if (sel && sel.name !== 'start_time' && sel.name !== 'finish_time') {
-                        queueMicrotask(()=>paintSingle(sel));
-                    }
-                });
-            });
-            form?.querySelectorAll('select, input[type="date"]').forEach((el)=>{
-                el.addEventListener('pointerdown', ()=>{
-                    if (el.name !== 'start_time' && el.name !== 'finish_time') {
-                        queueMicrotask(()=>paintSingle(el));
-                    }
-                });
-            });
-        })();
-
-        /* ========== Char counters ========== */
-        function updateCharHint(el){
-            const max = parseInt(el.getAttribute('maxlength') || '0', 10);
-            if (!max) return;
-            const name = el.getAttribute('name');
-            const hint = root.querySelector(`.char-hint[data-for="${name}"]`);
-            if (!hint) return;
-            if (el.value.length > max) el.value = el.value.slice(0, max);
-            hint.textContent = `${max - el.value.length} <?= h(__('characters remaining')) ?>`;
-        }
-        root.querySelectorAll('input[maxlength], textarea[maxlength]').forEach((el)=>{
-            ['input','paste','change'].forEach(evt => el.addEventListener(evt, ()=>updateCharHint(el)));
-            updateCharHint(el);
-        });
-
-        /* ========== Date normalization ========== */
-        (function(){
-            const ad = root.querySelector('input[name="activity_date"]');
-            if (!ad) return;
-            ad.setAttribute('max', ad.getAttribute('max') || '9999-12-31');
-            function clampYearTo4(el){
-                let v = el.value;
-                if (!v) return;
-                if (/[\/.]/.test(v)) {
-                    const m = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4,})$/);
-                    if (m) {
-                        const d  = String(m[1]).padStart(2,'0');
-                        const mo = String(m[2]).padStart(2,'0');
-                        const y  = String(m[3]).slice(0,4);
-                        el.value = `${y}-${mo}-${d}`;
-                    }
-                    return;
-                }
-                if (v.includes('-')) {
-                    el.value = v.replace(
-                        /^(\d{4,})-(\d{1,2})-(\d{1,2})$/,
-                        (m, y, mo, d) => `${String(y).slice(0,4)}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`
-                    );
-                }
-            }
-            ad.addEventListener('blur',   () => clampYearTo4(ad));
-            ad.addEventListener('change', () => clampYearTo4(ad));
-        })();
-
-        /* ========== Submit (AJAX) ========== */
-
-        // Helpers so we always get back to the opener page even if server 5xx's after save
-        function parseParamFromAction(actionUrl, name){
-            try{
-                const u = new URL(actionUrl, window.location.origin);
-                // handle array-y params if Cake emitted them (e.g., redirect[0])
-                const direct = u.searchParams.get(name);
-                if (direct) return decodeURIComponent(direct);
-                // best-effort: scan all params that start with name[
-                for (const [k,v] of u.searchParams.entries()){
-                    if (k === name || k.startsWith(name + '[')) return decodeURIComponent(v);
-                }
-                return null;
-            }catch{ return null; }
-        }
-
-        function withFlash(url){
-            try{
-                const u = new URL(url, window.location.origin);
-                // make the URL different and carry a hint your layout can read
-                if (!u.searchParams.has('flash')) u.searchParams.set('flash', 'activity-created');
-                return u.toString();
-            }catch{ return url; }
-        }
-
-        function synthesizeReturnFromHash(){
-            // fallback: keep user on Participants page, PV modal, Goals tab
-            try {
-                const u = new URL(window.location.href);
-                // ensure hash stays like #pv/<id>/goals
-                const m = (u.hash || '').match(/^#pv\/(\d+)/i);
-                if (m) {
-                    u.hash = `#pv/${m[1]}/goals`;
-                }
-                return u.toString();
-            } catch { return window.location.href; }
-        }
-
-        function computeReturnUrl(serverData){
-            // 1) server-provided redirect wins
-            if (serverData && serverData.redirect) return withFlash(serverData.redirect);
-
-            // 2) prefer explicit ?redirect= we attached when opening the modal
-            const fromRedirect = parseParamFromAction(form.action, 'redirect');
-            if (fromRedirect) return withFlash(fromRedirect);
-
-            // 3) fall back to ?back=, then synthesize, then current
-            const fromBack = parseParamFromAction(form.action, 'back');
-            if (fromBack) return withFlash(fromBack);
-
-            return withFlash(synthesizeReturnFromHash());
-        }
-        function navigateReplace(url){
-            const cur = window.location.href;
-            try {
-                const target = new URL(url, window.location.origin).toString();
-                const current = new URL(cur, window.location.origin).toString();
-                if (target === current) {
-                    // same URL => force hard refresh so PV re-renders the Goals tab
-                    window.location.reload();
-                } else {
-                    window.location.assign(target);
-                }
-            } catch {
-                if (String(url || '') === cur) window.location.reload();
-                else window.location.assign(url);
-            }
-        }
-
-        function validateAll(){
-            form.querySelectorAll('.rf-error.__js').forEach(n=>n.remove());
-            form.querySelectorAll('.rf-field.error').forEach(n=>n.classList.remove('error'));
-            validateTimes('submit');
-            const inputs = Array.from(form.querySelectorAll('[name]'));
-            let bad = 0;
-            for (const el of inputs){
-                if (el.name==='start_time' || el.name==='finish_time') continue;
-                if (el.disabled) continue;
-                const m = validateField(el);
-                if (m){ addFieldError(el, m); bad++; }
-            }
-            if (bad){
-                showSummary('The activity could not be saved. Please fix the highlighted fields.');
-                return false;
-            }
-            hideSummary(); return true;
-        }
-
-        // Source of truth for Cake CSRF: the cookie value.
-        function getCsrfFromCookie(){
-            const entry = document.cookie.split('; ').find(s => s.startsWith('csrfToken='));
-            return entry ? decodeURIComponent(entry.split('=').slice(1).join('=')) : '';
-        }
-
-        form?.addEventListener('submit', async (e)=>{
-            e.preventDefault();
-            hideSummary();
-            if (!validateAll()) return;
-
-            const submitBtn = root.querySelector('.rf-actions button[type="submit"]');
-            submitBtn?.setAttribute('disabled', 'disabled');
-
-            const closeModal = () => {
-                const MS = window.ModalStack || {};
-                if (typeof MS.close === 'function') MS.close(root);
-                else root.style.display = 'none';
-            };
-
-            try{
-                const headers = {
-                    'X-Requested-With':'XMLHttpRequest',
-                    'Accept':'application/json, text/html;q=0.9'
-                };
-                const cookieToken = getCsrfFromCookie();
-                if (cookieToken) headers['X-CSRF-Token'] = cookieToken;
-
-                const res = await fetch(form.action, {
-                    method: 'POST',
-                    headers,
-                    body: new FormData(form),
-                    credentials:'same-origin'
-                });
-
-                const contentType = (res.headers.get('content-type') || '').toLowerCase();
-                const bodyText = await res.text();
-
-                // Validation errors -> 422
-                if (res.status === 422){
-                    let data={}; try{ data = JSON.parse(bodyText); }catch{}
-                    applyServerErrors(data.errors || null);
-                    showSummary(data.message || 'The activity could not be saved. Please, try again.');
-                    return;
-                }
-
-                // JSON payloads
-                if (contentType.includes('application/json')){
-                    let data={}; try{ data = JSON.parse(bodyText); }catch{}
-                    if (data && (data.success || data.created || data.redirect)){
-                        closeModal();
-                        navigateReplace(computeReturnUrl(data));
-                        return;
-                    }
-                    showSummary('Save response was not understood. Please try again.');
-                    return;
-                }
-
-                // HTML success (200/204) or explicit redirect
-                if (res.redirected || res.ok){
-                    closeModal();
-                    navigateReplace(computeReturnUrl({ redirect: res.url || null }));
-                    return;
-                }
-
-                // Safety net for server 5xx after save: still bounce back to opener
-                if (res.status >= 500){
-                    closeModal();
-                    navigateReplace(computeReturnUrl(null));
-                    return;
-                }
-
-                showSummary('The activity could not be saved. Please, try again.');
-            }catch{
-                showSummary('Network error. Please try again.');
-            }finally{
-                submitBtn?.removeAttribute('disabled');
-            }
-        });
     })();
-
 </script>
 
 <style>
@@ -924,6 +472,8 @@ $actionUrl = [
     #activityAddModal input[type="time"].time-input:hover{ border-color:#d1d5db; }
     #activityAddModal input[type="time"].time-input:focus{ outline:none; border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.15); }
     #activityAddModal .rf-actions .rf-btn[disabled]{ opacity:.5; cursor:not-allowed; pointer-events:none; }
+    .rf-locked{ display:inline-flex; align-items:center; gap:6px; padding:10px 12px; background:#F6F2EA; border:1px solid #E6E0D6; border-radius:10px; min-height:42px; }
     @media (max-width:900px){ #activityAddModal .rf-schedule-grid{ grid-template-columns:1fr 1fr; } }
     @media (max-width:640px){ #activityAddModal .rf-schedule-grid{ grid-template-columns:1fr; } }
 </style>
+
