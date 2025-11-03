@@ -481,4 +481,28 @@ class ParticipantsController extends AppController
         $u = $this->request->getAttribute('identity');
         return strtolower((string)($u?->get('role') ?? '')) === 'admin';
     }
+    // Example: ParticipantsController method snippet that prepares $activitiesByGoal
+    private function buildActivitiesByGoal(array $goalIds): array
+    {
+        $Activities = $this->fetchTable('Activities');
+
+        $out = [];
+        foreach ($goalIds as $gid) {
+            $rows = $Activities->find()
+                ->where(['Activities.ndis_goal_id' => (int)$gid])
+                ->contain([
+                    // pick only id to keep it light
+                    'ProgressUpdates' => function ($q) {
+                        return $q->select(['id'])->limit(1);
+                    }
+                ])
+                ->orderBy(['Activities.activity_date' => 'DESC', 'Activities.id' => 'DESC'])
+                ->all()
+                ->toList();
+
+            $out[(int)$gid] = $rows;
+        }
+        return $out;
+    }
+
 }

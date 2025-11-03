@@ -7,10 +7,27 @@ $dobText  = $participant->date_of_birth ? $participant->date_of_birth->i18nForma
 $goals    = $participant->ndis_goals ?? [];
 
 $identity = $this->request->getAttribute('identity');
-$role = strtolower((string)($identity?->get('role') ?? ''));
-$roleKey = preg_replace('/[^a-z]/', '', $role);
 
-// goal status pill
+$rawRole = strtolower(trim((string)($identity?->get('role') ?? '')));
+$norm = preg_replace('/[\s_]+/', '', $rawRole);
+
+$map = [
+    'administrator'  => 'admin',
+    'admins'         => 'admin',
+    'superadmin'     => 'admin',
+    'siteadmin'      => 'admin',
+    'systemadmin'    => 'admin',
+    'supportworker'  => 'supportworker',
+    'supportstaff'   => 'supportworker',
+    'guardian'       => 'guardian',
+    'participant'    => 'participant',
+];
+if (!isset($map[$norm]) && str_starts_with($norm, 'admin')) {
+    $map[$norm] = 'admin';
+}
+
+$roleKey = $map[$norm] ?? $norm;
+
 $statusClass = function($s){
     return match($s){
         'completed'   => 'chip chip-green',
@@ -21,19 +38,71 @@ $statusClass = function($s){
     };
 };
 
-// activity status label (pretty) + class (for small pill)
 $prettyStatus = function (?string $s): string {
-    return match ((string)$s) {
+    return match (strtolower((string)$s)) {
         'scheduled'   => __('Scheduled'),
         'in_progress' => __('In Progress'),
-        'done'        => __('Completed'),
+        'done', 'completed' => __('Completed'),
         'cancelled'   => __('Cancelled'),
         'on_hold'     => __('On Hold'),
         default       => (string)$s,
     };
 };
-$actStatusClass = fn(?string $s): string =>
-    'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
+
+$actStatusClass = function (?string $s): string {
+    $v = strtolower((string)$s);
+    if ($v === 'completed') return 'st-done';
+    return 'st-' . preg_replace('/[^a-z0-9]+/', '-', $v);
+};
+
+$isCompleted = fn(?string $s): bool => in_array(strtolower((string)$s), ['done','completed'], true);
+
+$extractShift = function($a): array {
+    $id = 0;
+
+    if (!empty($a->shift_note_id)) {
+        $id = (int)$a->shift_note_id;
+    }
+
+    if ($id <= 0 && !empty($a->shift_note?->id)) {
+        $id = (int)$a->shift_note->id;
+    }
+
+    if ($id <= 0 && !empty($a->shift_notes)) {
+        $arr = is_array($a->shift_notes) ? $a->shift_notes : iterator_to_array($a->shift_notes);
+        foreach ($arr as $sn) {
+            if (!empty($sn->id)) { $id = (int)$sn->id; break; }
+        }
+    }
+
+    if ($id <= 0 && !empty($a->progress_updates)) {
+        $pu = is_array($a->progress_updates) ? $a->progress_updates : iterator_to_array($a->progress_updates);
+        foreach ($pu as $row) {
+            if (!empty($row->id)) { $id = (int)$row->id; break; }
+        }
+    }
+
+    return ['has' => $id > 0, 'id' => $id];
+};
+$hasShiftNote = function($a) use ($extractShift): bool {
+
+    $shift = $extractShift($a);
+    if ($shift['has']) return true;
+
+    if (isset($a->progress_updates_count) && (int)$a->progress_updates_count > 0) return true;
+    if (!empty($a->progress_updates)) {
+        $arr = is_array($a->progress_updates) ? $a->progress_updates : (is_iterable($a->progress_updates) ? iterator_to_array($a->progress_updates) : []);
+        if (count(array_filter($arr, fn($row) => !empty($row->id))) > 0) return true;
+    }
+
+    if (!empty($a->shift_note?->id)) return true;
+    if (!empty($a->shift_notes)) {
+        $arr = is_array($a->shift_notes) ? $a->shift_notes : (is_iterable($a->shift_notes) ? iterator_to_array($a->shift_notes) : []);
+        if (count(array_filter($arr, fn($row) => !empty($row->id))) > 0) return true;
+    }
+    return false;
+};
+
 
 $normalizePeople = function(array $items): array {
     $out = [];
@@ -94,7 +163,6 @@ echo $this->Html->css('support');
     </aside>
 
     <main class="pvm-main">
-        <!-- Overview -->
         <section id="pv-overview" class="pvm-panel" role="tabpanel" aria-labelledby="tab-overview">
             <header class="pv-head">
                 <div class="pv-avatar" aria-hidden="true"><?= h($initial) ?></div>
@@ -117,7 +185,6 @@ echo $this->Html->css('support');
             </div>
         </section>
 
-        <!-- Goals -->
         <section id="pv-goals" class="pvm-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
             <div class="pvm-right-head">
                 <h3 class="pvm-sec"><?= __('Goals') ?></h3>
@@ -147,7 +214,6 @@ echo $this->Html->css('support');
                     $acts  = $activitiesByGoal[$gid] ?? [];
                     $actCount = is_array($acts) ? count($acts)
                         : (method_exists($acts, 'count') ? (int)$acts->count() : count((array)$acts));
-                    $hasActs = $actCount > 0;
                     $showOnDash = (bool)($g->show_on_dashboard ?? false);
                     $viewUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'view',$g->id]);
                     $endpoint = $this->Url->build([
@@ -157,13 +223,11 @@ echo $this->Html->css('support');
                         (int)$g->id
                     ], ['_full' => true]);
 
-                    // activity progress for label
                     $actTotal = $actCount;
                     $actDone  = 0;
-                    foreach ((array)$acts as $__a) { if (($__a->status ?? '') === 'done') { $actDone++; } }
+                    foreach ((array)$acts as $__a) { if ($isCompleted($__a->status ?? null)) { $actDone++; } }
                     $actPct = $actTotal > 0 ? (int)round(($actDone / $actTotal) * 100) : 0;
                     ?>
-                    <!-- GOAL CARD (wireframe hierarchy) -->
                     <article class="goal-card" aria-labelledby="goal-ttl-<?= $gid ?>">
                         <header class="goal-card__head">
                             <div class="goal-card__title-wrap">
@@ -177,7 +241,6 @@ echo $this->Html->css('support');
                                 <a class="goal-card__view" href="<?= $viewUrl ?>" aria-label="<?= h(__('View goal')) ?>">⋯</a>
                             </div>
 
-                            <!-- second row: toggle on the right, below the pill/kebab -->
                             <div class="goal-card__meta-left"></div>
                             <div class="goal-card__meta-right">
                                 <?php if ($roleKey === 'admin'): ?>
@@ -194,7 +257,6 @@ echo $this->Html->css('support');
                                 <?php endif; ?>
                             </div>
                         </header>
-
 
                         <div class="goal-card__progress" role="group" aria-label="<?= h(__('Goal progress')) ?>">
                             <div class="pvm-bar"><span style="width:<?= $actTotal ? $actPct : $pct ?>%"></span></div>
@@ -228,9 +290,29 @@ echo $this->Html->css('support');
                                 <?php foreach ($acts as $a): ?>
                                     <?php
                                     $labelPretty = $prettyStatus($a->status ?? '');
-                                    $updateUrl   = $this->Url->build(['controller'=>'Activities','action'=>'updateStatus',$a->id]);
+
+                                    $completeUrl = $this->Url->build(['controller'=>'Activities','action'=>'complete',$a->id]);
+
+                                    $shift       = $extractShift($a);
+
+                                    $backNow = $this->request->getRequestTarget();
+                                    $addShiftUrl = $this->Url->build([
+                                        'controller' => 'Activities',
+                                        'action'     => 'addShiftNote',
+                                        (int)$a->id,
+                                        '?'          => ['modal'=>1,'back'=>$backNow]
+                                    ]);
+                                    $viewShiftUrl = $this->Url->build([
+                                        'controller' => 'Activities',
+                                        'action'     => 'viewShiftNote',
+                                        (int)$a->id,
+                                        '?'          => ['modal'=>1,'back'=>$backNow]
+                                    ]);
+                                    $doneLike = $isCompleted($a->status ?? null);
                                     ?>
-                                    <li class="act-row">
+                                    <li class="act-row"
+                                        data-activity-id="<?= (int)$a->id ?>"
+                                        data-status="<?= h($a->status ?? '') ?>">
                                         <div class="act-row__left">
                                             <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>"><?= h($labelPretty) ?></span>
                                         </div>
@@ -240,13 +322,13 @@ echo $this->Html->css('support');
                                                 <?= h($a->title ?: ('ACT-'.$a->id)) ?>
                                             </a>
                                             <div class="act-row__meta">
-                                  <span class="meta-badge">
-                                    <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
-                                  </span>
+                                                <span class="meta-badge">
+                                                    <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
+                                                </span>
                                                 <?php if ($a->start_time || $a->finish_time): ?>
                                                     <span class="meta-badge">
-                                      <?= h(($a->start_time ?: '—') . '–' . ($a->finish_time ?: '—')) ?>
-                                    </span>
+                                                        <?= h(($a->start_time ?: '—') . '–' . ($a->finish_time ?: '—')) ?>
+                                                    </span>
                                                 <?php endif; ?>
                                                 <?php if (!empty($a->location)): ?>
                                                     <span class="meta-text"><?= h($a->location) ?></span>
@@ -256,18 +338,26 @@ echo $this->Html->css('support');
 
                                         <?php if ($roleKey !== 'guardian'): ?>
                                             <div class="act-row__right">
-                                                <label class="act-row__label"><?= __('Update status') ?></label>
-                                                <select
-                                                    class="form-select status-dropdown"
-                                                    data-id="<?= (int)$a->id ?>"
-                                                    data-url="<?= $updateUrl ?>"
-                                                    aria-label="<?= h(__('Change status for {0}', $a->title ?: ('ACT-'.$a->id))) ?>">
-                                                    <option value="scheduled"   <?= $a->status==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                                                    <option value="in_progress" <?= $a->status==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                                                    <option value="done"        <?= $a->status==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                                                    <option value="cancelled"   <?= $a->status==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                                    <option value="on_hold"     <?= $a->status==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
-                                                </select>
+                                                <?php if (!$doneLike): ?>
+                                                    <button
+                                                        type="button"
+                                                        class="btn rf-btn primary js-complete-activity"
+                                                        data-id="<?= (int)$a->id ?>"
+                                                        data-url="<?= h($completeUrl) ?>"
+                                                        data-title="<?= h($a->title ?: ('ACT-'.$a->id)) ?>">
+                                                        <?= __('Complete activity') ?>
+                                                    </button>
+                                                <?php else: ?>
+                                                    <?php if ($shift['has']): ?>
+                                                        <a class="btn rf-btn js-open-shift-view" href="<?= $viewShiftUrl ?>" aria-haspopup="dialog">
+                                                            <?= __('View Shift Note') ?>
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <a class="btn rf-btn primary js-open-shift-add" href="<?= $addShiftUrl ?>" aria-haspopup="dialog">
+                                                            <?= __('Add Shift Note') ?>
+                                                        </a>
+                                                    <?php endif; ?>
+                                                <?php endif; ?>
                                             </div>
                                         <?php endif; ?>
                                     </li>
@@ -346,8 +436,7 @@ echo $this->Html->css('support');
 
 <style>
     .pvm-panel[hidden]{display:none}
-    /* legacy pills + bits kept */
-    .pill{ padding:2px 8px; border-radius:12px; font-size:.95rem;color: #605e5b; }
+    .pill{ padding:2px 8px; border-radius:12px; font-size:.95rem;color:#605e5b; }
     .st-in-progress{ background:#e7f3ff; }
     .st-scheduled{ background:#f0f4f8; }
     .st-done{ background:#e9f9ef; }
@@ -358,17 +447,13 @@ echo $this->Html->css('support');
     .dash-toggle{ display:flex; align-items:center; gap:6px; font-size:1.1rem; white-space:nowrap; }
     .dash-toggle input[type="checkbox"]{ transform: scale(1.05); cursor:pointer; }
     .dash-toggle-text{ opacity:.85; }
-    .toast { position: fixed; right: 16px; bottom: 16px; background: #222; color: #fff; padding: 8px 12px; border-radius: 8px; opacity: 0; pointer-events:none; transition: opacity .2s ease-in-out; font-size:.85rem;}
-    .toast.show { opacity: .95; }
-    .toast.error { background: #b00020; }
 
-    /* ===== Shell / Overview (unchanged essentials) ===== */
-    .pvm-shell{ display: grid; grid-template-columns: 300px 1fr; min-height: 560px; }
-    @media (max-width: 880px){ .pvm-shell{ grid-template-columns: 1fr; } }
+    .pvm-shell{ display:grid; grid-template-columns:300px 1fr; min-height:560px; }
+    @media (max-width:880px){ .pvm-shell{ grid-template-columns:1fr; } }
     .pvm-side{ display:flex; flex-direction:column; gap:14px; background:#f7f4ef; border-right:1px solid #eee6d9; padding:16px; }
-    .pvm-side .pvm-tab{ display:flex; align-items:center; justify-content:center; height:48px; padding:0 16px; width:100%; border:1px solid transparent; border-radius:14px; background:#f3efe7; color:#3b2f1c; font-weight:700; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; transition:background .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease; }
+    .pvm-side .pvm-tab{ display:flex; align-items:center; justify-content:center; height:48px; padding:0 16px; width:100%; border:1px solid transparent; border-radius:14px; background:#f3efe7; color:#3b2f1c; font-weight:700; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; transition:background .18s, color .18s, transform .12s, box-shadow .18s; }
     .pvm-side .pvm-tab:hover{ background:#ece4d5; }
-    .pvm-side .pvm-tab.is-active, .pvm-side .pvm-tab[aria-selected="true"]{ background:#7a5a2e; color:#fff; border-color:transparent; box-shadow:none; }
+    .pvm-side .pvm-tab.is-active, .pvm-side .pvm-tab[aria-selected="true"]{ background:#7a5a2e; color:#fff; border-color:transparent; }
     .pvm-side .pvm-tab:focus-visible{ outline:3px solid #d6c6a8; outline-offset:2px; }
     .pvm-main{ padding:18px; overflow:auto }
     .pv-head{ display:flex; align-items:center; gap:12px; margin-bottom:12px; }
@@ -379,55 +464,22 @@ echo $this->Html->css('support');
     .pvm-sec{ font-size:20px; font-weight:800; color:#5b4631; letter-spacing:.02em; text-transform:uppercase; margin:16px 0 6px; }
     .pv-label, .pvm-field-label{ font-size:12px; font-weight:800; color:#7b6a56; text-transform:uppercase; letter-spacing:.06em; margin:0 0 4px; }
     .pv-value, .pvm-field-value{ font-size:16px; line-height:1.55; color:#2b2a28; font-weight:500; white-space:pre-wrap; overflow-wrap:anywhere; }
-    .pvm-field{ margin-top:14px; }
-    .pvm-note{ font-size:14px; color:#6B5E52; }
 
-    /* ====== NEW: Wireframe goal/activities hierarchy ====== */
-    .goal-card{
-        background:#fff;border:1px solid #E8E0D6;border-radius:16px;
-        padding:16px;margin:14px 0 18px;
-    }
-    .goal-card__head{
-        display:grid;
-        grid-template-columns: 1fr auto;
-        grid-template-rows: auto auto;
-        column-gap:12px;
-        row-gap:10px;
-        align-items:center;
-    }
-    .goal-card__title-wrap{ grid-column:1 / 2; grid-row:1 / 2; }
-    .goal-card__topright{
-        grid-column: 2 / 3;
-        grid-row: 1 / 2;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        justify-content: flex-end;   /* push contents to the right */
-        justify-self: end;           /* push the whole group to the right edge of the grid cell */
-    }
-
-
-    .goal-card__meta-left{ grid-column:1 / 2; grid-row:2 / 3; }
-    .goal-card__meta-right{
-        grid-column: 2 / 3;
-        grid-row: 2 / 3;
-        display: flex;
-        justify-content: flex-end;   /* align the toggle to the right */
-        margin-top: 8px;             /* space between pill/kebab and toggle */
-    }
-    @media (max-width: 560px){
-        .goal-card__meta-right{ justify-content: flex-start; margin-top: 6px; }
-    }
+    .goal-card{ background:#fff;border:1px solid #E8E0D6;border-radius:16px; padding:16px;margin:14px 0 18px; }
+    .goal-card__head{ display:grid; grid-template-columns: 1fr auto; grid-template-rows:auto auto; column-gap:12px; row-gap:10px; align-items:center; }
+    .goal-card__title-wrap{ grid-column:1/2; grid-row:1/2; }
+    .goal-card__topright{ grid-column:2/3; grid-row:1/2; display:flex; align-items:center; gap:12px; justify-content:flex-end; justify-self:end; }
+    .goal-card__meta-left{ grid-column:1/2; grid-row:2/3; }
+    .goal-card__meta-right{ grid-column:2/3; grid-row:2/3; display:flex; justify-content:flex-end; margin-top:8px; }
+    @media (max-width:560px){ .goal-card__meta-right{ justify-content:flex-start; margin-top:6px; } }
     .goal-card__title{ margin:0;font:800 22px/1.25 "Poppins",system-ui;color:#2B2B2B }
     .goal-card__title-link{ color:inherit;text-decoration:none }
     .goal-card__title-link:focus-visible{ outline:3px solid #cdb898;outline-offset:3px;border-radius:10px }
-    .goal-card__actions{ display:flex;align-items:center;gap:12px }
-    .goal-card__view{ display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;text-decoration:none;color:#6B5E52;background:#F6F2EA }
+    .goal-card__view{ display:inline-flex; align-items:center; justify-content:center; width:36px;height:36px;border-radius:10px;text-decoration:none;color:#6B5E52;background:#F6F2EA }
     .goal-card__view:hover{ background:#EFE6D7 }
-
     .goal-card__progress{ margin-top:10px }
     .pvm-bar{ height:12px; border-radius:999px; background:#f2ede6; border:1px solid #e6e0d6; overflow:hidden; }
-    .pvm-bar > span{ display:block; height:100%; background:#6b5125; }
+    .pvm-bar>span{ display:block; height:100%; background:#6b5125; }
     .goal-card__progress .pvm-bar{ height:14px }
     .goal-card__progress-label{ margin-top:6px; font-weight:700; color:#6B5E52; font-size:1.4rem; }
 
@@ -435,10 +487,7 @@ echo $this->Html->css('support');
     .goal-card__subttl{ margin:0; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#6B5E52; font-size:1.6rem; }
 
     .act-list{ list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px }
-    .act-row{
-        display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center;
-        padding:10px 8px; border-radius:12px; background:#FAF8F4; border:1px solid #EEE6D9;
-    }
+    .act-row{ display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center; padding:10px 8px; border-radius:12px; background:#FAF8F4; border:1px solid #EEE6D9; }
     @media(max-width:760px){ .act-row{ grid-template-columns:1fr; align-items:start } }
     .act-row__left{ display:flex; align-items:center }
     .act-row__main{ min-width:0 }
@@ -448,10 +497,33 @@ echo $this->Html->css('support');
     .meta-badge{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; border:1px solid #E6E0D6; background:#FFF }
     .meta-text{ opacity:.9 }
     .act-row__right{ display:flex; align-items:center; gap:8px }
-    .act-row__label{ font-size:12px; font-weight:800; color:#7b6a56; text-transform:uppercase }
 </style>
 
-<!-- Tabs + deep-link persistence -->
+<script>
+    (function(){
+        if (window.__PV_TOAST_ADAPTER__) return;
+        window.__PV_TOAST_ADAPTER__ = true;
+
+        window.emitGlobalToast = function(type, message){
+            try {
+                if (typeof window.appToast === 'function') return window.appToast(message, type);
+                if (window.App?.toast) return window.App.toast({ type, message });
+                if (window.app?.toast) return window.app.toast({ type, message });
+                if (typeof window.flashToast === 'function') return window.flashToast(type, message);
+                if (window.rftoast) {
+                    if (typeof window.rftoast[type] === 'function') return window.rftoast[type](message);
+                    if (typeof window.rftoast === 'function') return window.rftoast(message);
+                }
+                if (typeof window.showToast === 'function') return window.showToast(message, type);
+
+                document.dispatchEvent(new CustomEvent('global:toast', { detail: { type, message }}));
+
+                if (process?.env?.NODE_ENV !== 'production') alert(message);
+            } catch (e) {  }
+        };
+    })();
+</script>
+
 <script>
     (function () {
         const shell  = document.querySelector('.pvm-shell');
@@ -460,9 +532,7 @@ echo $this->Html->css('support');
         const panels = document.querySelectorAll('.pvm-panel');
         const STORE_KEY = pid ? `pvm:lastTab:${pid}` : '';
 
-        function tabExists(tabName){
-            return !!document.getElementById('pv-' + tabName);
-        }
+        function tabExists(tabName){ return !!document.getElementById('pv-' + tabName); }
 
         function showTab(tabName){
             if (!tabExists(tabName)) tabName = 'overview';
@@ -504,7 +574,6 @@ echo $this->Html->css('support');
     })();
 </script>
 
-<!-- Preserve back link when opening activity -->
 <script>
     (function(){
         function buildBack(){ return location.pathname + location.search + location.hash; }
@@ -540,7 +609,6 @@ echo $this->Html->css('support');
     })();
 </script>
 
-<!-- Assign guardian modal open -->
 <script>
     (function(){
         function openAssign(pid, pname){
@@ -565,7 +633,6 @@ echo $this->Html->css('support');
     })();
 </script>
 
-<!-- Assign support worker modal open -->
 <script>
     (function(){
         function openSWAssign(pid, pname){
@@ -588,7 +655,6 @@ echo $this->Html->css('support');
     })();
 </script>
 
-<!-- Toggle goal show_on_dashboard -->
 <script>
     (function(){
         function getCsrf(){
@@ -598,33 +664,19 @@ echo $this->Html->css('support');
         async function postToggle(url, checked){
             const res = await fetch(url, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': getCsrf(),
-                    'Accept': 'application/json'
-                },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrf(), 'Accept': 'application/json' },
                 body: JSON.stringify({ checked: !!checked })
             });
-            let text = '';
-            try { text = await res.clone().text(); } catch(e){}
-            let data = {};
-            try { data = JSON.parse(text); } catch(e){}
-            if (!res.ok || data.success !== true) {
-                throw new Error('HTTP ' + res.status + (text ? (' ' + text) : ''));
-            }
+            let text = ''; try { text = await res.clone().text(); } catch(e){}
+            let data = {}; try { data = JSON.parse(text); } catch(e){}
+            if (!res.ok || data.success !== true) throw new Error('HTTP ' + res.status + (text ? (' ' + text) : ''));
             return data;
         }
         async function handle(el){
-            const url = el.getAttribute('data-endpoint');
-            if (!url) { console.warn('[toggleDashboard] missing endpoint'); return; }
+            const url = el.getAttribute('data-endpoint'); if (!url) return;
             const want = !!el.checked;
-            try{
-                await postToggle(url, want);
-            }catch(e){
-                console.error('[toggleDashboard]', e);
-                el.checked = !want;
-                alert('Save failed: ' + e.message);
-            }
+            try{ await postToggle(url, want); }
+            catch(e){ console.error('[toggleDashboard]', e); el.checked = !want; alert('Save failed: ' + e.message); }
         }
 
         document.addEventListener('change', function(e){
@@ -644,122 +696,112 @@ echo $this->Html->css('support');
     })();
 </script>
 
-<!-- Status dropdown handler (same behavior as Activities page) -->
 <script>
     (function(){
-        const csrf = <?= json_encode($csrf, JSON_UNESCAPED_SLASHES) ?>;
+        if (window.__COMPLETE_HANDLER_BOUND__) return;
+        window.__COMPLETE_HANDLER_BOUND__ = true;
+        window.__COMPLETE_CLICK_LOCK__ = false;
 
-        function attachStatusHandlers(scope){
-            (scope || document).querySelectorAll('.status-dropdown').forEach(function(sel){
-                if (sel.dataset.bound === '1') return;
-                sel.dataset.bound = '1';
-                sel.setAttribute('data-original', sel.value);
+        const CSRF = (document.querySelector('meta[name="csrfToken"]')?.content) || '';
 
-                sel.addEventListener('mousedown', e => e.stopPropagation());
-                sel.addEventListener('click',     e => e.stopPropagation());
+        function pvRefreshCurrentWithFallback(){
+            const shell = document.querySelector('#pvModalBody .pvm-shell');
+            const before = shell ? shell.innerHTML : '';
+            // 优先局部刷新
+            let usedPartial = false;
+            const pidEl = document.querySelector('#pvModalBody .pvm-shell');
+            const pid   = pidEl?.getAttribute('data-participant-id') || '';
+            const active = document.querySelector('#pvModalBody [data-tab].is-active');
+            const tab = active?.getAttribute('data-tab') || '';
 
-                sel.addEventListener('change', function(){
-                    const id = this.dataset.id;
-                    const url = this.dataset.url;
-                    const newStatus = this.value;
-                    const original  = this.getAttribute('data-original') || '';
-                    const label     = this.options[this.selectedIndex]?.text || newStatus;
+            if (pid && typeof window.openPVById === 'function') {
+                usedPartial = true;
+                try { window.openPVById(pid, tab || undefined); } catch (_) {}
+            }
 
-                    const aria = this.getAttribute('aria-label') || '';
-                    const subject = aria.replace(/^<?= addslashes(__('Change status for')) ?>\s*/i, '').trim();
-
-                    const message = subject
-                        ? `<?= addslashes(__('Change status for')) ?> ${subject} <?= addslashes(__('to')) ?> "${label}"?`
-                        : `<?= addslashes(__('Change status to')) ?> "${label}"?`;
-
-                    const doUpdate = async () => {
-                        try {
-                            const res = await fetch(url, {
-                                method: 'POST',
-                                credentials: 'same-origin',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'Accept': 'application/json',
-                                    'X-Requested-With': 'XMLHttpRequest',
-                                    'X-CSRF-Token': csrf
-                                },
-                                body: JSON.stringify({ status: newStatus })
-                            });
-                            const ct = res.headers.get('content-type') || '';
-                            if (!ct.includes('application/json')) {
-                                const text = await res.text();
-                                throw new Error(`Non-JSON response (HTTP ${res.status}). ${text.slice(0,200)}`);
-                            }
-                            const data = await res.json();
-                            if (!res.ok || !data?.success) {
-                                throw new Error(data?.message || `HTTP ${res.status}`);
-                            }
-                            const next = new URL(window.location.href);
-                            next.searchParams.set('flash', 'status-updated');
-                            window.location.assign(next.toString());
-                        } catch (err) {
-                            alert('<?= addslashes(__('Update failed:')) ?> ' + (err?.message || 'Unknown'));
-                            try { this.value = original; } catch (_) {}
-                        }
-                    };
-
-                    const modal = document.getElementById('appConfirmModal');
-                    const msgEl = document.getElementById('appConfirmText');
-                    const okBtn = document.getElementById('appConfirmOk');
-
-                    if (modal && msgEl && okBtn) {
-                        msgEl.textContent = message;
-                        const titleEl   = modal.querySelector('.modal-header h3');
-                        const prevTitle = titleEl?.textContent;
-                        const prevOkTxt = okBtn?.textContent;
-                        if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm status update')) ?>';
-                        if (okBtn)   okBtn.textContent   = '<?= addslashes(__('Update')) ?>';
-
-                        const closeModal = () => { modal.style.display = 'none'; };
-                        const restore = () => {
-                            if (titleEl && typeof prevTitle === 'string') titleEl.textContent = prevTitle;
-                            if (okBtn   && typeof prevOkTxt === 'string') okBtn.textContent   = prevOkTxt;
-                            document.removeEventListener('click', onClose);
-                            document.removeEventListener('keydown', onEsc);
-                            okBtn?.removeEventListener('click', onOk);
-                        };
-                        const onClose = (ev) => {
-                            if (ev.target === modal || ev.target.closest?.('[data-close-modal="appConfirmModal"]')) {
-                                try { sel.value = original; } catch (_) {}
-                                restore(); closeModal();
-                            }
-                        };
-                        const onEsc = (ev) => {
-                            if (ev.key === 'Escape') {
-                                try { sel.value = original; } catch (_) {}
-                                restore(); closeModal();
-                            }
-                        };
-                        const onOk = async () => {
-                            document.removeEventListener('click', onClose);
-                            document.removeEventListener('keydown', onEsc);
-                            restore(); closeModal();
-                            await doUpdate();
-                        };
-
-                        document.addEventListener('click', onClose);
-                        document.addEventListener('keydown', onEsc);
-                        okBtn?.addEventListener('click', onOk, { once: true });
-                        modal.style.display = 'flex';
-                    } else {
-                        if (window.confirm(message)) {
-                            doUpdate();
-                        } else {
-                            try { this.value = original; } catch (_) {}
-                        }
-                    }
-                });
-            });
+            setTimeout(()=> {
+                const nowShell = document.querySelector('#pvModalBody .pvm-shell');
+                const after = nowShell ? nowShell.innerHTML : '';
+                if (!nowShell || before === after) {
+                    if (!usedPartial) { location.reload(); }
+                    else { location.reload(); }
+                }
+            }, 600);
         }
 
-        attachStatusHandlers(document);
+        async function postComplete(url){
+            const res = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': CSRF
+                },
+                body: JSON.stringify({ status: 'done' })
+            });
+            const ct = res.headers.get('content-type') || '';
+            if (!ct.includes('application/json')) {
+                const txt = await res.text();
+                throw new Error(`Non-JSON response (${res.status}). ${txt.slice(0,200)}`);
+            }
+            const data = await res.json();
+            if (!res.ok || !data?.success) throw new Error(data?.message || `HTTP ${res.status}`);
+            return data;
+        }
+
+        document.addEventListener('click', async function(e){
+            const btn = e.target.closest?.('.js-complete-activity');
+            if (!btn) return;
+
+            if (e.__completeHandled) return;
+            e.__completeHandled = true;
+
+            if (window.__COMPLETE_CLICK_LOCK__) { e.preventDefault(); return; }
+            window.__COMPLETE_CLICK_LOCK__ = true;
+            setTimeout(()=>{ window.__COMPLETE_CLICK_LOCK__ = false; }, 350);
+
+            e.preventDefault();
+            e.stopImmediatePropagation?.();
+
+            const url   = btn.getAttribute('data-url') || '';
+            const title = btn.getAttribute('data-title') || '';
+            const askMsg = title
+                ? <?= json_encode(__('Mark activity “{0}” as Completed?', '___'), JSON_UNESCAPED_UNICODE) ?>.replace('___', title)
+                : <?= json_encode(__('Mark this activity as Completed?'), JSON_UNESCAPED_UNICODE) ?>;
+
+            if (!url) return;
+
+            const doComplete = async () => {
+                try {
+                    const data = await postComplete(url);
+                    emitGlobalToast('success', <?= json_encode(__('The activity has been marked as completed.')) ?>);
+                    document.dispatchEvent(new CustomEvent('activity:completed', {
+                        detail: { activityId: data?.activity_id || null, title }
+                    }));
+                    pvRefreshCurrentWithFallback();
+                } catch (err) {
+                    console.error('[complete-activity]', err);
+                    emitGlobalToast('error', (err?.message || 'Error'));
+                    alert('Update failed: ' + (err?.message || 'Unknown'));
+                }
+            };
+
+            if (window.appConfirm && typeof window.appConfirm === 'function') {
+                window.appConfirm({
+                    title: <?= json_encode(__('Confirm completion')) ?>,
+                    message: askMsg,
+                    okText: <?= json_encode(__('Complete')) ?>,
+                    onOk: doComplete
+                });
+            } else {
+                if (confirm(askMsg)) doComplete();
+            }
+        }, true);
     })();
 </script>
+
 <script>
     (function(){
         function msOpen(el){
@@ -778,16 +820,13 @@ echo $this->Html->css('support');
             });
         }
 
-        // ---- GLOBAL RE-ENTRANCY/IN-FLIGHT LOCKS ----
-        // Prevent parallel loads and accidental double-fires
         window.__ACT_ADD_INFLIGHT__ = window.__ACT_ADD_INFLIGHT__ || false;
         window.__ACT_ADD_CLICK_LOCK__ = window.__ACT_ADD_CLICK_LOCK__ || false;
 
         async function openActivityAddModal(params){
-            if (window.__ACT_ADD_INFLIGHT__) return;           // ignore duplicates
+            if (window.__ACT_ADD_INFLIGHT__) return;
             window.__ACT_ADD_INFLIGHT__ = true;
 
-            // remove any previous instance
             document.getElementById('activityAddModal')?.remove();
 
             const addBase = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
@@ -822,12 +861,10 @@ echo $this->Html->css('support');
                     + (pid?('participant_id='+pid+'&'):'') + (gid?('goal_id='+gid+'&'):'') + 'back=' + encodeURIComponent(window.location.href);
                 window.location.assign(fallback);
             } finally {
-                // small defer so rapid clicks still collapse into one
                 setTimeout(()=>{ window.__ACT_ADD_INFLIGHT__ = false; }, 250);
             }
         }
 
-        // ---- SINGLETON BIND for the delegated click listener ----
         if (!window.__ACT_ADD_HANDLER_BOUND__) {
             window.__ACT_ADD_HANDLER_BOUND__ = true;
 
@@ -835,10 +872,8 @@ echo $this->Html->css('support');
                 const btn = e.target.closest && e.target.closest('.js-open-activity-add');
                 if (!btn) return;
 
-                // ignore new tab / ctrl-click
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 
-                // click burst guard (handles multiple document listeners too)
                 if (window.__ACT_ADD_CLICK_LOCK__) { e.preventDefault(); e.stopImmediatePropagation?.(); return; }
                 window.__ACT_ADD_CLICK_LOCK__ = true;
                 setTimeout(()=>{ window.__ACT_ADD_CLICK_LOCK__ = false; }, 300);
@@ -846,8 +881,7 @@ echo $this->Html->css('support');
                 e.preventDefault();
                 e.stopPropagation();
 
-                // Temp disable the button to avoid double taps
-                const reenable = (()=> {
+                const reenable = (()=>{
                     const prev = btn.getAttribute('aria-disabled');
                     btn.setAttribute('aria-disabled','true');
                     btn.style.pointerEvents = 'none';
@@ -860,8 +894,108 @@ echo $this->Html->css('support');
                     participant: btn.getAttribute('data-participant') || '0',
                     goal: btn.getAttribute('data-goal') || '0'
                 }).finally(reenable);
-            }, true); // capture phase helps beat other bubbling listeners
+            }, true);
         }
     })();
 </script>
+
+<script>
+    (function(){
+        async function fetchAndOpenModal(url, modalIdCandidates){
+            modalIdCandidates.forEach(id => document.getElementById(id)?.remove());
+
+            const res = await fetch(url, {
+                headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html'},
+                credentials: 'same-origin'
+            });
+            const html = await res.text();
+            if(!res.ok || !html) throw new Error('HTTP ' + res.status);
+
+            const tmp = document.createElement('div');
+            tmp.innerHTML = html.trim();
+
+            const modal = modalIdCandidates
+                .map(id => tmp.querySelector('#'+id))
+                .find(el => !!el) || tmp.querySelector('[role="dialog"]');
+
+            if(!modal) throw new Error('Modal HTML not found in response');
+
+            modal.setAttribute('data-remove-on-close','true');
+            document.body.appendChild(modal);
+
+            tmp.querySelectorAll('script').forEach(old=>{
+                const s=document.createElement('script');
+                [...old.attributes].forEach(a=>s.setAttribute(a.name,a.value));
+                s.text = old.textContent || '';
+                document.body.appendChild(s);
+            });
+
+            const MS = window.ModalStack||{};
+            if (typeof MS.show==='function') MS.show(modal);
+            else if (typeof MS.open==='function') MS.open(modal);
+            else modal.style.display='flex';
+        }
+
+        document.addEventListener('click', async function(e){
+            const addBtn = e.target.closest?.('.js-open-shift-add');
+            const viewBtn = e.target.closest?.('.js-open-shift-view');
+            if (!addBtn && !viewBtn) return;
+
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+
+            const href = (addBtn || viewBtn).getAttribute('href');
+            try{
+                await fetchAndOpenModal(href, [
+                    'shiftNoteAddModal',
+                    'view_shift_note_modal',
+                    'shiftNoteModal',
+                    'shiftNoteViewModal',
+                    'activityNoteModal'
+                ]);
+            }catch(err){
+                console.error('[ShiftNoteModal]', err);
+                window.location.assign(href);
+            }
+        }, true);
+
+
+        if (!window.__SHIFT_CREATED_HANDLER_BOUND__) {
+            window.__SHIFT_CREATED_HANDLER_BOUND__ = true;
+            document.addEventListener('shift-note:created', function (e) {
+                const activityId = e.detail?.activityId;
+                const viewUrl    = e.detail?.viewUrl || '#';
+                if (!activityId) return;
+
+                const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
+                if (row) {
+                    row.setAttribute('data-status', 'done');
+                    const right = row.querySelector('.act-row__right');
+                    if (right) {
+                        right.innerHTML = '';
+                        const a = document.createElement('a');
+                        a.className = 'btn rf-btn js-open-shift-view';
+                        a.href = viewUrl;
+                        a.setAttribute('aria-haspopup', 'dialog');
+                        a.textContent = <?= json_encode(__('View Shift Note')) ?>;
+                        right.appendChild(a);
+                    }
+                    const pill = row.querySelector('.pill');
+                    if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
+                }
+
+                emitGlobalToast('success', <?= json_encode(__('Shift note has been created.')) ?>);
+            });
+        }
+    })();
+</script>
+
+
+
+
+
+
+
+
+
 

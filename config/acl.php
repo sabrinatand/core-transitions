@@ -126,6 +126,11 @@ return [
 //            'calendar' => ['supportworker'],
             'updatestatus' => ['admin','supportworker'],
             'listforgoal' => ['admin','supportworker','guardian','participant'],
+            'complete'     => ['admin','supportworker'],
+            'completecheck'=> ['admin','supportworker'],
+            'addshiftnote'=> ['admin','supportworker'],
+            'addShiftNote' => ['admin','supportworker'],
+            'viewshiftnote' => ['admin','supportworker'],
         ],
         'progressupdates' => [
             'index' => ['admin','supportworker','guardian','participant'],

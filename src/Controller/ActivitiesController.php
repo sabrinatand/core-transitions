@@ -4,31 +4,86 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\I18n\FrozenDate;
-use Cake\I18n\FrozenTime;
 use App\Service\Access\AssignmentAccess;
 use Cake\Routing\Router;
+use App\Model\Table\ActivitiesTable;
+use Authorization\Exception\ForbiddenException;
 
-/**
- * Activities Controller
- *
- * @property \App\Model\Table\ActivitiesTable $Activities
- */
 class ActivitiesController extends AppController
 {
+    private const UNLOCKED_ACTIONS = ['updateStatus', 'completeCheck', 'complete', 'addShiftNote'];
+
     public function initialize(): void
     {
         parent::initialize();
-        //$this->loadComponent('FormProtection');
     }
+
     public function beforeFilter(\Cake\Event\EventInterface $event): void
     {
         parent::beforeFilter($event);
-        //if ($this->components()->has('FormProtection')) {
-        //    $this->FormProtection->setConfig('unlockedActions', ['updateStatus']);
-        //}
-        //if ($this->components()->has('Security')) {
-        //    $this->Security->setConfig('unlockedActions', ['updateStatus']);
-        //}
+
+        // Unlock AJAX-only JSON endpoints from FormProtection/Security (to avoid 403 on JSON POST)
+        if ($this->components()->has('FormProtection')) {
+            $this->FormProtection->setConfig('unlockedActions', self::UNLOCKED_ACTIONS);
+        }
+        if ($this->components()->has('Security')) {
+            $this->Security->setConfig('unlockedActions', self::UNLOCKED_ACTIONS);
+        }
+    }
+
+    /** Normalized role name (lowercase) */
+    private function role(): string
+    {
+        $id   = $this->request->getAttribute('identity');
+        $raw  = (string)($id?->get('role') ?? '');
+        $norm = strtolower(trim($raw));
+        $norm = str_replace([' ', '_'], '', $norm); // "Support Worker" / "support_worker" → "supportworker"
+
+        $map = [
+            'admin'          => 'admin',
+            'administrator'  => 'admin',
+            'supportworker'  => 'supportworker',
+            'supportworkers' => 'supportworker',
+            'sw'             => 'supportworker',
+            'participant'    => 'participant',
+            'guardian'       => 'guardian',
+        ];
+        return $map[$norm] ?? $norm;
+    }
+
+
+    /** Current account id (0 if unauthenticated) */
+    private function accountId(): int
+    {
+        $id = $this->request->getAttribute('identity');
+        return (int)($id?->get('id') ?? 0);
+    }
+
+    /**
+     * Fallback permission: admin allowed; supportworker allowed if self is the author
+     * or assigned to the participant today (via AssignmentAccess).
+     */
+    private function canEditActivityFallback(object $activity): bool
+    {
+        $role = $this->role();
+        $accountId = $this->accountId();
+
+        if ($role === 'admin') {
+            return true;
+        }
+        if ($role === 'supportworker') {
+            if ((int)($activity->account_id ?? 0) === $accountId) {
+                return true;
+            }
+            try {
+                $access = new AssignmentAccess();
+                $assigned = (array)$access->assignedParticipantIdsForTodayByAccount($accountId);
+                return in_array((int)$activity->participant_id, $assigned, true);
+            } catch (\Throwable $e) {
+                return false;
+            }
+        }
+        return false;
     }
 
     private function isGoalActive(object $goal = null): bool
@@ -47,12 +102,10 @@ class ActivitiesController extends AppController
             $fromDate = $anchorDate;
             $toDate   = $anchorDate;
         } elseif ($mode === 'week') {
-
-            $dow = (int)$anchorDate->format('N'); // 1..7
+            $dow = (int)$anchorDate->format('N');
             $fromDate = $anchorDate->subDays($dow - 1);
             $toDate   = $fromDate->addDays(6);
         } else {
-            // month
             $fromDate = $anchorDate->firstOfMonth();
             $toDate   = $anchorDate->lastOfMonth();
         }
@@ -65,9 +118,8 @@ class ActivitiesController extends AppController
     public function index()
     {
         $identity = $this->request->getAttribute('identity');
-        $role = strtolower((string)($identity?->get('role') ?? ''));
+        $role = $this->role();
 
-        // Include guardian here (was: ['participant','supportworker','admin'])
         $allowed = ['participant', 'supportworker', 'guardian', 'admin'];
         if (!$identity || !in_array($role, $allowed, true)) {
             $this->Flash->error(__('Only participants, support workers, guardians, or admins can view activities.'));
@@ -76,10 +128,8 @@ class ActivitiesController extends AppController
 
         $Accounts    = $this->fetchTable('Accounts');
         $participant = null;
-        $access      = new AssignmentAccess(); // for role-based participant lists
+        $access      = new AssignmentAccess();
 
-        // --- State helpers (hide filter params behind an opaque token) ---
-        $session = $this->getRequest()->getSession();
         $stateTokenQuery = (string)($this->request->getQuery('state') ?? '');
 
         $readState = function(string $token): array {
@@ -99,14 +149,11 @@ class ActivitiesController extends AppController
             $this->getRequest()->getSession()->write("act_state.$token", $filters);
         };
 
-        // ----- Filters (support state token) -----
         $queryParams = $this->request->getQueryParams();
-        // If redirected after AJAX status update, show a flash
         if ((string)($this->request->getQuery('flash') ?? '') === 'status-updated') {
             $this->Flash->success(__('Status updated.'));
         }
 
-        // If we have a state token but no explicit filters in the URL, load saved filters
         $hasExplicitFilters = false;
         foreach (['participant_id','goal_id','from','to','status','q','view'] as $k) {
             if (array_key_exists($k, $queryParams) && $queryParams[$k] !== '' && $queryParams[$k] !== null) {
@@ -122,9 +169,8 @@ class ActivitiesController extends AppController
             }
         }
 
-        // Read filters from (possibly) merged $queryParams
-        $from        = $queryParams['from']         ?? null; // date-only (YYYY-MM-DD)
-        $to          = $queryParams['to']           ?? null; // date-only (YYYY-MM-DD)
+        $from        = $queryParams['from']         ?? null;
+        $to          = $queryParams['to']           ?? null;
         $goalId      = $queryParams['goal_id']      ?? null;
         $isMilestone = $queryParams['is_milestone'] ?? null;
         $participantIdQuery = (int)($queryParams['participant_id'] ?? 0);
@@ -139,7 +185,6 @@ class ActivitiesController extends AppController
             $likeLower = '%' . $escaped . '%';
         }
 
-        // Accept date-only values
         $sanitizeDate = function (?string $s): ?string {
             if (!$s) return null;
             if (!preg_match('/^(\d{4})-\d{2}-\d{2}$/', $s, $m)) return null;
@@ -150,11 +195,9 @@ class ActivitiesController extends AppController
         $from = $sanitizeDate($from);
         $to   = $sanitizeDate($to);
 
+        $fromDate = $from ?: null;
+        $toDate   = $to   ?: null;
 
-        $fromDate = $from ?: null; // YYYY-MM-DD
-        $toDate   = $to   ?: null; // YYYY-MM-DD
-
-        // ---------- Build query by role ----------
         if ($role === 'participant') {
             $participant = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name'])
@@ -168,15 +211,12 @@ class ActivitiesController extends AppController
 
             $query = $this->Activities->find('recentForParticipant', [
                 'participant_id' => (int)$participant->id,
-                'from'    => $from,   // date-only ok in your finder
-                'to'      => $to,     // date-only ok in your finder
+                'from'    => $from,
+                'to'      => $to,
                 'goal_id' => $goalId,
             ])->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates']);
 
         } elseif ($role === 'supportworker') {
-            // IMPORTANT: do NOT pre-filter by account_id here.
-            // Let ActivitiesTablePolicy::scopeIndex widen results to:
-            // (Activities.account_id = self) OR (Activities.participant_id IN assignedPidsToday)
             $query = $this->Activities->find()
                 ->contain(['NdisGoals', 'Participants', 'SupportWorkers', 'ProgressUpdates'])
                 ->orderByDesc('Activities.activity_date')
@@ -187,7 +227,6 @@ class ActivitiesController extends AppController
             if ($toDate)  { $query->where(['Activities.activity_date <=' => $toDate]); }
 
         } elseif ($role === 'guardian') {
-            // guardians → only their linked participants’ activities
             $gp = $this->fetchTable('GuardiansParticipants');
             $pids = $gp->find()
                 ->select(['participant_id'])
@@ -200,17 +239,15 @@ class ActivitiesController extends AppController
             if (empty($pids)) {
                 $query = $this->Activities->find()->where(['1 = 0']);
             } else {
-                // Use the finder you already have; we’ll layer extra filters below
                 $query = $this->Activities->find('recentForGuardian', [
                     'participant_ids' => $pids,
                 ]);
-                // Extra filters compatible with guardian
                 if ($goalId)   { $query->where(['Activities.goal_id' => (int)$goalId]); }
                 if ($fromDate) { $query->where(['Activities.activity_date >=' => $fromDate]); }
                 if ($toDate)   { $query->where(['Activities.activity_date <=' => $toDate]); }
             }
 
-        } else { // admin
+        } else {
             if ($participantIdQuery) {
                 $participant = $Accounts->find()
                     ->select(['id', 'first_name', 'last_name'])
@@ -240,25 +277,21 @@ class ActivitiesController extends AppController
             }
         }
 
-        // is_milestone filter
         if ($isMilestone !== null && $isMilestone !== '') {
             $query->where(['Activities.is_milestone' => (int)$isMilestone]);
         }
 
-
         if ($status !== '') {
             if (in_array($role, ['participant','guardian'], true) && $status === 'on_hold') {
-
+                // ignore on_hold for participant/guardian
             } else {
                 $query->where(['Activities.status' => $status]);
             }
         }
 
-
         if (in_array($role, ['participant','guardian'], true)) {
             $query->where(['Activities.status !=' => 'on_hold']);
         }
-
 
         if ($likeLower !== null) {
             $query->leftJoinWith('Participants');
@@ -272,12 +305,10 @@ class ActivitiesController extends AppController
             ]);
         }
 
-
         $query = $this->Authorization->applyScope($query, 'index');
 
         $activities = $this->paginate($query, ['limit' => 20]);
 
-        // ----- Options for header UI (unchanged elsewhere) -----
         if ($participant) {
             $goalOptions = $this->Activities->NdisGoals->find()
                 ->select(['id', 'title', 'participant_id'])
@@ -295,7 +326,6 @@ class ActivitiesController extends AppController
         $currentPidForced   = 0;
 
         if ($role === 'admin') {
-            // Admin: all participants
             $participantOptions = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name'])
                 ->where(['role' => 'participant'])
@@ -303,10 +333,9 @@ class ActivitiesController extends AppController
                 ->all();
 
         } elseif ($role === 'supportworker') {
-            // Support worker: only actively assigned participants (today)
             $assignedIds = (array)$access->assignedParticipantIdsForTodayByAccount((int)$identity->get('id'));
             $participantOptions = empty($assignedIds)
-                ? $Accounts->find()->where(['id' => 0])->all() // empty
+                ? $Accounts->find()->where(['id' => 0])->all()
                 : $Accounts->find()
                     ->select(['id', 'first_name', 'last_name'])
                     ->where(['role' => 'participant', 'id IN' => $assignedIds])
@@ -314,10 +343,9 @@ class ActivitiesController extends AppController
                     ->all();
 
         } elseif ($role === 'guardian') {
-            // Guardian: only their linked participants
             $linkedIds = (array)$access->guardianParticipantIdsByAccount((int)$identity->get('id'));
             $participantOptions = empty($linkedIds)
-                ? $Accounts->find()->where(['id' => 0])->all() // empty
+                ? $Accounts->find()->where(['id' => 0])->all()
                 : $Accounts->find()
                     ->select(['id', 'first_name', 'last_name'])
                     ->where(['role' => 'participant', 'id IN' => $linkedIds])
@@ -325,25 +353,21 @@ class ActivitiesController extends AppController
                     ->all();
 
         } elseif ($role === 'participant') {
-            // Participant: themselves only (autofill)
             $self = $Accounts->find()
                 ->select(['id', 'first_name', 'last_name'])
                 ->where(['id' => (int)$identity->get('id'), 'role' => 'participant'])
                 ->first();
 
             if ($self) {
-                // Provide a single-option collection for the view
                 $participantOptions = new \Cake\Collection\Collection([$self]);
-                // Force current participant id when missing
                 if (empty($queryParams['participant_id'])) {
                     $currentPidForced = (int)$self->id;
                 }
             } else {
-                $participantOptions = $Accounts->find()->where(['id' => 0])->all(); // empty
+                $participantOptions = $Accounts->find()->where(['id' => 0])->all();
             }
         }
 
-        // ---- Dependent filter payload (participant → goals including archived) ----
         $goalRows = $this->Activities->NdisGoals->find()
             ->select(['id','title','participant_id','is_archived'])
             ->orderByAsc('title')
@@ -362,7 +386,6 @@ class ActivitiesController extends AppController
         $currentPid = (int)($queryParams['participant_id'] ?? 0);
         $currentGid = (int)($queryParams['goal_id'] ?? 0);
 
-        // --- Persist/issue state token so URL can be ?state=xxxx instead of raw filters
         $stateToken = $stateTokenQuery !== '' ? $stateTokenQuery : bin2hex(random_bytes(8));
         $persistState($stateToken, [
             'view'           => $viewMode,
@@ -385,17 +408,121 @@ class ActivitiesController extends AppController
             'viewMode',
             'isMilestone',
             'status',
-            // for dependent dropdown:
             'goalsByParticipant',
             'currentPid',
             'currentGid',
-            // state token for clean URLs
             'stateToken',
-            // for participant role autofill
             'currentPidForced'
         ));
     }
 
+    /**
+     * AJAX pre-check before completing an activity.
+     * - If already completed: ok=false
+     * - If previous activity for same participant/goal is not completed: ok=false
+     * - Else ok=true
+     * Uses fallback permission only to avoid policy mismatches.
+     */
+    public function completeCheck($id = null)
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['post']);
+        $this->autoRender = false;
+        $this->viewBuilder()->disableAutoLayout();
+
+        $res = $this->response->withType('application/json');
+
+        try {
+            $activity = $this->Activities->get((int)$id, ['contain' => ['Participants', 'ProgressUpdates']]);
+
+            if (!$this->canEditActivityFallback($activity)) {
+                return $res->withStatus(403)->withStringBody(json_encode(['ok' => false, 'message' => 'Forbidden']));
+            }
+
+            if ($activity->status === ActivitiesTable::STATUS_DONE) {
+                return $res->withStringBody(json_encode(['ok' => false, 'message' => 'Activity is already completed.']));
+            }
+
+            $prev = $this->Activities->findPreviousFor($activity);
+            if ($prev && $prev->status !== ActivitiesTable::STATUS_DONE) {
+                return $res->withStringBody(json_encode([
+                    'ok' => false,
+                    'message' => 'Please complete the previous activity first.'
+                ]));
+            }
+
+            return $res->withStringBody(json_encode(['ok' => true]));
+        } catch (\Cake\Datasource\Exception\RecordNotFoundException $e) {
+            return $res->withStatus(404)->withStringBody(json_encode(['ok' => false, 'message' => 'Not found']));
+        } catch (\Throwable $e) {
+            return $res->withStatus(500)->withStringBody(json_encode(['ok' => false, 'message' => 'Server error']));
+        }
+    }
+
+    /** Mark an activity as Completed. Supports normal redirect and AJAX JSON. */
+    public function complete($id = null)
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['post']);
+        $this->autoRender = false;
+
+        try {
+            $activity = $this->Activities->get((int)$id, ['contain' => ['Participants', 'ProgressUpdates']]);
+
+            if (!$this->canEditActivityFallback($activity)) {
+                if ($this->request->is('ajax')) {
+                    return $this->response->withStatus(403)->withType('application/json')
+                        ->withStringBody(json_encode(['success' => false, 'message' => 'Forbidden']));
+                }
+                $this->Flash->error(__('You are not authorized to complete this activity.'));
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            if ($activity->status === ActivitiesTable::STATUS_DONE) {
+                $this->Flash->success('Activity is already completed.');
+                if ($this->request->is('ajax')) {
+                    return $this->response->withType('application/json')->withStringBody(json_encode(['success' => true]));
+                }
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            $prev = $this->Activities->findPreviousFor($activity);
+            if ($prev && $prev->status !== ActivitiesTable::STATUS_DONE) {
+                $this->Flash->error('Please complete the previous activity first.');
+                if ($this->request->is('ajax')) {
+                    return $this->response->withType('application/json')->withStringBody(json_encode(['success' => false]));
+                }
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            $activity = $this->Activities->patchEntity($activity, ['status' => ActivitiesTable::STATUS_DONE], ['accessibleFields' => ['status' => true]]);
+            if ($this->Activities->save($activity)) {
+                $this->Flash->success('Activity has been marked as Completed.');
+                if ($this->request->is('ajax')) {
+                    return $this->response->withType('application/json')->withStringBody(json_encode(['success' => true]));
+                }
+                return $this->redirect($this->referer(['action' => 'index'], true));
+            }
+
+            $this->Flash->error('Failed to complete activity.');
+            if ($this->request->is('ajax')) {
+                return $this->response->withType('application/json')->withStringBody(json_encode(['success' => false]));
+            }
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        } catch (\Cake\Datasource\Exception\RecordNotFoundException $e) {
+            if ($this->request->is('ajax')) {
+                return $this->response->withStatus(404)->withType('application/json')->withStringBody(json_encode(['success' => false]));
+            }
+            $this->Flash->error('Activity not found.');
+            return $this->redirect(['action' => 'index']);
+        } catch (\Throwable $e) {
+            if ($this->request->is('ajax')) {
+                return $this->response->withStatus(500)->withType('application/json')->withStringBody(json_encode(['success' => false]));
+            }
+            $this->Flash->error('Unexpected error.');
+            return $this->redirect(['action' => 'index']);
+        }
+    }
 
     public function updateStatus($id = null)
     {
@@ -414,7 +541,7 @@ class ActivitiesController extends AppController
 
             $payload = (array)$this->getRequest()->getData();
             $newStatus = (string)($payload['status'] ?? '');
-            $allowed   = ['scheduled','in_progress','done','cancelled','on_hold'];
+            $allowed   = [ActivitiesTable::STATUS_SCHEDULED, ActivitiesTable::STATUS_DONE];
 
             if (!$id || !in_array($newStatus, $allowed, true)) {
                 return $res->withStatus(400)
@@ -423,8 +550,13 @@ class ActivitiesController extends AppController
 
             $activity = $this->Activities->get((int)$id, contain: ['Participants']);
 
-            // Only admin or the owning support worker (per ActivityPolicy::canEdit) may change status.
-            $this->Authorization->authorize($activity, 'edit');
+            try {
+                $this->Authorization->authorize($activity, 'edit');
+            } catch (ForbiddenException $fe) {
+                if (!$this->canEditActivityFallback($activity)) {
+                    return $res->withStatus(403)->withStringBody(json_encode(['success' => false, 'message' => 'Forbidden']));
+                }
+            }
 
             $activity->set('status', $newStatus);
             if (!$this->Activities->save($activity)) {
@@ -454,72 +586,6 @@ class ActivitiesController extends AppController
         }
     }
 
-
-
-//    public function calendar()
-//    {
-//        $identity = $this->request->getAttribute('identity');
-//        $role = strtolower((string)($identity?->get('role') ?? ''));
-//
-//        $allowed = ['participant', 'supportworker', 'admin'];
-//        if (!$identity || !in_array($role, $allowed, true)) {
-//            $this->Flash->error(__('Only participants, support workers, or admins can view the calendar.'));
-//            return $this->redirect('/');
-//        }
-//
-//        $mode   = (string)($this->request->getQuery('mode') ?? 'month');
-//        $anchor = (string)($this->request->getQuery('date') ?? (new FrozenDate('today'))->format('Y-m-d'));
-//        $anchorDate = new FrozenDate($anchor);
-//
-//
-//        $accountId = null;
-//        if ($role === 'supportworker') {
-//            $accountId = (int)$identity->get('id');
-//        } elseif ($role === 'admin') {
-//            $accountId = (int)($this->request->getQuery('account_id') ?? 0) ?: null;
-//        }
-//
-//
-//        [$from, $to] = $this->computeRange($mode, $anchorDate);
-//
-//
-//        if ($role === 'participant') {
-//
-//            $activities = $this->Activities->find()
-//                ->contain(['Participants','SupportWorkers'])
-//                ->where([
-//                    'Activities.participant_id' => (int)$identity->get('id'),
-//                    'Activities.activity_date >=' => substr($from, 0, 10),
-//                    'Activities.activity_date <=' => substr($to,  0, 10),
-//                ])
-//                ->orderByAsc('Activities.activity_date')
-//                ->orderByAsc('Activities.start_time')
-//                ->all();
-//        } else {
-//
-//            if (!$accountId) {
-//
-//                $activities = $this->Activities->find()->where(['1 = 0'])->all();
-//            } else {
-//                $activities = $this->Activities->find()
-//                    ->contain(['Participants','SupportWorkers'])
-//                    ->where([
-//                        'Activities.account_id' => (int)$accountId,
-//                        'Activities.activity_date >=' => substr($from, 0, 10),
-//                        'Activities.activity_date <=' => substr($to,  0, 10),
-//                    ])
-//                    ->orderByAsc('Activities.activity_date')
-//                    ->orderByAsc('Activities.start_time')
-//                    ->all();
-//            }
-//        }
-//
-//        $this->set(compact('mode', 'anchor', 'anchorDate', 'from', 'to', 'activities', 'accountId'));
-//    }
-
-    /**
-     * View method
-     */
     public function view($id = null)
     {
         $activity = $this->Activities->get($id, contain: [
@@ -539,14 +605,11 @@ class ActivitiesController extends AppController
         $this->set(compact('activity', 'backUrl'));
     }
 
-    /**
-     * Add method
-     */
     public function add()
     {
         $activity  = $this->Activities->newEmptyEntity();
         $identity  = $this->request->getAttribute('identity');
-        $role      = strtolower((string)($identity?->get('role') ?? ''));
+        $role      = $this->role();
         $accountId = (int)($identity?->get('id') ?? 0);
 
         $goalIdQuery        = (int)($this->request->getQuery('goal_id') ?? 0);
@@ -556,7 +619,6 @@ class ActivitiesController extends AppController
         $contextGoal = null;
         $contextParticipant = null;
 
-        // --- Modal gating: only allow ?modal=1 for GET, and AJAX (or ?modal=1) for POST ---
         $modal = ((int)$this->request->getQuery('modal') === 1);
         if ($this->request->is('get') && !$modal) {
             throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
@@ -565,7 +627,6 @@ class ActivitiesController extends AppController
             throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
         }
 
-        // Treat only POST+AJAX as JSON mode
         $isAjaxPost = $this->request->is('post') && $this->request->is('ajax');
         if ($isAjaxPost) {
             $this->autoRender = false;
@@ -575,7 +636,6 @@ class ActivitiesController extends AppController
                 ->withHeader('X-Content-Type-Options', 'nosniff');
         }
 
-        // Pre-fill context (goal or participant)
         if ($goalIdQuery) {
             $contextGoal = $this->Activities->NdisGoals->find()
                 ->where(['NdisGoals.id' => $goalIdQuery])
@@ -610,23 +670,16 @@ class ActivitiesController extends AppController
             }
         }
 
-        // SW locked to self
         if ($role === 'supportworker') {
             $activity->account_id = $accountId;
         }
 
-        // Reasonable defaults
         if ($this->request->is('get')) {
-            $activity->status       = $activity->status ?? 'scheduled';
+            $activity->status       = $activity->status ?? ActivitiesTable::STATUS_SCHEDULED;
             $activity->is_milestone = 0;
         }
 
-        // Where to go after save:
-        // - prefer explicit ?redirect= (can include #pv/...),
-        // - else ?back=,
-        // - else referer,
-        // - else activities index.
-        $fallbackIndex = \Cake\Routing\Router::url(
+        $fallbackIndex = Router::url(
             ['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]],
             true
         );
@@ -637,17 +690,13 @@ class ActivitiesController extends AppController
             ?? $fallbackIndex
         );
 
-        // Raw redirect preserves hash fragments; do NOT run through Router::url()
         $rawRedirect = (string)($this->request->getQuery('redirect') ?? $backUrl);
 
-        // Policy
         $this->Authorization->authorize($activity, 'add');
 
-        // ---------- Save ----------
         if ($this->request->is('post')) {
             $activity = $this->Activities->patchEntity($activity, $this->request->getData());
 
-            // Respect context locks
             if ($contextGoal) {
                 $activity->goal_id        = (int)$contextGoal->id;
                 $activity->participant_id = (int)$contextGoal->participant_id;
@@ -658,10 +707,8 @@ class ActivitiesController extends AppController
                 $activity->account_id = $accountId;
             }
 
-            // Normalise boolean
             $activity->is_milestone = (int)!!($activity->is_milestone ?? 0);
 
-            // Ensure goal is active and belongs to chosen participant
             if (!empty($activity->goal_id)) {
                 $goal = $this->Activities->NdisGoals->find()
                     ->select(['id', 'participant_id', 'is_archived', 'status'])
@@ -693,14 +740,12 @@ class ActivitiesController extends AppController
                 }
             }
 
-            // Persist
             if ($this->Activities->save($activity)) {
                 $this->Flash->success(__('The activity has been saved.'));
 
                 $target = $rawRedirect ?: $fallbackIndex;
 
                 if ($isAjaxPost) {
-                    // Return as-is so the front-end keeps the #pv/... fragment
                     return $this->response->withStringBody(json_encode([
                         'success'  => true,
                         'created'  => true,
@@ -709,7 +754,6 @@ class ActivitiesController extends AppController
                     ]));
                 }
 
-                // For non-AJAX: ensure absolute and set raw Location (preserves hash)
                 if (!preg_match('#^https?://#i', $target)) {
                     $host = $this->request->getSchemeAndHttpHost();
                     $target = $host . (str_starts_with($target, '/') ? '' : '/') . $target;
@@ -717,7 +761,6 @@ class ActivitiesController extends AppController
                 return $this->response->withLocation($target);
             }
 
-            // Save failed: return field errors if any
             if ($isAjaxPost) {
                 return $this->response->withStatus(422)->withStringBody(json_encode([
                     'success' => false,
@@ -729,9 +772,7 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be saved. Please, try again.'));
         }
 
-        // ---------- Options for selects ----------
         if ($role === 'supportworker') {
-            // participants assigned to this SW
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
@@ -743,7 +784,6 @@ class ActivitiesController extends AppController
                 ->orderByAsc('first_name')
                 ->toArray();
 
-            // goals for those participants (active)
             $goals = $this->Activities->NdisGoals->find('list', [
                 'keyField'   => 'id',
                 'valueField' => 'title',
@@ -756,12 +796,10 @@ class ActivitiesController extends AppController
                 ->orderByAsc('title')
                 ->toArray();
 
-            // SW list is locked to self
             $supportWorkers = [
                 $accountId => trim(($identity->get('first_name') ?? '') . ' ' . ($identity->get('last_name') ?? '')),
             ];
         } else {
-            // admins/others
             $participants = $this->fetchTable('Accounts')->find('list', [
                 'keyField'   => 'id',
                 'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? '')),
@@ -790,7 +828,6 @@ class ActivitiesController extends AppController
                 ->toArray();
         }
 
-        // If context locks participant, and user is not SW, restrict SW list to assigned SWs for that participant
         if (($contextGoal || $contextParticipant) && $role !== 'supportworker') {
             $pidToRestrict = $contextGoal
                 ? (int)$contextGoal->participant_id
@@ -817,11 +854,10 @@ class ActivitiesController extends AppController
                     ->orderByAsc('first_name')
                     ->toArray();
             } else {
-                $supportWorkers = []; // none assigned
+                $supportWorkers = [];
             }
         }
 
-        // Build SW→Participants map and Participant→Goals map for client filtering
         $swParticipantsMap = [];
         try {
             $PSW  = $this->fetchTable('ParticipantSupportWorkers');
@@ -853,15 +889,14 @@ class ActivitiesController extends AppController
         foreach ($goalRows as $g) {
             $pid = (int)$g->participant_id;
             $gid = (int)$g->id;
-            if (!array_key_exists($gid, $goals)) continue; // only include listed goals
+            if (!array_key_exists($gid, $goals)) continue;
             $participantGoalsMap[$pid] ??= [];
             $participantGoalsMap[$pid][] = $gid;
         }
 
-        // View vars for page or modal
         $this->set(compact(
             'activity',
-            'backUrl',                // still provided for the modal element
+            'backUrl',
             'contextGoal',
             'contextParticipant',
             'goals',
@@ -875,11 +910,9 @@ class ActivitiesController extends AppController
             'participantGoalsMap'
         ));
 
-        // Modal render when ?modal=1 (element)
         if ((int)$this->request->getQuery('modal') === 1) {
             $this->viewBuilder()->setLayout('ajax');
 
-            // 100-year max like edit()
             $tz = new \DateTimeZone('Australia/Melbourne');
             $maxDate = \Cake\I18n\FrozenDate::today($tz)->addYears(100)->format('Y-m-d');
 
@@ -887,33 +920,22 @@ class ActivitiesController extends AppController
             return $this->render('/element/add_activity_modal');
         }
 
-        // No full-page add – force modal-only usage
         throw new \Cake\Http\Exception\InternalErrorException('Direct access to add is disabled.');
     }
-
-
 
     private function sanitizeBackUrl(?string $back): ?string
     {
         $back = trim((string)$back);
         if ($back === '') return null;
-
-        // Only accept app-internal absolute paths like "/activities?x=y"
         if (!preg_match('~^/[^/].*~', $back)) {
             return null;
         }
-        // Never go back to /activities/add
         if (preg_match('~^/activities/add(?:\?|$)~i', $back)) {
             return null;
         }
         return $back;
     }
 
-    /**
-     * Important: return arrays for internal fallbacks so Cake adds the base only once.
-     * If the user posted an absolute http(s) URL in the hidden "back" field, return it verbatim.
-     * If we get an app-relative path string ("/something"), strip any duplicated base before returning.
-     */
     private function resolveBackAfterSave($contextGoal, $contextParticipant, string $viewMode): array|string
     {
         $rawBack = (string)($this->request->getData('back')
@@ -921,12 +943,10 @@ class ActivitiesController extends AppController
             ?? $this->request->referer(true)
             ?? '');
 
-        // absolute external/internal URL → use as-is
         if (preg_match('~^https?://~i', $rawBack)) {
             return $rawBack;
         }
 
-        // app-internal path → sanitize and strip base if it somehow slipped in
         $back = $this->sanitizeBackUrl($rawBack);
         if ($back) {
             $base = (string)($this->request->getAttribute('base') ?? '');
@@ -936,10 +956,9 @@ class ActivitiesController extends AppController
                     $back = '/' . ltrim($back, '/');
                 }
             }
-            return $back; // e.g. "/activities" or "/activities?view=cards"
+            return $back;
         }
 
-        // --- Internal fallbacks (as route arrays!) ---
         if ($contextGoal) {
             return [
                 'controller' => 'Participants',
@@ -955,30 +974,23 @@ class ActivitiesController extends AppController
             ];
         }
 
-        // If you want to ALWAYS land on /activities (no view param), keep it simple:
         return ['controller' => 'Activities', 'action' => 'index'];
-
-        // If you prefer to preserve view mode, use this instead:
-        // return ['controller' => 'Activities', 'action' => 'index', '?' => ['view' => $viewMode]];
     }
+
     public function edit($id = null)
     {
         $activity  = $this->Activities->get($id, contain: ['SupportWorkers']);
         $identity  = $this->request->getAttribute('identity');
-        $role      = strtolower((string)($identity?->get('role') ?? ''));
+        $role      = $this->role();
         $accountId = (int)($identity?->get('id') ?? 0);
-        $viewMode  = (string)($this->request->getQuery('view') ?? 'cards');
 
         $this->Authorization->authorize($activity, 'edit');
 
-        // Is this the modal’s fetch() save?
         $isAjax = $this->request->is(['patch','post','put']) && $this->request->is('ajax');
 
-        // Hard-block direct page loads. Only allow ?modal=1 (for GET) and AJAX postbacks.
         if ($this->request->is('get') && (int)$this->request->getQuery('modal') !== 1) {
             throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
         }
-        // Also block non-AJAX writes unless they come from the modal route (?modal=1).
         if ($this->request->is(['patch','post','put'])
             && !$this->request->is('ajax')
             && (int)$this->request->getQuery('modal') !== 1) {
@@ -997,7 +1009,6 @@ class ActivitiesController extends AppController
         $originalAccountId     = (int)$activity->account_id;
         $originalGoalId        = (int)$activity->goal_id;
 
-        // -------- View data (unchanged) --------
         $participants = $this->fetchTable('Accounts')->find('list', [
             'keyField'   => 'id',
             'valueField' => fn($row) => trim(($row->first_name ?? '') . ' ' . ($row->last_name ?? ''))
@@ -1044,30 +1055,30 @@ class ActivitiesController extends AppController
             ])->orderByAsc('first_name')->toArray();
         }
 
-        // Compute the "max future" date for UI (100 years)
         $tz      = new \DateTimeZone('Australia/Melbourne');
-        $minDate = \Cake\I18n\FrozenDate::today($tz)->format('Y-m-d');
         $maxDate = \Cake\I18n\FrozenDate::today($tz)->addYears(100)->format('Y-m-d');
 
-        // -------- Save (HTML + AJAX) --------
         if ($this->request->is(['patch','post','put'])) {
-            $activity = $this->Activities->patchEntity($activity, $this->request->getData());
+            $data = $this->request->getData();
+            if (array_key_exists('status', $data)) {
+                unset($data['status']);
+            }
 
-            // If nothing changed, return 422 for AJAX so the client shows the summary nicely
+            $activity = $this->Activities->patchEntity($activity, $data);
+
             if (!$activity->isDirty()) {
                 $msg = __('No changes to save.');
                 if ($isAjax) {
                     return $this->response->withStatus(422)->withStringBody(json_encode([
                         'success' => false,
                         'message' => (string)$msg,
-                        'errors'  => [], // none
+                        'errors'  => [],
                     ]));
                 }
                 $this->Flash->info($msg);
                 return $this->redirect($this->request->getRequestTarget());
             }
 
-            // If validator already has errors (e.g., date too far in the future), short-circuit with 422 JSON
             if (!empty($activity->getErrors())) {
                 if ($isAjax) {
                     return $this->response->withStatus(422)->withStringBody(json_encode([
@@ -1077,9 +1088,7 @@ class ActivitiesController extends AppController
                     ]));
                 }
                 $this->Flash->error(__('The activity could not be saved. Please, try again.'));
-                // fall through to standard render
             } else {
-                // Role-based field protection
                 if ($role === 'supportworker') {
                     $activity->participant_id = $originalParticipantId;
                     $activity->account_id     = $accountId ?: $originalAccountId;
@@ -1098,7 +1107,6 @@ class ActivitiesController extends AppController
                     }
                 }
 
-                // Preserve goal and normalise boolean
                 $activity->goal_id = $originalGoalId;
                 $activity->setDirty('goal_id', false);
                 $activity->is_milestone = (int) !!($activity->is_milestone ?? 0);
@@ -1109,7 +1117,6 @@ class ActivitiesController extends AppController
                     $backUrl     = $this->request->getQuery('back');
                     $redirect    = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
 
-                    // FIX: Use Router::url in controllers (UrlHelper isn't available here)
                     $redirectUrl = Router::url($redirect, true);
 
                     if ($isAjax) {
@@ -1122,20 +1129,18 @@ class ActivitiesController extends AppController
                     return $this->redirect($redirect);
                 }
 
-                // Save failed (rules/DB/etc.). Return 422 JSON either way.
                 $errorMsg = __('The activity could not be saved. Please, try again.');
                 if ($isAjax) {
                     return $this->response->withStatus(422)->withStringBody(json_encode([
                         'success' => false,
                         'message' => (string)$errorMsg,
-                        'errors'  => $activity->getErrors(), // may be empty
+                        'errors'  => $activity->getErrors(),
                     ]));
                 }
                 $this->Flash->error($errorMsg);
             }
         }
 
-        // ----- Modal render when ?modal=1 -----
         if ((int)$this->request->getQuery('modal') === 1) {
             $this->viewBuilder()->setLayout('ajax');
             $currentSupportWorkerName = trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''));
@@ -1148,19 +1153,14 @@ class ActivitiesController extends AppController
             return $this->render('/element/edit_activity_modal');
         }
 
-        // No full-page edit – force modal-only usage
         throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
     }
 
-    /**
-     * Delete method
-     */
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
         $activity = $this->Activities->get($id);
 
-        // Single source of truth: defer to policy (admin OR SW owner OR SW assigned)
         $this->Authorization->authorize($activity, 'delete');
 
         if ($this->Activities->delete($activity)) {
@@ -1223,7 +1223,6 @@ class ActivitiesController extends AppController
         $this->set(compact('items'));
     }
 
-
     public function swFeed()
     {
         $this->request->allowMethod(['get']);
@@ -1236,11 +1235,10 @@ class ActivitiesController extends AppController
             return;
         }
 
-        $role = strtolower((string)($identity->get('role') ?? ''));
+        $role = $this->role();
         $from = $this->request->getQuery('from') ?: null;
         $to   = $this->request->getQuery('to')   ?: null;
 
-        // 参与者：返回自己
         if ($role === 'participant') {
             $rows = $this->Activities->find()
                 ->contain(['Participants'])
@@ -1309,24 +1307,42 @@ class ActivitiesController extends AppController
     {
         $this->request->allowMethod(['get']);
 
-        // Authorize against the goal itself (uses NdisGoalPolicy::canView)
+        // auth on the goal itself
         $goal = $this->Activities->NdisGoals->get($goalId, contain: ['Participants']);
         $this->Authorization->authorize($goal, 'view');
 
         $limit = (int)$this->request->getQuery('limit', 10);
 
+        $baseOrder = ['Activities.activity_date' => 'DESC', 'Activities.id' => 'DESC'];
+
         if ($this->Activities->hasFinder('forGoalSummary')) {
-            $activities = $this->Activities->find('forGoalSummary', [
-                'goal_id' => $goalId,
-                'limit'   => $limit,
-            ])->all();
+            $activities = $this->Activities
+                ->find('forGoalSummary', [
+                    'goal_id' => $goalId,
+                    'limit'   => $limit,
+                ])
+                ->contain([
+                    'ProgressUpdates' => function ($q) {
+                        return $q->select(['ProgressUpdates.id'])
+                            ->orderDesc('ProgressUpdates.created');
+                    }
+                ])
+                ->orderBy($baseOrder)
+                ->limit($limit)
+                ->all();
         } else {
             $activities = $this->Activities->find()
                 ->where([
                     'Activities.ndis_goal_id' => $goalId,
                     'Activities.is_archived IS' => null,
                 ])
-                ->orderBy(['Activities.activity_date' => 'DESC', 'Activities.id' => 'DESC'])
+                ->contain([
+                    'ProgressUpdates' => function ($q) {
+                        return $q->select(['ProgressUpdates.id'])
+                            ->orderDesc('ProgressUpdates.created');
+                    }
+                ])
+                ->orderBy($baseOrder)
                 ->limit($limit)
                 ->all();
         }
@@ -1336,4 +1352,134 @@ class ActivitiesController extends AppController
 
         return $this->render('list_for_goal');
     }
+    /**
+     * Open "Add Shift Note" as modal (GET returns HTML; POST returns JSON).
+     * Permission: use the same fallback edit rule as completing an activity.
+     */
+    public function addShiftNote($activityId = null)
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['get','post']);
+
+        $Activities      = $this->fetchTable('Activities');
+        $ProgressUpdates = $this->fetchTable('ProgressUpdates');
+
+        $activity = $Activities->find()
+            ->select([
+                'Activities.id', 'Activities.title',
+                'Activities.participant_id', 'Activities.account_id',
+                'Activities.start_time', 'Activities.finish_time'
+            ])
+            ->contain([
+                'Participants' => fn($q) => $q->select(['id','first_name','last_name']),
+                'Accounts'     => fn($q) => $q->select(['id','first_name','last_name','email']),
+            ])
+            ->where(['Activities.id' => (int)$activityId])
+            ->first();
+
+        if (!$activity) {
+            if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
+                return $this->response->withStatus(404)->withType('application/json')
+                    ->withStringBody(json_encode(['success' => false, 'message' => 'Activity not found']));
+            }
+            throw new \Cake\Http\Exception\NotFoundException('Activity not found');
+        }
+
+        if ($this->role() !== 'admin' && !$this->canEditActivityFallback($activity)) {
+            if ($this->request->is('post') || $this->request->is('ajax') || $this->request->accepts('application/json')) {
+                return $this->response->withStatus(403)->withType('application/json')
+                    ->withStringBody(json_encode(['success' => false, 'message' => 'Forbidden']));
+            }
+            throw new \Authorization\Exception\ForbiddenException('Forbidden');
+        }
+
+        if ($this->request->is('post')) {
+            $this->viewBuilder()->disableAutoLayout();
+            $this->autoRender = false;
+
+            $payload = (array)$this->request->getData();
+            $data = $payload + [
+                    'activity_id'    => (int)$activity->id,
+                    'participant_id' => (int)$activity->participant_id,
+                    'start_time'     => $activity->start_time,
+                    'finish_time'    => $activity->finish_time,
+                ];
+
+            $identity = $this->request->getAttribute('identity');
+            if ($identity && (!isset($data['account_id']) || !$data['account_id'])) {
+                $data['account_id'] = (int)$identity->get('id');
+            }
+
+            $note = $ProgressUpdates->newEmptyEntity();
+            $note = $ProgressUpdates->patchEntity($note, $data);
+
+            if ($ProgressUpdates->save($note)) {
+                return $this->response->withType('application/json')
+                    ->withStringBody(json_encode(['success' => true, 'id' => (int)$note->id]));
+            }
+
+            return $this->response->withStatus(422)->withType('application/json')
+                ->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors'  => $note->getErrors()
+                ]));
+        }
+
+        $progressUpdate = $ProgressUpdates->newEmptyEntity();
+        $locked         = true;
+        $backUrl        = (string)$this->request->getQuery('back', '');
+        $participants   = [];
+        $accounts       = [];
+        $activities     = [];
+
+        $openStandalone = !$this->request->is('ajax');
+
+        if ($this->request->is('ajax')) {
+            $this->viewBuilder()->setLayout('ajax');
+        }
+
+        $this->set(compact(
+            'activity',
+            'progressUpdate',
+            'locked',
+            'backUrl',
+            'participants',
+            'accounts',
+            'activities',
+            'openStandalone'
+        ));
+
+        return $this->render('/element/add_shift_note_modal');
+    }
+    public function viewShiftNote($activityId = null)
+    {
+        $this->Authorization->skipAuthorization();
+        $this->request->allowMethod(['get']);
+
+        $activityId = (int)$activityId;
+        if ($activityId <= 0) {
+            throw new \Cake\Http\Exception\NotFoundException('Invalid activity id');
+        }
+
+        $pu = $this->fetchTable('ProgressUpdates')->find()
+            ->select(['id','activity_id'])
+            ->where(['activity_id' => $activityId])
+            ->first();
+
+        if (!$pu) {
+            throw new \Cake\Http\Exception\NotFoundException('Shift note not found');
+        }
+
+        return $this->redirect([
+            'controller' => 'ProgressUpdates',
+            'action'     => 'view',
+            (int)$pu->id,
+            '?' => [
+                'modal' => (int)$this->request->getQuery('modal', 1),
+                'back'  => $this->request->getQuery('back')
+            ]
+        ]);
+    }
+
 }

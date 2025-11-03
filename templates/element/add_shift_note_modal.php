@@ -3,25 +3,37 @@
  * File: templates/element/add_shift_note_modal.php
  *
  * @var \App\View\AppView $this
- * @var \App\Model\Entity\ProgressUpdate $progressUpdate
- * @var \Cake\Collection\CollectionInterface|string[]|array $participants
- * @var \Cake\Collection\CollectionInterface|string[]|array $accounts
- * @var \Cake\Collection\CollectionInterface|string[]|array $activities
+ * @var \App\Model\Entity\ProgressUpdate|null $progressUpdate
  * @var \App\Model\Entity\Activity|null $activity
+ * @var iterable|array|null $participants
+ * @var iterable|array|null $accounts
+ * @var iterable|array|null $activities
  * @var bool $locked
- * @var array|string|null $backUrl
+ * @var string|array|null $backUrl
  */
 
 use Cake\I18n\FrozenTime;
+use Cake\ORM\TableRegistry;
+
+/* ---------- SAFE DEFAULTS ---------- */
+$locked    = isset($locked) ? (bool)$locked : false;
+$activity  = $activity ?? null;
+$backUrl   = $backUrl ?? null;
+$isAjax    = $this->getRequest()->is('ajax');
+
+if (!isset($progressUpdate) || !$progressUpdate instanceof \App\Model\Entity\ProgressUpdate) {
+    $progressUpdate = TableRegistry::getTableLocator()->get('ProgressUpdates')->newEmptyEntity();
+}
+
+$participants = isset($participants) ? (is_array($participants) ? $participants : (array)$participants) : [];
+$accounts     = isset($accounts)     ? (is_array($accounts)     ? $accounts     : (array)$accounts)     : [];
+$activities   = isset($activities)   ? (is_array($activities)   ? $activities   : (array)$activities)   : [];
 
 $identity = $this->Identity->get();
-$role = strtolower((string)($identity?->get('role') ?? ''));
+$role     = strtolower((string)($identity?->get('role') ?? ''));
 
-// Copied from add.php helper
 $toHms = function ($val): ?string {
-    if ($val instanceof \DateTimeInterface) {
-        return (new FrozenTime($val))->format('H:i:s');
-    }
+    if ($val instanceof \DateTimeInterface) return (new FrozenTime($val))->format('H:i:s');
     $raw = trim((string)$val);
     if ($raw === '') return null;
     if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?$/', $raw)) {
@@ -36,24 +48,32 @@ $toHms = function ($val): ?string {
     try { return (new FrozenTime('1970-01-01 ' . $raw))->format('H:i:s'); } catch (\Throwable) { return null; }
 };
 
-$startHidden = null;
-$finishHidden = null;
-if ($locked && $activity) {
-    $startHidden  = $toHms($activity->start_time);
-    $finishHidden = $toHms($activity->finish_time);
-}
+/* ---------- Defaults from $activity ---------- */
+$actId            = $activity?->id ? (int)$activity->id : null;
+$defParticipantId = $activity?->participant_id ?? null;
+$defAccountId     = $activity?->account_id ?? null;         // 注意：Accounts 关联 -> account_id
+$defStartHms      = $toHms($activity?->start_time ?? null);
+$defFinishHms     = $toHms($activity?->finish_time ?? null);
 
-// Build action with ?modal=1 (+ back + activity context)
+$prefillParticipantId = $locked ? $defParticipantId : ($progressUpdate->participant_id ?? $defParticipantId);
+$prefillAccountId     = $locked ? $defAccountId     : ($progressUpdate->account_id     ?? $defAccountId);
+$prefillActivityId    = $locked ? $actId            : ($progressUpdate->activity_id    ?? $actId);
+
+$startHidden  = $locked ? ($defStartHms  ?? '') : null;
+$finishHidden = $locked ? ($defFinishHms ?? '') : null;
+
+/* ---------- Form action ---------- */
 $actionUrl = [
     'controller' => 'ProgressUpdates',
     'action'     => 'add',
     '?' => array_filter([
         'modal'       => 1,
         'back'        => $backUrl ?? null,
-        'activity_id' => $activity?->id
+        'activity_id' => $actId,
     ], fn($v) => $v !== null && $v !== ''),
 ];
 
+/* ---------- Form templates ---------- */
 $this->Form->setTemplates([
     'inputContainer'      => '<div class="rf-field">{{content}}</div>',
     'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
@@ -63,9 +83,9 @@ $this->Form->setTemplates([
     'select'              => '<select class="rf-input{{class}}" name="{{name}}"{{attrs}}>{{content}}</select>',
     'error'               => '<div class="rf-error">{{content}}</div>',
 ]);
-
 ?>
-<div id="shiftNoteAddModal" class="modal-overlay" style="display:none;">
+
+<div id="shiftNoteAddModal" class="modal-overlay" style="display: <?= $isAjax ? 'none' : 'flex' ?>;">
     <div class="modal-content" style="width: 980px !important; max-width: 96vw;">
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Add Shift Note') ?></h2>
@@ -89,58 +109,70 @@ $this->Form->setTemplates([
 
             <fieldset>
                 <?php if ($locked && $activity): ?>
-                    <p><strong><?= __('Activity:') ?></strong> <?= h($activity->title ?: 'ACT-'.$activity->id) ?></p>
-                    <p><strong><?= __('Participant:') ?></strong> <?= h(($activity->participant?->first_name ?? '').' '.($activity->participant?->last_name ?? '')) ?></p>
-                    <p><strong><?= __('Support Worker:') ?></strong> <?= h(($activity->support_worker?->first_name ?? '').' '.($activity->support_worker?->last_name ?? '')) ?></p>
-                    <p><strong><?= __('Start Time:') ?></strong> <?= h((string)$activity->start_time) ?></p>
-                    <p><strong><?= __('Finish Time:') ?></strong> <?= h((string)$activity->finish_time) ?></p>
+                    <p><strong><?= __('Activity:') ?></strong> <?= h($activity->title ?: 'ACT-' . $activity->id) ?></p>
+                    <p><strong><?= __('Participant:') ?></strong>
+                        <?= h(($activity->participant?->first_name ?? '') . ' ' . ($activity->participant?->last_name ?? '')) ?>
+                        (ID: <?= (int)$activity->participant_id ?>)
+                    </p>
+                    <p><strong><?= __('Support Worker:') ?></strong>
+                        <?php
+                        $swFirst = $activity->account?->first_name ?? '';
+                        $swLast  = $activity->account?->last_name ?? '';
+                        ?>
+                        <?= h(trim($swFirst . ' ' . $swLast)) ?> (ID: <?= (int)$activity->account_id ?>)
+                    </p>
+                    <p><strong><?= __('Start Time:') ?></strong> <?= h($defStartHms ?: (string)$activity->start_time ?: '—') ?></p>
+                    <p><strong><?= __('Finish Time:') ?></strong> <?= h($defFinishHms ?: (string)$activity->finish_time ?: '—') ?></p>
 
-                    <?= $this->Form->hidden('activity_id',   ['value' => (int)$activity->id]) ?>
-                    <?= $this->Form->hidden('participant_id',['value' => (int)$activity->participant_id]) ?>
-                    <?= $this->Form->hidden('account_id',    ['value' => (int)$activity->account_id]) ?>
+                    <?= $this->Form->hidden('activity_id',    ['value' => (int)$activity->id]) ?>
+                    <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
+                    <?php
+                    $identityId = (int)($identity?->get('id') ?? 0);
+                    $accountIdForHidden = (int)($activity->account_id ?: $identityId); // NEW: fallback to current user
+                    ?>
+                    <?= $this->Form->hidden('account_id', ['value' => $accountIdForHidden]) ?>
+                    <!--                    --><?php //= $this->Form->hidden('account_id',     ['value' => (int)$activity->account_id]) ?>
+                    <?= $this->Form->hidden('start_time',     ['value' => $startHidden  ?? '']) ?>
+                    <?= $this->Form->hidden('finish_time',    ['value' => $finishHidden ?? '']) ?>
 
-                    <!-- Hidden TIME(H:i:s) -->
-                    <?= $this->Form->hidden('start_time',  ['value' => $startHidden ?? '']) ?>
-                    <?= $this->Form->hidden('finish_time', ['value' => $finishHidden ?? '']) ?>
                 <?php else: ?>
-                    <!-- Participant -->
                     <?= $this->Form->label('participant_id', __('Participant'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('participant_id', [
-                        'options'  => $participants ?? [],
+                        'options'  => $participants,
                         'empty'    => __('Select participant…'),
+                        'value'    => $prefillParticipantId,
                         'label'    => false,
                         'required' => true,
                     ]) ?>
                     <small class="rf-error" data-error-for="participant_id" style="display:none;"></small>
 
-                    <!-- Support Worker -->
                     <?php if ($role === 'supportworker'): ?>
-                        <?= $this->Form->hidden('account_id', ['value' => $identity->get('id')]) ?>
+                        <?= $this->Form->hidden('account_id', ['value' => (int)$identity->get('id')]) ?>
                         <p><strong><?= __('Support Worker: ') ?></strong>
-                            <?= h(($identity->get('first_name') ?? '').' '.($identity->get('last_name') ?? '')) ?>
-                            (<?= h($identity->get('email')) ?>)
+                            <?= h(($identity->get('first_name') ?? '') . ' ' . ($identity->get('last_name') ?? '')) ?>
+                            (<?= h((string)$identity->get('email')) ?>)
                         </p>
                     <?php else: ?>
                         <?= $this->Form->label('account_id', __('Support Worker'), ['class' => 'rf-label']) ?>
                         <?= $this->Form->control('account_id', [
-                            'options'  => $accounts ?? [],
+                            'options'  => $accounts,
                             'empty'    => __('Select support worker…'),
+                            'value'    => $prefillAccountId,
                             'label'    => false,
                             'required' => true,
                         ]) ?>
                         <small class="rf-error" data-error-for="account_id" style="display:none;"></small>
                     <?php endif; ?>
 
-                    <!-- Activity (optional) -->
                     <?= $this->Form->label('activity_id', __('Activity (optional)'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('activity_id', [
-                    'options' => $activities ?? [],
+                    'options' => $activities,
                     'empty'   => __('(optional) Link an activity…'),
+                    'value'   => $prefillActivityId,
                     'label'   => false,
                 ]) ?>
                     <small class="rf-error" data-error-for="activity_id" style="display:none;"></small>
 
-                    <!-- Times -->
                     <?= $this->Form->label('start_time', __('Start Time'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('start_time', [
                     'type'     => 'time',
@@ -148,8 +180,9 @@ $this->Form->setTemplates([
                     'empty'    => true,
                     'required' => true,
                     'second'   => false,
+                    'value'    => $defStartHms,
                 ]) ?>
-                    <small class="rf-error" data-error-for="start_time" style="display:none;"></small>
+                    <small class="rf-error" data-error-for="start_time" id="startTimeErr" style="display:none;"></small>
 
                     <?= $this->Form->label('finish_time', __('Finish Time'), ['class' => 'rf-label']) ?>
                     <?= $this->Form->control('finish_time', [
@@ -158,11 +191,11 @@ $this->Form->setTemplates([
                     'empty'    => true,
                     'required' => true,
                     'second'   => false,
+                    'value'    => $defFinishHms,
                 ]) ?>
                     <small id="timeError" class="rf-error" style="display:none;margin-top:4px;"></small>
                 <?php endif; ?>
 
-                <!-- The text fields (exactly as in add.php) -->
                 <?= $this->Form->label('title', __('Title'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('title', [
                     'type'        => 'text','label'=>false,'placeholder'=>__('e.g., Summary of the session'),
@@ -226,7 +259,6 @@ $this->Form->setTemplates([
                 ]) ?>
                 <small class="char-hint" data-for="next_steps"></small>
                 <small class="rf-error" data-error-for="next_steps" style="display:none;"></small>
-
             </fieldset>
 
             <div class="rf-actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
@@ -246,14 +278,16 @@ $this->Form->setTemplates([
 
 <script>
     (function () {
-        const root = document.getElementById('shiftNoteAddModal');
+        const root  = document.getElementById('shiftNoteAddModal');
         if (!root) return;
 
         const form      = root.querySelector('#shiftNoteAddForm');
         const topMsg    = root.querySelector('#shiftNoteTopMsg');
         const submitBtn = root.querySelector('#pu_submit');
 
-        // --- i18n strings (same as page) ---
+        if (!form || form.__puBound) return; // avoid double-binding
+        form.__puBound = true;
+
         const T_onlySpaces   = <?= json_encode(__('This field cannot be only spaces.')) ?>;
         const T_noHtml       = <?= json_encode(__('HTML is not allowed.')) ?>;
         const T_invalidChars = <?= json_encode(__('This field contains invalid characters.')) ?>;
@@ -264,23 +298,34 @@ $this->Form->setTemplates([
         const T_timeOrder    = <?= json_encode(__('Finish time must be later than or equal to start time.')) ?>;
         const T_fixAll       = <?= json_encode(__('Please fix the highlighted fields.')) ?>;
 
-        function showSummary(msg, kind='error'){
+        function showSummary(msg, ok = false) {
             if (!topMsg) return;
-            topMsg.className = 'rf-error-summary' + (kind === 'error' ? '' : ' toast--success');
+            topMsg.className = ok ? 'rf-success-summary' : 'rf-error-summary';
             topMsg.style.display = 'block';
             topMsg.textContent = String(msg || '');
         }
-        function hideSummary(){ if (topMsg){ topMsg.style.display='none'; topMsg.textContent=''; } }
+        function hideSummary() {
+            if (!topMsg) return;
+            topMsg.style.display = 'none';
+            topMsg.textContent = '';
+        }
 
-        // --- helpers shared with page ---
         const touched = new Set();
-        let   submitting = false;
+        let submitting = false;
 
         function hasTags(v){ return /<[^>]+>/u.test(v); }
         function hasAngles(v){ return /[<>]/u.test(v); }
         function hasControl(v){ return /[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u.test(v); }
-        function wordCount(v){ return (v.match(/[\p{L}\p{N}]+/gu)||[]).length; }
-
+        // robust word count: prefer Unicode, fallback to ASCII word split
+        function wordCount(v){
+            try {
+                const m = v.match(/[\p{L}\p{N}]+/gu);
+                return m ? m.length : 0;
+            } catch {
+                const m2 = v.match(/[A-Za-z0-9]+/g);
+                return m2 ? m2.length : 0;
+            }
+        }
         function shouldShow(name){ return submitting || touched.has(name); }
 
         function setError(name, message, show){
@@ -292,7 +337,7 @@ $this->Form->setTemplates([
             if (msg) { msg.textContent = paint ? message : ''; msg.style.display = paint ? 'block' : 'none'; }
         }
 
-        // Character counters (same behaviour)
+        // live counter
         function updateCharHint(el){
             const max = parseInt(el.getAttribute('maxlength') || '0', 10);
             if (!max) return;
@@ -307,7 +352,6 @@ $this->Form->setTemplates([
             updateCharHint(el);
         });
 
-        // --- validate text fields (identical thresholds) ---
         const textNames = [
             'title',
             'support_provided',
@@ -336,7 +380,6 @@ $this->Form->setTemplates([
             }
             return { valid:true, message:'' };
         }
-
         function validateTextByName(name){
             const el = form.querySelector(`[name="${name}"]`);
             if (!el) return true;
@@ -345,10 +388,11 @@ $this->Form->setTemplates([
             return valid;
         }
 
-        // --- time validation (modal uses <input type="time"> or hidden H:i:s when locked) ---
         function parseTimeFlexible(value){
-            // Accept "HH:MM" or "HH:MM:SS" (24h)
-            const m = String(value||'').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+            const str = String(value||'').trim();
+            if (!str) return null;
+            // accept HH:MM or HH:MM:SS
+            let m = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
             if (!m) return null;
             const h  = +m[1], mi = +m[2], s = m[3] ? +m[3] : 0;
             if (h<0 || h>23 || mi<0 || mi>59 || s<0 || s>59) return null;
@@ -357,42 +401,35 @@ $this->Form->setTemplates([
         }
 
         function validateTimes(){
-            const s  = form.querySelector('[name="start_time"]');
-            const f  = form.querySelector('[name="finish_time"]');
+            const s  = form.querySelector('[name="start_time"][type="time"]');
+            const f  = form.querySelector('[name="finish_time"][type="time"]');
             const te = document.getElementById('timeError');
 
-            const sv = s ? s.value : '';
-            const fv = f ? f.value : '';
+            // locked modal case: no visible time inputs => skip
+            if (!s && !f) { if (te){ te.textContent=''; te.style.display='none'; } return true; }
 
             let ok = true;
 
             if (s) {
-                const v = String(sv||'').trim();
-                const valid = !!v && !!parseTimeFlexible(v);
-                setError('start_time', valid ? '' : T_required, shouldShow('start_time'));
-                ok = valid && ok;
+                const sv = String(s.value||'').trim();
+                const v = !!sv && !!parseTimeFlexible(sv);
+                setError('start_time', v ? '' : T_required, shouldShow('start_time'));
+                ok = v && ok;
             }
-
             if (f) {
-                const v = String(fv||'').trim();
-                const valid = !!v && !!parseTimeFlexible(v);
-                setError('finish_time', valid ? '' : T_required, shouldShow('finish_time'));
-                ok = valid && ok;
+                const fv = String(f.value||'').trim();
+                const v = !!fv && !!parseTimeFlexible(fv);
+                setError('finish_time', v ? '' : T_required, shouldShow('finish_time'));
+                ok = v && ok;
             }
             if (s && f) {
-                const sd = parseTimeFlexible(sv);
-                const fd = parseTimeFlexible(fv);
+                const sd = parseTimeFlexible(s.value);
+                const fd = parseTimeFlexible(f.value);
                 if (sd && fd && fd < sd) {
                     setError('finish_time', T_timeOrder, shouldShow('finish_time'));
-                    if (te) {
-                        te.textContent  = shouldShow('finish_time') ? T_timeOrder : '';
-                        te.style.display = shouldShow('finish_time') ? 'block' : 'none';
-                    }
+                    if (te) { te.textContent = shouldShow('finish_time') ? T_timeOrder : ''; te.style.display = shouldShow('finish_time') ? 'block' : 'none'; }
                     ok = false;
-                } else if (te) {
-                    te.textContent = '';
-                    te.style.display = 'none';
-                }
+                } else if (te) { te.textContent = ''; te.style.display = 'none'; }
             }
             return ok;
         }
@@ -400,62 +437,58 @@ $this->Form->setTemplates([
         function validateRequiredSelect(name){
             const el = form.querySelector(`[name="${name}"]`);
             if (!el) return true;
-            const valid = !!el.value;
+            // NEW: if hidden input, do not block on client (server already enforces)
+            if (el.type === 'hidden') return true;
+            const valid = !!String(el.value||'').trim();
             setError(name, valid ? '' : T_required, shouldShow(name));
             return valid;
         }
+
 
         function validateAll(){
             let ok = true;
             textNames.forEach(n => { ok = validateTextByName(n) && ok; });
             ok = validateTimes() && ok;
-
-            // When not locked, these are visible and required
             ['participant_id','account_id'].forEach(n => { ok = validateRequiredSelect(n) && ok; });
-
             if (submitBtn) submitBtn.disabled = !ok;
             return ok;
         }
 
         function markTouched(name){ if (name) touched.add(name); }
-
-        // Wire up touched + live checks
-        textNames.forEach(n => {
+        textNames.concat(['start_time','finish_time','participant_id','account_id','activity_id']).forEach(n=>{
             const el = form.querySelector(`[name="${n}"]`);
             if (!el) return;
             el.addEventListener('focus', ()=>{ markTouched(n); validateAll(); });
             ['input','change','blur','paste'].forEach(ev => el.addEventListener(ev, validateAll));
         });
 
-        ['start_time','finish_time','participant_id','account_id','activity_id'].forEach(n=>{
-            const el = form.querySelector(`[name="${n}"]`);
-            if (!el) return;
-            el.addEventListener('focus', ()=>{ markTouched(n); validateAll(); });
-            ['input','change','blur'].forEach(ev => el.addEventListener(ev, validateAll));
-        });
-
-        // Initial pass disables submit until valid
         validateAll();
 
-        // === NEW: apply server-side validation errors to fields ===
-        function applyServerErrors(errors){
-            if (!errors) return;
-            Object.entries(errors).forEach(([name, msgs]) => {
-                const message =
-                    Array.isArray(msgs) ? msgs.join(' ')
-                        : (msgs && typeof msgs === 'object') ? Object.values(msgs).flat().join(' ')
-                            : (msgs ? String(msgs) : '<?= addslashes(__('Please fix this field.')) ?>');
-                setError(name, message, true);
-            });
-            // Ensure button state reflects any server errors
-            validateAll();
+        function closeModal() {
+            const MS = window.ModalStack || {};
+            if (typeof MS.close === 'function') MS.close(root);
+            else root.style.display = 'none';
         }
 
-        // === UPDATED submit handler (AJAX + close modal + reload/redirect) ===
+        function applyShiftNoteSuccessToRow(activityId, viewUrl){
+            const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
+            if (!row) return false;
+            const right = row.querySelector('.act-row__right');
+            if (!right) return false;
+            right.innerHTML = '';
+            const a = document.createElement('a');
+            a.className = 'btn rf-btn js-open-shift-view';
+            a.href = viewUrl || '#';
+            a.setAttribute('aria-haspopup','dialog');
+            a.textContent = '<?= addslashes(__('View Shift Note')) ?>';
+            right.appendChild(a);
+            return true;
+        }
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            submitting = true;
             hideSummary();
+            submitting = true;
 
             if (!validateAll()) {
                 showSummary(T_fixAll);
@@ -464,17 +497,6 @@ $this->Form->setTemplates([
             }
 
             submitBtn?.setAttribute('disabled','disabled');
-
-            const closeModal = () => {
-                const MS = window.ModalStack || {};
-                if (typeof MS.close === 'function') MS.close(root);
-                else root.style.display = 'none';
-            };
-
-            const getBackFromAction = (uStr)=>{
-                try { const u = new URL(uStr, window.location.origin); const b = u.searchParams.get('back'); return b ? decodeURIComponent(b) : null; }
-                catch { return null; }
-            };
 
             try {
                 const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
@@ -495,40 +517,66 @@ $this->Form->setTemplates([
                 if (res.status === 422) {
                     let data = {};
                     try { data = JSON.parse(text); } catch {}
-                    if (data.errors) applyServerErrors(data.errors);
-                    showSummary(data.message || T_fixAll);
+                    if (data && data.errors) {
+                        Object.entries(data.errors).forEach(([name, msgs]) => {
+                            const message =
+                                Array.isArray(msgs) ? msgs.join(' ')
+                                    : (msgs && typeof msgs === 'object') ? Object.values(msgs).flat().join(' ')
+                                        : (msgs ? String(msgs) : '<?= addslashes(__('Please fix this field.')) ?>');
+                            setError(name, message, true);
+                        });
+                    }
+                    showSummary((data && data.message) || T_fixAll);
                     return;
                 }
 
-                // JSON success
                 if (ct.includes('application/json')) {
                     let data = {};
                     try { data = JSON.parse(text); } catch {}
+
                     if (data && (data.success || data.created)) {
                         closeModal();
-                        // Prefer server redirect; otherwise "back" param from our action; otherwise reload
-                        if (data.redirect) {
-                            window.location.assign(data.redirect);
-                        } else {
-                            const back = getBackFromAction(form.action);
-                            if (back) window.location.assign(back);
-                            else window.location.reload();
+                        if (data.reload === true) {
+                            window.location.reload();
+                            return;
+                        }
+
+                        // try in-place swap; fallback reload
+                        let swapped = false;
+                        if (data.activity_id) {
+                            swapped = applyShiftNoteSuccessToRow(data.activity_id, data.view_url);
+                        }
+
+                        // also fire a custom event so container pages (participant profile modal) can refresh
+                        document.dispatchEvent(new CustomEvent('shift-note:created', {
+                            detail: {
+                                activityId: data.activity_id || null,
+                                shiftNoteId: data.shift_note_id || null,
+                                viewUrl: data.view_url || null
+                            }
+                        }));
+
+                        if (!swapped) {
+                            if (data.view_url) {
+                                window.location.assign(data.view_url);
+                            } else {
+                                window.location.reload();
+                            }
                         }
                         return;
                     }
                 }
 
-                // Fallback: treat redirected/OK as success
-                if (res.redirected || res.ok) {
+                // non-JSON but OK/redirected => accept as success
+                if (res.ok || res.redirected) {
                     closeModal();
-                    if (res.url) window.location.assign(res.url);
-                    else window.location.reload();
+                    if (res.url) window.location.assign(res.url); else window.location.reload();
                     return;
                 }
 
-                showSummary('<?= addslashes(__('Could not save the shift note. Please, try again.')) ?>');
-            } catch {
-                showSummary('<?= addslashes(__('Network error. Please try again.')) ?>');
+                showSummary(<?= json_encode(__('Could not save the shift note. Please, try again.')) ?>);
+            } catch (err) {
+                showSummary(<?= json_encode(__('Network error. Please try again.')) ?>);
             } finally {
                 submitBtn?.removeAttribute('disabled');
                 submitting = false;
@@ -536,5 +584,11 @@ $this->Form->setTemplates([
         });
     })();
 </script>
+
+
+
+
+
+
 
 

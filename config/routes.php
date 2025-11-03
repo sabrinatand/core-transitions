@@ -124,6 +124,7 @@ return function (RouteBuilder $routes): void {
             ['controller' => 'Pages', 'action' => 'recentUpdates']
         );
 
+        $builder->connect('/activities/add-shift-note/{id}', ['controller'=>'Activities','action'=>'addShiftNote'])->setPass(['id']);
 
 
 
