@@ -158,7 +158,7 @@ $this->Form->unlockField('account_id');
                             'class'    => 'rf-input',
                             'required' => true,
                         ]) ?>
-                        <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                        <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" />
                     </div>
                 </div>
 
@@ -174,7 +174,7 @@ $this->Form->unlockField('account_id');
                             'value'   => $activity->is_milestone ?? 0,
                             'class'   => 'rf-input',
                         ]) ?>
-                        <img src="<?= $this->Url->image('down-arrow.png') ?>" alt="" class="rf-select-icon" />
+                        <img src="<?= $this->Url->image('icons/dropdown.png') ?>" alt="" class="rf-select-icon" />
                     </div>
                 </div>
             </div>

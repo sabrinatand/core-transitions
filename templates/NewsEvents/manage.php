@@ -106,7 +106,12 @@ $this->Paginator->options(['url' => ['action' => 'manage', '?' => $qs]]);
                 </tr>
             <?php else: ?>
                 <?php foreach ($items as $it): ?>
-                    <tr>
+                    <tr
+                        class="row-link"
+                        data-href="<?= $this->Url->build(['action' => 'view', $it->id]) ?>"
+                        role="link"
+                        tabindex="0"
+                    >
                         <td>
                             <div class="cell-stack">
                                 <div class="txt-strong wrap-wide"><?= h($it->title) ?></div>
@@ -138,7 +143,7 @@ $this->Paginator->options(['url' => ['action' => 'manage', '?' => $qs]]);
                                 <div class="menu-list">
                                     <?= $this->Html->link(
                                         __('View'),
-                                        ['controller' => 'NewsEvents', 'action' => 'view', $it->slug],
+                                        ['controller' => 'NewsEvents', 'action' => 'view', $it->id],
                                         ['role' => 'menuitem', 'class' => 'menu-item']
                                     ) ?>
                                     <?= $this->Html->link(
@@ -231,6 +236,33 @@ $this->Paginator->options(['url' => ['action' => 'manage', '?' => $qs]]);
 
 </style>
 <script>
+    document.addEventListener('click', function (e) {
+        const row = e.target.closest('.acct-table tbody tr.row-link');
+        if (!row) return;
+
+        // Skip interactive controls inside the row
+        if (e.target.closest('a, button, .menu-btn, .menu-pop, select, input, textarea, label, [role="menu"], [role="button"]')) {
+            return;
+        }
+
+        // Ignore while selecting text
+        if (window.getSelection?.().toString().length) return;
+
+        const url = row.getAttribute('data-href');
+        if (!url) return;
+
+        if (e.metaKey || e.ctrlKey) window.open(url, '_blank');
+        else window.location.href = url;
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest('.acct-table tbody tr.row-link');
+        if (!row) return;
+        const url = row.getAttribute('data-href');
+        if (url) { e.preventDefault(); window.location.href = url; }
+    });
+
     (() => {
         // Toggle the three-dots menus
         document.addEventListener('click', function(e){
@@ -387,6 +419,3 @@ $this->Paginator->options(['url' => ['action' => 'manage', '?' => $qs]]);
     })();
 
 </script>
-
-
-
