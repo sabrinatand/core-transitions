@@ -20,12 +20,12 @@ $isLogin   = (bool)($this->fetch('isLoginPage') ?? false);
 $menus = [
     'admin' => [
         ['label' => 'Home',     'url' => '/', 'match' => ['Pages', 'home']],
-        ['label' => 'Accounts', 'url' => ['controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
-        ['label' => 'Participants','url' => ['controller' => 'Participants','action' => 'index'],             'match' => ['Participants', null]],
-        ['label' => 'Goals',    'url' => ['controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
-        ['label' => 'Activities','url' => ['controller' => 'Activities','action' => 'index'],                 'match' => ['Activities', null]],
-        ['label' => 'Assign support worker','url' => ['controller' => 'ParticipantSupportWorkers','action' => 'index'],'match' => ['ParticipantSupportWorkers', null]],
-        ['label' => 'Connect Guardian','url' => ['controller' => 'GuardiansParticipants','action' => 'index'],'match' => ['GuardiansParticipants', null]],
+        ['label' => 'Accounts', 'url' => ['plugin' => null, 'prefix' => false, 'controller' => 'Accounts',   'action' => 'index'],                  'match' => ['Accounts', null]],
+        ['label' => 'Participants','url' => ['plugin' => null, 'prefix' => false, 'controller' => 'Participants','action' => 'index'],             'match' => ['Participants', null]],
+        ['label' => 'Goals',    'url' => ['plugin' => null, 'prefix' => false, 'controller' => 'NdisGoals',  'action' => 'index'],                  'match' => ['NdisGoals', null]],
+        ['label' => 'Activities','url' => ['plugin' => null, 'prefix' => false, 'controller' => 'Activities','action' => 'index'],                 'match' => ['Activities', null]],
+        ['label' => 'Assign support worker','url' => ['plugin' => null, 'prefix' => false, 'controller' => 'ParticipantSupportWorkers','action' => 'index'],'match' => ['ParticipantSupportWorkers', null]],
+        ['label' => 'Connect Guardian','url' => ['plugin' => null, 'prefix' => false, 'controller' => 'GuardiansParticipants','action' => 'index'],'match' => ['GuardiansParticipants', null]],
     ],
     'guardian' => [
         ['label' => 'Home',     'url' => '/',                                 'match' => ['Pages', 'home']],
@@ -50,7 +50,7 @@ $links = $menus[$role] ?? $menus['public'];
 
 $authLinks = $isLoggedIn ? [[
     'label'   => 'Logout',
-    'url'     => ['controller' => 'Accounts', 'action' => 'logout'],
+    'url'     => ['plugin' => null, 'prefix' => false, 'controller' => 'Accounts', 'action' => 'logout'],
     'method'  => 'post',
     'confirm' => 'Are you sure you want to log out?',
 ]] : [];
