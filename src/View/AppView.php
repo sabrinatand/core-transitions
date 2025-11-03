@@ -38,6 +38,7 @@ class AppView extends View
     public function initialize(): void
     {
         parent::initialize();
+        $this->loadHelper('ContentBlocks.ContentBlock');
         $this->loadHelper('Html');
         $this->loadHelper('Breadcrumbs');
         $this->loadHelper('Form');
