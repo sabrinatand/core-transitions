@@ -73,7 +73,7 @@ require CAKE . 'functions.php';
          ->toEnv()
          ->toServer();
  }
-
+Configure::write('ContentBlocks.ignoreAuthorization', true);
 /*
  * Initializes default Config store and loads the main configuration file (app.php)
  *
