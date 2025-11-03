@@ -1,49 +1,68 @@
 <?php
+declare(strict_types=1);
+
 namespace App\Policy;
 
 use Authorization\IdentityInterface;
-use Cake\ORM\Query;
 use App\Service\Access\AssignmentAccess;
+use Cake\ORM\Query\Query;
+use Cake\ORM\Query\SelectQuery;
 
+/**
+ * ActivitiesTable policy (list/index scope)
+ */
 class ActivitiesTablePolicy
 {
     protected AssignmentAccess $access;
-    public function __construct() { $this->access = new AssignmentAccess(); }
 
-    public function scopeIndex(IdentityInterface $user, Query $query): Query
+    public function __construct()
     {
-        $role = strtolower((string)($user->get('role') ?? ''));
+        $this->access = new AssignmentAccess();
+    }
+
+    private function roleOf(IdentityInterface $u): string
+    {
+        return strtolower((string)($u->get('role') ?? ''));
+    }
+
+    /**
+     * Scope: index
+     *
+     * @param IdentityInterface $user
+     * @param SelectQuery|Query $query
+     * @param array $options
+     * @return SelectQuery|Query
+     */
+    public function scopeIndex(
+        IdentityInterface $user,
+        SelectQuery|Query $query,
+        array $options = []
+    ): SelectQuery|Query {
+        $role = $this->roleOf($user);
+        $id   = (int)$user->get('id');
 
         if ($role === 'admin') {
             return $query;
         }
 
         if ($role === 'participant') {
-            return $query->where(['Activities.participant_id' => (int)$user->get('id')]);
+            return $query->where(['Activities.participant_id' => $id]);
         }
 
         if ($role === 'supportworker') {
-            $accId = (int)$user->get('id');
-            $ids   = $this->access->assignedParticipantIdsForTodayByAccount($accId);
+            $assignedPids = (array)$this->access->assignedParticipantIdsForTodayByAccount($id);
+            $pidCond = !empty($assignedPids) ? ['Activities.participant_id IN' => $assignedPids] : ['1 = 0'];
 
-            // Allow SW to see:
-            // - activities they created (Activities.account_id = self)
-            // - activities for participants they’re assigned to (participant_id IN ids)
-            $or = ['Activities.account_id' => $accId];
-            if (!empty($ids)) {
-                $or = [
-                    'OR' => [
-                        ['Activities.participant_id IN' => $ids],
-                        ['Activities.account_id' => $accId],
-                    ],
-                ];
-            }
-            return $query->where($or);
+            return $query->where([
+                'OR' => [
+                    ['Activities.account_id' => $id],
+                    $pidCond,
+                ]
+            ]);
         }
 
         if ($role === 'guardian') {
-            $accId = (int)$user->get('id');
-            $pids  = $this->access->guardianParticipantIdsByAccount($accId);
+            $pids = (array)$this->access->guardianParticipantIdsByAccount($id);
             return !empty($pids)
                 ? $query->where(['Activities.participant_id IN' => $pids])
                 : $query->where(['1 = 0']);
@@ -52,3 +71,5 @@ class ActivitiesTablePolicy
         return $query->where(['1 = 0']);
     }
 }
+
+
