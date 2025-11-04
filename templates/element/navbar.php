@@ -13,13 +13,12 @@
 
 $req = $this->getRequest();
 
-
 [$currentController, $currentAction] = [
     (string)$req->getParam('controller'),
     (string)$req->getParam('action'),
 ];
 
-$identity = isset($identity) ? $identity : $req->getAttribute('identity');
+$identity = $identity ?? $req->getAttribute('identity');
 
 $roleForChip = strtolower((string)(
     (is_array($identity) ? ($identity['role'] ?? null)
@@ -42,7 +41,13 @@ $last  = trim((string)($identity['last_name'] ?? ''));
 $email = trim((string)($identity['email'] ?? ''));
 $role  = (string)($identity['role'] ?? '');
 
-$displayName = ($first || $last)
+$prettyEmail = $email;
+if ($email && strpos($email, '@') !== false) {
+    [$u, $d] = explode('@', $email, 2);
+    $prettyEmail = h($u) . '<wbr>@' . h($d);   // safe + allows wrap at @
+}
+
+$displayName = $first || $last
     ? trim("$first $last")
     : ($email !== '' ? explode('@', $email, 2)[0] : 'User');
 
@@ -57,14 +62,19 @@ if ($first || $last) {
 $roleLabel = $role ? ucfirst(strtolower($role)) : '';
 
 $defaultIcon = 'navbar/home.png';
-$resolveIcon = function(array $link) use ($defaultIcon): string {
-    if (!empty($link['icon'])) return $link['icon'];
+$resolveIcon = function (array $link) use ($defaultIcon): string {
+    if (!empty($link['icon'])) {
+        return $link['icon'];
+    }
     $label = strtolower(preg_replace('/[^a-z0-9]+/i', '', $link['label'] ?? ''));
     $cands = [$label, rtrim($label, 's')];
     foreach ($cands as $c) {
         $p = WWW_ROOT . 'img' . DS . 'navbar' . DS . $c . '.png';
-        if (is_file($p)) return 'navbar/' . $c . '.png';
+        if (is_file($p)) {
+            return 'navbar/' . $c . '.png';
+        }
     }
+
     return $defaultIcon;
 };
 ?>
@@ -81,7 +91,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
     </div>
 
     <div class="topbar__right">
-        <?php if ($showUserChip && $identity): ?>
+        <?php if ($showUserChip && $identity) : ?>
             <div class="userchip" id="userchip" aria-haspopup="true" aria-expanded="false">
                 <div class="userchip__frame">
                     <div class="userchip__avatar" aria-hidden="true"><?= h($initials) ?></div>
@@ -91,18 +101,29 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                     </div>
                 </div>
 
-                <div class="userpanel" role="dialog" aria-label="Account menu">
-                    <div class="userpanel__row">
-                        <div class="userpanel__avatar"><?= h($initials) ?></div>
-                        <div>
-                            <div class="userpanel__name"><?= h($displayName) ?></div>
-                            <div class="userpanel__role"><?= h($roleLabel) ?></div>
-                        </div>
+                <div class="userpanel profile-pop" role="dialog" aria-label="Account menu">
+                    <div class="pp__header">
+                        <span class="pp__email"><?= $prettyEmail ?></span>
+                        <button
+                            type="button"
+                            class="modal-close ico-btn"
+                            data-close-modal="goalCreateModal"
+                            aria-label="<?= h(__('Close')) ?>"
+                            title="<?= h(__('Close')) ?>">
+                            <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
+                        </button>
                     </div>
+
+                    <div class="pp__avatar" aria-hidden="true"><?= h($initials) ?></div>
+                    <h4 class="pp__hello">Hi, <?= h($displayName) ?>!</h4>
+
+                    <hr class="pp__rule" />
+
                     <?= $this->Html->link(
                         __('Logout'),
                         ['controller' => 'Accounts', 'action' => 'logout'],
                         [
+                            'class'             => 'pp__logout',
                             'data-confirm'      => true,
                             'data-title'        => __('Confirm logout'),
                             'data-message'      => __('Are you sure you want to log out?'),
@@ -111,12 +132,12 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                             'data-cancel-label' => __('Cancel'),
                             'data-cancel-class' => 'btn rf-btn',
                             'data-icon'         => $this->Url->image('icons/logout.png'),
-                            'data-method'       => 'post'
-                        ]
+                            'data-method'       => 'post',
+                        ],
                     ) ?>
                 </div>
             </div>
-        <?php else: ?>
+        <?php else : ?>
             <a class="btn small" href="/accounts/login">Login</a>
         <?php endif; ?>
     </div>
@@ -127,7 +148,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
         <a class="sidebar__brand" href="<?= $this->Url->build('/') ?>">
             <?= $this->Html->image('core-logo-white.png', [
                 'alt'   => 'CORE Transitions',
-                'class' => 'sidebar__brand-img'
+                'class' => 'sidebar__brand-img',
             ]) ?>
         </a>
 
@@ -141,7 +162,7 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 
     <div class="sidebar__menu" id="<?= h($menuId) ?>">
         <ul class="sidebar__list">
-            <?php foreach ($links as $link):
+            <?php foreach ($links as $link) :
                 [$matchController, $matchAction] = $link['match'];
                 $isActive = ($currentController === $matchController)
                     && ($matchAction === null || $currentAction === $matchAction);
@@ -150,56 +171,56 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
                 $iconHtml = $this->Html->image($iconPath, ['class' => 'sidebar__icon', 'alt' => '']);
                 $label    = (string)$link['label'];
 
-                echo '<li>'.
+                echo '<li>' .
                     $this->Html->link(
                         $iconHtml
-                        .'<span class="sidebar__text">'.h($label).'</span>'
-                        .'<span class="sb-tip">'.h($label).'</span>',
+                        . '<span class="sidebar__text">' . h($label) . '</span>'
+                        . '<span class="sb-tip">' . h($label) . '</span>',
                         $link['url'],
                         [
                             'escape'       => false,
-                            'class'        => 'sidebar__link'.($isActive ? ' is-active' : ''),
+                            'class'        => 'sidebar__link' . ($isActive ? ' is-active' : ''),
                             'aria-current' => $isActive ? 'page' : null,
                             'data-label'   => $label,
-                        ]
-                    ).
+                        ],
+                    ) .
                     '</li>';
             endforeach; ?>
 
-            <?php if (!empty($authLinks) && $showUserChip): ?>
-                <?php foreach ($authLinks as $link):
+            <?php if (!empty($authLinks) && $showUserChip) : ?>
+                <?php foreach ($authLinks as $link) :
                     $iconPath = $resolveIcon($link);
-                    $iconHtml = $this->Html->image($iconPath, ['class'=>'sidebar__icon','alt'=>'']);
-                    $labelHtml = '<span class="sidebar__text">'.h($link['label']).'</span>';
+                    $iconHtml = $this->Html->image($iconPath, ['class' => 'sidebar__icon','alt' => '']);
+                    $labelHtml = '<span class="sidebar__text">' . h($link['label']) . '</span>';
                     echo '<li>';
 
                     $attrs = [
                         'escape'            => false,
                         'class'             => 'sidebar__link',
                         'data-confirm'      => true,
-                        'data-title'        => ($link['label'] === 'Logout') ? __('Confirm logout') : __('Please confirm'),
+                        'data-title'        => $link['label'] === 'Logout' ? __('Confirm logout') : __('Please confirm'),
                         'data-message'      => $link['confirm'] ?? __('Are you sure?'),
-                        'data-ok-label'     => ($link['label'] === 'Logout') ? __('Confirm') : __('OK'),
+                        'data-ok-label'     => $link['label'] === 'Logout' ? __('Confirm') : __('OK'),
                         'data-ok-class'     => 'btn rf-btn primary',
                         'data-cancel-label' => __('Cancel'),
                         'data-cancel-class' => 'btn rf-btn',
-                        'data-icon'         => ($link['label'] === 'Logout')
+                        'data-icon'         => $link['label'] === 'Logout'
                             ? $this->Url->image('icons/logout.png')
                             : $this->Url->image('icons/delete-bin.png'),
-                        'data-method'       => (!empty($link['method']) && strtolower($link['method']) === 'post') ? 'post' : null,
+                        'data-method'       => !empty($link['method']) && strtolower($link['method']) === 'post' ? 'post' : null,
                     ];
 
-                    echo $this->Html->link($iconHtml.$labelHtml, $link['url'], $attrs);
+                    echo $this->Html->link($iconHtml . $labelHtml, $link['url'], $attrs);
                     echo '</li>';
                 endforeach; ?>
-            <?php else: ?>
+            <?php else : ?>
                 <li>
                     <?= $this->Html->link(
-                        $this->Html->image('navbar/home.png',['class'=>'sidebar__icon','alt'=>''])
-                        .'<span class="sidebar__text">Login</span>'
-                        .'<span class="sb-tip">Login</span>',
-                        ['controller'=>'Accounts','action'=>'login'],
-                        ['escape'=>false,'class'=>'sidebar__link']
+                        $this->Html->image('navbar/home.png', ['class' => 'sidebar__icon','alt' => ''])
+                        . '<span class="sidebar__text">Login</span>'
+                        . '<span class="sb-tip">Login</span>',
+                        ['controller' => 'Accounts','action' => 'login'],
+                        ['escape' => false,'class' => 'sidebar__link'],
                     ) ?>
                 </li>
             <?php endif; ?>
