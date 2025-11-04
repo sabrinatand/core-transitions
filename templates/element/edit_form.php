@@ -119,7 +119,6 @@ $this->Form->setTemplates([
                         'type'  => 'date',
                         'label' => false,
                         'empty' => true,
-                        'min'   => $today->format('Y-m-d'),
                         'max'   => '9999-12-31',
                     ]) ?>
                 </div>
