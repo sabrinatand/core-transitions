@@ -317,20 +317,47 @@ echo $this->Html->css('support');
                                         console.log('activity <?= (int)$a->id ?> RAW', <?= json_encode($actDump, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>);
                                     </script>
                                 <?php
-                                $backNow = $this->request->getRequestTarget();
+                                // base of the app, e.g. "/team009-app_fit3048"
+                                $base = rtrim($this->Url->build('/', ['escape' => false]), '/');
+
+                                // full URL that Cake builds, e.g. "/team009-app_fit3048/participants"
+                                $participantsIndex = $this->Url->build(
+                                    ['controller' => 'Participants', 'action' => 'index'],
+                                    ['escape' => false]
+                                );
+
+                                // strip the app base off so we only keep "/participants"
+                                $participantsIndex = preg_replace('#^' . preg_quote($base, '#') . '#', '', $participantsIndex);
+
+                                // make sure it starts with exactly one slash
+                                $participantsIndex = '/' . ltrim($participantsIndex, '/');
+
+                                // now this is "/participants#pv/20/goals"
+                                $backNow = $participantsIndex . '#pv/' . (int)$participant->id . '/goals';
+
                                 $addShiftUrl = $this->Url->build([
                                     'controller' => 'Activities',
                                     'action'     => 'addShiftNote',
                                     (int)$a->id,
-                                    '?'          => ['modal'=>1,'back'=>$backNow]
+                                    '?'          => ['modal' => 1, 'back' => $backNow]
                                 ]);
-                                $viewShiftUrl = $this->Url->build([
-                                    'controller' => 'Activities',
-                                    'action'     => 'viewShiftNote',
-                                    (int)$a->id,
-                                    '?'          => ['modal'=>1,'back'=>$backNow]
-                                ]);
-                                $doneLike = $isCompleted($a->status ?? null);
+
+                                if ($shift['has']) {
+                                    $viewShiftUrl = $this->Url->build([
+                                        'controller' => 'ProgressUpdates',
+                                        'action'     => 'view',
+                                        (int)$shift['id'],
+                                        '?'          => ['back' => $backNow],
+                                    ]);
+                                } else {
+                                    $viewShiftUrl = $this->Url->build([
+                                        'controller' => 'Activities',
+                                        'action'     => 'view',
+                                        (int)$a->id,
+                                        '?'          => ['back' => $backNow]
+                                    ]);
+                                }
+                                    $doneLike = $isCompleted($a->status ?? null);
                                 ?>
                                     <li class="act-row"
                                         data-activity-id="<?= (int)$a->id ?>"
@@ -1079,7 +1106,7 @@ echo $this->Html->css('support');
 <script>
     (function(){
         // base progress-update view url (we'll append the id)
-        const PU_VIEW_BASE = <?= json_encode($this->Url->build(['controller' => 'ProgressUpdates', 'action' => 'view', '' ], ['escape' => false])) ?>;
+        const PU_VIEW_BASE = <?= json_encode($this->Url->build(['controller' => 'ProgressUpdates', 'action' => 'view'], ['escape' => false])) ?> + '/';
 
         async function fetchAndOpenModal(url, modalIdCandidates){
             modalIdCandidates.forEach(id => document.getElementById(id)?.remove());
@@ -1157,14 +1184,24 @@ echo $this->Html->css('support');
         normalizeExistingShiftButtons();
 
         document.addEventListener('click', async function(e){
-            const addBtn = e.target.closest?.('.js-open-shift-add');
+            const addBtn  = e.target.closest?.('.js-open-shift-add');
             const viewBtn = e.target.closest?.('.js-open-shift-view');
             if (!addBtn && !viewBtn) return;
 
+            // let ctrl+click etc work
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
 
             const href = (addBtn || viewBtn).getAttribute('href');
+
+            // if it's the view button, just go to the page (it has ?back=...)
+            if (viewBtn) {
+                e.preventDefault();
+                window.location.assign(href);
+                return;
+            }
+
+            // keep existing modal behaviour for "add"
+            e.preventDefault();
             try{
                 await fetchAndOpenModal(href, [
                     'shiftNoteAddModal',
