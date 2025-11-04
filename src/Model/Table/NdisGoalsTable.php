@@ -252,7 +252,6 @@ class NdisGoalsTable extends Table
                     ]
                 );
             } catch (\Throwable $e) {
-                // 不中断保存，但记录错误到错误日志以便排查
                 \Cake\Log\Log::error(sprintf(
                     '[NdisGoalsTable::afterSave] Failed to put activities on hold for goal #%d: %s',
                     (int)$entity->get('id'),
@@ -267,7 +266,6 @@ class NdisGoalsTable extends Table
         $participantId = (int)($options['participantId'] ?? 0);
         $active = ['planned','in_progress','on_hold'];
 
-        // 注意 Activities.status = 'done'（不是 'completed'）
         $completedExpr = $q->newExpr()->add(
             'SUM(CASE WHEN Activities.is_milestone = 1 AND Activities.status = "done" THEN 1 ELSE 0 END)'
         );
