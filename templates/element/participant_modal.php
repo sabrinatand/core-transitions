@@ -974,6 +974,7 @@ echo $this->Html->css('support');
                 const activityId = e.detail?.activityId;
                 const viewUrl    = e.detail?.viewUrl || '#';
                 const redirect   = e.detail?.redirect || null;
+
                 if (activityId) {
                     const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
                     if (row) {
@@ -993,14 +994,11 @@ echo $this->Html->css('support');
                     }
                 }
 
-                // show toast like "complete activity"
                 emitGlobalToast('success', <?= json_encode(__('Shift note has been created.')) ?>);
 
-                // make it behave like complete activity
+                // only follow an explicit redirect; otherwise keep the swapped button
                 if (redirect) {
                     window.location.href = redirect;
-                } else {
-                    window.location.reload();
                 }
             });
         }
