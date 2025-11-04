@@ -79,3 +79,12 @@ body {
     z-index: var(--z-modal) !important; /* uses 5000 from your :root */
 }
 body.modal-open{ overflow: hidden; }
+
+.material-symbols-outlined{
+    font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;
+    font-size: 20px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
