@@ -16,6 +16,15 @@ $cakeDescription = 'Core Transitions - Align with your CORE, navigate transition
 $isLoggedIn = $this->Identity->isLoggedIn();
 $role      = $isLoggedIn ? strtolower((string)$this->Identity->get('role')) : null;
 $isLogin   = (bool)($this->fetch('isLoginPage') ?? false);
+$req = $this->getRequest();
+$authScreens = ['login', 'forgotPassword', 'resetPassword', 'register'];
+
+$isAuthRoute = (
+    $req->getParam('controller') === 'Accounts' &&
+    in_array($req->getParam('action'), $authScreens, true)
+);
+
+$isLogin = $isLogin || $isAuthRoute;
 
 $menus = [
     'admin' => [

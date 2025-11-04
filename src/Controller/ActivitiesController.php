@@ -325,7 +325,7 @@ class ActivitiesController extends AppController
             ]);
         }
 
-        // 仍然保留授权收紧（双保险）
+
         $query = $this->Authorization->applyScope($query, 'index');
 
         $activities = $this->paginate($query, ['limit' => 20]);
@@ -1082,11 +1082,42 @@ class ActivitiesController extends AppController
 
         if ($this->request->is(['patch','post','put'])) {
             $data = $this->request->getData();
-            if (array_key_exists('status', $data)) {
-                unset($data['status']);
+
+            $allowed = [
+                'title','description','location',
+                'activity_date','start_time','finish_time',
+                'is_milestone','status',
+                'account_id',
+            ];
+
+            $activity = $this->Activities->patchEntity(
+                $activity,
+                $data,
+                ['fields' => $allowed, 'accessibleFields' => array_fill_keys($allowed, true)]
+            );
+
+            if ($role === 'supportworker') {
+                $activity->participant_id = $originalParticipantId;
+                $activity->account_id     = $accountId ?: $originalAccountId;
+            } else {
+                if (!empty($activity->account_id) && !array_key_exists((int)$activity->account_id, $assignedSw)) {
+                    $msg = __('Selected support worker is not assigned to this participant.');
+                    if ($isAjax) {
+                        return $this->response->withStatus(422)->withStringBody(json_encode([
+                            'success' => false,
+                            'message' => $msg,
+                            'errors'  => ['account_id' => [$msg]],
+                        ]));
+                    }
+                    $this->Flash->error($msg);
+                    return $this->redirect($this->request->getRequestTarget());
+                }
             }
 
-            $activity = $this->Activities->patchEntity($activity, $data);
+            $activity->goal_id = $originalGoalId;
+            $activity->setDirty('goal_id', false);
+
+            $activity->is_milestone = (int) !!($activity->is_milestone ?? 0);
 
             if (!$activity->isDirty()) {
                 $msg = __('No changes to save.');
@@ -1111,35 +1142,12 @@ class ActivitiesController extends AppController
                 }
                 $this->Flash->error(__('The activity could not be saved. Please, try again.'));
             } else {
-                if ($role === 'supportworker') {
-                    $activity->participant_id = $originalParticipantId;
-                    $activity->account_id     = $accountId ?: $originalAccountId;
-                } else {
-                    if (!empty($activity->account_id) && !array_key_exists((int)$activity->account_id, $assignedSw)) {
-                        $msg = __('Selected support worker is not assigned to this participant.');
-                        if ($isAjax) {
-                            return $this->response->withStatus(422)->withStringBody(json_encode([
-                                'success' => false,
-                                'message' => $msg,
-                                'errors'  => ['account_id' => [$msg]],
-                            ]));
-                        }
-                        $this->Flash->error($msg);
-                        return $this->redirect($this->request->getRequestTarget());
-                    }
-                }
-
-                $activity->goal_id = $originalGoalId;
-                $activity->setDirty('goal_id', false);
-                $activity->is_milestone = (int) !!($activity->is_milestone ?? 0);
-
                 if ($this->Activities->save($activity)) {
                     $this->Flash->success(__('The activity has been saved.'));
 
                     $backUrl     = $this->request->getQuery('back');
                     $redirect    = $backUrl ?: $this->referer(['action' => 'view', $activity->id], true) ?: ['action' => 'view', $activity->id];
-
-                    $redirectUrl = Router::url($redirect, true);
+                    $redirectUrl = \Cake\Routing\Router::url($redirect, true);
 
                     if ($isAjax) {
                         return $this->response->withStringBody(json_encode([
@@ -1177,6 +1185,7 @@ class ActivitiesController extends AppController
 
         throw new \Cake\Http\Exception\InternalErrorException('Direct access to edit is disabled.');
     }
+
 
     public function delete($id = null)
     {

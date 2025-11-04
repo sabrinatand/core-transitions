@@ -10,7 +10,7 @@
     --line-heading: 1.25;
 
     --brand:#5B4424;
-    --paper:#F6EFE5;
+    --paper: #512e05;
     --beige:#E9D8BF;
     --text:#2B2B2B;
     --muted:#6B5E52;
@@ -30,28 +30,31 @@
 .modal-overlay,
 .gmodal,
 .rf-modal {
-    z-index: var(--z-modal) !important;
+    z-index: var(--z-modal);
 }
 #toast-stack{
     position: fixed;
     z-index: var(--z-toast);
-    top: max(18px, env(safe-area-inset-top)); /* respect iOS notch */
+    top: max(18px, env(safe-area-inset-top));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     flex-direction: column;
     gap: 14px;
-    pointer-events: none;             /* clicks pass through */
+    pointer-events: none;
     width: min(96vw, 500px);
 }
 
-/* each toast can still be clickable */
 #toast-stack .toast{
     pointer-events: auto;
 }
 html {
     font-size: 12px;
-    height: 100%
+}
+html, body{
+    height:100%;
+    overflow:hidden;
+    overscroll-behavior-y:none;
 }
 
 body {
@@ -60,10 +63,8 @@ body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     color: #2B2B2B;
+    overflow: hidden;
     background:var(--paper);
-    /*margin: 0;*/
-    /*display: flex;*/
-    /*min-height: 100vh;*/
 }
 
 .chip { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:.85rem; background:#f3f4f6; }
@@ -74,10 +75,10 @@ body {
 .modal-overlay{
     position: fixed;
     inset: 0;
-    display: none;            /* shown via JS */
+    display: none;
     align-items: center;
     justify-content: center;
     background: rgba(0,0,0,.45);
-    z-index: var(--z-modal) !important; /* uses 5000 from your :root */
+    z-index: var(--z-modal);
 }
 body.modal-open{ overflow: hidden; }
