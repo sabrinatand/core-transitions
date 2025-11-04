@@ -776,15 +776,17 @@ echo $this->Html->css('support');
 </script>
 
 <script>
-    ;(() => {
+    (function(){
         if (window.__COMPLETE_HANDLER_BOUND__) return;
         window.__COMPLETE_HANDLER_BOUND__ = true;
         window.__COMPLETE_CLICK_LOCK__ = false;
 
         const CSRF = (document.querySelector('meta[name="csrfToken"]')?.content) || '';
+
+        /* FIX for participant modal reload:
+   force our openPVById to override any earlier one, so it uses the app base */
         const APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
 
-        // keep your helper
         window.openPVById = async function (participantId, tab) {
             if (!participantId) return;
 
@@ -792,6 +794,7 @@ echo $this->Html->css('support');
             params.set('modal', '1');
             if (tab) params.set('tab', tab);
 
+            // this will become: http://localhost/team009-app_fit3048/participants/view/29?modal=1&tab=goals
             const url = APP_BASE + '/participants/view/' + encodeURIComponent(participantId) + '?' + params.toString();
 
             const container =
@@ -828,7 +831,8 @@ echo $this->Html->css('support');
             }
         };
 
-        function pvRefreshCurrentWithFallback() {
+
+        function pvRefreshCurrentWithFallback(){
             const shell = document.querySelector('#pvModalBody .pvm-shell');
             const before = shell ? shell.innerHTML : '';
             let usedPartial = false;
@@ -842,18 +846,18 @@ echo $this->Html->css('support');
                 try { window.openPVById(pid, tab || undefined); } catch (_) {}
             }
 
-            setTimeout(() => {
+            setTimeout(()=> {
                 const nowShell = document.querySelector('#pvModalBody .pvm-shell');
                 const after = nowShell ? nowShell.innerHTML : '';
                 if (!nowShell || before === after) {
-                    // hard reload fallback
-                    location.reload();
+                    if (!usedPartial) { location.reload(); }
+                    else { location.reload(); }
                 }
             }, 600);
         }
 
-        async function postComplete(url) {
-            // form-style POST (old working style)
+        async function postComplete(url){
+            // send as form-data, like the version that worked
             const form = new URLSearchParams();
             form.set('status', 'done');
 
@@ -863,35 +867,36 @@ echo $this->Html->css('support');
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-Token': CSRF,
+                    // do NOT force JSON here – controller may just redirect
                     'Accept': 'application/json, text/html;q=0.9, */*;q=0.1'
                 },
                 body: form
             });
 
             const ct = res.headers.get('content-type') || '';
+
             if (ct.includes('application/json')) {
-                return await res.json();
+                const data = await res.json();
+                return data;
             }
 
+            // if controller just redirected to a page with flash
             return {
                 success: res.ok,
                 redirect: res.redirected ? res.url : null
             };
         }
 
-        document.addEventListener('click', (e) => {
+        document.addEventListener('click', async function(e){
             const btn = e.target.closest?.('.js-complete-activity');
             if (!btn) return;
 
             if (e.__completeHandled) return;
             e.__completeHandled = true;
 
-            if (window.__COMPLETE_CLICK_LOCK__) {
-                e.preventDefault();
-                return;
-            }
+            if (window.__COMPLETE_CLICK_LOCK__) { e.preventDefault(); return; }
             window.__COMPLETE_CLICK_LOCK__ = true;
-            setTimeout(() => { window.__COMPLETE_CLICK_LOCK__ = false; }, 350);
+            setTimeout(()=>{ window.__COMPLETE_CLICK_LOCK__ = false; }, 350);
 
             e.preventDefault();
             e.stopImmediatePropagation?.();
@@ -908,7 +913,8 @@ echo $this->Html->css('support');
                 try {
                     const data = await postComplete(url);
 
-                    // don't let other listeners kill us
+                    // if some other script listening to 'activity:completed' blows up,
+                    // we still want to redirect / refresh
                     try {
                         document.dispatchEvent(new CustomEvent('activity:completed', {
                             detail: { activityId: data?.activity_id || null, title }
@@ -924,25 +930,27 @@ echo $this->Html->css('support');
                     }
                 } catch (err) {
                     console.error('[complete-activity]', err);
-                    if (typeof window.emitGlobalToast === 'function') {
-                        window.emitGlobalToast('error', (err?.message || 'Error'));
-                    } else {
-                        alert('Update failed: ' + (err?.message || 'Unknown'));
-                    }
+                    emitGlobalToast('error', (err?.message || 'Error'));
+                    alert('Update failed: ' + (err?.message || 'Unknown'));
                 }
             };
 
             if (window.appConfirm && typeof window.appConfirm === 'function') {
-                const maybe = window.appConfirm({
+                const cfg = {
                     title: <?= json_encode(__('Confirm completion')) ?>,
                     message: askMsg,
                     okText: <?= json_encode(__('Complete')) ?>,
+                    // try all the common callback names
                     onOk: doComplete,
                     onConfirm: doComplete,
                     ok: doComplete
-                });
-                if (maybe && typeof maybe.then === 'function') {
-                    maybe.then((res) => {
+                };
+
+                // some implementations return a promise instead
+                const maybePromise = window.appConfirm(cfg);
+                if (maybePromise && typeof maybePromise.then === 'function') {
+                    maybePromise.then((res) => {
+                        // if dialog resolves truthy, run it
                         if (res !== false) doComplete();
                     });
                 }
