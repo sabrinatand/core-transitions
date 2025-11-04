@@ -30,20 +30,18 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 ?>
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
 
-<section class="goals-shell container">
+<section class="adb-shell container gp-shell">
     <meta name="csrfToken" content="<?= h($csrfToken) ?>">
-    <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
-        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-            <?php $this->start('page_heading'); ?>
-            <h1 class="topbar__title">
-                <?= __('NDIS Goals') ?>
-                <span class="muted" style="font-size:1.1rem;" data-goals-counter>
-                    <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-                </span>
-            </h1>
-            <?php $this->end(); ?>
-        </div>
-    </header>
+
+    <!-- Page heading (shared with dashboard) -->
+    <div class="page-heading">
+        <h1 class="page-heading__title">
+            <?= __('NDIS Goals') ?>
+            <span class="muted" style="font-size:1.1rem;" data-goals-counter>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+            </span>
+        </h1>
+    </div>
 
     <?php
     $goalTabs = ['active' => __('Active Goals')];
@@ -1451,17 +1449,3 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     .ra-controls { display:flex; align-items:center; gap:12px; }
     .ra-controls .status-label { font-weight:600; color:#374151; }
 </style>
-
-
-
-
-
-
-
-
-
-
-
-
-
-

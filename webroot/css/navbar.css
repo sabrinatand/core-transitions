@@ -159,7 +159,7 @@ nav.sidebar .sidebar__brand-img{
 
 .main-content{flex:1;
     margin-top: var(--topbar-h);
-    padding:1rem;
+    padding:24px 0 0;
     transition:margin-left .25s ease,transform .25s ease;
     position: relative;
     overflow-y: auto;

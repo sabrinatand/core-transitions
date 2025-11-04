@@ -7,7 +7,7 @@ $this->Html->css(
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css',
     ['block' => true]
 );
-$this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', 'forms'], ['block' => true]);
+$this->Html->css(['normalize.min', 'milligram.min', 'fonts', 'cake', 'navbar', 'forms', 'homepage'], ['block' => true]);
 $this->Html->script('navbar', ['block' => true]);
 $this->Html->script('show-password', ['block' => true, 'version' => 'eye2']);
 
@@ -65,7 +65,7 @@ $authLinks = $isLoggedIn ? [[
 ]] : [];
 
 $roleCssMap = [
-    'admin'         => ['support', 'admin'],
+    'admin'         => ['support', 'admin', 'homepage'],
     'supportworker' => ['support', 'admin'],
     'participant'   => ['participant', 'support', 'admin'],
     'guardian'      => ['guardian', 'admin', 'support'],
@@ -117,11 +117,9 @@ if (isset($roleCssMap[$role])) {
 <?php endif; ?>
 
 <main id="main" class="main-content<?= $isLogin ? ' main-content--flush' : '' ?>" tabindex="-1">
+    <?= $this->fetch('page_heading') ?>
     <?= $this->fetch('content') ?>
 
-    <?php if (!$isLogin): ?>
-        <footer class="footer"><small>&copy; <?= date('Y') ?> CORE Transitions</small></footer>
-    <?php endif; ?>
 
     <?= $this->element('confirm_modal') ?>
 

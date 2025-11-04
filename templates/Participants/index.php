@@ -23,18 +23,16 @@ $toggleUrlPattern = $this->Url->build(
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
-<section class="pl-shell container">
-    <header class="pl-head">
-        <div class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
-            <?php $this->start('page_heading'); ?>
-            <h1 class="topbar__title">
-                <?= __('Participants') ?>
-                <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-                    <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-                </span>
-            </h1>
-            <?php $this->end(); ?>
-        </div>
+<section class="adb-shell container">   <!-- was: pl-shell container -->
+    <!-- Page heading (same classes as dashboard) -->
+    <div class="page-heading">
+        <h1 class="page-heading__title">
+            <?= __('Participants') ?>
+            <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+        <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+      </span>
+        </h1>
+    </div>
 
         <div class="acct-toolbar" style="margin-bottom:14px;">
             <nav class="tabs-nav" aria-hidden="true"></nav>
