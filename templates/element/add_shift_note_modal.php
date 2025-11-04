@@ -261,6 +261,12 @@ $this->Form->setTemplates([
                 <small class="rf-error" data-error-for="next_steps" style="display:none;"></small>
             </fieldset>
 
+            <!-- bottom error specifically for hidden-activity-time errors -->
+            <div id="shiftNoteBottomMsg"
+                 class="rf-error-summary"
+                 style="display:none;color:#b91c1c;font-weight:600;background:transparent;border:0;padding:0;margin:10px 0 0;">
+            </div>
+
             <div class="rf-actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
                 <button type="button" class="btn rf-btn" data-close-modal="shiftNoteAddModal"><?= __('Cancel') ?></button>
                 <button type="submit" class="btn rf-btn primary" id="pu_submit"><?= __('Submit') ?></button>
@@ -283,6 +289,7 @@ $this->Form->setTemplates([
 
         const form      = root.querySelector('#shiftNoteAddForm');
         const topMsg    = root.querySelector('#shiftNoteTopMsg');
+        const bottomMsg = root.querySelector('#shiftNoteBottomMsg');
         const submitBtn = root.querySelector('#pu_submit');
 
         if (!form || form.__puBound) return; // avoid double-binding
@@ -298,16 +305,28 @@ $this->Form->setTemplates([
         const T_timeOrder    = <?= json_encode(__('Finish time must be later than or equal to start time.')) ?>;
         const T_fixAll       = <?= json_encode(__('Please fix the highlighted fields.')) ?>;
 
+        // make ALL summary messages show at the bottom, not the top
         function showSummary(msg, ok = false) {
-            if (!topMsg) return;
-            topMsg.className = ok ? 'rf-success-summary' : 'rf-error-summary';
-            topMsg.style.display = 'block';
-            topMsg.textContent = String(msg || '');
+            if (bottomMsg) {
+                bottomMsg.className = ok ? 'rf-success-summary' : 'rf-error-summary';
+                bottomMsg.style.display = 'block';
+                bottomMsg.textContent = String(msg || '');
+            }
+            // always hide the top one so it never shows
+            if (topMsg) {
+                topMsg.style.display = 'none';
+                topMsg.textContent = '';
+            }
         }
         function hideSummary() {
-            if (!topMsg) return;
-            topMsg.style.display = 'none';
-            topMsg.textContent = '';
+            if (bottomMsg) {
+                bottomMsg.style.display = 'none';
+                bottomMsg.textContent = '';
+            }
+            if (topMsg) {
+                topMsg.style.display = 'none';
+                topMsg.textContent = '';
+            }
         }
 
         const touched = new Set();
@@ -496,7 +515,7 @@ $this->Form->setTemplates([
                 return;
             }
 
-            submitBtn?.setAttribute('disabled','disabled');
+            submitBtn?.setAttribute('disabled', 'disabled');
 
             try {
                 const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
@@ -504,78 +523,138 @@ $this->Form->setTemplates([
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json',
+                        'Accept': 'application/json',   // we request JSON
                         'X-CSRF-Token': csrfToken
                     },
                     body: new FormData(form),
                     credentials: 'same-origin'
                 });
 
-                const ct   = (res.headers.get('content-type') || '').toLowerCase();
                 const text = await res.text();
+                const ct   = (res.headers.get('content-type') || '').toLowerCase();
 
+                // try to parse JSON no matter what
+                let data = null;
+                try { data = text ? JSON.parse(text) : null; } catch (_) {}
+
+                // 422 validation from server
                 if (res.status === 422) {
-                    let data = {};
-                    try { data = JSON.parse(text); } catch {}
-                    if (data && data.errors) {
-                        Object.entries(data.errors).forEach(([name, msgs]) => {
+                    const errors = data && data.errors ? data.errors : null;
+
+                    console.warn('[shift-note] 422 payload:', data || text);
+
+                    if (errors) {
+                        // 1) paint field-level errors like before
+                        Object.entries(errors).forEach(([name, msgs]) => {
                             const message =
                                 Array.isArray(msgs) ? msgs.join(' ')
                                     : (msgs && typeof msgs === 'object') ? Object.values(msgs).flat().join(' ')
                                         : (msgs ? String(msgs) : '<?= addslashes(__('Please fix this field.')) ?>');
-                            setError(name, message, true);
+
+                            const cleanName = name.includes('.') ? name.split('.').pop() : name;
+                            setError(cleanName, message, true);
                         });
+
+                        const errKeys = Object.keys(errors);
+
+                        // 2) special case: activity has no times but form is locked
+                        const hasStart  = errKeys.some(k => k === 'start_time'  || k.endsWith('.start_time'));
+                        const hasFinish = errKeys.some(k => k === 'finish_time' || k.endsWith('.finish_time'));
+                        const noVisibleStart  = !form.querySelector('[name="start_time"][type="time"]');
+                        const noVisibleFinish = !form.querySelector('[name="finish_time"][type="time"]');
+
+                        if ((hasStart || hasFinish) && (noVisibleStart || noVisibleFinish)) {
+                            // your old message
+                            hideSummary();
+                            bottomMsg.style.display = 'block';
+                            bottomMsg.textContent = <?= json_encode(__('This activity is missing times. Edit the activity to add start/finish time, then try again.')) ?>;
+                            return;
+                        }
+
+                        // 3) special case: activity has no support worker / account_id is 0 or missing
+                        const hasAccount = errKeys.some(k =>
+                            k === 'account_id' ||
+                            k.endsWith('.account_id') ||
+                            k === 'account' ||
+                            k.endsWith('.account')
+                        );
+
+                        if (hasAccount) {
+                            // give a clear “what to do”
+                            bottomMsg.style.display = 'block';
+                            bottomMsg.textContent = <?= json_encode(__('This activity has no support worker assigned. Edit the activity and add a support worker, then add the shift note again.')) ?>;
+                            return;
+                        }
+
+                        // fallback generic
+                        showSummary((data && data.message) || T_fixAll);
+                        return;
                     }
+
+                    // no structured errors → generic
                     showSummary((data && data.message) || T_fixAll);
                     return;
                 }
 
-                if (ct.includes('application/json')) {
-                    let data = {};
-                    try { data = JSON.parse(text); } catch {}
+                // if we GOT JSON (either because header said so OR because we parsed it anyway)
+                if (data && (data.success || data.created)) {
+                    closeModal();
 
-                    if (data && (data.success || data.created)) {
-                        closeModal();
-                        if (data.reload === true) {
-                            window.location.reload();
-                            return;
-                        }
+                    const detail = {
+                        activityId:        data.activity_id ?? data.activityId ?? null,
+                        activity_id:       data.activity_id ?? data.activityId ?? null,
+                        progress_update_id:data.progress_update_id ?? data.id ?? null,
+                        shift_note_id:     data.shift_note_id ?? null,
+                        viewUrl:           data.view_url ?? data.viewUrl ?? null,
+                        view_url:          data.view_url ?? data.viewUrl ?? null,
+                        redirect:          data.redirect ?? null
+                    };
 
-                        // try in-place swap; fallback reload
-                        let swapped = false;
-                        if (data.activity_id) {
-                            swapped = applyShiftNoteSuccessToRow(data.activity_id, data.view_url);
-                        }
+                    // always fire these – participants modal relies on them
+                    document.dispatchEvent(new CustomEvent('shift-note:created',   { detail }));
+                    document.dispatchEvent(new CustomEvent('shiftNote:created',    { detail }));
+                    document.dispatchEvent(new CustomEvent('progress-update:created', { detail }));
+                    document.dispatchEvent(new CustomEvent('progressUpdate:created', { detail }));
 
-                        // also fire a custom event so container pages (participant profile modal) can refresh
-                        document.dispatchEvent(new CustomEvent('shift-note:created', {
-                            detail: {
-                                activityId: data.activity_id || null,
-                                shiftNoteId: data.shift_note_id || null,
-                                viewUrl: data.view_url || null
+                    // --- extra logic only for NDIS Goals index ---
+                    // that page has .goals-shell on it
+                    const inGoalsIndex = !!document.querySelector('.goals-shell');
+                    if (inGoalsIndex) {
+                        const activityId = detail.activity_id || detail.activityId || null;
+                        if (activityId) {
+                            // find the activity inside an open goal card, so we know which card to reopen
+                            const anchor = document.querySelector(
+                                `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
+                            );
+                            const card = anchor ? anchor.closest('article.goal-card') : null;
+                            const goalId = card ? card.getAttribute('data-goal-id') : null;
+                            if (goalId) {
+                                sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                                sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
                             }
-                        }));
-
-                        if (!swapped) {
-                            if (data.view_url) {
-                                window.location.assign(data.view_url);
-                            } else {
-                                window.location.reload();
-                            }
                         }
+
+                        // hard reload so Cake flash shows, restoreOpenCard() will do the rest
+                        window.location.assign(window.location.href);
                         return;
                     }
+
+                    // not on NDIS goals page → let the existing participant modal flow run
+                    // (parent code will swap "Add shift notes" → "View shift note")
+                    return;
                 }
 
-                // non-JSON but OK/redirected => accept as success
+                // fallback: we didn’t get usable JSON, so do old behavior
                 if (res.ok || res.redirected) {
                     closeModal();
-                    if (res.url) window.location.assign(res.url); else window.location.reload();
+                    if (res.url) window.location.assign(res.url);
+                    else window.location.reload();
                     return;
                 }
 
                 showSummary(<?= json_encode(__('Could not save the shift note. Please, try again.')) ?>);
             } catch (err) {
+                console.error('[shift-note] submit error:', err);
                 showSummary(<?= json_encode(__('Network error. Please try again.')) ?>);
             } finally {
                 submitBtn?.removeAttribute('disabled');

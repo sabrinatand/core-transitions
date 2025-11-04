@@ -289,31 +289,57 @@ echo $this->Html->css('support');
                             <ul class="act-list" aria-label="<?= h(__('Activities list')) ?>">
                                 <?php foreach ($acts as $a): ?>
                                     <?php
+                                    // DEBUG: show what this activity actually has
+                                    if (!empty($_GET['debug_shift']) && $_GET['debug_shift'] == $a->id) {
+                                        debug($a);
+                                    }
+                                    ?>
+
+                                    <?php
                                     $labelPretty = $prettyStatus($a->status ?? '');
 
                                     $completeUrl = $this->Url->build(['controller'=>'Activities','action'=>'complete',$a->id]);
 
                                     $shift       = $extractShift($a);
-
-                                    $backNow = $this->request->getRequestTarget();
-                                    $addShiftUrl = $this->Url->build([
-                                        'controller' => 'Activities',
-                                        'action'     => 'addShiftNote',
-                                        (int)$a->id,
-                                        '?'          => ['modal'=>1,'back'=>$backNow]
-                                    ]);
-                                    $viewShiftUrl = $this->Url->build([
-                                        'controller' => 'Activities',
-                                        'action'     => 'viewShiftNote',
-                                        (int)$a->id,
-                                        '?'          => ['modal'=>1,'back'=>$backNow]
-                                    ]);
-                                    $doneLike = $isCompleted($a->status ?? null);
+                                    $actDump     = $a->toArray(); // get the raw data Cake gave us
                                     ?>
+                                    <script>
+                                        console.log('activity <?= (int)$a->id ?> SUMMARY', {
+                                            hasShiftNote: <?= $hasShiftNote($a) ? 'true' : 'false' ?>,
+                                            shiftExtracted: {
+                                                has: <?= $shift['has'] ? 'true' : 'false' ?>,
+                                                id: <?= (int)$shift['id'] ?>
+                                            },
+                                            status: <?= json_encode($a->status ?? null) ?>,
+                                            shift_note_id: <?= json_encode($a->shift_note_id ?? null) ?>,
+                                            progress_updates_count: <?= json_encode($a->progress_updates_count ?? null) ?>
+                                        });
+                                        console.log('activity <?= (int)$a->id ?> RAW', <?= json_encode($actDump, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>);
+                                    </script>
+                                <?php
+                                $backNow = $this->request->getRequestTarget();
+                                $addShiftUrl = $this->Url->build([
+                                    'controller' => 'Activities',
+                                    'action'     => 'addShiftNote',
+                                    (int)$a->id,
+                                    '?'          => ['modal'=>1,'back'=>$backNow]
+                                ]);
+                                $viewShiftUrl = $this->Url->build([
+                                    'controller' => 'Activities',
+                                    'action'     => 'viewShiftNote',
+                                    (int)$a->id,
+                                    '?'          => ['modal'=>1,'back'=>$backNow]
+                                ]);
+                                $doneLike = $isCompleted($a->status ?? null);
+                                ?>
                                     <li class="act-row"
                                         data-activity-id="<?= (int)$a->id ?>"
-                                        data-status="<?= h($a->status ?? '') ?>">
-                                        <div class="act-row__left">
+                                        data-status="<?= h($a->status ?? '') ?>"
+                                        <?php if ($shift['id']): ?>
+                                            data-progress-id="<?= (int)$shift['id'] ?>"
+                                        <?php endif; ?>
+                                    >
+                                    <div class="act-row__left">
                                             <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>"><?= h($labelPretty) ?></span>
                                         </div>
 
@@ -348,7 +374,7 @@ echo $this->Html->css('support');
                                                         <?= __('Complete activity') ?>
                                                     </button>
                                                 <?php else: ?>
-                                                    <?php if ($shift['has']): ?>
+                                                    <?php if ($hasShiftNote($a)): ?>
                                                         <a class="btn rf-btn js-open-shift-view" href="<?= $viewShiftUrl ?>" aria-haspopup="dialog">
                                                             <?= __('View Shift Note') ?>
                                                         </a>
@@ -586,6 +612,59 @@ echo $this->Html->css('support');
         };
     })();
 </script>
+<script>
+    // shared redirect helper so both "complete activity" and "shift-note" use the same logic
+    window.handleAppRedirect = function (redirect) {
+        if (!redirect) return;
+
+        // base like "http://localhost/team009-app_fit3048"
+        var APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+
+        // normalise so we can read pathname/query
+        var a = document.createElement('a');
+        a.href = redirect;
+
+        var path = a.pathname || '';
+        var search = a.search || '';
+
+        // match /participants/view/{id}
+        var m = path.match(/\/participants\/view\/(\d+)/);
+        if (m) {
+            var participantId = m[1];
+
+            // read ?tab=... from original redirect
+            var params = new URLSearchParams(search);
+            var tab = (params.get('tab') || 'overview').toLowerCase();
+
+            // we want the index with the hash, not /participants/view/...
+            var target = APP_BASE + '/participants#pv/' + participantId + '/' + tab;
+
+            // are we already on /participants ?
+            var onParticipantsIndex =
+                location.pathname.replace(/\/+$/, '') === (APP_BASE + '/participants').replace(/\/+$/, '');
+
+            // go there
+            window.location.href = target;
+
+            // if we were already on index, force reload so flash shows
+            if (onParticipantsIndex) {
+                setTimeout(function () {
+                    window.location.reload();
+                }, 30);
+            }
+            return;
+        }
+
+        // fallback = old behaviour
+        if (/^https?:\/\//i.test(redirect)) {
+            window.location.href = redirect;
+        } else if (redirect.startsWith('/')) {
+            window.location.href = APP_BASE + redirect;
+        } else {
+            window.location.href = APP_BASE + '/' + redirect.replace(/^\/+/, '');
+        }
+    };
+</script>
 
 <script>
     (function () {
@@ -767,10 +846,58 @@ echo $this->Html->css('support');
 
         const CSRF = (document.querySelector('meta[name="csrfToken"]')?.content) || '';
 
+        /* FIX for participant modal reload:
+   force our openPVById to override any earlier one, so it uses the app base */
+        const APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+
+        window.openPVById = async function (participantId, tab) {
+            if (!participantId) return;
+
+            const params = new URLSearchParams();
+            params.set('modal', '1');
+            if (tab) params.set('tab', tab);
+
+            // this will become: http://localhost/team009-app_fit3048/participants/view/29?modal=1&tab=goals
+            const url = APP_BASE + '/participants/view/' + encodeURIComponent(participantId) + '?' + params.toString();
+
+            const container =
+                document.querySelector('#pvModalBody .pvm-shell') ||
+                document.querySelector('.pvm-shell');
+
+            const res = await fetch(url, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html'
+                },
+                credentials: 'same-origin'
+            });
+
+            const html = await res.text();
+            if (!res.ok || !html) {
+                console.warn('[openPVById] failed to reload participant modal', res.status, html.slice(0, 200));
+                return;
+            }
+
+            const tmp = document.createElement('div');
+            tmp.innerHTML = html;
+            const freshShell = tmp.querySelector('.pvm-shell');
+
+            if (container && freshShell) {
+                container.replaceWith(freshShell);
+            } else if (container) {
+                container.innerHTML = html;
+            }
+
+            if (tab) {
+                const btn = document.querySelector('.pvm-tab[data-tab="' + tab + '"]');
+                if (btn) btn.click();
+            }
+        };
+
+
         function pvRefreshCurrentWithFallback(){
             const shell = document.querySelector('#pvModalBody .pvm-shell');
             const before = shell ? shell.innerHTML : '';
-            // 优先局部刷新
             let usedPartial = false;
             const pidEl = document.querySelector('#pvModalBody .pvm-shell');
             const pid   = pidEl?.getAttribute('data-participant-id') || '';
@@ -793,25 +920,34 @@ echo $this->Html->css('support');
         }
 
         async function postComplete(url){
+            // send as form-data, like the version that worked
+            const form = new URLSearchParams();
+            form.set('status', 'done');
+
             const res = await fetch(url, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-Token': CSRF
+                    'X-CSRF-Token': CSRF,
+                    // do NOT force JSON here – controller may just redirect
+                    'Accept': 'application/json, text/html;q=0.9, */*;q=0.1'
                 },
-                body: JSON.stringify({ status: 'done' })
+                body: form
             });
+
             const ct = res.headers.get('content-type') || '';
-            if (!ct.includes('application/json')) {
-                const txt = await res.text();
-                throw new Error(`Non-JSON response (${res.status}). ${txt.slice(0,200)}`);
+
+            if (ct.includes('application/json')) {
+                const data = await res.json();
+                return data;
             }
-            const data = await res.json();
-            if (!res.ok || !data?.success) throw new Error(data?.message || `HTTP ${res.status}`);
-            return data;
+
+            // if controller just redirected to a page with flash
+            return {
+                success: res.ok,
+                redirect: res.redirected ? res.url : null
+            };
         }
 
         document.addEventListener('click', async function(e){
@@ -839,11 +975,40 @@ echo $this->Html->css('support');
             const doComplete = async () => {
                 try {
                     const data = await postComplete(url);
-                    emitGlobalToast('success', <?= json_encode(__('The activity has been marked as completed.')) ?>);
-                    document.dispatchEvent(new CustomEvent('activity:completed', {
-                        detail: { activityId: data?.activity_id || null, title }
-                    }));
-                    pvRefreshCurrentWithFallback();
+
+                    // if some other script listening to 'activity:completed' blows up,
+                    // we still want to redirect / refresh
+                    try {
+                        document.dispatchEvent(new CustomEvent('activity:completed', {
+                            detail: { activityId: data?.activity_id || null, title }
+                        }));
+                    } catch (err) {
+                        console.warn('[activity:completed listener error]', err);
+                    }
+
+                    if (data.redirect) {
+                        // controller already told us where to go
+                        window.handleAppRedirect(data.redirect);
+                    } else {
+                        // force it back to the same participant modal/hash so flash shows
+                        const shell = document.querySelector('#pvModalBody .pvm-shell, .pvm-shell');
+                        const pid = shell && shell.getAttribute('data-participant-id');
+                        const activeTabEl = document.querySelector('#pvModalBody .pvm-tab.is-active, .pvm-tab.is-active');
+                        const tab = (activeTabEl && activeTabEl.getAttribute('data-tab')) || 'goals';
+
+                        if (pid) {
+                            const target = APP_BASE + '/participants#pv/' + encodeURIComponent(pid) + '/' + tab;
+                            window.location.href = target;
+                            // tiny nudge so the flash actually renders even if we were already on /participants
+                            setTimeout(function () {
+                                try { window.location.reload(); } catch (e) {}
+                            }, 40);
+                        } else {
+                            // last resort — old behaviour
+                            pvRefreshCurrentWithFallback();
+                        }
+                    }
+
                 } catch (err) {
                     console.error('[complete-activity]', err);
                     emitGlobalToast('error', (err?.message || 'Error'));
@@ -852,12 +1017,24 @@ echo $this->Html->css('support');
             };
 
             if (window.appConfirm && typeof window.appConfirm === 'function') {
-                window.appConfirm({
+                const cfg = {
                     title: <?= json_encode(__('Confirm completion')) ?>,
                     message: askMsg,
                     okText: <?= json_encode(__('Complete')) ?>,
-                    onOk: doComplete
-                });
+                    // try all the common callback names
+                    onOk: doComplete,
+                    onConfirm: doComplete,
+                    ok: doComplete
+                };
+
+                // some implementations return a promise instead
+                const maybePromise = window.appConfirm(cfg);
+                if (maybePromise && typeof maybePromise.then === 'function') {
+                    maybePromise.then((res) => {
+                        // if dialog resolves truthy, run it
+                        if (res !== false) doComplete();
+                    });
+                }
             } else {
                 if (confirm(askMsg)) doComplete();
             }
@@ -964,6 +1141,9 @@ echo $this->Html->css('support');
 
 <script>
     (function(){
+        // base progress-update view url (we'll append the id)
+        const PU_VIEW_BASE = <?= json_encode($this->Url->build(['controller' => 'ProgressUpdates', 'action' => 'view', '' ], ['escape' => false])) ?>;
+
         async function fetchAndOpenModal(url, modalIdCandidates){
             modalIdCandidates.forEach(id => document.getElementById(id)?.remove());
 
@@ -999,6 +1179,46 @@ echo $this->Html->css('support');
             else modal.style.display='flex';
         }
 
+        function swapRowToView(row, viewUrl) {
+            if (!row) return;
+            const right = row.querySelector('.act-row__right');
+            if (right) {
+                right.innerHTML = '';
+                const a = document.createElement('a');
+                a.className = 'btn rf-btn js-open-shift-view';
+                a.href = viewUrl || '#';
+                a.setAttribute('aria-haspopup', 'dialog');
+                a.textContent = <?= json_encode(__('View Shift Note')) ?>;
+                right.appendChild(a);
+            }
+            const pill = row.querySelector('.pill');
+            if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
+            row.setAttribute('data-status', 'done');
+        }
+
+        // try to fix any rows that already show a "view" link or have an id
+        function normalizeExistingShiftButtons() {
+            document.querySelectorAll('.act-row').forEach(row => {
+                const existingView =
+                    row.querySelector('a.js-open-shift-view') ||
+                    row.querySelector('a[href*="/activities/viewShiftNote"]') ||
+                    row.querySelector('a[href*="/progress-updates/view/"]');
+
+                if (existingView) {
+                    swapRowToView(row, existingView.getAttribute('href'));
+                    return;
+                }
+
+                const pid = row.getAttribute('data-progress-id');
+                if (pid && /^\d+$/.test(pid)) {
+                    swapRowToView(row, PU_VIEW_BASE + pid);
+                }
+            });
+        }
+
+        // run it right away on load
+        normalizeExistingShiftButtons();
+
         document.addEventListener('click', async function(e){
             const addBtn = e.target.closest?.('.js-open-shift-add');
             const viewBtn = e.target.closest?.('.js-open-shift-view');
@@ -1022,32 +1242,56 @@ echo $this->Html->css('support');
             }
         }, true);
 
-
+        // IMPORTANT: the shift-note modal might fire ANY of these event names, so listen to all
         if (!window.__SHIFT_CREATED_HANDLER_BOUND__) {
             window.__SHIFT_CREATED_HANDLER_BOUND__ = true;
-            document.addEventListener('shift-note:created', function (e) {
-                const activityId = e.detail?.activityId;
-                const viewUrl    = e.detail?.viewUrl || '#';
-                if (!activityId) return;
 
-                const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
-                if (row) {
-                    row.setAttribute('data-status', 'done');
-                    const right = row.querySelector('.act-row__right');
-                    if (right) {
-                        right.innerHTML = '';
-                        const a = document.createElement('a');
-                        a.className = 'btn rf-btn js-open-shift-view';
-                        a.href = viewUrl;
-                        a.setAttribute('aria-haspopup', 'dialog');
-                        a.textContent = <?= json_encode(__('View Shift Note')) ?>;
-                        right.appendChild(a);
+            const EVENT_NAMES = [
+                'shift-note:created',
+                'shiftNote:created',
+                'progress-update:created',
+                'progressUpdate:created'
+            ];
+
+            const handler = function (e) {
+                const d = e.detail || {};
+                // try every key shape we can think of
+                const activityId =
+                    d.activityId ||
+                    d.activity_id ||
+                    d.activityID ||
+                    d.activity?.id ||
+                    null;
+
+                // view url might come in different casings too
+                let viewUrl =
+                    d.viewUrl ||
+                    d.view_url ||
+                    d.view ||
+                    null;
+
+                // if we only got a progress_update_id, build the url
+                if (!viewUrl && d.progress_update_id) {
+                    viewUrl = PU_VIEW_BASE + d.progress_update_id;
+                }
+
+                if (activityId) {
+                    const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
+                    if (row) {
+                        swapRowToView(row, viewUrl || '#');
                     }
-                    const pill = row.querySelector('.pill');
-                    if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
                 }
 
                 emitGlobalToast('success', <?= json_encode(__('Shift note has been created.')) ?>);
+
+                const redirect = d.redirect || d.redirectUrl || null;
+                if (redirect) {
+                    window.handleAppRedirect(redirect);
+                }
+            };
+
+            EVENT_NAMES.forEach(name => {
+                document.addEventListener(name, handler);
             });
         }
     })();

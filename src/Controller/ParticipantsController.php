@@ -298,7 +298,28 @@ class ParticipantsController extends AppController
                 $q->where(['Activities.status !=' => 'on_hold']);
             }
 
-            $activitiesByGoal[$gid] = $q->all();
+            // bring the shift note / progress update
+            $rows = $q
+                ->contain([
+                    'ProgressUpdates' => function ($q) {
+                        return $q->select(['id', 'activity_id']);
+                    }
+                ])
+                ->all();
+
+            // the view code expects $a->progress_updates and progress_updates_count,
+            // but the association is hasOne progress_update — so fake the plural
+            foreach ($rows as $row) {
+                if (!empty($row->progress_update)) {
+                    $row->set('progress_updates', [$row->progress_update], ['guard' => false]);
+                    $row->set('progress_updates_count', 1, ['guard' => false]);
+                } else {
+                    $row->set('progress_updates', [], ['guard' => false]);
+                    $row->set('progress_updates_count', 0, ['guard' => false]);
+                }
+            }
+
+            $activitiesByGoal[$gid] = $rows;
         }
 
 

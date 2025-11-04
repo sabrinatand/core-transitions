@@ -175,6 +175,9 @@ class ProgressUpdatesController extends AppController
                 $redirect = \Cake\Routing\Router::url($target, false);
 
                 if ($isAjax || $isModal) {
+                    $participantId = (int)($progressUpdate->participant_id
+                        ?? ($activity->participant_id ?? 0));
+
                     $viewUrl = $actId > 0
                         ? \Cake\Routing\Router::url([
                             'controller' => 'Activities',
@@ -184,16 +187,28 @@ class ProgressUpdatesController extends AppController
                         ], false)
                         : null;
 
+                    // this is where we want the browser to go if the modal was opened from a PV / list
+                    $redirect = $backUrl ?: $this->getRequest()->referer(true) ?: \Cake\Routing\Router::url(
+                        ['controller' => 'Activities', 'action' => 'index'],
+                        false
+                    );
+
+                    // set the normal server flash even for AJAX
+                    $this->Flash->success(__('The shift note has been saved.'));
+
                     return $this->response->withType('application/json')
                         ->withStringBody(json_encode([
-                            'success'       => true,
-                            'created'       => true,
-                            'activity_id'   => $actId,
-                            'shift_note_id' => (int)$progressUpdate->id,
-                            'view_url'      => $viewUrl,
-                            'reload'        => ($actId <= 0)
+                            'success'        => true,
+                            'created'        => true,
+                            'activity_id'    => $actId,
+                            'participant_id' => $participantId,
+                            'shift_note_id'  => (int)$progressUpdate->id,
+                            'view_url'       => $viewUrl,
+                            'redirect'       => $redirect,    // tell the front-end where to go
+                            'reload'         => true          // force refresh, like complete activity
                         ], JSON_UNESCAPED_UNICODE));
                 }
+
 
                 $this->Flash->success(__('The shift note has been saved.'));
                 return $this->redirect($redirect);

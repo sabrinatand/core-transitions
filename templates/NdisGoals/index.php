@@ -1235,54 +1235,142 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         async function openAddNotesModal(activityId){
             const url = '<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add'], ['escape'=>false]) ?>'
                 + '?modal=1&activity_id=' + encodeURIComponent(activityId);
+
+            function runScripts(container) {
+                const scripts = container.querySelectorAll('script');
+                scripts.forEach((old) => {
+                    const s = document.createElement('script');
+                    for (const {name, value} of Array.from(old.attributes)) {
+                        s.setAttribute(name, value);
+                    }
+                    if (old.src) {
+                        s.src = old.src;
+                        s.async = false;
+                    } else {
+                        s.text = old.textContent || '';
+                    }
+                    document.body.appendChild(s);
+                });
+            }
+
             try{
                 document.getElementById('progressUpdateAddModal')?.remove();
+                document.getElementById('shiftNoteAddModal')?.remove();
+
                 const r = await fetch(url, {
                     headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
                     credentials: 'same-origin'
                 });
                 const html = await r.text();
                 if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+
                 const tmp = document.createElement('div');
                 tmp.innerHTML = html.trim();
-                const modal = tmp.querySelector('#progressUpdateAddModal') || tmp.firstElementChild;
+
+                const modal =
+                    tmp.querySelector('#shiftNoteAddModal') ||
+                    tmp.querySelector('#progressUpdateAddModal') ||
+                    tmp.firstElementChild;
+
                 if (!modal) throw new Error('Modal HTML not found');
+
                 modal.classList.add('modal-overlay');
                 modal.setAttribute('data-remove-on-close', 'true');
                 document.body.appendChild(modal);
 
+                // make sure the modal’s own JS binds
+                runScripts(tmp);
+                runScripts(modal);
+
                 const mc = modal.querySelector('.modal-content');
                 if (mc){ mc.style.maxHeight='92vh'; mc.style.overflow='auto'; }
+
                 modal.addEventListener('click', (e)=>{ if (e.target === modal) (window.ModalStack?.closeTop?.()); });
 
                 if (window.ModalStack) window.ModalStack.show(modal); else modal.style.display='flex';
 
                 const form = modal.querySelector('form');
-                if (form && !form.__wired){
+
+                // if the modal itself already wired (your big script in the modal), don’t override
+                if (form && !form.__puBound && !form.__wired){
                     form.__wired = true;
                     form.addEventListener('submit', async (e)=>{
                         e.preventDefault();
                         const fd = new FormData(form);
                         const r2 = await fetch(form.action || url, {
                             method: (form.method || 'post').toUpperCase(),
-                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF, 'Accept':'text/html' },
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-Token': CSRF,
+                                // accept json first so 422 comes back as json
+                                'Accept':'application/json, text/html;q=0.9'
+                            },
                             body: fd,
                             credentials: 'same-origin'
                         });
                         const t = await r2.text();
+                        const ct = (r2.headers.get('content-type') || '').toLowerCase();
+
                         if (r2.ok) {
-                            try{ window.ModalStack?.closeTop?.(); }catch(_){}
-                            alert('<?= h(__('Shift notes saved.')) ?>');
-                            const anchor = document.querySelector(`[data-activity-id="${activityId}"], [data-id="${activityId}"]`);
-                            await refreshActivitiesWithin(anchor || document.body);
-                        } else {
-                            const wrap = modal.querySelector('.modal-body') || modal;
-                            wrap.innerHTML = t;
+                            // close the modal
+                            try { window.ModalStack?.closeTop?.(); } catch (_) {}
+
+                            // try to remember which goal card was open so the index can restore it
+                            (function rememberOpenCard() {
+                                const anchor = document.querySelector(
+                                    `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
+                                );
+                                const card = anchor ? anchor.closest('article.goal-card') : null;
+                                const goalId = card ? card.getAttribute('data-goal-id') : null;
+                                if (goalId) {
+                                    sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                                    sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
+                                }
+                            })();
+
+                            // now do a real reload so Cake's Flash shows up
+                            window.location.assign(window.location.href);
+                            return;
                         }
+
+                        // not OK
+                        if (ct.includes('application/json')) {
+                            let data = {};
+                            try { data = JSON.parse(t); } catch {}
+
+                            const bottom =
+                                form.querySelector('#shiftNoteBottomMsg') ||
+                                modal.querySelector('#shiftNoteBottomMsg');
+
+                            const hasStart  = !!(data?.errors && data.errors.start_time);
+                            const hasFinish = !!(data?.errors && data.errors.finish_time);
+
+                            if ((hasStart || hasFinish) && bottom) {
+                                bottom.style.display = 'block';
+                                bottom.textContent = <?= json_encode(__('This activity is missing times. Edit the activity to add start/finish time, then try again.')) ?>;
+                                return;
+                            }
+
+                            // generic JSON error
+                            if (bottom) {
+                                bottom.style.display = 'block';
+                                bottom.textContent = data.message || <?= json_encode(__('Please fix the fields.')) ?>;
+                                return;
+                            }
+
+                            alert(data.message || 'Validation failed.');
+                            return;
+                        }
+
+                        // fallback to old behavior for HTML errors
+                        const wrap = modal.querySelector('.modal-body') || modal;
+                        wrap.innerHTML = t;
                     });
                 }
+
             }catch(e){
                 alert(TEXT.serverError);
+                console.error(e);
             }
         }
 
@@ -1399,6 +1487,40 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             openActivityAddModal(a.href);
         });
     })();
+</script>
+<script>
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-close-modal], .modal-close');
+        if (!btn) return;
+
+        // target modal by id if provided
+        const targetId = btn.getAttribute('data-close-modal');
+        let modal = null;
+
+        if (targetId) {
+            modal = document.getElementById(targetId);
+        } else {
+            // otherwise close the closest overlay/dialog
+            modal = btn.closest('.modal-overlay, [role="dialog"]');
+        }
+
+        // prefer ModalStack if it exists
+        if (window.ModalStack) {
+            if (typeof window.ModalStack.close === 'function') {
+                window.ModalStack.close(modal);
+                return;
+            }
+            if (typeof window.ModalStack.closeTop === 'function') {
+                window.ModalStack.closeTop();
+                return;
+            }
+        }
+
+        // hard fallback
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    });
 </script>
 
 <style>
