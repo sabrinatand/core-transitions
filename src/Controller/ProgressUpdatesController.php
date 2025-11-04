@@ -262,5 +262,91 @@ class ProgressUpdatesController extends AppController
 
         return $this->redirect($fallback);
     }
+    public function edit($id = null)
+    {
+        $progressUpdate = $this->ProgressUpdates->get($id, [
+            'contain' => [
+                'Participants',
+                'Accounts',
+                'Activities' => ['Participants', 'SupportWorkers'],
+            ]
+        ]);
+        $this->Authorization->authorize($progressUpdate, 'edit');
+
+        $req        = $this->request;
+        $activityId = (int)($progressUpdate->activity_id ?? 0);
+
+        // ---- helpers
+        $absUrl = function ($urlLike): string {
+            return \Cake\Routing\Router::url($urlLike, true);
+        };
+        $sanitizeBack = function (?string $raw) use ($absUrl): string {
+            $raw = trim((string)$raw);
+            if ($raw === '') return '';
+            if (preg_match('~^https?://~i', $raw)) {
+                try {
+                    $u = new \Cake\Http\Uri($raw);
+                    $hostOk = $u->getHost() === (new \Cake\Http\ServerRequest())->host();
+                    $schemeOk = in_array($u->getScheme(), ['http','https'], true);
+                    return ($hostOk && $schemeOk) ? (string)$u : '';
+                } catch (\Throwable $e) {
+                    return '';
+                }
+            }
+            return '';
+        };
+
+        $backParam   = $sanitizeBack((string)($req->getData('back') ?: $req->getQuery('back') ?: ''));
+        $refAbs      = '';
+        $refRaw      = (string)$req->referer(true);
+        if ($refRaw && preg_match('~^https?://~i', $refRaw)) {
+            $refAbs = $sanitizeBack($refRaw);
+        }
+
+        $fallbackAbs = $activityId > 0
+            ? $absUrl(['controller' => 'Activities', 'action' => 'view', $activityId])
+            : $absUrl(['controller' => 'Activities', 'action' => 'index']);
+
+        $backAbs = $backParam !== '' ? $backParam : ($refAbs !== '' ? $refAbs : $fallbackAbs);
+
+        $accept = strtolower($req->getHeaderLine('Accept'));
+        $isAjax = $req->is('ajax') || str_contains($accept, 'application/json');
+
+        if ($req->is(['patch','post','put'])) {
+            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, (array)$req->getData());
+
+            if ($this->ProgressUpdates->save($progressUpdate)) {
+                $this->Flash->success(__('The shift note has been saved.'));
+
+                if ($isAjax) {
+                    return $this->response->withType('application/json')
+                        ->withStringBody(json_encode([
+                            'success'  => true,
+                            'redirect' => $backAbs,
+                        ], JSON_UNESCAPED_UNICODE));
+                }
+
+                return $this->redirect($backAbs);
+            }
+
+            if ($isAjax) {
+                return $this->response->withStatus(422)->withType('application/json')
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => __('The shift note could not be saved. Please, try again.'),
+                        'errors'  => $progressUpdate->getErrors(),
+                    ], JSON_UNESCAPED_UNICODE));
+            }
+
+            $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
+        }
+
+        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
+        $accounts     = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+        $activities   = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
+
+        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
+    }
+
 
 }

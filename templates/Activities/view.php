@@ -2,17 +2,15 @@
 /**
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\Activity $activity
- * @var mixed $backUrl
  */
 
+use Cake\Routing\Router;
+
 $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
-
-
 
 $this->set('breadcrumbs', [
     ['title' => __('Activities'), 'url' => ['controller' => 'Activities', 'action' => 'index']],
 ]);
-
 
 $activityCode  = 'ACT-' . (string)$activity->id;
 $activityTitle = (string)($activity->title ?? '');
@@ -24,12 +22,10 @@ $can = function (string $ability) use ($authz, $identity, $activity): bool {
     return $authz && $identity ? (bool)$authz->can($identity, $ability, $activity) : false;
 };
 
-
 $uiCanEdit = function ($activity) use ($can): bool {
     $passesPolicy = $can('edit');
     $goalArchived = (bool)($activity->ndis_goal->is_archived ?? false);
     $onHold       = ((string)$activity->status === 'on_hold');
-
     if ($goalArchived && $onHold) return false;
     return $passesPolicy;
 };
@@ -58,17 +54,20 @@ $sName = $activity->support_worker
     ? trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''))
     : null;
 
-$fallbackIndex = $this->Url->build(['controller' => 'Activities', 'action' => 'index']);
+/** absolute URLs for safe back */
+$fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
+$explicitBack     = (string)($this->getRequest()->getQuery('back') ?? '');
+$backSafe         = $fallbackIndexAbs;
 
-$explicitBack = (string)($this->getRequest()->getQuery('back') ?? '');
-$backSafe     = $fallbackIndex;
+/** self URL (absolute) to feed into back param of child pages */
+$selfUrl = Router::url(
+    ['controller' => 'Activities', 'action' => 'view', $activity->id, '?' => array_filter(['back' => $explicitBack])],
+    true
+);
 
 $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
 
-$selfUrl = $this->Url->build(['controller'=>'Activities','action'=>'view',$activity->id, '?' => array_filter(['back'=>$explicitBack])]);
-
 $AU_TZ = 'Australia/Melbourne';
-
 $fmtDate = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
     try {
@@ -77,9 +76,7 @@ $fmtDate = function ($v) use ($AU_TZ): string {
         }
         $t = strtotime((string)$v);
         return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('dd MMM yyyy', $AU_TZ) : (string)$v;
-    } catch (\Throwable $e) {
-        return (string)$v;
-    }
+    } catch (\Throwable) { return (string)$v; }
 };
 $fmtTime = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
@@ -89,9 +86,7 @@ $fmtTime = function ($v) use ($AU_TZ): string {
         }
         $t = strtotime((string)$v);
         return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('h:mm a', $AU_TZ) : (string)$v;
-    } catch (\Throwable $e) {
-        return (string)$v;
-    }
+    } catch (\Throwable) { return (string)$v; }
 };
 $fmtDateTime = function ($v) use ($AU_TZ): string {
     if (empty($v)) return '—';
@@ -101,9 +96,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         }
         $t = strtotime((string)$v);
         return $t ? (new \Cake\I18n\FrozenTime($t))->i18nFormat('dd MMM yyyy, h:mm a', $AU_TZ) : (string)$v;
-    } catch (\Throwable $e) {
-        return (string)$v;
-    }
+    } catch (\Throwable) { return (string)$v; }
 };
 ?>
 <section class="rf-shell container">
@@ -116,7 +109,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             aria-label="<?= h(__('Back')) ?>"
             id="actSmartBackTop"
             data-smart-back="1"
-            data-fallback="<?= h($fallbackIndex) ?>"
+            data-fallback="<?= h($fallbackIndexAbs) ?>"
             data-explicit-back="<?= h($explicitBack) ?>"
         >
             <?= $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']) ?>
@@ -148,16 +141,14 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                         'data-title'         => __('Delete activity?'),
                         'data-message'       => __('Are you sure you want to delete “{0}”? This cannot be undone.', $activityLabel),
                         'data-ok-label'      => __('Delete'),
-                        'data-ok-class'      => 'btn-brown',          // solid pill (same as your Confirm)
+                        'data-ok-class'      => 'btn-brown',
                         'data-cancel-label'  => __('Cancel'),
-                        'data-cancel-class'  => 'btn-outline-brown',  // outline pill (same as Filters)
+                        'data-cancel-class'  => 'btn-outline-brown',
                         'data-icon'          => $this->Url->image('icons/delete-bin.png'),
-                        'data-method'        => 'post',               // will be posted after user confirms
+                        'data-method'        => 'post',
                     ]
                 ) ?>
             <?php endif; ?>
-
-
         </div>
     </header>
 
@@ -189,7 +180,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                         'controller' => 'ProgressUpdates',
                         'action' => 'view',
                         $update->id,
-                        '?' => ['back' => $selfUrl]
+                        '?' => ['back' => $selfUrl] // absolute
                     ], ['class'=>'btn rf-btn small']) ?>
 
                     <?php if ($can('edit')): ?>
@@ -197,7 +188,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                             'controller' => 'ProgressUpdates',
                             'action' => 'edit',
                             $update->id,
-                            '?' => ['back' => $selfUrl]
+                            '?' => ['back' => $selfUrl] // absolute
                         ], ['class'=>'btn rf-btn small']) ?>
                     <?php endif; ?>
 
@@ -219,7 +210,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                             ]
                         ) ?>
                     <?php endif; ?>
-
                 </div>
             </div>
         <?php else: ?>
@@ -229,7 +219,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     <a href="<?= $this->Url->build([
                         'controller' => 'ProgressUpdates',
                         'action'     => 'add',
-                        '?' => ['activity_id' => $activity->id, 'modal' => 1, 'back' => $selfUrl]
+                        '?' => ['activity_id' => $activity->id, 'modal' => 1, 'back' => $selfUrl] // absolute
                     ]) ?>"
                        class="btn rf-btn primary js-open-shiftnote-add"
                        data-activity-id="<?= (int)$activity->id ?>"
@@ -328,38 +318,30 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             class="btn rf-btn"
             id="actSmartBackBottom"
             data-smart-back="1"
-            data-fallback="<?= h($fallbackIndex) ?>"
+            data-fallback="<?= h($fallbackIndexAbs) ?>"
             data-explicit-back="<?= h($explicitBack) ?>"
         ><?= h(__('Back')) ?></a>
     </div>
 </section>
 
 <style>
-    .chip {
-        display:inline-block;
-        padding:2px 8px;
-        border-radius:12px;
-        font-size:0.75rem;
-        line-height:1.2;
-    }
+    .chip { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.75rem; line-height:1.2; }
     .chip-blue  { background:#e0f2ff; color:#0366d6; }
     .chip-green { background:#dcfce7; color:#166534; }
     .chip-grey  { background:#f3f4f6; color:#374151; }
-    /* 新增：on_hold 的提示色，可按你们设计系统调整 */
     .chip-amber { background:#fef3c7; color:#92400e; }
 </style>
 
 <script>
     (function(){
         const ACT_ID = <?= (int)$activity->id ?>;
-        const KEY_PER_ACT = 'ACT:back:' + ACT_ID;        // per-activity back target
-        const KEY_LASTLIST = 'ACT:lastList';             // optional global last-list (your existing key)
+        const KEY_PER_ACT = 'ACT:back:' + ACT_ID;   // per-activity back target
+        const KEY_LASTLIST = 'ACT:lastList';        // optional global last list
 
         function isSameOriginUrl(u){
             try{ const url = new URL(u, location.origin); return url.origin === location.origin; }
             catch(e){ return false; }
         }
-        // pages we never consider “list-like”
         function isChildPage(u){
             try{
                 const url = new URL(u, location.origin);
@@ -367,7 +349,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 return /(progress[-_]updates|shift[-_]notes|activities\/(add|edit))/.test(p);
             }catch(e){ return false; }
         }
-        // /activities/view/:id
         function activityViewId(u){
             try{
                 const url = new URL(u, location.origin);
@@ -378,36 +359,31 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
         const explicitBack = (new URL(location.href)).searchParams.get('back') || '';
 
-        // ----- Establish the per-activity back target (idempotent) -----
+        // establish per-activity back (idempotent)
         (function establishPerActivityBack(){
             let stored = '';
             try{ stored = sessionStorage.getItem(KEY_PER_ACT) || ''; } catch(_){}
 
-            // If a ?back= is present, it wins and (re)sets the per-activity target.
             if (explicitBack && isSameOriginUrl(explicitBack)) {
                 try { sessionStorage.setItem(KEY_PER_ACT, explicitBack); } catch(_){}
                 return;
             }
-
-            // If we already have a per-activity target, do NOT overwrite on reloads (e.g. after modal save).
             if (stored) return;
 
             const ref = document.referrer || '';
             const canUseRef = ref && isSameOriginUrl(ref) && !isChildPage(ref) &&
                 (activityViewId(ref) !== activityViewId(location.href));
 
-            // Fall back to your global last-list if present.
             let lastList = '';
             try { lastList = sessionStorage.getItem(KEY_LASTLIST) || ''; } catch(_){}
 
             const candidate = canUseRef ? ref : (isSameOriginUrl(lastList) ? lastList : '');
-
             if (candidate) {
                 try { sessionStorage.setItem(KEY_PER_ACT, candidate); } catch(_){}
             }
         })();
 
-        // (Optional) keep your global "last list" memory, but never store the same view page as current.
+        // remember a global list-like referrer
         (function rememberGlobalList(){
             const ref = document.referrer || '';
             if (!ref || !isSameOriginUrl(ref) || isChildPage(ref)) return;
@@ -417,7 +393,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             try { sessionStorage.setItem(KEY_LASTLIST, ref); } catch(_){}
         })();
 
-        // ----- Back click -> prefer per-activity target, else fallback to your existing chain -----
+        // smart back click
         document.addEventListener('click', function(e){
             const a = e.target.closest('a[data-smart-back="1"]');
             if (!a) return;
@@ -436,8 +412,8 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
             const candidates = [
                 explicitAttr,
-                perAct,                                  // <— strongest persisted target for this activity
-                isSameOriginUrl(lastList) ? lastList : '',
+                perAct,
+                (isSameOriginUrl(lastList) ? lastList : ''),
                 (ref && isSameOriginUrl(ref) && !isChildPage(ref)) ? ref : '',
                 fallback
             ].filter(Boolean);
@@ -456,14 +432,11 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             else if (typeof MS.open==='function') MS.open(el);
             else if (el) el.style.display='flex';
         }
-
-        /** Wire “characters remaining” for any [id][maxlength] field inside `scope`. */
         function wireCharHints(scope){
             if (!scope) return;
             scope.querySelectorAll('[id][maxlength]').forEach((el) => {
                 const hint = scope.querySelector(`.char-hint[data-for="${el.id}"]`);
                 if (!hint) return;
-
                 const max = parseInt(el.getAttribute('maxlength') || '0', 10) || 0;
                 const paint = () => {
                     const used = (el.value || '').length;
@@ -471,17 +444,13 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     hint.textContent = left + ' <?= h(__('characters remaining')) ?>';
                     hint.style.display = 'block';
                 };
-
                 let composing = false;
                 el.addEventListener('compositionstart', () => composing = true);
                 el.addEventListener('compositionend',   () => { composing = false; paint(); });
                 el.addEventListener('input',            () => { if (!composing) paint(); });
-
-                paint(); // initial
+                paint();
             });
         }
-
-        // Runs inline and external <script> tags inside a container, in order
         function runScripts(container){
             const scripts = container.querySelectorAll('script');
             scripts.forEach((old) => {
@@ -491,13 +460,10 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 document.body.appendChild(s);
             });
         }
-
         async function openActivityEditModal(activityId){
-            document.getElementById('activityEditModal')?.remove(); // de-dup previous
-
+            document.getElementById('activityEditModal')?.remove();
             const url = '<?= $this->Url->build(['controller'=>'Activities','action'=>'edit','__ID__']) ?>'
                 .replace('__ID__', String(activityId)) + '?modal=1&back=<?= urlencode($selfUrl) ?>';
-
             try{
                 const r = await fetch(url, {
                     headers: { 'X-Requested-With':'XMLHttpRequest', 'Accept':'text/html' },
@@ -505,24 +471,18 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 });
                 const html = await r.text();
                 if (!r.ok || !html) throw new Error('HTTP ' + r.status);
-
                 const tmp = document.createElement('div');
                 tmp.innerHTML = html.trim();
-
                 const modal = tmp.querySelector('#activityEditModal');
                 if (!modal) throw new Error('Modal HTML not found (#activityEditModal)');
-
                 modal.setAttribute('data-remove-on-close', 'true');
                 document.body.appendChild(modal);
-
                 wireCharHints(modal);
                 runScripts(tmp);
                 runScripts(modal);
-
                 if (typeof window.initActivityEditModal === 'function') {
                     try { window.initActivityEditModal(modal); } catch (e) { console.warn(e); }
                 }
-
                 msOpen(modal);
             }catch(err){
                 console.error('[EditActivityModal] load failed:', err);
@@ -530,7 +490,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     .replace('__ID__', String(activityId)) + '?back=<?= urlencode($selfUrl) ?>');
             }
         }
-
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.js-open-activity-edit');
             if (!btn) return;
@@ -540,6 +499,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         });
     })();
 </script>
+
 <script>
     (function(){
         function msOpen(el){
@@ -559,13 +519,11 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         }
         async function openShiftNoteAddModal(activityId){
             document.getElementById('shiftNoteAddModal')?.remove();
-
             const addBase = <?= json_encode($this->Url->build(['controller'=>'ProgressUpdates','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
             const backUrl = encodeURIComponent(window.location.href);
             const qs = ['modal=1', activityId ? ('activity_id=' + encodeURIComponent(activityId)) : '', 'back=' + backUrl]
                 .filter(Boolean).join('&');
             const url = addBase + (addBase.includes('?') ? '&' : '?') + qs;
-
             try{
                 const r = await fetch(url, {
                     headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
@@ -573,19 +531,14 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 });
                 const html = await r.text();
                 if (!r.ok || !html) throw new Error('HTTP ' + r.status);
-
                 const tmp = document.createElement('div');
                 tmp.innerHTML = html.trim();
-
                 const modal = tmp.querySelector('#shiftNoteAddModal');
                 if (!modal) throw new Error('Modal HTML not found (#shiftNoteAddModal)');
-
                 modal.setAttribute('data-remove-on-close', 'true');
                 document.body.appendChild(modal);
-
                 runScripts(tmp);
                 runScripts(modal);
-
                 if (typeof window.initShiftNoteAddModal === 'function') {
                     try { window.initShiftNoteAddModal(modal); } catch (e) { console.warn(e); }
                 }
@@ -611,12 +564,10 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 </script>
 
 <style>
-    /* keep modal inputs consistent with index */
     #shiftNoteAddModal input[type="time"].rf-input,
     #shiftNoteAddModal select.rf-input,
-    #shiftNoteAddModal textarea.rf-textarea {
-        min-height:42px;
-    }
+    #shiftNoteAddModal textarea.rf-textarea { min-height:42px; }
 </style>
+
 
 

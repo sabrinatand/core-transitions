@@ -77,9 +77,6 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
             <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
 
-        <?= $this->fetch('page_heading')
-            ?: $this->Html->tag('h1', h($this->fetch('title')), ['class' => 'topbar__title']); ?>
-
         <?= $this->element('breadcrumbs'); ?>
     </div>
 
@@ -127,7 +124,12 @@ $resolveIcon = function(array $link) use ($defaultIcon): string {
 
 <nav class="sidebar" data-open="false" aria-label="Main navigation">
     <div class="sidebar__header">
-        <span class="sidebar__brand"><?= h($brand) ?></span>
+        <a class="sidebar__brand" href="<?= $this->Url->build('/') ?>">
+            <?= $this->Html->image('core-logo-white.png', [
+                'alt'   => 'CORE Transitions',
+                'class' => 'sidebar__brand-img'
+            ]) ?>
+        </a>
 
         <button class="sidebar__toggle js-sidebar-toggle"
                 aria-controls="<?= h($menuId) ?>"

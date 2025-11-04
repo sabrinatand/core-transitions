@@ -1,38 +1,50 @@
 <?php
 /**
+ * File: templates/ProgressUpdates/edit.php
  * @var \App\View\AppView $this
  * @var \App\Model\Entity\ProgressUpdate $progressUpdate
  */
 
 use Cake\I18n\FrozenTime;
+use Cake\Routing\Router;
 
-$backParam     = (string)($this->getRequest()->getQuery('back') ?? '');
-$backArray     = ['controller'=>'Activities','action'=>'index'];
-$backResolved  = $backParam !== '' ? $backParam : ($this->request->referer(true) ?: $this->Url->build($backArray));
+// --- Resolve absolute back URL ---
+$rawBack = (string)($this->getRequest()->getQuery('back') ?? '');
+$abs = function (?string $u): string {
+    $u = (string)$u;
+    if ($u === '') return '';
+    if (preg_match('#^https?://#i', $u)) return $u;
+    return Router::url($u, true);
+};
 
-$selfUrl = $this->Url->build(['action'=>'edit', $progressUpdate->id, '?' => array_filter(['back'=>$backParam])]);
+$fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
+$refAbs           = $abs($this->getRequest()->referer(true) ?: '');
+$backAbs          = $rawBack !== '' ? $abs($rawBack) : ($refAbs !== '' ? $refAbs : $fallbackIndexAbs);
 
-$activity   = $progressUpdate->activity ?? null;
+// Self URL (absolute) with ?back to allow safe reloads
+$selfUrlAbs = Router::url([
+    'action' => 'edit',
+    $progressUpdate->id,
+    '?' => ['back' => $backAbs]
+], true);
 
-/** Format "H:i" from TIME/string; falls back gracefully */
+// Activity / names
+$activity = $progressUpdate->activity ?? null;
+
 $fmtTime = function($t): string {
     if ($t instanceof \DateTimeInterface) {
         return (new FrozenTime($t))->i18nFormat('HH:mm');
     }
     $raw = trim((string)$t);
     if ($raw === '') return '—';
-    try {
-        return (new FrozenTime('1970-01-01 ' . $raw))->i18nFormat('HH:mm');
-    } catch (\Throwable) {
-        return $raw;
-    }
+    try { return (new FrozenTime('1970-01-01 ' . $raw))->i18nFormat('HH:mm'); }
+    catch (\Throwable) { return $raw; }
 };
 
 $activityCode  = $activity ? ('ACT-' . $activity->id) : '—';
 $activityName  = $activity?->title ?? '—';
 $activityLabel = $activity ? sprintf('%s: %s', $activityCode, $activityName) : '—';
 
-/** Prefer activity participant/support worker; fall back to PU associations */
 $participantName = trim(
     ($activity?->participant?->first_name ?? $progressUpdate->participant?->first_name ?? '') . ' ' .
     ($activity?->participant?->last_name  ?? $progressUpdate->participant?->last_name  ?? '')
@@ -43,14 +55,14 @@ $supportWorkerName = trim(
     ($activity?->support_worker?->last_name  ?? $progressUpdate->account?->last_name  ?? '')
 ) ?: '—';
 
-/** Start/Finish: prefer PU stored times, else activity times */
 $startTimeText  = $progressUpdate->start_time  ? $fmtTime($progressUpdate->start_time)  : $fmtTime($activity?->start_time);
 $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finish_time) : $fmtTime($activity?->finish_time);
 ?>
 <div class="row">
     <div class="column column-80">
         <div class="progressUpdates form content" data-edit="1">
-            <?= $this->Form->create($progressUpdate, ['novalidate' => true]) ?>
+            <?= $this->Form->create($progressUpdate, ['novalidate' => true, 'url' => $selfUrlAbs]) ?>
+            <?= $this->Form->hidden('back', ['value' => $backAbs]) ?>
 
             <?php
             $this->Form->setTemplates([
@@ -67,7 +79,6 @@ $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finis
             <fieldset>
                 <legend><?= __('Edit Shift Note') ?></legend>
 
-                <!-- Readonly context (corrected values) -->
                 <div class="rf-field">
                     <label class="rf-label"><?= __('Activity') ?></label>
                     <div><?= h($activityLabel) ?></div>
@@ -89,7 +100,6 @@ $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finis
                     <div><?= h($finishTimeText) ?></div>
                 </div>
 
-                <!-- Editable fields (same rules/UX as add.php) -->
                 <?= $this->Form->label('title', __('Title'), ['class' => 'rf-label']) ?>
                 <?= $this->Form->control('title', [
                     'type'        => 'text',
@@ -212,24 +222,18 @@ $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finis
 
             <div class="form-actions" style="display:flex;gap:8px;align-items:center;">
                 <?= $this->Form->button(__('Save Changes'), ['class' => 'btn rf-btn primary', 'id' => 'pu_submit', 'disabled' => true]) ?>
-                <a href="<?= h($backResolved) ?>" class="button btn rf-btn" data-replace-back="1"><?= __('Back') ?></a>
+                <a href="<?= h($backAbs) ?>" class="button btn rf-btn" data-replace-back="1"><?= __('Back') ?></a>
             </div>
 
             <style>
                 .progressUpdates.form.content .rf-field { margin: 0 !important; padding: 0 !important; }
                 .progressUpdates.form.content .rf-input,
                 .progressUpdates.form.content .rf-textarea { margin: 0 !important; width: 100% !important; }
-                .progressUpdates.form.content label.rf-label {
-                    display: block; font-weight: 600; margin: 0 0 6px !important; padding: 0 !important;
-                }
-                .progressUpdates.form.content .rf-field .char-hint {
-                    display: block; color: #6b7280; margin: 6px 0 0 0 !important; line-height: 1.25 !important;
-                }
+                .progressUpdates.form.content label.rf-label { display: block; font-weight: 600; margin: 0 0 6px !important; padding: 0 !important; }
+                .progressUpdates.form.content .rf-field .char-hint { display: block; color: #6b7280; margin: 6px 0 0 0 !important; line-height: 1.25 !important; }
                 .progressUpdates.form.content .rf-field .char-hint + label.rf-label,
                 .progressUpdates.form.content .rf-field + label.rf-label { margin-top: 26px !important; }
-                .progressUpdates.form.content .rf-error {
-                    color: #b91c1c !important; font-size: 0.9em !important; margin-top: 6px !important; margin-bottom: 0 !important; display: block;
-                }
+                .progressUpdates.form.content .rf-error { color: #b91c1c !important; font-size: 0.9em !important; margin-top: 6px !important; margin-bottom: 0 !important; display: block; }
                 .progressUpdates.form.content input.rf-input.is-invalid,
                 .progressUpdates.form.content select.rf-input.is-invalid,
                 .progressUpdates.form.content textarea.rf-textarea.is-invalid {
@@ -237,7 +241,6 @@ $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finis
                 }
             </style>
 
-            <!-- Character counters -->
             <script>
                 (function(){
                     function updateCharHint(el){
@@ -256,11 +259,9 @@ $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finis
                 })();
             </script>
 
-            <!-- Live validation + only enable submit when changed -->
             <script>
                 (function(){
                     const root = document.querySelector('.progressUpdates.form.content');
-                    const $  = (s, r=document)=>r.querySelector(s);
 
                     const T_onlySpaces   = <?= json_encode(__('This field cannot be only spaces.')) ?>;
                     const T_noHtml       = <?= json_encode(__('HTML is not allowed.')) ?>;
@@ -363,7 +364,6 @@ $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finis
 </div>
 
 <script>
-    // Match add.php behavior for Back navigation
     document.addEventListener('click', function(e){
         const a = e.target.closest('a[data-replace-back="1"]');
         if (!a) return;
@@ -372,3 +372,5 @@ $finishTimeText = $progressUpdate->finish_time ? $fmtTime($progressUpdate->finis
         location.replace(href);
     });
 </script>
+
+

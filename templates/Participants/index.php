@@ -930,6 +930,7 @@ $toggleUrlPattern = $this->Url->build(
 
     (() => {
         function openGoalAdd(pid) {
+            // remove any old modal
             document.getElementById('goalCreateModal')?.remove();
 
             const backToHereWithPV =
@@ -944,28 +945,55 @@ $toggleUrlPattern = $this->Url->build(
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' }
             })
-                .then(async (r) => {
-                    const txt = await r.text().catch(() => '');
-                    if (!r.ok) {
-                        console.error('[AddGoal] HTTP', r.status, r.statusText, 'Body:', txt.slice(0, 400));
-                        throw new Error('http_' + r.status);
-                    }
-                    return txt;
-                })
+                .then((r) => r.text())
                 .then((html) => {
                     const tmp = document.createElement('div');
                     tmp.innerHTML = html.trim();
+
+                    // 1) grab modal out of temp container
                     const modal = tmp.querySelector('#goalCreateModal');
                     if (!modal) {
-                        console.error('[AddGoal] #goalCreateModal not found in response. First 200 chars:', html.slice(0,200));
-                        throw new Error('no_modal');
+                        console.error('[AddGoal] #goalCreateModal not found in response.');
+                        return;
                     }
+
                     modal.setAttribute('data-remove-on-close', 'true');
+
+                    // 2) put it in the document FIRST
                     document.body.appendChild(modal);
+
+                    // 3) now run the scripts (now #goalCreateForm actually exists in document)
+                    runScriptsFrom(tmp);
+                    runScriptsFrom(modal);
+
+                    // 4) open modal
                     if (window.msOpen) msOpen(modal); else modal.style.display = 'flex';
+
+                    // 5) init helpers
                     if (window.initGoalCreateForm) window.initGoalCreateForm(modal);
+
+                    const form = modal.querySelector('#goalCreateForm');
+                    if (form && window.__bindGoalCreateGuard) {
+                        window.__bindGoalCreateGuard(form);
+                    }
                 })
                 .catch((err) => { console.error('Failed to load Add Goal modal.', err); });
+
+            function runScriptsFrom(root) {
+                root.querySelectorAll('script').forEach((oldScript) => {
+                    const s = document.createElement('script');
+                    for (const { name, value } of oldScript.attributes) {
+                        s.setAttribute(name, value);
+                    }
+                    if (oldScript.src) {
+                        s.src = oldScript.src;
+                        s.async = false;
+                    } else {
+                        s.textContent = oldScript.textContent;
+                    }
+                    document.body.appendChild(s);
+                });
+            }
         }
 
         document.addEventListener('click', (e) => {

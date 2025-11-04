@@ -43,17 +43,12 @@ class NewsEventsController extends AppController
         $this->set(compact('items'));
     }
 
-    public function view(string $slug)
+    public function view(int $id)
     {
         $this->Authorization->skipAuthorization();
-        $item = $this->NewsEvents->find()
-            ->where(['slug' => $slug])
-            ->firstOrFail();
-
+        $item = $this->NewsEvents->get($id);
         $this->set(compact('item'));
     }
-
-    /* ---------- Admin-only ---------- */
 
     private function requireAdmin(): void
     {
@@ -87,12 +82,13 @@ class NewsEventsController extends AppController
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
             $query->where(function ($exp) use ($like, $N) {
-                return $exp->or_([
+                return $exp->or([
                     $N->aliasField('title') . ' LIKE' => $like,
-                    $N->aliasField('body') . ' LIKE' => $like,
+                    $N->aliasField('body')  . ' LIKE' => $like,
                 ]);
             });
         }
+
 
         // If user did NOT click table headers, apply dropdown sort_by
         if (!$sort && $sortBy !== '') {
