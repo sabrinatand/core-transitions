@@ -16,7 +16,7 @@
     --launcher-icon-m: 28px;
     --launcher-top-m: 20px;
     --launcher-left-m: 16px;
-
+    --topbar-h: 70px;
     --brand:#5B4424;
     --paper:#F6EFE5;
     --beige:#E9D8BF;
@@ -39,7 +39,7 @@
 }
 
 
-.topbar{ position: sticky; top: 0; z-index: var(--z-topbar); }
+
 .sidebar{ z-index: var(--z-sidebar); }
 .sb-tip{ z-index: calc(var(--z-sidebar) + 1); } /* the tiny hover tip */
 
@@ -73,7 +73,8 @@ body {
     min-height: 100vh;
 }
 body.is-auth {
-    background: var(--paper) !important;
+    background: var(--paper);
+    --topbar-h: 0px;
 }
 
 h1, h2, h3, h4, h5, h6,
@@ -91,6 +92,9 @@ button, input, select, textarea, .sidebar__link, .btn {
     font-family: var(--font-body);
     font-weight: 500;
 }
+body.sb-lock .sidebar { width: var(--sidebar-mini, 64px); }
+body.sb-lock .sidebar__brand,
+body.sb-lock .sidebar__text { display: none; }
 
 .sidebar__launcher{  z-index: var(--z-topbar);}
 .sidebar__launcher,
@@ -113,8 +117,14 @@ button, input, select, textarea, .sidebar__link, .btn {
     display:flex;flex-direction:column;overflow-x:visible;overflow-y:auto;
     transition:width .25s ease,left .25s ease;
 }
-.sidebar__header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px}
-.sidebar__brand{font:700 18px/1.1 var(--font-heading);white-space:nowrap}
+.sidebar__header{display:flex;align-items:center;justify-content:space-between;padding:12px 8px}
+nav.sidebar .sidebar__brand-img{
+    display: block;
+    transform: translateX(-15px);
+    height: 30px;
+}
+.sidebar__brand { display:flex; align-items:center; }
+.sidebar__brand-img{ height:26px; width:auto; margin-left: -6px;}
 .sidebar__menu{padding:8px 6px}
 .sidebar__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .sidebar__icon{width:22px;height:22px;object-fit:contain;filter:brightness(0) invert(1)}
@@ -147,9 +157,18 @@ button, input, select, textarea, .sidebar__link, .btn {
 }
 .sidebar__text{transition:opacity .18s ease,visibility .18s ease}
 
-.main-content{flex:1;padding:1rem;transition:margin-left .25s ease,transform .25s ease;
+.main-content{flex:1;
+    margin-top: var(--topbar-h);
+    padding:1rem;
+    transition:margin-left .25s ease,transform .25s ease;
     position: relative;
-    transform: none;  }
+    overflow-y: auto;
+    overscroll-behavior-y: none;
+    transform: none;
+    height: calc(100dvh - var(--topbar-h));
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: auto; }
+
 .sb-tip{
     position: absolute;
     left: calc(100% + 8px);
@@ -255,9 +274,9 @@ button, input, select, textarea, .sidebar__link, .btn {
 
     min-height: 100dvh;
     display: grid;
-    grid-template-columns: minmax(320px, 45%) 1fr; /* left hero | right panel */
+    grid-template-columns: minmax(320px, 50%) 1fr;
     align-items: stretch;
-    background: none !important;
+    background: none;
 
 }
 .login-hero{
@@ -293,10 +312,10 @@ button, input, select, textarea, .sidebar__link, .btn {
 
 .login-hero__brand{
     position: absolute;
-    top: 24px;
-    left: 56px;
+    top: 23px;
+    left: 30px;
 }
-.login-hero__brand .brand{height:28px}
+.login-hero__brand .brand{height:37px}
 .login-hero__copy{ max-width: 520px; }
 
 /* === Mobile: keep a thin left hero with smaller curve + knob === */
@@ -376,9 +395,11 @@ body.is-auth .sidebar,
 body.is-auth .sidebar__launcher { display: none !important; }
 
 body.is-auth .main-content{
-    padding: 0 !important;        /* remove the 1rem inner padding */
-    margin-left: 0 !important;    /* remove the 64px sidebar offset on desktop */
-    background: transparent !important;
+    padding: 0;
+    margin-left: 0;
+    margin-top: 0;
+    height: 100dvh;
+    background: transparent;
 }
 
 /* If your <main> has main-content--flush, keep this as a safety net */
@@ -467,9 +488,9 @@ body.is-auth .main-content{
 .btn-primary{
     background:var(--brand);
     color:#fff;
-    box-shadow:0 8px 0 rgba(0,0,0,.12);
 }
-.btn-primary:hover{filter:brightness(1.05)}
+.btn-primary:hover{
+    background: #78613c;}
 
 .btn-sm { padding:10px 20px; border-radius:22px; font-size:14px; }
 .btn-md { padding:14px 28px; }
@@ -483,22 +504,26 @@ body.is-auth .main-content{
 .g-recaptcha{margin-top:8px}
 
 .topbar{
-    position: sticky;
-    top: 0;
     align-items: center;
     justify-content: space-between;
     padding: 10px 16px;
-    background: var(--paper, #F6EFE5);
+    background: #fff;
     border: 0;
     display:grid;
     grid-template-columns: auto minmax(0,1fr) auto; /* burger | title | user */
     gap: 10px;
     flex-wrap: nowrap;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--topbar-h);
+    z-index: var(--z-topbar);
 }
 .topbar__left{ padding-left: 40px; min-width:0; }
 .topbar__title{
     margin:0; font: 800 2rem/1.2 var(--font-heading, "Poppins", system-ui);
-    color: #57441e; letter-spacing:.05em;
+    color: #231f21; letter-spacing:.05em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .topbar__burger{ display:none; }
@@ -716,21 +741,46 @@ body.is-auth .main-content{
 .userchip__menu{ display:none !important; }
 
 /* Breadcrumbs */
-.crumbs{
-    display:flex; align-items:center; gap:8px;
-    margin-top:4px; /* tucks under the H1 */
-    font-size: .95rem; color: var(--muted, #6B7280);
-    flex-wrap: wrap;
+.breadcrumbs{
+    --bc-link:   #9aa3af;
+    --bc-current:#111827;
+    --bc-sep:    #e5e7eb;
+    font-size: .95rem;
+    margin: .25rem 0 0;
 }
-.crumb a{
-    color: inherit; text-decoration: none;
+.breadcrumbs__list{
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: .5rem .6rem;
+    padding: 0;
+    margin: 0;
 }
-.crumb a:hover{ text-decoration: underline; }
-.crumb.is-current{ color: #2B2B2B; font-weight: 600; }
-.crumb-sep{ opacity:.5; }
-@media (max-width: 640px){
-    .crumbs{ font-size: .9rem; gap:6px; }
+.breadcrumbs__link{
+    color: var(--bc-link);
+    font-weight: 700;
+    text-decoration: none;
 }
-/* Layer sanity everywhere */
-.topbar{ position: sticky; top: 0; z-index: var(--z-topbar); }
-.sidebar{ z-index: var(--z-sidebar); }
+.breadcrumbs__link:hover,
+.breadcrumbs__link:focus{
+    text-decoration: underline;
+    outline: none;
+}
+.breadcrumbs__current{
+    color: var(--bc-current);
+    font-weight: 700;
+}
+
+.breadcrumbs__sep{
+    line-height: 0;
+    display: inline-flex;
+    align-items: center;
+    color: var(--bc-sep);
+}
+.breadcrumbs__sep svg{
+    display: block;
+}
+
+@media (max-width:480px){
+    .breadcrumbs{ font-size:.9rem; }
+}

@@ -48,7 +48,7 @@ if (!empty($crumbs)) {
 ?>
 
 <?php if (!empty($crumbs)): ?>
-    <nav class="breadcrumbs" aria-label="<?= h(__('Breadcrumb')) ?>">
+    <nav class="breadcrumbs breadcrumbs--topbar" aria-label="<?= h(__('Breadcrumb')) ?>">
         <ol class="breadcrumbs__list">
             <?php if (!$firstIsHome): ?>
                 <li class="breadcrumbs__item">
@@ -82,49 +82,3 @@ if (!empty($crumbs)) {
     </nav>
 <?php endif; ?>
 
-<style>
-    .breadcrumbs{
-        --bc-theme: #5B4424;
-        --bc-muted: #9aa3af;
-        --bc-sep:   #cfd6dd;
-        font-size: .95rem;
-        margin: .25rem 0 0;
-    }
-    .breadcrumbs__list{
-        list-style: none;
-        display: flex;
-        align-items: center;
-        gap: .4rem .6rem;
-        padding: 0;
-        margin: 0;
-    }
-    .breadcrumbs__link{
-        color: var(--bc-theme);
-        font-weight: 700;
-        text-decoration: none;
-    }
-    .breadcrumbs__link:hover,
-    .breadcrumbs__link:focus{
-        text-decoration: underline;
-        outline: none;
-    }
-    .breadcrumbs__current{
-        color: var(--bc-muted);
-        font-weight: 700;
-    }
-
-    /* Chevron separator */
-    .breadcrumbs__sep{
-        line-height: 0;
-        display: inline-flex;
-        align-items: center;
-        color: var(--bc-sep);
-    }
-    .breadcrumbs__sep svg{
-        display: block;
-    }
-
-    @media (max-width:480px){
-        .breadcrumbs{ font-size:.9rem; }
-    }
-</style>

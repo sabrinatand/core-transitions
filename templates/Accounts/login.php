@@ -90,7 +90,7 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
         'size'  => Configure::read('Recaptcha.size') ?? 'normal',
     ]) ?>
 
-        <?= $this->Form->button(__('LOG IN'), ['class' => 'btn btn-primary btn-md btn-auto']) ?>
+        <?= $this->Form->button(__('Log in'), ['class' => 'btn btn-primary']) ?>
     <?= $this->Form->end() ?>
     </section>
 </div>
