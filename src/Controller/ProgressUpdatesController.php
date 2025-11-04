@@ -3,286 +3,365 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Cake\Routing\Router;
-use Cake\Utility\Text;
-use Cake\Http\Exception\ForbiddenException;
+use Cake\I18n\FrozenTime;
+use Cake\Http\Exception\InternalErrorException;
 
-class NewsEventsController extends AppController
+class ProgressUpdatesController extends AppController
 {
-    public function initialize(): void
-    {
-        parent::initialize();
-        $this->loadComponent('Authentication.Authentication');
-        $this->Authentication->allowUnauthenticated(['index', 'view']);
-    }
-
-    /* ---------- Public ---------- */
-
     public function index()
     {
-        $this->Authorization->skipAuthorization();
+        $order = $this->request->getQuery('order', 'latest');
+        $dir = ($order === 'oldest') ? 'ASC' : 'DESC';
 
-        $items = $this->NewsEvents->find()
-            ->select(['id','title','slug','kind','created','image_path','image_alt','body'])
-            ->order(['created' => 'DESC'])
-            ->limit(30)
-            ->all();
+        $identity = $this->request->getAttribute('identity');
+        $role = strtolower((string)($identity?->get('role') ?? ''));
+        $allowed = ['admin', 'supportworker'];
+        if (!$identity || !in_array($role, $allowed, true)) {
+            $this->Flash->error(__('You are not allowed to access shift note.'));
+            return $this->redirect('/');
+        }
 
-        $this->set(compact('items'));
+        $query = $this->ProgressUpdates
+            ->find()
+            ->contain([
+                'Participants',
+                'Accounts',
+                'Activities' => ['NdisGoals'],
+            ])
+            ->orderBy(['ProgressUpdates.created' => $dir]);
+
+        $query = $this->Authorization->applyScope($query, 'index');
+        $progressUpdates = $this->paginate($query);
+        $this->set(compact('progressUpdates', 'order'));
     }
 
-    public function view(int $id)
+    public function view($id = null)
     {
-        $this->Authorization->skipAuthorization();
-        $item = $this->NewsEvents->get($id);
-        $this->set(compact('item'));
-    }
-
-    private function requireAdmin(): void
-    {
-        $role = $this->request->getAttribute('identity')?->get('role');
-        if ($role !== 'admin') {
-            throw new ForbiddenException('Admins only.');
+        $progressUpdate = $this->ProgressUpdates->get($id, [
+            'contain' => [
+                'Participants',
+                'Accounts',
+                'Activities' => ['NdisGoals'],
+            ]
+        ]);
+        $this->Authorization->authorize($progressUpdate, 'view');
+        $redirect = $this->request->getQuery('redirect');
+        if (!$redirect) {
+            $redirect = ['controller' => 'Activities', 'action' => 'view', $progressUpdate->activity_id];
         }
-        $this->Authorization->skipAuthorization();
-    }
-
-    public function manage()
-    {
-        $this->requireAdmin();
-
-        $q         = trim((string)$this->request->getQuery('q', ''));
-        $kind      = strtolower((string)$this->request->getQuery('kind', 'all'));
-        $sortBy    = (string)$this->request->getQuery('sort_by', '');
-        $sort      = $this->request->getQuery('sort');
-        $direction = $this->request->getQuery('direction');
-
-        $N = $this->NewsEvents;
-        $query = $N->find()
-            ->select(['id', 'title', 'slug', 'kind', 'created', 'image_path']);
-
-        if (in_array($kind, ['news', 'event'], true)) {
-            $query->where([$N->aliasField('kind') => $kind]);
-        }
-
-        if ($q !== '') {
-            $like = '%' . addcslashes($q, '%_') . '%';
-            $query->where(function ($exp) use ($like, $N) {
-                return $exp->or([
-                    $N->aliasField('title') . ' LIKE' => $like,
-                    $N->aliasField('body')  . ' LIKE' => $like,
-                ]);
-            });
-        }
-
-        if (!$sort && $sortBy !== '') {
-            switch ($sortBy) {
-                case 'az':
-                case 'name_asc':
-                    $query->orderAsc($N->aliasField('title'));
-                    break;
-                case 'za':
-                case 'name_desc':
-                    $query->orderDesc($N->aliasField('title'));
-                    break;
-                case 'oldest':
-                    $query->orderAsc($N->aliasField('created'));
-                    break;
-                case 'newest':
-                default:
-                    $query->orderDesc($N->aliasField('created'));
-                    break;
-            }
-        }
-
-        $this->paginate = $this->paginate + [
-                'limit' => 10,
-                'order' => [$N->aliasField('created') => 'DESC'],
-            ];
-
-        $items = $this->paginate($query);
-
-        $this->set(compact('items', 'q', 'kind', 'sortBy'));
-        $this->render('manage');
+        $this->set(compact('progressUpdate', 'redirect'));
     }
 
     public function add()
     {
-        $this->requireAdmin();
+        $request        = $this->request;
+        $progressUpdate = $this->ProgressUpdates->newEmptyEntity();
 
-        $entity = $this->NewsEvents->newEmptyEntity();
-        if ($this->request->is('post')) {
-            $data = $this->request->getData();
-            $data = $this->normaliseNewsData($data);
+        $activityId = (int)($request->getQuery('activity_id') ?? 0);
+        $isModal    = ((string)$request->getQuery('modal') === '1');
+        $backUrl    = $request->getQuery('back') ?: $request->getData('back');
+        $accept     = strtolower($request->getHeaderLine('Accept'));
+        $isAjax     = $request->is('ajax') || str_contains($accept, 'application/json');
 
-            $entity = $this->NewsEvents->patchEntity($entity, $data);
-
-            $this->processUpload($entity, $this->request->getData('image_file'));
-
-            if (!$entity->getErrors() && $this->NewsEvents->save($entity)) {
-                $this->Flash->success(__('Saved.'));
-                return $this->redirect(['action' => 'manage']);
-            }
-            $this->Flash->error(__('Could not save. Please check errors.'));
+        if (!$isModal && $request->is('get')) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to this endpoint is not allowed.');
         }
 
-        $this->set(compact('entity'));
-        $this->render('form');
-    }
+        $activity = null;
+        $locked   = false;
+        if ($activityId) {
+            $activity = $this->ProgressUpdates->Activities->find()
+                ->contain([
+                    'Participants',
+                    'Accounts' => function ($q) {
+                        return $q->select(['id','first_name','last_name','email','role']);
+                    }
+                ])
+                ->select([
+                    'Activities.id','Activities.participant_id','Activities.account_id',
+                    'Activities.start_time','Activities.finish_time','Activities.title','Activities.status'
+                ])
+                ->where(['Activities.id' => $activityId])
+                ->first();
 
-    public function edit(int $id)
-    {
-        $this->requireAdmin();
-
-        $entity = $this->NewsEvents->get($id);
-        if ($this->request->is(['post', 'put', 'patch'])) {
-            $data = $this->request->getData();
-            $data = $this->normaliseNewsData($data, $entity);
-
-            $entity = $this->NewsEvents->patchEntity($entity, $data);
-
-            $this->processUpload($entity, $this->request->getData('image_file'));
-
-            if (!$entity->getErrors() && $this->NewsEvents->save($entity)) {
-                $this->Flash->success(__('Updated.'));
-                return $this->redirect(['action' => 'manage']);
+            if ($activity) {
+                $locked = true;
             }
-            $this->Flash->error(__('Could not update.'));
         }
 
-        $this->set(compact('entity'));
-        $this->render('form');
+        // GET (modal) -> render element
+        if ($request->is('get') && $isModal) {
+            $this->Authorization->authorize($progressUpdate, 'add');
+
+            $participants = $locked ? [] : $this->ProgressUpdates->Participants->find('list', ['limit' => 200])->toArray();
+            $accounts     = $locked ? [] : $this->ProgressUpdates->Accounts->find('list', [
+                'limit'      => 200,
+                'conditions' => ['role' => 'supportworker']
+            ])->toArray();
+            $activities   = $locked ? [] : $this->ProgressUpdates->Activities->find('list', ['limit' => 200])->toArray();
+
+            $this->viewBuilder()->setLayout('ajax');
+            $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked','backUrl'));
+            return $this->render('/element/add_shift_note_modal');
+        }
+
+        // POST/PUT/PATCH -> create
+        if ($request->is(['post','put','patch'])) {
+            $postData = (array)$request->getData();
+
+            if ($locked && $activity) {
+
+                $postData['activity_id']    = (int)$activity->id;
+                $postData['participant_id'] = (int)$activity->participant_id;
+
+                $accountId = (int)($activity->account_id ?? 0);
+                if ($accountId <= 0) {
+                    $identity  = $this->request->getAttribute('identity');
+                    $idRole    = strtolower((string)($identity?->get('role') ?? ''));
+                    $idAccount = (int)($identity?->get('id') ?? 0);
+
+                    if ($idAccount > 0 && in_array($idRole, ['supportworker','admin','administrator','superadmin'], true)) {
+                        $accountId = $idAccount;
+                    } else {
+                        $errPayload = [
+                            'success' => false,
+                            'message' => __('This activity has no assigned support worker. Please assign one first.'),
+                            'errors'  => ['account_id' => [__('Support worker is required for a shift note.')]],
+                        ];
+                        if ($isAjax || $isModal) {
+                            return $this->response->withStatus(422)->withType('application/json')
+                                ->withStringBody(json_encode($errPayload, JSON_UNESCAPED_UNICODE));
+                        }
+                        $this->Flash->error($errPayload['message']);
+                        return $this->redirect($this->referer(true));
+                    }
+                }
+                $postData['account_id']  = $accountId;
+
+                $postData['start_time']  = $activity->start_time;
+                $postData['finish_time'] = $activity->finish_time;
+            }
+
+            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, $postData);
+            $this->Authorization->authorize($progressUpdate, 'add');
+
+            if ($this->ProgressUpdates->save($progressUpdate)) {
+
+                $actId = (int)($progressUpdate->activity_id ?? 0);
+                if ($actId > 0) {
+                    $Activities = $this->ProgressUpdates->Activities;
+                    $act        = $activity ?: $Activities->get($actId);
+                    $curStatus  = strtolower((string)($act->status ?? ''));
+                    if (!in_array($curStatus, ['done','completed'], true)) {
+                        $act = $Activities->patchEntity($act, ['status' => 'done'], ['validate' => false]);
+                        // 忽略失败，不阻断主流程
+                        try { $Activities->save($act); } catch (\Throwable $e) {}
+                    }
+                }
+
+                $target = $backUrl ?: $this->getRequest()->referer(true);
+                if (!$target) {
+                    if (!empty($progressUpdate->participant_id)) {
+                        $target = [
+                            'controller' => 'Participants',
+                            'action'     => 'view',
+                            (int)$progressUpdate->participant_id,
+                            '?' => ['modal' => 1, 'tab' => 'goals']
+                        ];
+                    } else {
+                        $target = ['controller' => 'Activities', 'action' => 'index'];
+                    }
+                }
+                $redirect = \Cake\Routing\Router::url($target, false);
+
+                if ($isAjax || $isModal) {
+                    $participantId = (int)($progressUpdate->participant_id
+                        ?? ($activity->participant_id ?? 0));
+
+                    $viewUrl = $actId > 0
+                        ? \Cake\Routing\Router::url([
+                            'controller' => 'Activities',
+                            'action'     => 'viewShiftNote',
+                            $actId,
+                            '?' => ['modal' => 1, 'back' => $backUrl ?: $this->getRequest()->referer(true)]
+                        ], false)
+                        : null;
+
+                    // this is where we want the browser to go if the modal was opened from a PV / list
+                    $redirect = $backUrl ?: $this->getRequest()->referer(true) ?: \Cake\Routing\Router::url(
+                        ['controller' => 'Activities', 'action' => 'index'],
+                        false
+                    );
+
+                    // set the normal server flash even for AJAX
+                    $this->Flash->success(__('The shift note has been saved.'));
+
+                    return $this->response->withType('application/json')
+                        ->withStringBody(json_encode([
+                            'success'        => true,
+                            'created'        => true,
+                            'activity_id'    => $actId,
+                            'participant_id' => $participantId,
+                            'shift_note_id'  => (int)$progressUpdate->id,
+                            'view_url'       => $viewUrl,
+                            'redirect'       => $redirect,    // tell the front-end where to go
+                            'reload'         => true          // force refresh, like complete activity
+                        ], JSON_UNESCAPED_UNICODE));
+                }
+
+
+                $this->Flash->success(__('The shift note has been saved.'));
+                return $this->redirect($redirect);
+            }
+
+            $errors = $progressUpdate->getErrors();
+            if ($isAjax || $isModal) {
+                return $this->response->withStatus(422)
+                    ->withType('application/json')
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => __('Please fix the highlighted fields.'),
+                        'errors'  => $errors
+                    ], JSON_UNESCAPED_UNICODE));
+            }
+
+            $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
+        }
+
+        $participants = $locked ? [] : $this->ProgressUpdates->Participants->find('list', ['limit' => 200])->toArray();
+        $accounts     = $locked ? [] : $this->ProgressUpdates->Accounts->find('list', [
+            'limit'      => 200,
+            'conditions' => ['role' => 'supportworker']
+        ])->toArray();
+        $activities   = $locked ? [] : $this->ProgressUpdates->Activities->find('list', ['limit' => 200])->toArray();
+
+        $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked'));
     }
 
-    public function delete(int $id)
+
+
+
+    public function delete($id = null)
     {
-        $this->requireAdmin();
         $this->request->allowMethod(['post', 'delete']);
 
-        $entity = $this->NewsEvents->get($id);
-        if ($this->NewsEvents->delete($entity)) {
-            if (!empty($entity->image_path)) {
-                @unlink(WWW_ROOT . ltrim($entity->image_path, '/'));
-            }
-            $this->Flash->success(__('Deleted.'));
+        $progressUpdate = $this->ProgressUpdates->get($id);
+        $this->Authorization->authorize($progressUpdate, 'delete');
+
+        $activityId = $progressUpdate->activity_id ?? null;
+        $back       = (string)$this->request->getQuery('back', '');
+
+        $ok = $this->ProgressUpdates->delete($progressUpdate);
+        if ($ok) {
+            $this->Flash->success(__('The shift note has been deleted.'));
         } else {
-            $this->Flash->error(__('Delete failed.'));
+            $this->Flash->error(__('The shift note could not be deleted. Please, try again.'));
         }
 
-        return $this->redirect(['action' => 'manage']);
-    }
+        $fallback = $activityId
+            ? ['controller' => 'Activities', 'action' => 'view', $activityId]
+            : ['action' => 'index'];
 
-    /**
-     * Strip < and > from texty fields and normalise slug
-     */
-    private function normaliseNewsData(array $data, $entity = null): array
+        if ($this->request->is('ajax')) {
+            $this->set([
+                'success'  => (bool)$ok,
+                'redirect' => $back !== '' ? $back : $this->Url->build($fallback),
+            ]);
+            $this->viewBuilder()->setOption('serialize', ['success', 'redirect']);
+            return;
+        }
+
+        if ($back !== '') {
+            return $this->redirect($back);
+        }
+
+        return $this->redirect($fallback);
+    }
+    public function edit($id = null)
     {
-        $stripAngles = function (?string $v): ?string {
-            if ($v === null) {
-                return null;
+        $progressUpdate = $this->ProgressUpdates->get($id, [
+            'contain' => [
+                'Participants',
+                'Accounts',
+                'Activities' => ['Participants', 'SupportWorkers'],
+            ]
+        ]);
+        $this->Authorization->authorize($progressUpdate, 'edit');
+
+        $req        = $this->request;
+        $activityId = (int)($progressUpdate->activity_id ?? 0);
+
+        // ---- helpers
+        $absUrl = function ($urlLike): string {
+            return \Cake\Routing\Router::url($urlLike, true);
+        };
+        $sanitizeBack = function (?string $raw) use ($absUrl): string {
+            $raw = trim((string)$raw);
+            if ($raw === '') return '';
+            if (preg_match('~^https?://~i', $raw)) {
+                try {
+                    $u = new \Cake\Http\Uri($raw);
+                    $hostOk = $u->getHost() === (new \Cake\Http\ServerRequest())->host();
+                    $schemeOk = in_array($u->getScheme(), ['http','https'], true);
+                    return ($hostOk && $schemeOk) ? (string)$u : '';
+                } catch (\Throwable $e) {
+                    return '';
+                }
             }
-            return str_replace(['<', '>'], '', trim($v));
+            return '';
         };
 
-        if (isset($data['title'])) {
-            $data['title'] = $stripAngles((string)$data['title']);
+        $backParam   = $sanitizeBack((string)($req->getData('back') ?: $req->getQuery('back') ?: ''));
+        $refAbs      = '';
+        $refRaw      = (string)$req->referer(true);
+        if ($refRaw && preg_match('~^https?://~i', $refRaw)) {
+            $refAbs = $sanitizeBack($refRaw);
         }
 
-        if (!empty($data['slug'])) {
-            // user gave a slug – clean it to the expected pattern
-            $clean = strtolower((string)$data['slug']);
-            $clean = str_replace(' ', '-', $clean);
-            $clean = preg_replace('/[^a-z0-9\-]/', '', $clean);
-            $clean = preg_replace('/-+/', '-', $clean);
-            $data['slug'] = trim($clean, '-');
-        } elseif (!empty($data['title'])) {
-            // auto-generate from title
-            $data['slug'] = Text::slug(strtolower($data['title']));
+        $fallbackAbs = $activityId > 0
+            ? $absUrl(['controller' => 'Activities', 'action' => 'view', $activityId])
+            : $absUrl(['controller' => 'Activities', 'action' => 'index']);
+
+        $backAbs = $backParam !== '' ? $backParam : ($refAbs !== '' ? $refAbs : $fallbackAbs);
+
+        $accept = strtolower($req->getHeaderLine('Accept'));
+        $isAjax = $req->is('ajax') || str_contains($accept, 'application/json');
+
+        if ($req->is(['patch','post','put'])) {
+            $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, (array)$req->getData());
+
+            if ($this->ProgressUpdates->save($progressUpdate)) {
+                $this->Flash->success(__('The shift note has been saved.'));
+
+                if ($isAjax) {
+                    return $this->response->withType('application/json')
+                        ->withStringBody(json_encode([
+                            'success'  => true,
+                            'redirect' => $backAbs,
+                        ], JSON_UNESCAPED_UNICODE));
+                }
+
+                return $this->redirect($backAbs);
+            }
+
+            if ($isAjax) {
+                return $this->response->withStatus(422)->withType('application/json')
+                    ->withStringBody(json_encode([
+                        'success' => false,
+                        'message' => __('The shift note could not be saved. Please, try again.'),
+                        'errors'  => $progressUpdate->getErrors(),
+                    ], JSON_UNESCAPED_UNICODE));
+            }
+
+            $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
-        if (isset($data['body'])) {
-            // body is still plain text textarea, block angles here too
-            $data['body'] = $stripAngles((string)$data['body']);
-        }
+        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
+        $accounts     = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+        $activities   = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
 
-        if (isset($data['image_alt'])) {
-            $data['image_alt'] = $stripAngles((string)$data['image_alt']);
-        }
-
-        // kind should be lowercase 'news'|'event'
-        if (isset($data['kind'])) {
-            $data['kind'] = strtolower((string)$data['kind']);
-        }
-
-        return $data;
+        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
     }
 
-    /**
-     * Image upload: same as before, just keeps errors on the entity
-     */
-    private function processUpload($entity, $uploaded): void
-    {
-        if (empty($uploaded) || !is_object($uploaded)) {
-            return;
-        }
 
-        if ($uploaded->getError() === UPLOAD_ERR_NO_FILE) {
-            return;
-        }
-
-        if ($uploaded->getError() !== UPLOAD_ERR_OK) {
-            $entity->setError('image_path', __('Image upload failed.'));
-            return;
-        }
-
-        $allowedMime       = ['image/jpeg', 'image/png', 'image/webp'];
-        $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
-        $forbiddenExtensions = ['php', 'phtml', 'shtml', 'sh', 'exe', 'js', 'pl', 'cgi'];
-        $maxSize = 2 * 1024 * 1024; // 2 MB
-
-        $clientName = $uploaded->getClientFilename() ?? '';
-        $extension  = strtolower(pathinfo($clientName, PATHINFO_EXTENSION));
-
-        if (in_array($extension, $forbiddenExtensions, true)) {
-            $entity->setError('image_path', __('Invalid file extension. Only JPG, JPEG, PNG, and WEBP allowed.'));
-            return;
-        }
-
-        $tmpPath = $uploaded->getStream()->getMetadata('uri');
-        $finfo   = new \finfo(FILEINFO_MIME_TYPE);
-        $detectedMime = $finfo->file($tmpPath);
-
-        if (!in_array($extension, $allowedExtensions, true)) {
-            $entity->setError('image_path', __('Invalid file extension. Only JPG, JPEG, PNG, and WEBP allowed.'));
-            return;
-        }
-
-        if (!in_array($detectedMime, $allowedMime, true)) {
-            $entity->setError('image_path', __('Uploaded file is not a valid image.'));
-            return;
-        }
-
-        if ($uploaded->getSize() > $maxSize) {
-            $entity->setError('image_path', __('Image must be under 2MB.'));
-            return;
-        }
-
-        $dir = WWW_ROOT . 'img' . DS . 'news';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
-        }
-
-        $slug = $entity->slug ?: Text::slug(strtolower($entity->title ?? 'news'));
-
-        $finalName = sprintf('%s-%s.%s', time(), $slug, $extension);
-        $dest      = $dir . DS . $finalName;
-
-        $uploaded->moveTo($dest);
-
-        $entity->image_path = 'news/' . $finalName;
-
-        if ($entity->isNew() && empty($entity->image_alt)) {
-            $entity->image_alt = $entity->title;
-        }
-    }
 }
