@@ -428,7 +428,8 @@
 .rf-field { margin-bottom:14px; }
 .rf-actions { display:flex; gap:10px; margin-top:16px; }
 
-.modal-overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);}
+.modal-overlay{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);}
 .modal-content{background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:16px;width:min(520px,92vw);}
 .modal-sm{width:min(420px,92vw);}
 .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
