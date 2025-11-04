@@ -8,6 +8,9 @@ use Cake\Routing\Router;
 
 $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
+$fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
+$goalsIndexAbs    = Router::url(['controller' => 'NdisGoals', 'action' => 'index'], true);
+
 $this->set('breadcrumbs', [
     ['title' => __('Activities'), 'url' => ['controller' => 'Activities', 'action' => 'index']],
 ]);
@@ -58,6 +61,10 @@ $sName = $activity->support_worker
 $fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
 $explicitBack     = (string)($this->getRequest()->getQuery('back') ?? '');
 $backSafe         = $fallbackIndexAbs;
+$selfUrl = Router::url(
+    ['controller' => 'Activities', 'action' => 'view', $activity->id, '?' => array_filter(['back' => $explicitBack])],
+    true
+);
 
 /** self URL (absolute) to feed into back param of child pages */
 $selfUrl = Router::url(
@@ -134,7 +141,10 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             <?php if ($can('delete')): ?>
                 <?= $this->Html->link(
                     __('Delete'),
-                    ['action' => 'delete', $activity->id],
+                    // pass redirect preference: explicit back if present, else a safe goals index
+                    ['action' => 'delete', $activity->id, '?' => [
+                        'redirect' => $explicitBack !== '' ? $explicitBack : $goalsIndexAbs,
+                    ]],
                     [
                         'class'              => 'btn rf-btn danger',
                         'data-confirm'       => true,

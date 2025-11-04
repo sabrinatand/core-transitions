@@ -1190,8 +1190,8 @@ class ActivitiesController extends AppController
     public function delete($id = null)
     {
         $this->request->allowMethod(['post', 'delete']);
-        $activity = $this->Activities->get($id);
 
+        $activity = $this->Activities->get($id);
         $this->Authorization->authorize($activity, 'delete');
 
         if ($this->Activities->delete($activity)) {
@@ -1200,8 +1200,12 @@ class ActivitiesController extends AppController
             $this->Flash->error(__('The activity could not be deleted. Please, try again.'));
         }
 
-        $queryParams = $this->request->getQueryParams();
-        return $this->redirect(['action' => 'index', '?' => $queryParams]);
+        $redir = $this->request->getQuery('redirect')
+            ?? $this->request->getQuery('back')
+            ?? $this->referer(true)
+            ?? ['controller' => 'NdisGoals', 'action' => 'index'];
+
+        return $this->redirect($redir);
     }
 
     public function feed()

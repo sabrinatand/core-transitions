@@ -42,8 +42,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         </h1>
     </div>
 
-
-
     <?php
     $goalTabs = ['active' => __('Active Goals')];
     if ($role === 'admin') {
@@ -196,7 +194,23 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 if ($desc !== '') $desc = mb_strwidth($desc) > 110 ? rtrim(mb_strimwidth($desc, 0, 110, '…')) : $desc;
 
                 $status  = $chipForStatus((string)$g->status);
-                $actsUrl = $this->Url->build(['controller'=>'Activities','action'=>'listForGoal',$g->id,'?' => ['limit'=>20]]);
+                $goalsIndexAbs = $this->Url->build([
+                    'controller' => 'NdisGoals',
+                    'action'     => $inArchived ? 'archived' : 'index',
+                    '?'          => $this->request->getQueryParams(),
+                    '_full'      => true,
+                ], ['escape' => false]);
+
+// Pass ?back= to listForGoal so Activity links inherit it
+                $actsUrl = $this->Url->build([
+                    'controller' => 'Activities',
+                    'action'     => 'listForGoal',
+                    $g->id,
+                    '?'          => [
+                        'limit' => 20,
+                        'back'  => $goalsIndexAbs,
+                    ],
+                ], ['escape' => false]);
                 $isArchivedEntity = $inArchived
                     || (string)($g->status ?? '') === 'archived'
                     || !empty($g->archived)
