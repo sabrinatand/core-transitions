@@ -1,28 +1,26 @@
 /* container + input padding for the icon */
 .pw-wrap { position: relative; }
-.pw-input { padding-right: 2.5rem; }
+.pw-input { padding-right: 2.75rem; }
 
 button.pw-eye-btn{
     all: unset;
     position: absolute;
-    right: .75rem;
-    top: 40%;
-    transform: translateY(calc(-50% - 2px));
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    inset-inline-end: .75rem;
+    inset-block-start: 50%;
+    transform: translateY(-80%);
+    display: grid; place-items: center;
     width: 2rem; height: 2rem;
     cursor: pointer;
     color: #6b5e52;
 }
-button.pw-eye-btn:focus {
+button.pw-eye-btn:focus-visible{
     outline: none;
     box-shadow: 0 0 0 2px var(--focus, #c9ae7a);
     border-radius: 50%;
 }
-button.pw-eye-btn i { pointer-events: none; } /* makes clicks land on the button */
-
-
+button.pw-eye-btn i{ pointer-events: none; font-size: 1.4rem; }
+.rf-form .rf-input.sm + .pw-eye-btn{ width: 1.6rem; height: 1.6rem; }
+.rf-form .rf-input.sm + .pw-eye-btn i{ font-size: .9rem; }
 .panel-sub{
     margin: 7px 0 20px;
     color: #6b5e52;
@@ -38,7 +36,7 @@ button.pw-eye-btn i { pointer-events: none; } /* makes clicks land on the button
     gap: 8px;
     text-decoration: none;
     font-weight: 700;
-    color: #6b5e52;              /* same muted tone as login */
+    color: #6b5e52;
 }
 .back-link:hover{
     color: #111827;
@@ -46,7 +44,7 @@ button.pw-eye-btn i { pointer-events: none; } /* makes clicks land on the button
     text-underline-offset: 2px;
 }
 .back-link .ico{
-    font-size: 16px;             /* the arrow */
+    font-size: 16px;
     line-height: 1;
-    transform: translateY(1px);  /* tiny optical nudge */
+    transform: translateY(1px);
 }

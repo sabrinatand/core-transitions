@@ -5,6 +5,9 @@
  * @var bool $fromParticipants
  */
 $this->assign('title', $fromParticipants ? __('Add Participant') : __('Add Account'));
+$this->Html->css('forms.css', ['block' => true]);
+$this->Html->script('show-password.js', ['block' => true]);
+
 $fromParticipants = $fromParticipants ?? false;
 $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 ?>

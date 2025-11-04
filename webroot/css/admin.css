@@ -1,18 +1,10 @@
 /* Layout */
-.adb-shell.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
 .adb-header { margin-bottom: 16px; }
 .adb-title { font: 700 24px/1.2 var(--font-heading); color: var(--brand); margin: 0 0 8px; }
 .adb-greeting h2 { font: 700 32px/1.2 var(--font-heading); margin: 0; }
 .adb-greeting .muted { color: var(--muted); margin-top: 6px; }
 
-.adb-grid {
-    display: grid;
-    grid-template-columns: 1.8fr 1fr;
-    gap: 24px;
-}
-@media (max-width: 1024px) {
-    .adb-grid { grid-template-columns: 1fr; }
-}
+
 
 /* Cards & helpers */
 .card {
@@ -24,28 +16,6 @@
 .section-title { margin: 0 0 12px; font: 700 18px/1.2 var(--font-heading); }
 
 /* KPI */
-.kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(200px, 1fr));
-    gap: 20px;
-    margin-bottom: 24px;
-}
-.kpi {
-    text-align: center;
-    display: grid;
-    grid-template-rows: auto auto auto;
-    align-items: center;
-    min-height: 210px;
-}
-.kpi-icon { font-size: 44px; line-height: 1; color: #2c7be5; }
-.kpi-icon.green { color: #2a9d4b; }
-.kpi-icon-img{
-    width: 40px;
-    height: 40px;
-    object-fit: contain;
-}
-.kpi-label { font: 600 18px/1.25 var(--font-body); margin-top: 8px; }
-.kpi-value { font: 800 40px/1 var(--font-heading); margin-top: 10px; }
 
 /* Approvals */
 .approvals .approval-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
@@ -593,20 +563,11 @@
     border:1px dashed #e6e0d6; background:#fbf7f1; padding:10px 12px; border-radius:10px;
 }
 /* Layout */
-.adb-shell.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
 .adb-header { margin-bottom: 16px; }
 .adb-title { font: 700 24px/1.2 var(--font-heading); color: var(--brand); margin: 0 0 8px; }
 .adb-greeting h2 { font: 700 32px/1.2 var(--font-heading); margin: 0; }
 .adb-greeting .muted { color: var(--muted); margin-top: 6px; }
-
-.adb-grid {
-    display: grid;
-    grid-template-columns: 1.8fr 1fr;
-    gap: 24px;
-}
-@media (max-width: 1024px) {
-    .adb-grid { grid-template-columns: 1fr; }
-}
 
 /* Cards & helpers */
 .card {
@@ -616,30 +577,6 @@
     padding: 20px;
 }
 .section-title { margin: 0 0 12px; font: 700 18px/1.2 var(--font-heading); }
-
-/* KPI */
-.kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(200px, 1fr));
-    gap: 20px;
-    margin-bottom: 24px;
-}
-.kpi {
-    text-align: center;
-    display: grid;
-    grid-template-rows: auto auto auto;
-    align-items: center;
-    min-height: 210px;
-}
-.kpi-icon { font-size: 44px; line-height: 1; color: #2c7be5; }
-.kpi-icon.green { color: #2a9d4b; }
-.kpi-icon-img{
-    width: 40px;
-    height: 40px;
-    object-fit: contain;
-}
-.kpi-label { font: 600 18px/1.25 var(--font-body); margin-top: 8px; }
-.kpi-value { font: 800 40px/1 var(--font-heading); margin-top: 10px; }
 
 /* Approvals */
 .approvals .approval-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }

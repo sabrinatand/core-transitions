@@ -488,6 +488,13 @@ echo $this->Html->css('support');
 </div>
 
 <style>
+    #pvModalBody{
+        max-block-size: 90dvh;
+        block-size: 90dvh;
+        display: flex;
+        flex-direction: column;
+        min-block-size: 0;
+    }
     .pvm-panel[hidden]{display:none}
     .pill{ padding:2px 8px; border-radius:12px; font-size:.95rem;color:#605e5b; }
     .st-in-progress{ background:#e7f3ff; }
@@ -501,9 +508,65 @@ echo $this->Html->css('support');
     .dash-toggle input[type="checkbox"]{ transform: scale(1.05); cursor:pointer; }
     .dash-toggle-text{ opacity:.85; }
 
-    .pvm-shell{ display:grid; grid-template-columns:300px 1fr; min-height:560px; }
-    @media (max-width:880px){ .pvm-shell{ grid-template-columns:1fr; } }
-    .pvm-side{ display:flex; flex-direction:column; gap:14px; background:#f7f4ef; border-right:1px solid #eee6d9; padding:16px; }
+    .pvm-shell{
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        block-size: 100%;
+        min-block-size: 0; }
+
+    @media (max-width: 880px){
+        #pvModalBody .pvm-shell{
+            grid-template-columns: 1fr;
+            grid-template-rows: auto 1fr;
+        }
+
+        #pvModalBody .pvm-side{
+            grid-row: 1;
+            background: transparent;
+            border-right: 0;
+            border-bottom: 1px solid #eee6d9;
+            padding: 10px 12px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            overflow: hidden;
+        }
+
+        #pvModalBody .pvm-side .pvm-tab{
+            width: 100%;
+            height: 44px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: #F6F2EA;
+            color: #3b2f1c;
+            font-weight: 700;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #pvModalBody .pvm-side .pvm-tab:hover{ background:#EFE6D7; }
+        #pvModalBody .pvm-side .pvm-tab.is-active,
+        #pvModalBody .pvm-side .pvm-tab[aria-selected="true"]{
+            background:#7a5a2e;
+            color:#fff;
+        }
+
+        #pvModalBody .pvm-main{
+            grid-row: 2;
+            padding: 16px;
+            overflow: auto;
+        }
+    }
+    .pvm-side{
+        block-size: 100%;
+        overflow: auto;
+        display:flex;
+        flex-direction:column;
+        gap:14px;
+        background:#f7f4ef;
+        border-right:1px solid #eee6d9;
+        padding:16px; }
     .pvm-side .pvm-tab{ display:flex; align-items:center; justify-content:center; height:48px; padding:0 16px; width:100%; border:1px solid transparent; border-radius:14px; background:#f3efe7; color:#3b2f1c; font-weight:700; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; transition:background .18s, color .18s, transform .12s, box-shadow .18s; }
     .pvm-side .pvm-tab:hover{ background:#ece4d5; }
     .pvm-side .pvm-tab.is-active, .pvm-side .pvm-tab[aria-selected="true"]{ background:#7a5a2e; color:#fff; border-color:transparent; }

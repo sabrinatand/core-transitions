@@ -36,13 +36,15 @@ $roleChip = function (?string $role): string {
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
-<section class="container">
-    <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:10px;">
-        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-            <?php $this->start('page_heading'); ?>
-            <h1 class="topbar__title">All accounts<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-                <?= $this->Paginator->counter(__('({{count}} total)')) ?></h1>
-            <?php $this->end(); ?>
+<section class="adb-shell container">
+    <div class="page-heading">
+        <h1 class="page-heading__title">
+            <?= __('Accounts') ?>
+            <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+            </span>
+        </h1>
+    </div>
 
       </span>
         </div>

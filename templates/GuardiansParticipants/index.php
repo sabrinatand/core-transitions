@@ -14,18 +14,18 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
-<section class="container">
-    <header class="list-head" style="display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;">
-        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-            <?php $this->start('page_heading'); ?>
-            <h1 class="topbar__title">
-                <?= __('Connect Guardian') ?>
-                <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-          <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+<section class="adb-shell container gp-shell">
+    <div class="page-heading">
+        <h1 class="page-heading__title">
+            <?= __('Connect Guardian') ?>
+            <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+            <?= $this->Paginator->counter(__('({{count}} total)')) ?>
         </span>
-            </h1>
-            <?php $this->end(); ?>
-        </div>
+        </h1>
+        <p class="page-heading__sub muted" style="margin:.25rem 0 0;">
+            <?= __('Link participants to their guardians. Use Filters to focus on who still needs a guardian.') ?>
+        </p>
+    </div>
 
         <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
             <?= $this->Form->create(null, [

@@ -37,20 +37,18 @@ $status = (string)($this->request->getQuery('status') ?? 'all'); // all | has-sw
 $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_asc | name_desc | newest | oldest
 ?>
 
-<section class="asw-shell" aria-label="<?= h(__('Assign Support Workers')) ?>">
-    <header class="asw-head">
-        <?php $this->start('page_heading'); ?>
-        <h1 class="asw-title">
-            <?= __('Assign Support Worker') ?>
-            <span class="asw-count" data-accounts-counter>
-        <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-      </span>
+<section class="adb-shell container gp-shell" aria-label="<?= h(__('Assign Support Workers')) ?>">
+    <div class="page-heading">
+        <h1 class="page-heading__title">
+            <?= __('Assign Support Workers') ?>
+            <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
+            <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+        </span>
         </h1>
-        <?php $this->end(); ?>
-
-        <p class="asw-sub">
+        <p class="page-heading__sub muted" style="margin:.25rem 0 0;">
             <?= __('Select a participant to assign or remove support workers. Use Filters to focus on who needs attention.') ?>
         </p>
+    </div>
 
         <div class="asw-toolbar" role="toolbar" aria-label="<?= h(__('Filters')) ?>">
             <button id="aswFiltersBtn" class="asw-btn asw-btn--ghost" type="button"
