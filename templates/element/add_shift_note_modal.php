@@ -261,6 +261,12 @@ $this->Form->setTemplates([
                 <small class="rf-error" data-error-for="next_steps" style="display:none;"></small>
             </fieldset>
 
+            <!-- bottom error specifically for hidden-activity-time errors -->
+            <div id="shiftNoteBottomMsg"
+                 class="rf-error-summary"
+                 style="display:none;color:#b91c1c;font-weight:600;background:transparent;border:0;padding:0;margin:10px 0 0;">
+            </div>
+
             <div class="rf-actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
                 <button type="button" class="btn rf-btn" data-close-modal="shiftNoteAddModal"><?= __('Cancel') ?></button>
                 <button type="submit" class="btn rf-btn primary" id="pu_submit"><?= __('Submit') ?></button>
@@ -283,6 +289,7 @@ $this->Form->setTemplates([
 
         const form      = root.querySelector('#shiftNoteAddForm');
         const topMsg    = root.querySelector('#shiftNoteTopMsg');
+        const bottomMsg = root.querySelector('#shiftNoteBottomMsg');
         const submitBtn = root.querySelector('#pu_submit');
 
         if (!form || form.__puBound) return; // avoid double-binding
@@ -298,11 +305,28 @@ $this->Form->setTemplates([
         const T_timeOrder    = <?= json_encode(__('Finish time must be later than or equal to start time.')) ?>;
         const T_fixAll       = <?= json_encode(__('Please fix the highlighted fields.')) ?>;
 
+        // make ALL summary messages show at the bottom, not the top
         function showSummary(msg, ok = false) {
-            if (!topMsg) return;
-            topMsg.className = ok ? 'rf-success-summary' : 'rf-error-summary';
-            topMsg.style.display = 'block';
-            topMsg.textContent = String(msg || '');
+            if (bottomMsg) {
+                bottomMsg.className = ok ? 'rf-success-summary' : 'rf-error-summary';
+                bottomMsg.style.display = 'block';
+                bottomMsg.textContent = String(msg || '');
+            }
+            // always hide the top one so it never shows
+            if (topMsg) {
+                topMsg.style.display = 'none';
+                topMsg.textContent = '';
+            }
+        }
+        function hideSummary() {
+            if (bottomMsg) {
+                bottomMsg.style.display = 'none';
+                bottomMsg.textContent = '';
+            }
+            if (topMsg) {
+                topMsg.style.display = 'none';
+                topMsg.textContent = '';
+            }
         }
         function hideSummary() {
             if (!topMsg) return;
@@ -496,7 +520,7 @@ $this->Form->setTemplates([
                 return;
             }
 
-            submitBtn?.setAttribute('disabled','disabled');
+            submitBtn?.setAttribute('disabled', 'disabled');
 
             try {
                 const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
@@ -514,40 +538,74 @@ $this->Form->setTemplates([
                 const ct   = (res.headers.get('content-type') || '').toLowerCase();
                 const text = await res.text();
 
+                // ----- 422: validation failed -----
                 if (res.status === 422) {
                     let data = {};
                     try { data = JSON.parse(text); } catch {}
-                    if (data && data.errors) {
-                        Object.entries(data.errors).forEach(([name, msgs]) => {
+
+                    // log the raw thing so you can see real keys in DevTools
+                    console.warn('[shift-note] 422 payload:', data || text);
+
+                    const errors = data && data.errors ? data.errors : null;
+
+                    if (errors) {
+                        // paint whatever we got
+                        Object.entries(errors).forEach(([name, msgs]) => {
                             const message =
                                 Array.isArray(msgs) ? msgs.join(' ')
                                     : (msgs && typeof msgs === 'object') ? Object.values(msgs).flat().join(' ')
                                         : (msgs ? String(msgs) : '<?= addslashes(__('Please fix this field.')) ?>');
-                            setError(name, message, true);
+
+                            // if server sent "progress_update.start_time" convert to "start_time" for our inputs
+                            const cleanName = name.includes('.') ? name.split('.').pop() : name;
+                            setError(cleanName, message, true);
                         });
+
+                        // detect time errors even if server prefixes the field
+                        const errKeys   = Object.keys(errors);
+                        const hasStart  = errKeys.some(k => k === 'start_time'  || k.endsWith('.start_time'));
+                        const hasFinish = errKeys.some(k => k === 'finish_time' || k.endsWith('.finish_time'));
+
+                        const noVisibleStart  = !form.querySelector('[name="start_time"][type="time"]');
+                        const noVisibleFinish = !form.querySelector('[name="finish_time"][type="time"]');
+
+                        if ((hasStart || hasFinish) && (noVisibleStart || noVisibleFinish)) {
+                            hideSummary();
+                            if (bottomMsg) {
+                                bottomMsg.style.display = 'block';
+                                bottomMsg.textContent = <?= json_encode(__('This activity is missing times. Edit the activity to add start/finish time, then try again.')) ?>;
+                            }
+                            return;
+                        }
+
+                        // if we got here, errors were painted above, but still tell user
+                        showSummary((data && data.message) || T_fixAll);
+                        return;
                     }
+
+                    // no errors object? just show message
                     showSummary((data && data.message) || T_fixAll);
                     return;
                 }
 
+                // ----- normal JSON success -----
                 if (ct.includes('application/json')) {
                     let data = {};
                     try { data = JSON.parse(text); } catch {}
 
                     if (data && (data.success || data.created)) {
                         closeModal();
+
                         if (data.reload === true) {
                             window.location.reload();
                             return;
                         }
 
-                        // try in-place swap; fallback reload
                         let swapped = false;
                         if (data.activity_id) {
                             swapped = applyShiftNoteSuccessToRow(data.activity_id, data.view_url);
                         }
 
-                        // also fire a custom event so container pages (participant profile modal) can refresh
                         document.dispatchEvent(new CustomEvent('shift-note:created', {
                             detail: {
                                 activityId: data.activity_id || null,
@@ -567,15 +625,17 @@ $this->Form->setTemplates([
                     }
                 }
 
-                // non-JSON but OK/redirected => accept as success
+                // ----- non-JSON but OK -----
                 if (res.ok || res.redirected) {
                     closeModal();
                     if (res.url) window.location.assign(res.url); else window.location.reload();
                     return;
                 }
 
+                // ----- generic fail -----
                 showSummary(<?= json_encode(__('Could not save the shift note. Please, try again.')) ?>);
             } catch (err) {
+                console.error('[shift-note] submit error:', err);
                 showSummary(<?= json_encode(__('Network error. Please try again.')) ?>);
             } finally {
                 submitBtn?.removeAttribute('disabled');
