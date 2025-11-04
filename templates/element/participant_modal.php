@@ -142,6 +142,9 @@ $initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_
 
 echo $this->Html->css('support');
 ?>
+<div class="pvm-flash">
+    <?= $this->Flash->render() ?>
+</div>
 <div class="pvm-shell" data-participant-id="<?= (int)$participant->id ?>">
     <aside class="pvm-side" role="tablist" aria-label="<?= h(__('Participant sections')) ?>">
         <button id="tab-overview" type="button" class="pvm-tab is-active"
@@ -647,12 +650,27 @@ echo $this->Html->css('support');
         // base like "http://localhost/team009-app_fit3048"
         var APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
 
+        // helper that also forces reload if target == current
+        function go(target) {
+            var currentNoOrigin = location.pathname + location.search + location.hash;
+            var targetNoOrigin  = target.replace(location.origin, '');
+
+            if (targetNoOrigin === currentNoOrigin) {
+                // we navigated to the same place -> force refresh
+                setTimeout(function () {
+                    location.reload();
+                }, 30);
+            } else {
+                window.location.href = target;
+            }
+        }
+
         // normalise so we can read pathname/query
         var a = document.createElement('a');
         a.href = redirect;
 
-        var path = a.pathname || '';
-        var search = a.search || '';
+        var path   = a.pathname || '';
+        var search = a.search   || '';
 
         // match /participants/view/{id}
         var m = path.match(/\/participants\/view\/(\d+)/);
@@ -661,7 +679,7 @@ echo $this->Html->css('support');
 
             // read ?tab=... from original redirect
             var params = new URLSearchParams(search);
-            var tab = (params.get('tab') || 'overview').toLowerCase();
+            var tab    = (params.get('tab') || 'overview').toLowerCase();
 
             // we want the index with the hash, not /participants/view/...
             var target = APP_BASE + '/participants#pv/' + participantId + '/' + tab;
@@ -670,8 +688,7 @@ echo $this->Html->css('support');
             var onParticipantsIndex =
                 location.pathname.replace(/\/+$/, '') === (APP_BASE + '/participants').replace(/\/+$/, '');
 
-            // go there
-            window.location.href = target;
+            go(target);
 
             // if we were already on index, force reload so flash shows
             if (onParticipantsIndex) {
@@ -684,11 +701,11 @@ echo $this->Html->css('support');
 
         // fallback = old behaviour
         if (/^https?:\/\//i.test(redirect)) {
-            window.location.href = redirect;
+            go(redirect);
         } else if (redirect.startsWith('/')) {
-            window.location.href = APP_BASE + redirect;
+            go(APP_BASE + redirect);
         } else {
-            window.location.href = APP_BASE + '/' + redirect.replace(/^\/+/, '');
+            go(APP_BASE + '/' + redirect.replace(/^\/+/, ''));
         }
     };
 </script>
@@ -1280,31 +1297,46 @@ echo $this->Html->css('support');
         }, true);
 
         // IMPORTANT: the shift-note modal might fire ANY of these event names, so listen to all
-        if (!window.__SHIFT_CREATED_HANDLER_BOUND__) {
-            window.__SHIFT_CREATED_HANDLER_BOUND__ = true;
+        if (window.__SHIFT_CREATED_HANDLER_BOUND__ !== 'pvm-shift-handler-v4') {
+            window.__SHIFT_CREATED_HANDLER_BOUND__ = 'pvm-shift-handler-v4';
 
+            // also listen for activity-created events so "add activity" can trigger the same refresh
             const EVENT_NAMES = [
                 'shift-note:created',
                 'shiftNote:created',
                 'progress-update:created',
-                'progressUpdate:created'
+                'progressUpdate:created',
+                'activity:created',
+                'activity:added',
+                'activity:saved'
             ];
+
+            const APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+
+            function forceReloadSamePlace(target) {
+                var currentNoOrigin = location.pathname + location.search + location.hash;
+                var targetNoOrigin  = target.replace(location.origin, '');
+                if (targetNoOrigin === currentNoOrigin) {
+                    setTimeout(function () { location.reload(); }, 30);
+                } else {
+                    window.location.href = target;
+                }
+            }
 
             const handler = function (e) {
                 const d = e.detail || {};
-                // try every key shape we can think of
+                console.log('[PVM-DBG] shift-handler fired with event:', e.type, d);
+
                 const activityId =
                     d.activityId ||
                     d.activity_id ||
                     d.activityID ||
-                    d.activity?.id ||
+                    (d.activity && d.activity.id) ||
                     null;
 
-                // view url might come in different casings too
                 let viewUrl =
                     d.viewUrl ||
                     d.view_url ||
-                    d.view ||
                     null;
 
                 // if we only got a progress_update_id, build the url
@@ -1312,24 +1344,93 @@ echo $this->Html->css('support');
                     viewUrl = PU_VIEW_BASE + d.progress_update_id;
                 }
 
+                // update the row in the currently opened participant modal (same as before)
                 if (activityId) {
-                    const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
+                    const row = document.querySelector('.act-row[data-activity-id="' + activityId + '"]');
+                    console.log('[PVM-DBG] found row for activity?', !!row, row);
                     if (row) {
                         swapRowToView(row, viewUrl || '#');
                     }
                 }
 
-                emitGlobalToast('success', <?= json_encode(__('Shift note has been created.')) ?>);
+                // toast stays the same, but make it generic because this can also be activity now
+                emitGlobalToast('success', <?= json_encode(__('Saved successfully.')) ?>);
 
+                // 1) if server told us exactly where to go, do that
                 const redirect = d.redirect || d.redirectUrl || null;
                 if (redirect) {
-                    window.handleAppRedirect(redirect);
+                    console.log('[PVM-DBG] server provided redirect →', redirect);
+                    if (typeof window.handleAppRedirect === 'function') {
+                        window.handleAppRedirect(redirect);
+                    } else {
+                        // fallback
+                        const target = redirect.startsWith('/') ? (APP_BASE + redirect) : redirect;
+                        forceReloadSamePlace(target);
+                    }
+                    return;
+                }
+
+                // 2) otherwise force it back to the same participant modal + tab and reload,
+                //    so Cake's flash actually appears
+                const shell = document.querySelector('#pvModalBody .pvm-shell, .pvm-shell');
+                const pid   = shell && shell.getAttribute('data-participant-id');
+
+                if (pid) {
+                    const activeTabEl = document.querySelector('#pvModalBody .pvm-tab.is-active, .pvm-tab.is-active');
+                    const tab = (activeTabEl && activeTabEl.getAttribute('data-tab')) || 'goals';
+
+                    const target = APP_BASE + '/participants#pv/' + encodeURIComponent(pid) + '/' + tab;
+                    forceReloadSamePlace(target);
+                } else {
+                    // last resort
+                    location.reload();
                 }
             };
 
-            EVENT_NAMES.forEach(name => {
+            EVENT_NAMES.forEach(function (name) {
                 document.addEventListener(name, handler);
             });
         }
+    })();
+</script>
+
+<script>
+    (function () {
+        // don’t double-bind the debugger
+        if (window.__PVM_EVENT_DEBUG__) return;
+        window.__PVM_EVENT_DEBUG__ = true;
+
+        const WATCH = [
+            'shift-note:created',
+            'shiftNote:created',
+            'progress-update:created',
+            'progressUpdate:created',
+            'activity:created',
+            'activity:added',
+            'activity:saved'
+        ];
+
+        console.log('[PVM-DBG] event sniffer attached. Will log:', WATCH);
+
+        WATCH.forEach((name) => {
+            document.addEventListener(name, function (e) {
+                const shell = document.querySelector('#pvModalBody .pvm-shell, .pvm-shell');
+                const pid   = shell && shell.getAttribute('data-participant-id');
+                const activeTabEl = document.querySelector('#pvModalBody .pvm-tab.is-active, .pvm-tab.is-active');
+                const tab = activeTabEl && activeTabEl.getAttribute('data-tab');
+
+                console.log(
+                    '%c[PVM-DBG] event → ' + name,
+                    'background: #222; color: #0f0; padding:2px 4px;',
+                    {
+                        detail: e.detail,
+                        participantIdOnScreen: pid || null,
+                        tabOnScreen: tab || null,
+                        location: window.location.href,
+                        hash: window.location.hash
+                    }
+                );
+            }, true);
+        });
     })();
 </script>
