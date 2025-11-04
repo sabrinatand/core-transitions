@@ -824,11 +824,43 @@ $actionUrl = [
                                 return {res:res, ct:ct, text:text};
                             });
                         })
-                        .then(function(payload){
+                        .then(function (payload) {
                             var res  = payload.res;
                             var ct   = payload.ct;
                             var body = payload.text;
 
+                            // figure out page type – participants, activities, ndis goals, etc.
+                            function guessContextFromLocation() {
+                                var p = location.pathname.replace(/\/+$/, '');
+                                if (p.indexOf('/participants') === 0) return 'participants';
+                                if (p.indexOf('/activities') === 0) return 'activities';
+                                if (
+                                    p.indexOf('/ndis-goals') === 0 ||
+                                    p.indexOf('/ndisgoal') === 0 ||
+                                    p.indexOf('/ndis_goals') === 0
+                                ) return 'ndisgoals';
+                                return 'other';
+                            }
+
+                            // tell the outside world “an activity was created”
+                            // whoever handles it can cancel our navigation
+                            function fireActivityCreated(detailObj) {
+                                var detail = detailObj || {};
+                                if (!detail.redirect) {
+                                    detail.redirect = computeReturnUrl(detailObj || null);
+                                }
+                                if (!detail.context) {
+                                    detail.context = guessContextFromLocation();
+                                }
+                                var ev = new CustomEvent('activity:created', {
+                                    detail: detail,
+                                    cancelable: true
+                                });
+                                // if true → nobody cancelled → we will navigate
+                                return document.dispatchEvent(ev);
+                            }
+
+                            // 1) validation error from server
                             if (res.status === 422) {
                                 var data = {};
                                 try { data = JSON.parse(body); } catch (e) {}
@@ -837,30 +869,54 @@ $actionUrl = [
                                 return;
                             }
 
+                            // 2) JSON success
                             if (ct.indexOf('application/json') !== -1) {
                                 var data2 = {};
                                 try { data2 = JSON.parse(body); } catch (e) {}
                                 if (data2 && (data2.success || data2.created || data2.redirect)) {
+                                    // let global handler decide first
+                                    var shouldNavigate = fireActivityCreated({
+                                        activity_id: data2.id || data2.activity_id || null,
+                                        redirect: data2.redirect || null,
+                                        message: data2.message || null
+                                    });
+
+                                    // always close our modal
                                     closeModal();
-                                    navigateReplace(computeReturnUrl(data2));
+
+                                    // if nobody handled navigation, do old behaviour
+                                    if (shouldNavigate) {
+                                        navigateReplace(computeReturnUrl(data2));
+                                    }
                                     return;
                                 }
                                 showSummary('Save response was not understood. Please try again.');
                                 return;
                             }
 
+                            // 3) HTML / redirect success
                             if (res.redirected || res.ok) {
+                                var target = res.url || computeReturnUrl(null);
+                                var shouldNavigate2 = fireActivityCreated({
+                                    redirect: target
+                                });
+
                                 closeModal();
-                                navigateReplace(computeReturnUrl({ redirect: res.url || null }));
+
+                                if (shouldNavigate2) {
+                                    navigateReplace(target);
+                                }
                                 return;
                             }
 
+                            // 4) hard error → fallback
                             if (res.status >= 500) {
                                 closeModal();
                                 navigateReplace(computeReturnUrl(null));
                                 return;
                             }
 
+                            // 5) anything else
                             showSummary('The activity could not be saved. Please, try again.');
                         })
                         .catch(function(){
