@@ -34,13 +34,6 @@ $this->Form->setTemplates([
 // expose these so JS can enable/disable correctly
 $this->Form->unlockField('goal_id');
 
-$statusOptions = [
-    'scheduled'   => __('Scheduled'),
-    'in_progress' => __('In Progress'),
-    'done'        => __('Done'),
-    'cancelled'   => __('Cancelled'),
-    'on_hold'     => __('On hold'),
-];
 
 // Context locks
 $lockedPid = $contextGoal
@@ -180,20 +173,14 @@ $actionUrl = [
 
             <div class="rf-row rf-gap">
                 <div class="rf-col rf-col-6">
+                    <!-- force status to scheduled on create -->
+                    <?= $this->Form->hidden('status', ['value' => 'scheduled', 'id' => 'status']) ?>
                     <?= $this->Form->label('status', __('Status*')) ?>
-                    <div class="rf-select-wrapper">
-                        <?= $this->Form->control('status', [
-                            'type'     => 'select',
-                            'label'    => false,
-                            'options'  => $statusOptions,
-                            'empty'    => false,
-                            'class'    => 'rf-input',
-                            'required' => true,
-                            'value'    => $activity->status ?? 'scheduled',
-                        ]) ?>
-                        <span class="rf-select-icon" aria-hidden="true">▾</span>
+                    <div class="rf-locked">
+                        <strong><?= __('Scheduled') ?></strong>
                     </div>
                 </div>
+
 
                 <div class="rf-col rf-col-6">
                     <?= $this->Form->label('is_milestone', __('Is Milestone?')) ?>
