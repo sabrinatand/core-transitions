@@ -989,13 +989,3 @@ echo $this->Html->css('support');
         }
     })();
 </script>
-
-
-
-
-
-
-
-
-
-
