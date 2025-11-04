@@ -549,6 +549,59 @@ echo $this->Html->css('support');
         };
     })();
 </script>
+<script>
+    // shared redirect helper so both "complete activity" and "shift-note" use the same logic
+    window.handleAppRedirect = function (redirect) {
+        if (!redirect) return;
+
+        // base like "http://localhost/team009-app_fit3048"
+        var APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+
+        // normalise so we can read pathname/query
+        var a = document.createElement('a');
+        a.href = redirect;
+
+        var path = a.pathname || '';
+        var search = a.search || '';
+
+        // match /participants/view/{id}
+        var m = path.match(/\/participants\/view\/(\d+)/);
+        if (m) {
+            var participantId = m[1];
+
+            // read ?tab=... from original redirect
+            var params = new URLSearchParams(search);
+            var tab = (params.get('tab') || 'overview').toLowerCase();
+
+            // we want the index with the hash, not /participants/view/...
+            var target = APP_BASE + '/participants#pv/' + participantId + '/' + tab;
+
+            // are we already on /participants ?
+            var onParticipantsIndex =
+                location.pathname.replace(/\/+$/, '') === (APP_BASE + '/participants').replace(/\/+$/, '');
+
+            // go there
+            window.location.href = target;
+
+            // if we were already on index, force reload so flash shows
+            if (onParticipantsIndex) {
+                setTimeout(function () {
+                    window.location.reload();
+                }, 30);
+            }
+            return;
+        }
+
+        // fallback = old behaviour
+        if (/^https?:\/\//i.test(redirect)) {
+            window.location.href = redirect;
+        } else if (redirect.startsWith('/')) {
+            window.location.href = APP_BASE + redirect;
+        } else {
+            window.location.href = APP_BASE + '/' + redirect.replace(/^\/+/, '');
+        }
+    };
+</script>
 
 <script>
     (function () {
@@ -723,17 +776,61 @@ echo $this->Html->css('support');
 </script>
 
 <script>
-    (function(){
+    ;(() => {
         if (window.__COMPLETE_HANDLER_BOUND__) return;
         window.__COMPLETE_HANDLER_BOUND__ = true;
         window.__COMPLETE_CLICK_LOCK__ = false;
 
         const CSRF = (document.querySelector('meta[name="csrfToken"]')?.content) || '';
+        const APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
 
-        function pvRefreshCurrentWithFallback(){
+        // keep your helper
+        window.openPVById = async function (participantId, tab) {
+            if (!participantId) return;
+
+            const params = new URLSearchParams();
+            params.set('modal', '1');
+            if (tab) params.set('tab', tab);
+
+            const url = APP_BASE + '/participants/view/' + encodeURIComponent(participantId) + '?' + params.toString();
+
+            const container =
+                document.querySelector('#pvModalBody .pvm-shell') ||
+                document.querySelector('.pvm-shell');
+
+            const res = await fetch(url, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'text/html'
+                },
+                credentials: 'same-origin'
+            });
+
+            const html = await res.text();
+            if (!res.ok || !html) {
+                console.warn('[openPVById] failed to reload participant modal', res.status, html.slice(0, 200));
+                return;
+            }
+
+            const tmp = document.createElement('div');
+            tmp.innerHTML = html;
+            const freshShell = tmp.querySelector('.pvm-shell');
+
+            if (container && freshShell) {
+                container.replaceWith(freshShell);
+            } else if (container) {
+                container.innerHTML = html;
+            }
+
+            if (tab) {
+                const btn = document.querySelector('.pvm-tab[data-tab="' + tab + '"]');
+                if (btn) btn.click();
+            }
+        };
+
+        function pvRefreshCurrentWithFallback() {
             const shell = document.querySelector('#pvModalBody .pvm-shell');
             const before = shell ? shell.innerHTML : '';
-            // 优先局部刷新
             let usedPartial = false;
             const pidEl = document.querySelector('#pvModalBody .pvm-shell');
             const pid   = pidEl?.getAttribute('data-participant-id') || '';
@@ -745,48 +842,56 @@ echo $this->Html->css('support');
                 try { window.openPVById(pid, tab || undefined); } catch (_) {}
             }
 
-            setTimeout(()=> {
+            setTimeout(() => {
                 const nowShell = document.querySelector('#pvModalBody .pvm-shell');
                 const after = nowShell ? nowShell.innerHTML : '';
                 if (!nowShell || before === after) {
-                    if (!usedPartial) { location.reload(); }
-                    else { location.reload(); }
+                    // hard reload fallback
+                    location.reload();
                 }
             }, 600);
         }
 
-        async function postComplete(url){
+        async function postComplete(url) {
+            // form-style POST (old working style)
+            const form = new URLSearchParams();
+            form.set('status', 'done');
+
             const res = await fetch(url, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-Token': CSRF
+                    'X-CSRF-Token': CSRF,
+                    'Accept': 'application/json, text/html;q=0.9, */*;q=0.1'
                 },
-                body: JSON.stringify({ status: 'done' })
+                body: form
             });
+
             const ct = res.headers.get('content-type') || '';
-            if (!ct.includes('application/json')) {
-                const txt = await res.text();
-                throw new Error(`Non-JSON response (${res.status}). ${txt.slice(0,200)}`);
+            if (ct.includes('application/json')) {
+                return await res.json();
             }
-            const data = await res.json();
-            if (!res.ok || !data?.success) throw new Error(data?.message || `HTTP ${res.status}`);
-            return data;
+
+            return {
+                success: res.ok,
+                redirect: res.redirected ? res.url : null
+            };
         }
 
-        document.addEventListener('click', async function(e){
+        document.addEventListener('click', (e) => {
             const btn = e.target.closest?.('.js-complete-activity');
             if (!btn) return;
 
             if (e.__completeHandled) return;
             e.__completeHandled = true;
 
-            if (window.__COMPLETE_CLICK_LOCK__) { e.preventDefault(); return; }
+            if (window.__COMPLETE_CLICK_LOCK__) {
+                e.preventDefault();
+                return;
+            }
             window.__COMPLETE_CLICK_LOCK__ = true;
-            setTimeout(()=>{ window.__COMPLETE_CLICK_LOCK__ = false; }, 350);
+            setTimeout(() => { window.__COMPLETE_CLICK_LOCK__ = false; }, 350);
 
             e.preventDefault();
             e.stopImmediatePropagation?.();
@@ -803,32 +908,44 @@ echo $this->Html->css('support');
                 try {
                     const data = await postComplete(url);
 
-                    // keep event so other parts of page can react
-                    document.dispatchEvent(new CustomEvent('activity:completed', {
-                        detail: { activityId: data?.activity_id || null, title }
-                    }));
+                    // don't let other listeners kill us
+                    try {
+                        document.dispatchEvent(new CustomEvent('activity:completed', {
+                            detail: { activityId: data?.activity_id || null, title }
+                        }));
+                    } catch (err) {
+                        console.warn('[activity:completed listener error]', err);
+                    }
 
-                    // if server told us where to go, go there — page will render the flash
                     if (data.redirect) {
-                        window.location.assign(data.redirect);
+                        window.handleAppRedirect(data.redirect);
                     } else {
-                        // fallback to your existing partial→full flow
                         pvRefreshCurrentWithFallback();
                     }
                 } catch (err) {
                     console.error('[complete-activity]', err);
-                    emitGlobalToast('error', (err?.message || 'Error'));
-                    alert('Update failed: ' + (err?.message || 'Unknown'));
+                    if (typeof window.emitGlobalToast === 'function') {
+                        window.emitGlobalToast('error', (err?.message || 'Error'));
+                    } else {
+                        alert('Update failed: ' + (err?.message || 'Unknown'));
+                    }
                 }
             };
 
             if (window.appConfirm && typeof window.appConfirm === 'function') {
-                window.appConfirm({
+                const maybe = window.appConfirm({
                     title: <?= json_encode(__('Confirm completion')) ?>,
                     message: askMsg,
                     okText: <?= json_encode(__('Complete')) ?>,
-                    onOk: doComplete
+                    onOk: doComplete,
+                    onConfirm: doComplete,
+                    ok: doComplete
                 });
+                if (maybe && typeof maybe.then === 'function') {
+                    maybe.then((res) => {
+                        if (res !== false) doComplete();
+                    });
+                }
             } else {
                 if (confirm(askMsg)) doComplete();
             }
@@ -1080,7 +1197,7 @@ echo $this->Html->css('support');
 
                 const redirect = d.redirect || d.redirectUrl || null;
                 if (redirect) {
-                    window.location.href = redirect;
+                    window.handleAppRedirect(redirect);
                 }
             };
 
