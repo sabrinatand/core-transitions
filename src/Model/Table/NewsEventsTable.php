@@ -3,38 +3,12 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
-use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
-/**
- * NewsEvents Model
- *
- * @method \App\Model\Entity\NewsEvent newEmptyEntity()
- * @method \App\Model\Entity\NewsEvent newEntity(array $data, array $options = [])
- * @method array<\App\Model\Entity\NewsEvent> newEntities(array $data, array $options = [])
- * @method \App\Model\Entity\NewsEvent get(mixed $primaryKey, array|string $finder = 'all', \Psr\SimpleCache\CacheInterface|string|null $cache = null, \Closure|string|null $cacheKey = null, mixed ...$args)
- * @method \App\Model\Entity\NewsEvent findOrCreate($search, ?callable $callback = null, array $options = [])
- * @method \App\Model\Entity\NewsEvent patchEntity(\Cake\Datasource\EntityInterface $entity, array $data, array $options = [])
- * @method array<\App\Model\Entity\NewsEvent> patchEntities(iterable $entities, array $data, array $options = [])
- * @method \App\Model\Entity\NewsEvent|false save(\Cake\Datasource\EntityInterface $entity, array $options = [])
- * @method \App\Model\Entity\NewsEvent saveOrFail(\Cake\Datasource\EntityInterface $entity, array $options = [])
- * @method iterable<\App\Model\Entity\NewsEvent>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NewsEvent>|false saveMany(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\NewsEvent>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NewsEvent> saveManyOrFail(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\NewsEvent>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NewsEvent>|false deleteMany(iterable $entities, array $options = [])
- * @method iterable<\App\Model\Entity\NewsEvent>|\Cake\Datasource\ResultSetInterface<\App\Model\Entity\NewsEvent> deleteManyOrFail(iterable $entities, array $options = [])
- *
- * @mixin \Cake\ORM\Behavior\TimestampBehavior
- */
 class NewsEventsTable extends Table
 {
-    /**
-     * Initialize method
-     *
-     * @param array<string, mixed> $config The configuration for the Table.
-     * @return void
-     */
     public function initialize(array $config): void
     {
         parent::initialize($config);
@@ -44,58 +18,80 @@ class NewsEventsTable extends Table
         $this->setPrimaryKey('id');
 
         $this->addBehavior('Timestamp', [
-            'created' => 'created',
-            'modified'=> 'modified',
+            'created'  => 'created',
+            'modified' => 'modified',
         ]);
     }
 
-    /**
-     * Default validation rules.
-     *
-     * @param \Cake\Validation\Validator $validator Validator instance.
-     * @return \Cake\Validation\Validator
-     */
     public function validationDefault(Validator $validator): Validator
     {
+        // Title
         $validator
             ->scalar('title')
-            ->maxLength('title', 160)
+            ->maxLength('title', 160, __('Title must be 160 characters or fewer.'))
             ->requirePresence('title', 'create')
-            ->notEmptyString('title');
+            ->notEmptyString('title', __('Title is required.'))
+            ->add('title', 'noAngle', [
+                'rule'    => ['custom', '/^[^<>]*$/'],
+                'message' => __('Angle brackets are not allowed.'),
+            ]);
 
+        // Slug
         $validator
             ->scalar('slug')
-            ->maxLength('slug', 180)
+            ->maxLength('slug', 180, __('Slug must be 180 characters or fewer.'))
             ->requirePresence('slug', 'create')
-            ->notEmptyString('slug')
-            ->add('slug', 'unique', ['rule' => 'validateUnique', 'provider' => 'table']);
+            ->notEmptyString('slug', __('Slug is required.'))
+            ->add('slug', 'validFormat', [
+                'rule'    => ['custom', '/^[a-z0-9\-]+$/'],
+                'message' => __('Only a–z, 0–9, and hyphens are allowed.'),
+            ]);
 
+        // Kind
+        $validator
+            ->scalar('kind')
+            ->requirePresence('kind', 'create')
+            ->notEmptyString('kind', __('Type is required.'))
+            ->inList('kind', ['news', 'event'], __('Invalid type.'));
+
+        // Body
         $validator
             ->scalar('body')
-            ->maxLength('body', 16777215)
+            // keep this in sync with form (2000)
+            ->maxLength('body', 2000, __('Content must be 2000 characters or fewer.'))
             ->requirePresence('body', 'create')
-            ->notEmptyString('body');
+            ->notEmptyString('body', __('Content is required.'))
+            ->add('body', 'noAngle', [
+                'rule'    => ['custom', '/^[^<>]*$/'],
+                'message' => __('Angle brackets are not allowed.'),
+            ]);
 
+        // Image path (set by controller)
         $validator
-            ->scalar('image_path')->maxLength('image_path', 255)->allowEmptyString('image_path')
-            ->scalar('image_alt')->maxLength('image_alt', 160)->allowEmptyString('image_alt');
+            ->scalar('image_path')
+            ->maxLength('image_path', 255)
+            ->allowEmptyString('image_path');
 
+        // Image alt
         $validator
-        ->inList('kind', ['news','event']);
+            ->scalar('image_alt')
+            ->maxLength('image_alt', 160)
+            ->allowEmptyString('image_alt')
+            ->add('image_alt', 'noAngle', [
+                'rule'    => ['custom', '/^[^<>]*$/'],
+                'message' => __('Angle brackets are not allowed.'),
+            ]);
 
         return $validator;
     }
 
-    /**
-     * Returns a rules checker object that will be used for validating
-     * application integrity.
-     *
-     * @param \Cake\ORM\RulesChecker $rules The rules object to be modified.
-     * @return \Cake\ORM\RulesChecker
-     */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
-        $rules->add($rules->isUnique(['slug']), ['errorField' => 'slug']);
+        // ensure slug is unique
+        $rules->add($rules->isUnique(['slug']), [
+            'errorField' => 'slug',
+            'message'    => __('This slug is already used.'),
+        ]);
 
         return $rules;
     }

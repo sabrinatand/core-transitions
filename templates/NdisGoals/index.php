@@ -30,10 +30,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 ?>
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
 
-<section class="adb-shell container gp-shell">
+<section class="goals-shell container">
     <meta name="csrfToken" content="<?= h($csrfToken) ?>">
 
-    <!-- Page heading (shared with dashboard) -->
     <div class="page-heading">
         <h1 class="page-heading__title">
             <?= __('NDIS Goals') ?>
@@ -42,6 +41,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             </span>
         </h1>
     </div>
+
+
 
     <?php
     $goalTabs = ['active' => __('Active Goals')];
