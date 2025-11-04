@@ -37,7 +37,7 @@ $toggleUrlPattern = $this->Url->build(
         <div class="acct-toolbar" style="margin-bottom:14px;">
             <nav class="tabs-nav" aria-hidden="true"></nav>
 
-            <div class="pl-toolbar">
+            <div class="pl-toolbar tools-right">
                 <?= $this->Form->create(null, [
                     'type' => 'get',
                     'class' => 'search-form pl-search',
@@ -129,7 +129,7 @@ $toggleUrlPattern = $this->Url->build(
                     <?= $this->Html->link(
                         __('+ New participant'),
                         ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
-                        ['class' => 'btn rf-btn primary', 'id' => 'newActivityBtn']
+                        ['class' => 'btn rf-btn primary', 'id' => 'newAccountBtn']
                     ) ?>
                 <?php endif; ?>
             </div>

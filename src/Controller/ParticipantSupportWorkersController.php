@@ -48,6 +48,8 @@ class ParticipantSupportWorkersController extends AppController
             return $this->redirect(['action' => 'index', '?' => $q]);
         }
 
+        // NEW: search
+        $qText  = trim((string)$this->request->getQuery('q', ''));  // <<-- read q
         $status = (string)$this->request->getQuery('status', 'all'); // all|has-sw|no-sw
         $sort   = (string)$this->request->getQuery('sort', '');
 
@@ -60,7 +62,20 @@ class ParticipantSupportWorkersController extends AppController
             ->select(['id','first_name','last_name','email','created'])
             ->where(['role' => 'participant']);
 
-        // ---- Filter: has / no support workers (EXISTS 子查询) ----
+        // ----------- search by name/email (case-insensitive) -----------
+        if ($qText !== '') {
+            $like = '%' . mb_strtolower($qText) . '%';
+            $query->andWhere([
+                'OR' => [
+                    'LOWER(Accounts.first_name) LIKE' => $like,
+                    'LOWER(Accounts.last_name)  LIKE' => $like,
+                    'LOWER(Accounts.email)      LIKE' => $like,
+                    "LOWER(CONCAT(COALESCE(Accounts.first_name,''),' ',COALESCE(Accounts.last_name,''))) LIKE" => $like,
+                ]
+            ]);
+        }
+
+        // ---- Filter: has / no support workers (EXISTS subqueries) ----
         if ($status === 'has-sw') {
             $query->where(function ($exp) use ($PSW) {
                 $sub = $PSW->find()
@@ -105,7 +120,10 @@ class ParticipantSupportWorkersController extends AppController
         }
 
         // ---- Pagination ----
-        $this->paginate = ['limit' => 12];
+        $this->paginate = [
+            'limit' => 12,
+            'sortableFields' => ['first_name','last_name','email','created','id'],
+        ];
         /** @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Account[] $participants */
         $participants = $this->paginate($query);
 
@@ -161,6 +179,16 @@ class ParticipantSupportWorkersController extends AppController
             }
         }
 
+        // (opt) preserve q/status/sort in request like Guardian page does
+        $this->setRequest($this->request->withQueryParams([
+                'q' => $qText, 'status' => $status, 'sort' => $sort,
+            ] + $this->request->getQueryParams()));
+
+        // (opt) ajax layout to slim the payload for live-search swaps
+        if ($this->request->is('ajax')) {
+            $this->viewBuilder()->setLayout('ajax');
+        }
+
         // ---- Preload SW list for combobox ----
         $allSupportWorkers = $Accounts->find()
             ->select(['id','first_name','last_name','email'])
@@ -182,6 +210,7 @@ class ParticipantSupportWorkersController extends AppController
         $csrf = (string)($this->request->getAttribute('csrfToken') ?? '');
         $this->set(compact('participants', 'allSupportWorkers', 'csrf', 'status', 'sort'));
     }
+
 
 
     /**

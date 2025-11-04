@@ -221,7 +221,7 @@
 #newActivityBtn {
     position: relative; top: -13px;
 }
-#plFiltersBtn{
+#plFiltersBtn, #gpFiltersBtn, #aswFiltersBtn {
     position: relative; top: -8px;
 }
 
