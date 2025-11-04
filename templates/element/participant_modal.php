@@ -776,11 +776,19 @@ echo $this->Html->css('support');
             const doComplete = async () => {
                 try {
                     const data = await postComplete(url);
-                    emitGlobalToast('success', <?= json_encode(__('The activity has been marked as completed.')) ?>);
+
+                    // keep event so other parts of page can react
                     document.dispatchEvent(new CustomEvent('activity:completed', {
                         detail: { activityId: data?.activity_id || null, title }
                     }));
-                    pvRefreshCurrentWithFallback();
+
+                    // if server told us where to go, go there — page will render the flash
+                    if (data.redirect) {
+                        window.location.assign(data.redirect);
+                    } else {
+                        // fallback to your existing partial→full flow
+                        pvRefreshCurrentWithFallback();
+                    }
                 } catch (err) {
                     console.error('[complete-activity]', err);
                     emitGlobalToast('error', (err?.message || 'Error'));
@@ -965,26 +973,35 @@ echo $this->Html->css('support');
             document.addEventListener('shift-note:created', function (e) {
                 const activityId = e.detail?.activityId;
                 const viewUrl    = e.detail?.viewUrl || '#';
-                if (!activityId) return;
-
-                const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
-                if (row) {
-                    row.setAttribute('data-status', 'done');
-                    const right = row.querySelector('.act-row__right');
-                    if (right) {
-                        right.innerHTML = '';
-                        const a = document.createElement('a');
-                        a.className = 'btn rf-btn js-open-shift-view';
-                        a.href = viewUrl;
-                        a.setAttribute('aria-haspopup', 'dialog');
-                        a.textContent = <?= json_encode(__('View Shift Note')) ?>;
-                        right.appendChild(a);
+                const redirect   = e.detail?.redirect || null;
+                if (activityId) {
+                    const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
+                    if (row) {
+                        row.setAttribute('data-status', 'done');
+                        const right = row.querySelector('.act-row__right');
+                        if (right) {
+                            right.innerHTML = '';
+                            const a = document.createElement('a');
+                            a.className = 'btn rf-btn js-open-shift-view';
+                            a.href = viewUrl;
+                            a.setAttribute('aria-haspopup', 'dialog');
+                            a.textContent = <?= json_encode(__('View Shift Note')) ?>;
+                            right.appendChild(a);
+                        }
+                        const pill = row.querySelector('.pill');
+                        if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
                     }
-                    const pill = row.querySelector('.pill');
-                    if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
                 }
 
+                // show toast like "complete activity"
                 emitGlobalToast('success', <?= json_encode(__('Shift note has been created.')) ?>);
+
+                // make it behave like complete activity
+                if (redirect) {
+                    window.location.href = redirect;
+                } else {
+                    window.location.reload();
+                }
             });
         }
     })();
