@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Cake\Event\EventInterface;
 use App\Model\Table\GuardiansParticipantsTable;
+use Cake\Event\EventInterface;
 
 class GuardiansParticipantsController extends AppController
 {
@@ -38,12 +38,14 @@ class GuardiansParticipantsController extends AppController
                 $this->set('message', $identity ? __('Admins only.') : __('Please login.'));
                 $this->viewBuilder()->setOption('serialize', ['ok', 'message']);
                 $event->stopPropagation();
+
                 return;
             }
 
             $this->Flash->error(__('Admins only.'));
             $event->stopPropagation();
             $this->redirect(['controller' => 'Pages', 'action' => 'display', 'home']);
+
             return;
         }
     }
@@ -55,12 +57,12 @@ class GuardiansParticipantsController extends AppController
         if ($flash === 'gp-assigned' || $flash === 'gp-removed') {
             $this->Flash->success($flash === 'gp-assigned'
                 ? __('Guardian linked successfully.')
-                : __('Guardian removed successfully.')
-            );
+                : __('Guardian removed successfully.'));
 
             // Preserve other query params (page/state/etc.), drop only the flash flag
             $q = $this->request->getQueryParams();
             unset($q['flash']);
+
             return $this->redirect(['action' => 'index', '?' => $q]);
         }
         // === End flash handler ===
@@ -88,7 +90,7 @@ class GuardiansParticipantsController extends AppController
                     'LOWER(Accounts.email)      LIKE' => $like,
                     // full name
                     "LOWER(CONCAT(COALESCE(Accounts.first_name,''),' ',COALESCE(Accounts.last_name,''))) LIKE" => $like,
-                ]
+                ],
             ]);
         }
 
@@ -183,13 +185,15 @@ class GuardiansParticipantsController extends AppController
             }
             foreach ($links as $row) {
                 $pid = (int)$row['participant_id'];
-                if (!isset($byId[$pid])) continue;
+                if (!isset($byId[$pid])) {
+                    continue;
+                }
                 $byId[$pid]->participant_guardians[] = [
                     'guardian_id' => (int)$row['account_id'],
                     'first_name'  => (string)$row['g_first_name'],
                     'last_name'   => (string)$row['g_last_name'],
                     'email'       => (string)$row['g_email'],
-                    'relationship'=> (string)$row['relationship'],
+                    'relationship' => (string)$row['relationship'],
                 ];
             }
         }
@@ -203,6 +207,7 @@ class GuardiansParticipantsController extends AppController
             ->map(function ($g) {
                 $name  = trim(($g->first_name ?? '') . ' ' . ($g->last_name ?? ''));
                 $label = $name !== '' ? $name : (string)$g->email;
+
                 return [
                     'id'    => (int)$g->id,
                     'label' => $label . ' — ' . (string)$g->email,
@@ -216,7 +221,6 @@ class GuardiansParticipantsController extends AppController
 
         $this->set(compact('participants', 'allGuardians'));
     }
-
 
     public function view($account_id = null, $participant_id = null)
     {
@@ -232,14 +236,13 @@ class GuardiansParticipantsController extends AppController
         $this->set(compact('link', 'guardian', 'participant'));
     }
 
-
     public function add()
     {
         $link = $this->GuardiansParticipants->newEmptyEntity();
 
         $accountId     = (int)($this->request->getQuery('account_id') ?? 0);
         $participantId = (int)($this->request->getQuery('participant_id') ?? 0);
-        $redirectUrl   = $this->request->getQuery('redirect') ?? $this->referer(['controller'=>'Accounts','action'=>'index'], true);
+        $redirectUrl   = $this->request->getQuery('redirect') ?? $this->referer(['controller' => 'Accounts','action' => 'index'], true);
 
         $lockedGuardian    = null;
         $lockedParticipant = null;
@@ -270,7 +273,7 @@ class GuardiansParticipantsController extends AppController
             if ($this->GuardiansParticipants->save($link)) {
                 $this->Flash->success(__('Link created.'));
                 // 优先使用 redirect 参数，否则跳 participant view
-                return $this->redirect($data['redirect'] ?? $redirectUrl ?? ['controller'=>'Accounts','action'=>'view',$link->participant_id]);
+                return $this->redirect($data['redirect'] ?? $redirectUrl ?? ['controller' => 'Accounts','action' => 'view',$link->participant_id]);
             }
 
             $this->Flash->error(__('Unable to create link. Make sure both records are valid and not duplicated.'));
@@ -286,7 +289,7 @@ class GuardiansParticipantsController extends AppController
             'participant_id' => $participant_id,
         ]);
 
-        $redirectUrl = $this->request->getQuery('redirect') ?? $this->referer(['controller'=>'Accounts','action'=>'view',$participant_id], true);
+        $redirectUrl = $this->request->getQuery('redirect') ?? $this->referer(['controller' => 'Accounts','action' => 'view',$participant_id], true);
 
         if ($this->request->is(['patch', 'post', 'put'])) {
             $link->setAccess('account_id', false);
@@ -301,6 +304,7 @@ class GuardiansParticipantsController extends AppController
 
             if ($this->GuardiansParticipants->save($link)) {
                 $this->Flash->success(__('Link updated.'));
+
                 return $this->redirect($data['redirect'] ?? $redirectUrl);
             }
             $this->Flash->error(__('Unable to update link.'));
@@ -309,7 +313,6 @@ class GuardiansParticipantsController extends AppController
         [$accountOptions, $participantOptions] = $this->buildOptions();
         $this->set(compact('link', 'accountOptions', 'participantOptions', 'redirectUrl'));
     }
-
 
     public function delete($account_id = null, $participant_id = null)
     {
@@ -324,6 +327,7 @@ class GuardiansParticipantsController extends AppController
         } else {
             $this->Flash->error(__('Link could not be removed.'));
         }
+
         return $this->redirect($this->request->getQuery('redirect') ?: ['action' => 'index']);
     }
 
@@ -395,6 +399,7 @@ class GuardiansParticipantsController extends AppController
         if ($this->GuardiansParticipants->save($link)) {
             $Accounts = $this->fetchTable('Accounts');
             $p = $Accounts->get($pid, ['fields' => ['id', 'first_name', 'last_name']]);
+
             return $this->response->withType('application/json')
                 ->withStringBody(json_encode([
                     'ok' => true,
@@ -462,6 +467,7 @@ class GuardiansParticipantsController extends AppController
         $items = array_map(function ($r) {
             $name  = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
             $label = $name !== '' ? $name : (string)$r['email'];
+
             return ['id' => (int)$r['id'], 'label' => $label . ' — ' . (string)$r['email']];
         }, $rows);
 
@@ -502,6 +508,7 @@ class GuardiansParticipantsController extends AppController
         $items = array_map(function ($r) {
             $name  = trim((string)($r['first_name'] ?? '') . ' ' . (string)($r['last_name'] ?? ''));
             $label = $name !== '' ? $name : (string)$r['email'];
+
             return ['id' => (int)$r['id'], 'label' => $label . ' — ' . (string)$r['email']];
         }, $rows);
 
@@ -509,4 +516,3 @@ class GuardiansParticipantsController extends AppController
             ->withStringBody(json_encode(['items' => $items]));
     }
 }
-

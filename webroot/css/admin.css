@@ -1134,9 +1134,10 @@
 /* ---------- Search ---------- */
 .search{
     display: flex; align-items: center;
+    border: 1px solid #6b5125;
     padding: 0 10px;
     border-radius: 28px;
-    background: #f6f6f6;
+    background: #ffffff;
     height: var(--ctl-h);
     transition: box-shadow .25s ease, transform .15s ease;
     align-self: flex-end;         /* sit a little lower vs buttons */
@@ -1159,7 +1160,7 @@
     height: 100%;
     padding: 0;
     margin-left: 10px;
-    margin-top: 15px;
+    margin-top: 18px;
 
     /* responsive width & font */
     font-size: clamp(13px, 0.9rem + 0.15vw, 16px);

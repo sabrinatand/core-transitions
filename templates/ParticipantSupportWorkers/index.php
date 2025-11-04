@@ -50,49 +50,101 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         </p>
     </div>
 
-        <div class="asw-toolbar" role="toolbar" aria-label="<?= h(__('Filters')) ?>">
-            <button id="aswFiltersBtn" class="asw-btn asw-btn--ghost" type="button"
-                    aria-haspopup="dialog" aria-expanded="false" aria-controls="aswFilterPopover">
-                <?= __('Filters') ?>
+    <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <?= $this->Form->create(null, [
+            'type' => 'get',
+            'url'  => ['action' => 'index'],
+            'class'=> 'search-form',
+            'role' => 'search',
+            'id'   => 'asw-search-form',
+            'autocomplete' => 'off'
+        ]) ?>
+        <?= $this->Form->hidden('status', ['value' => $status]) ?>
+        <?= $this->Form->hidden('sort',   ['value' => $sort]) ?>
+
+        <div class="search">
+            <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+            <input
+                class="search-input"
+                type="search"
+                name="q"
+                id="aswSearchInput"
+                value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                placeholder="<?= __('Search participants by name') ?>"
+                aria-label="<?= __('Search participants by name') ?>"
+                autocomplete="off"
+                maxlength="60"
+                style="min-width:260px;"
+            />
+        </div>
+        <?= $this->Form->end() ?>
+
+        <div class="filters-wrap" style="position:relative;">
+            <button
+                id="aswFiltersBtn"
+                class="btn-icon-filter"
+                type="button"
+                aria-label="<?= h(__('Filters')) ?>"
+                title="<?= h(__('Filters')) ?>"
+            >
+                <img
+                    src="<?= $this->Url->image('icons/sort.png') ?>"
+                    alt=""
+                    width="18"
+                    height="18"
+                />
             </button>
 
-            <div id="aswFilterPopover" class="asw-popover" aria-hidden="true" role="dialog"
-                 aria-label="<?= h(__('Filter participants')) ?>">
+            <div id="aswFilterPopover" class="filter-popover" aria-hidden="true" style="display:none;">
                 <?= $this->Form->create(null, [
                     'type' => 'get',
                     'url'  => ['action' => 'index'],
-                    'class'=> 'asw-filter-form',
+                    'class'=> 'filter-form',
                     'id'   => 'asw-filter-form',
                     'autocomplete' => 'off'
                 ]) ?>
-                <div class="asw-pop-grid">
-                    <div class="asw-field">
-                        <label class="asw-label" for="asw_status"><?= __('Status') ?></label>
-                        <select id="asw_status" name="status" class="asw-select">
-                            <option value="all"   <?= $status==='all'   ? 'selected' : '' ?>><?= __('All') ?></option>
-                            <option value="has-sw"<?= $status==='has-sw'? 'selected' : '' ?>><?= __('With support workers') ?></option>
-                            <option value="no-sw" <?= $status==='no-sw' ? 'selected' : '' ?>><?= __('Without support workers') ?></option>
-                        </select>
+                <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
+
+                <div class="filter-pop-grid">
+                    <div class="form-group">
+                        <?= $this->Form->control('status', [
+                            'label'   => __('Status'),
+                            'options' => [
+                                'all'   => __('All'),
+                                'has-sw'=> __('With support workers'),
+                                'no-sw' => __('Without support workers'),
+                            ],
+                            'default' => $status,
+                            'class'   => 'form-select',
+                            'id'      => 'asw_status'
+                        ]) ?>
                     </div>
-                    <div class="asw-field">
-                        <label class="asw-label" for="asw_sort"><?= __('Sort By') ?></label>
-                        <select id="asw_sort" name="sort" class="asw-select">
-                            <option value=""          <?= $sort===''          ? 'selected' : '' ?>><?= __('Default') ?></option>
-                            <option value="name_asc"  <?= $sort==='name_asc'  ? 'selected' : '' ?>><?= __('Name A-Z') ?></option>
-                            <option value="name_desc" <?= $sort==='name_desc' ? 'selected' : '' ?>><?= __('Name Z-A') ?></option>
-                            <option value="newest"    <?= $sort==='newest'    ? 'selected' : '' ?>><?= __('Newest') ?></option>
-                            <option value="oldest"    <?= $sort==='oldest'    ? 'selected' : '' ?>><?= __('Oldest') ?></option>
-                        </select>
+                    <div class="form-group">
+                        <?= $this->Form->control('sort', [
+                            'label'   => __('Sort By'),
+                            'options' => [
+                                ''          => __('Default'),
+                                'name_asc'  => __('Name A-Z'),
+                                'name_desc' => __('Name Z-A'),
+                                'newest'    => __('Newest'),
+                                'oldest'    => __('Oldest'),
+                            ],
+                            'default' => $sort,
+                            'class'   => 'form-select',
+                            'id'      => 'asw_sort'
+                        ]) ?>
                     </div>
                 </div>
-                <div class="asw-pop-actions">
-                    <button class="asw-btn asw-btn--primary" type="submit" id="aswFilterApply"><?= __('Apply') ?></button>
-                    <button class="asw-btn" type="button" id="aswFilterClear"><?= __('Clear') ?></button>
+
+                <div class="filter-pop-actions">
+                    <button class="btn rf-btn" type="button" id="aswFilterClear"><?= __('Clear') ?></button>
+                    <button class="btn rf-btn primary" type="submit" id="aswFilterApply"><?= __('Apply') ?></button>
                 </div>
                 <?= $this->Form->end() ?>
             </div>
         </div>
-    </header>
+    </div>
+
 
     <div id="aswContainer" data-asw-container>
         <?php if (empty($participants) || (is_countable($participants) && count($participants) === 0)): ?>
@@ -100,7 +152,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                 <p class="asw-empty-text"><?= __('No participants found.') ?></p>
             </div>
         <?php else: ?>
-            <div class="asw-grid">
+            <div class="asw-grid gp-grid">
                 <?php foreach ($participants as $p): ?>
                     <?php
                     $pid   = (int)$p->id;
@@ -115,7 +167,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                             </div>
 
                             <button
-                                class="asw-btn asw-btn--primary asw-btn--sm js-open-psw-add psv-connect-btn"
+                                class="btn rf-btn small js-open-add js-open-psw-add psv-connect-btn"
                                 data-participant-id="<?= $pid ?>"
                                 data-participant-name="<?= h($pname) ?>"
                                 type="button"
@@ -204,95 +256,8 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
     'allSupportWorkers' => $allSupportWorkers ?? [],
     'csrf' => $csrf ?? ''
 ]) ?>
-
 <script>
-    // Filters / AJAX refresh (new selectors, same behaviour)
-    (() => {
-        const filtersBtn  = document.getElementById('aswFiltersBtn');
-        const popover     = document.getElementById('aswFilterPopover');
-        const filterForm  = document.getElementById('asw-filter-form');
-        const clearBtn    = document.getElementById('aswFilterClear');
-
-        function openPopover(){
-            if (!popover) return;
-            popover.classList.add('asw-popover--open');
-            popover.setAttribute('aria-hidden','false');
-            filtersBtn?.setAttribute('aria-expanded','true');
-            (popover.querySelector('select, input, button')||popover).focus();
-        }
-        function closePopover(){
-            if (!popover) return;
-            popover.classList.remove('asw-popover--open');
-            popover.setAttribute('aria-hidden','true');
-            filtersBtn?.setAttribute('aria-expanded','false');
-        }
-
-        async function fetchAndReplace(params){
-            const actionAttr = filterForm.getAttribute('action') || window.location.pathname;
-            const baseUrl    = new URL(actionAttr, window.location.href);
-            const fetchUrl   = new URL(baseUrl);
-            const qs         = new URLSearchParams(params);
-            qs.set('page','1'); fetchUrl.search = qs.toString();
-
-            const cleanUrl = new URL(fetchUrl);
-            const r = await fetch(fetchUrl.toString(), { headers:{'X-Requested-With':'XMLHttpRequest'} });
-            const html = await r.text();
-            const doc = new DOMParser().parseFromString(html, 'text/html');
-
-            const swap = (sel) => {
-                const next = doc.querySelector(sel);
-                const cur  = document.querySelector(sel);
-                if (next && cur) cur.replaceWith(next);
-            };
-            swap('[data-asw-container]');
-            swap('[data-accounts-counter]');
-            swap('.asw-pager');
-
-            history.replaceState(null, '', cleanUrl.toString());
-        }
-
-        filtersBtn?.addEventListener('click', (e) => {
-            e.preventDefault(); e.stopPropagation();
-            const open = popover && popover.classList.contains('asw-popover--open');
-            open ? closePopover() : openPopover();
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!popover || !popover.classList.contains('asw-popover--open')) return;
-            if (e.target.closest('#aswFilterPopover') || e.target.closest('#aswFiltersBtn')) return;
-            closePopover();
-        });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
-
-        filterForm?.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const params = {
-                status: filterForm.querySelector('[name="status"]')?.value || 'all',
-                sort:   filterForm.querySelector('[name="sort"]')?.value   || ''
-            };
-            closePopover();
-            fetchAndReplace(params).catch(() => filterForm.submit());
-        });
-
-        clearBtn?.addEventListener('click', (e) => {
-            e.preventDefault();
-            const selStatus = filterForm.querySelector('[name="status"]');
-            const selSort   = filterForm.querySelector('[name="sort"]');
-            if (selStatus) selStatus.value = 'all';
-            if (selSort)   selSort.value   = '';
-            const params = { status: 'all', sort: '' };
-            closePopover();
-            fetchAndReplace(params).catch(() => {
-                const url = new URL((filterForm.getAttribute('action') || window.location.pathname), window.location.href);
-                url.search = new URLSearchParams(params).toString();
-                window.location.assign(url.toString());
-            });
-        });
-    })();
-</script>
-
-<script>
-    // Keep your existing hooks for modal + removal
+    /* ===== Keep your existing hooks for modal + removal (unchanged) ===== */
     (function(){
         const CSRF = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
         const T_FAILED_REM  = <?= json_encode(__('Failed to remove link.')) ?>;
@@ -376,6 +341,145 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                 return;
             }
             setTimeout(() => { if (getComputedStyle(modal).display !== 'none') msClose(modal); }, 0);
+        });
+    })();
+
+    /* ===== Search + Filter behaviour EXACTLY like Guardian page ===== */
+    (() => {
+        const searchForm  = document.getElementById('asw-search-form');  // like gp-search-form
+        const searchInput = document.getElementById('aswSearchInput');   // like gpSearchInput
+
+        const filtersBtn  = document.getElementById('aswFiltersBtn');    // like gpFiltersBtn
+        const popover     = document.getElementById('aswFilterPopover'); // like gpFilterPopover
+        const filterForm  = document.getElementById('asw-filter-form');  // like gp-filter-form
+        const clearBtn    = document.getElementById('aswFilterClear');   // like gpFilterClear
+
+        if (!searchForm) return;
+
+        // ensure hidden fields exist in search form (status/sort carried during typing)
+        function ensureHidden(name){
+            let el = searchForm.querySelector(`[name="${name}"]`);
+            if (!el) {
+                el = document.createElement('input');
+                el.type = 'hidden';
+                el.name = name;
+                searchForm.appendChild(el);
+            }
+            return el;
+        }
+        const hStatus = ensureHidden('status');
+        const hSort   = ensureHidden('sort');
+
+        let debounceTimer = null;
+        let composing = false;
+        let inFlight = null;
+
+        function queueSearch(delay){
+            if (debounceTimer) clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(runSearch, delay);
+        }
+
+        function runSearch(){
+            const fd = new FormData(searchForm);
+            const base = searchForm.getAttribute('action') || window.location.pathname;
+
+            const params = new URLSearchParams();
+            for (const [k,v] of fd.entries()) params.set(k, String(v));
+            params.set('page','1');
+
+            const fetchUrl = base + '?' + params.toString();
+
+            // Clean URL like guardian page (only non-empty)
+            const clean = new URLSearchParams();
+            if (fd.get('q'))      clean.set('q', String(fd.get('q')));
+            if (fd.get('status')) clean.set('status', String(fd.get('status')));
+            if (fd.get('sort'))   clean.set('sort', String(fd.get('sort')));
+            clean.set('page','1');
+            const cleanUrl = base + '?' + clean.toString();
+
+            if (inFlight) inFlight.abort();
+            inFlight = new AbortController();
+
+            fetch(fetchUrl, { headers:{'X-Requested-With':'XMLHttpRequest'}, signal:inFlight.signal })
+                .then(r => r.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+                    const newWrap = doc.querySelector('[data-asw-container]');
+                    const curWrap = document.querySelector('[data-asw-container]');
+                    if (newWrap && curWrap) curWrap.replaceWith(newWrap);
+
+                    const newCounter = doc.querySelector('[data-accounts-counter]');
+                    const curCounter = document.querySelector('[data-accounts-counter]');
+                    if (newCounter && curCounter) curCounter.replaceWith(newCounter);
+
+                    const newPager = doc.querySelector('.asw-pager');
+                    const curPager = document.querySelector('.asw-pager');
+                    if (newPager && curPager) curPager.replaceWith(newPager);
+
+                    history.replaceState(null, '', cleanUrl);
+                })
+                .catch(err => {
+                    if (err.name !== 'AbortError') searchForm.submit();
+                });
+        }
+
+        // input handlers identical to guardian
+        if (searchInput) {
+            searchInput.addEventListener('compositionstart', () => { composing = true; });
+            searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
+            searchInput.addEventListener('input', () => { if (!composing) queueSearch(200); });
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { searchInput.value = ''; queueSearch(100); }
+            });
+        }
+
+        // popover open/close same as guardian (display: block/none)
+        function openPopover(){
+            if (!popover) return;
+            popover.style.display = 'block';
+            popover.setAttribute('aria-hidden','false');
+            filtersBtn?.setAttribute('aria-expanded', 'true');
+            (popover.querySelector('select, input, button') || popover).focus();
+        }
+        function closePopover(){
+            if (!popover) return;
+            popover.style.display = 'none';
+            popover.setAttribute('aria-hidden','true');
+            filtersBtn?.setAttribute('aria-expanded', 'false');
+        }
+
+        filtersBtn?.addEventListener('click', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            const open = popover && getComputedStyle(popover).display !== 'none';
+            if (open) closePopover(); else openPopover();
+        });
+        document.addEventListener('click', (e) => {
+            if (!popover || getComputedStyle(popover).display === 'none') return;
+            if (e.target.closest('#aswFilterPopover') || e.target.closest('#aswFiltersBtn')) return;
+            closePopover();
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
+
+        // apply & clear mirror guardian behaviour (sync hidden fields on search form, then run ajax)
+        filterForm?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            hStatus.value = filterForm.querySelector('[name="status"]')?.value || 'all';
+            hSort.value   = filterForm.querySelector('[name="sort"]')?.value   || '';
+            closePopover();
+            queueSearch(0);
+        });
+
+        clearBtn?.addEventListener('click', (e) => {
+            e.preventDefault();
+            const selStatus = filterForm?.querySelector('[name="status"]');
+            const selSort   = filterForm?.querySelector('[name="sort"]');
+            if (selStatus) selStatus.value = 'all';
+            if (selSort)   selSort.value   = '';
+            hStatus.value = 'all';
+            hSort.value   = '';
+            closePopover();
+            queueSearch(0);
         });
     })();
 </script>
