@@ -924,10 +924,28 @@ echo $this->Html->css('support');
                     }
 
                     if (data.redirect) {
+                        // controller already told us where to go
                         window.handleAppRedirect(data.redirect);
                     } else {
-                        pvRefreshCurrentWithFallback();
+                        // force it back to the same participant modal/hash so flash shows
+                        const shell = document.querySelector('#pvModalBody .pvm-shell, .pvm-shell');
+                        const pid = shell && shell.getAttribute('data-participant-id');
+                        const activeTabEl = document.querySelector('#pvModalBody .pvm-tab.is-active, .pvm-tab.is-active');
+                        const tab = (activeTabEl && activeTabEl.getAttribute('data-tab')) || 'goals';
+
+                        if (pid) {
+                            const target = APP_BASE + '/participants#pv/' + encodeURIComponent(pid) + '/' + tab;
+                            window.location.href = target;
+                            // tiny nudge so the flash actually renders even if we were already on /participants
+                            setTimeout(function () {
+                                try { window.location.reload(); } catch (e) {}
+                            }, 40);
+                        } else {
+                            // last resort — old behaviour
+                            pvRefreshCurrentWithFallback();
+                        }
                     }
+
                 } catch (err) {
                     console.error('[complete-activity]', err);
                     emitGlobalToast('error', (err?.message || 'Error'));
