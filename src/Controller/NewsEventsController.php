@@ -3,10 +3,9 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Cake\Routing\Router;
 use Cake\Utility\Text;
 use Cake\Http\Exception\ForbiddenException;
-use Cake\Http\Exception\NotFoundException;
+// use Cake\Http\Exception\NotFoundException; // keep if you end up using it
 
 /**
  * NewsEvents Controller
@@ -24,18 +23,21 @@ class NewsEventsController extends AppController
     public function initialize(): void
     {
         parent::initialize();
-//        $this->loadModel('NewsEvents');
+
         $this->loadComponent('Authentication.Authentication');
-        $this->Authentication->allowUnauthenticated(['index','view']);
+        // public endpoints
+        $this->Authentication->allowUnauthenticated(['index', 'view']);
     }
 
     /* ---------- Public ---------- */
 
     public function index()
     {
+        // public, so skip
         $this->Authorization->skipAuthorization();
+
         $items = $this->NewsEvents->find()
-            ->select(['id','title','slug','kind','created','image_path','image_alt','body'])
+            ->select(['id', 'title', 'slug', 'kind', 'created', 'image_path', 'image_alt', 'body'])
             ->order(['created' => 'DESC'])
             ->limit(30)
             ->all();
@@ -46,15 +48,21 @@ class NewsEventsController extends AppController
     public function view(int $id)
     {
         $this->Authorization->skipAuthorization();
+
         $item = $this->NewsEvents->get($id);
         $this->set(compact('item'));
     }
 
+    /* ---------- Admin-only ---------- */
+
     private function requireAdmin(): void
     {
         $role = $this->request->getAttribute('identity')?->get('role');
-        if ($role !== 'admin') throw new ForbiddenException('Admins only.');
+        if ($role !== 'admin') {
+            throw new ForbiddenException('Admins only.');
+        }
 
+        // we checked ourselves
         $this->Authorization->skipAuthorization();
     }
 
@@ -62,23 +70,22 @@ class NewsEventsController extends AppController
     {
         $this->requireAdmin();
 
-        // Mirror Accounts controller query params
-        $q = trim((string)$this->request->getQuery('q', ''));
-        $kind = strtolower((string)$this->request->getQuery('kind', 'all')); // all|news|event
-        $sortBy = (string)$this->request->getQuery('sort_by', '');            // dropdown
-        $sort = $this->request->getQuery('sort');                           // paginator headers
+        $q         = trim((string)$this->request->getQuery('q', ''));
+        $kind      = strtolower((string)$this->request->getQuery('kind', 'all')); // all|news|event
+        $sortBy    = (string)$this->request->getQuery('sort_by', '');
+        $sort      = $this->request->getQuery('sort');
         $direction = $this->request->getQuery('direction');
 
         $N = $this->NewsEvents;
         $query = $N->find()
             ->select(['id', 'title', 'slug', 'kind', 'created', 'image_path']);
 
-        // Filter by kind (popover)
+        // filter by kind
         if (in_array($kind, ['news', 'event'], true)) {
             $query->where([$N->aliasField('kind') => $kind]);
         }
 
-        // Free-text search (title/body)
+        // free-text search
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_') . '%';
             $query->where(function ($exp) use ($like, $N) {
@@ -89,11 +96,10 @@ class NewsEventsController extends AppController
             });
         }
 
-
-        // If user did NOT click table headers, apply dropdown sort_by
+        // dropdown sort (only if user didn’t click table header)
         if (!$sort && $sortBy !== '') {
             switch ($sortBy) {
-                case 'name_asc':  // compatibility with Accounts naming, if you reuse UI
+                case 'name_asc':
                 case 'az':
                     $query->orderAsc($N->aliasField('title'));
                     break;
@@ -111,7 +117,7 @@ class NewsEventsController extends AppController
             }
         }
 
-        // Default pagination (like Accounts)
+        // paginator defaults
         $this->paginate = $this->paginate + [
                 'limit' => 10,
                 'order' => [$N->aliasField('created') => 'DESC'],
@@ -120,8 +126,6 @@ class NewsEventsController extends AppController
         $items = $this->paginate($query);
 
         $this->set(compact('items', 'q', 'kind', 'sortBy'));
-
-        // use your manage template
         $this->render('manage');
     }
 
@@ -130,25 +134,29 @@ class NewsEventsController extends AppController
         $this->requireAdmin();
 
         $entity = $this->NewsEvents->newEmptyEntity();
-        if ($this->request->is('post')) {
-            $data = $this->request->getData();
 
-            // Auto slug if empty
-            if (empty($data['slug']) && !empty($data['title'])) {
-                $data['slug'] = Text::slug(strtolower($data['title']));
-            }
+        if ($this->request->is('post')) {
+            // clean + auto-slug + disallow < >
+            $data = $this->normaliseNewsData($this->request->getData());
 
             $entity = $this->NewsEvents->patchEntity($entity, $data);
 
-            // Handle image upload
-            $this->processUpload($entity, $this->request->getData('image_file'));
+            // file upload
+            $uploadError = $this->processUpload($entity, $this->request->getData('image_file'));
 
             if (!$entity->getErrors() && $this->NewsEvents->save($entity)) {
-                $this->Flash->success('Saved.');
+                $this->Flash->success(__('Saved.'));
                 return $this->redirect(['action' => 'manage']);
             }
-            $this->Flash->error('Could not save. Please check errors.');
+
+            // show specific upload reason too
+            $msg = __('Could not save. Please check the form for errors.');
+            if ($uploadError) {
+                $msg .= ' ' . $uploadError;
+            }
+            $this->Flash->error($msg);
         }
+
         $this->set(compact('entity'));
         $this->render('form');
     }
@@ -158,22 +166,25 @@ class NewsEventsController extends AppController
         $this->requireAdmin();
 
         $entity = $this->NewsEvents->get($id);
-        if ($this->request->is(['post','put','patch'])) {
-            $data = $this->request->getData();
-            if (empty($data['slug']) && !empty($data['title'])) {
-                $data['slug'] = Text::slug(strtolower($data['title']));
-            }
 
+        if ($this->request->is(['post', 'put', 'patch'])) {
+            $data = $this->normaliseNewsData($this->request->getData(), $entity);
             $entity = $this->NewsEvents->patchEntity($entity, $data);
 
-            $this->processUpload($entity, $this->request->getData('image_file'));
+            $uploadError = $this->processUpload($entity, $this->request->getData('image_file'));
 
             if (!$entity->getErrors() && $this->NewsEvents->save($entity)) {
-                $this->Flash->success('Updated.');
+                $this->Flash->success(__('Updated.'));
                 return $this->redirect(['action' => 'manage']);
             }
-            $this->Flash->error('Could not update.');
+
+            $msg = __('Could not update. Please check the form for errors.');
+            if ($uploadError) {
+                $msg .= ' ' . $uploadError;
+            }
+            $this->Flash->error($msg);
         }
+
         $this->set(compact('entity'));
         $this->render('form');
     }
@@ -181,63 +192,157 @@ class NewsEventsController extends AppController
     public function delete(int $id)
     {
         $this->requireAdmin();
-        $this->request->allowMethod(['post','delete']);
+        $this->request->allowMethod(['post', 'delete']);
+
         $entity = $this->NewsEvents->get($id);
         if ($this->NewsEvents->delete($entity)) {
-            // best-effort: remove file
+            // best-effort file delete
             if (!empty($entity->image_path)) {
                 @unlink(WWW_ROOT . ltrim($entity->image_path, '/'));
             }
-            $this->Flash->success('Deleted.');
+            $this->Flash->success(__('Deleted.'));
         } else {
-            $this->Flash->error('Delete failed.');
+            $this->Flash->error(__('Delete failed.'));
         }
+
         return $this->redirect(['action' => 'manage']);
     }
 
-    /* ---------- Upload helper ---------- */
+    /* ---------- helpers ---------- */
 
-    private function processUpload($entity, $uploaded)
+    /**
+     * Clean up incoming data (strip angle brackets, normalise slug/kind)
+     *
+     * @param array $data
+     * @param \App\Model\Entity\NewsEvent|null $entity
+     * @return array
+     */
+    private function normaliseNewsData(array $data, $entity = null): array
     {
-        if (empty($uploaded) || !is_object($uploaded)) return;
+        $stripAngles = function (?string $v): ?string {
+            if ($v === null) {
+                return null;
+            }
+            return str_replace(['<', '>'], '', trim($v));
+        };
 
-        if ($uploaded->getError() === UPLOAD_ERR_NO_FILE) return;
+        if (isset($data['title'])) {
+            $data['title'] = $stripAngles((string)$data['title']);
+        }
 
+        if (isset($data['body'])) {
+            // we’re treating this like the goal form (no < >)
+            $data['body'] = $stripAngles((string)$data['body']);
+        }
+
+        if (isset($data['image_alt'])) {
+            $data['image_alt'] = $stripAngles((string)$data['image_alt']);
+        }
+
+        // slug: either user-provided or derived from title
+        if (!empty($data['slug'])) {
+            $clean = strtolower((string)$data['slug']);
+            $clean = str_replace(' ', '-', $clean);
+            $clean = preg_replace('/[^a-z0-9\-]/', '', $clean);
+            $clean = preg_replace('/-+/', '-', $clean);
+            $data['slug'] = trim($clean, '-');
+        } elseif (!empty($data['title'])) {
+            $data['slug'] = Text::slug(strtolower($data['title']));
+        }
+
+        if (isset($data['kind'])) {
+            $data['kind'] = strtolower((string)$data['kind']);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Handle image upload; returns a user-facing error string if failed, or null if OK.
+     *
+     * @param \Cake\Datasource\EntityInterface $entity
+     * @param mixed $uploaded
+     * @return string|null
+     */
+    private function processUpload($entity, $uploaded): ?string
+    {
+        // no file field or no upload
+        if (empty($uploaded) || !is_object($uploaded)) {
+            return null;
+        }
+
+        // explicitly no file selected
+        if ($uploaded->getError() === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+
+        // generic upload error
         if ($uploaded->getError() !== UPLOAD_ERR_OK) {
-            $entity->setError('image_path', 'Upload failed.');
-            return;
+            $msg = __('Image upload failed.');
+            $entity->setError('image_path', $msg);
+            return $msg;
         }
 
-        // Validate mime + ext
-        $allowed = [
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/gif'  => 'gif',
-            'image/webp' => 'webp',
-        ];
-        $mime = $uploaded->getClientMediaType();
-        if (!isset($allowed[$mime])) {
-            $entity->setError('image_path', 'Unsupported image type.');
-            return;
+        // validation
+        $allowedMime         = ['image/jpeg', 'image/png', 'image/webp'];
+        $allowedExtensions   = ['jpg', 'jpeg', 'png', 'webp'];
+        $forbiddenExtensions = ['php', 'phtml', 'shtml', 'sh', 'exe', 'js', 'pl', 'cgi'];
+        $maxSize             = 2 * 1024 * 1024; // 2 MB
+
+        $clientName = $uploaded->getClientFilename() ?? '';
+        $extension  = strtolower(pathinfo($clientName, PATHINFO_EXTENSION));
+
+        // obviously bad extension
+        if (in_array($extension, $forbiddenExtensions, true)) {
+            $msg = __('Invalid file extension. Only JPG, JPEG, PNG, and WEBP allowed.');
+            $entity->setError('image_path', $msg);
+            return $msg;
         }
 
+        // real MIME (server-side)
+        $tmpPath     = $uploaded->getStream()->getMetadata('uri');
+        $finfo       = new \finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo->file($tmpPath);
+
+        if (!in_array($extension, $allowedExtensions, true)) {
+            $msg = __('Invalid file extension. Only JPG, JPEG, PNG, and WEBP allowed.');
+            $entity->setError('image_path', $msg);
+            return $msg;
+        }
+
+        if (!in_array($detectedMime, $allowedMime, true)) {
+            $msg = __('Uploaded file is not a valid image.');
+            $entity->setError('image_path', $msg);
+            return $msg;
+        }
+
+        if ($uploaded->getSize() > $maxSize) {
+            $msg = __('Image must be under 2MB.');
+            $entity->setError('image_path', $msg);
+            return $msg;
+        }
+
+        // storage
+        $dir = WWW_ROOT . 'img' . DS . 'news';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        // slug fallback
         $slug = $entity->slug ?: Text::slug(strtolower($entity->title ?? 'news'));
-        $ext  = $allowed[$mime];
-        // in NewsEventsController::processUpload()
-        $dir   = WWW_ROOT . 'img' . DS . 'news';
-        if (!is_dir($dir)) @mkdir($dir, 0775, true);
 
-        $fname = sprintf('%s-%s.%s', time(), $slug, $ext);
-        $dest  = $dir . DS . $fname;
+        $finalName = sprintf('%s-%s.%s', time(), $slug, $extension);
+        $dest      = $dir . DS . $finalName;
 
         $uploaded->moveTo($dest);
 
-// store path relative to webroot/img
-        $entity->image_path = 'news/' . $fname;
+        $entity->image_path = 'news/' . $finalName;
 
-        // Optional: keep previous alt text; user can change via form
+        // default alt
         if ($entity->isNew() && empty($entity->image_alt)) {
             $entity->image_alt = $entity->title;
         }
+
+        return null; // success
     }
 }
