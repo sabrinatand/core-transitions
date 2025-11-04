@@ -1267,16 +1267,35 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                         const fd = new FormData(form);
                         const r2 = await fetch(form.action || url, {
                             method: (form.method || 'post').toUpperCase(),
-                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF, 'Accept':'text/html' },
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-Token': CSRF,
+                                'Accept':'text/html'
+                            },
                             body: fd,
                             credentials: 'same-origin'
                         });
                         const t = await r2.text();
                         if (r2.ok) {
-                            try{ window.ModalStack?.closeTop?.(); }catch(_){}
-                            alert('<?= h(__('Shift notes saved.')) ?>');
-                            const anchor = document.querySelector(`[data-activity-id="${activityId}"], [data-id="${activityId}"]`);
-                            await refreshActivitiesWithin(anchor || document.body);
+                            // remember which goal card was open + scroll, so after reload we can restore
+                            try {
+                                const card = document.querySelector(
+                                        `[data-activities] [data-activity-id="${activityId}"]`
+                                    )?.closest('article.goal-card')
+                                    || document.querySelector(`[data-activity-id="${activityId}"]`)?.closest('article.goal-card');
+
+                                const goalId = card?.getAttribute('data-goal-id');
+                                if (goalId) {
+                                    sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                                    sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
+                                }
+                            } catch (_){}
+
+                            // close modal
+                            try { window.ModalStack?.closeTop?.(); } catch(_){}
+
+                            // hard reload so Cake flash "The shift note has been saved." shows
+                            window.location.assign(window.location.href);
                         } else {
                             const wrap = modal.querySelector('.modal-body') || modal;
                             wrap.innerHTML = t;
