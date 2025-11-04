@@ -328,11 +328,6 @@ $this->Form->setTemplates([
                 topMsg.textContent = '';
             }
         }
-        function hideSummary() {
-            if (!topMsg) return;
-            topMsg.style.display = 'none';
-            topMsg.textContent = '';
-        }
 
         const touched = new Set();
         let submitting = false;
@@ -528,40 +523,37 @@ $this->Form->setTemplates([
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json',
+                        'Accept': 'application/json',   // we request JSON
                         'X-CSRF-Token': csrfToken
                     },
                     body: new FormData(form),
                     credentials: 'same-origin'
                 });
 
-                const ct   = (res.headers.get('content-type') || '').toLowerCase();
                 const text = await res.text();
+                const ct   = (res.headers.get('content-type') || '').toLowerCase();
 
-                // ----- 422: validation failed -----
+                // try to parse JSON no matter what
+                let data = null;
+                try { data = text ? JSON.parse(text) : null; } catch (_) {}
+
+                // 422 validation from server
                 if (res.status === 422) {
-                    let data = {};
-                    try { data = JSON.parse(text); } catch {}
-
-                    // log the raw thing so you can see real keys in DevTools
-                    console.warn('[shift-note] 422 payload:', data || text);
-
                     const errors = data && data.errors ? data.errors : null;
 
+                    console.warn('[shift-note] 422 payload:', data || text);
+
                     if (errors) {
-                        // paint whatever we got
                         Object.entries(errors).forEach(([name, msgs]) => {
                             const message =
                                 Array.isArray(msgs) ? msgs.join(' ')
                                     : (msgs && typeof msgs === 'object') ? Object.values(msgs).flat().join(' ')
                                         : (msgs ? String(msgs) : '<?= addslashes(__('Please fix this field.')) ?>');
 
-                            // if server sent "progress_update.start_time" convert to "start_time" for our inputs
                             const cleanName = name.includes('.') ? name.split('.').pop() : name;
                             setError(cleanName, message, true);
                         });
 
-                        // detect time errors even if server prefixes the field
                         const errKeys   = Object.keys(errors);
                         const hasStart  = errKeys.some(k => k === 'start_time'  || k.endsWith('.start_time'));
                         const hasFinish = errKeys.some(k => k === 'finish_time' || k.endsWith('.finish_time'));
@@ -578,61 +570,45 @@ $this->Form->setTemplates([
                             return;
                         }
 
-                        // if we got here, errors were painted above, but still tell user
                         showSummary((data && data.message) || T_fixAll);
                         return;
                     }
 
-                    // no errors object? just show message
                     showSummary((data && data.message) || T_fixAll);
                     return;
                 }
 
-                // ----- normal JSON success -----
-                if (ct.includes('application/json')) {
-                    let data = {};
-                    try { data = JSON.parse(text); } catch {}
-
-                    if (data && (data.success || data.created)) {
-                        closeModal();
-
-                        if (data.reload === true) {
-                            window.location.reload();
-                            return;
-                        }
-
-                        let swapped = false;
-                        if (data.activity_id) {
-                            swapped = applyShiftNoteSuccessToRow(data.activity_id, data.view_url);
-                        }
-
-                        document.dispatchEvent(new CustomEvent('shift-note:created', {
-                            detail: {
-                                activityId: data.activity_id || null,
-                                shiftNoteId: data.shift_note_id || null,
-                                viewUrl: data.view_url || null
-                            }
-                        }));
-
-                        if (!swapped) {
-                            if (data.view_url) {
-                                window.location.assign(data.view_url);
-                            } else {
-                                window.location.reload();
-                            }
-                        }
-                        return;
-                    }
-                }
-
-                // ----- non-JSON but OK -----
-                if (res.ok || res.redirected) {
+                // if we GOT JSON (either because header said so OR because we parsed it anyway)
+                if (data && (data.success || data.created)) {
                     closeModal();
-                    if (res.url) window.location.assign(res.url); else window.location.reload();
+
+                    const detail = {
+                        activityId:        data.activity_id ?? data.activityId ?? null,
+                        activity_id:       data.activity_id ?? data.activityId ?? null,
+                        progress_update_id:data.progress_update_id ?? data.id ?? null,
+                        shift_note_id:     data.shift_note_id ?? null,
+                        viewUrl:           data.view_url ?? data.viewUrl ?? null,
+                        view_url:          data.view_url ?? data.viewUrl ?? null,
+                        redirect:          data.redirect ?? null
+                    };
+
+                    document.dispatchEvent(new CustomEvent('shift-note:created',   { detail }));
+                    document.dispatchEvent(new CustomEvent('shiftNote:created',    { detail }));
+                    document.dispatchEvent(new CustomEvent('progress-update:created', { detail }));
+                    document.dispatchEvent(new CustomEvent('progressUpdate:created', { detail }));
+
+                    // page scripts will swap the button / redirect
                     return;
                 }
 
-                // ----- generic fail -----
+                // fallback: we didn’t get usable JSON, so do old behavior
+                if (res.ok || res.redirected) {
+                    closeModal();
+                    if (res.url) window.location.assign(res.url);
+                    else window.location.reload();
+                    return;
+                }
+
                 showSummary(<?= json_encode(__('Could not save the shift note. Please, try again.')) ?>);
             } catch (err) {
                 console.error('[shift-note] submit error:', err);

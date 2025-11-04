@@ -293,7 +293,7 @@ echo $this->Html->css('support');
 
                                     $completeUrl = $this->Url->build(['controller'=>'Activities','action'=>'complete',$a->id]);
 
-                                    $shift       = $extractShift($a);
+                                    $shift = $extractShift($a);
 
                                     $backNow = $this->request->getRequestTarget();
                                     $addShiftUrl = $this->Url->build([
@@ -312,7 +312,11 @@ echo $this->Html->css('support');
                                     ?>
                                     <li class="act-row"
                                         data-activity-id="<?= (int)$a->id ?>"
-                                        data-status="<?= h($a->status ?? '') ?>">
+                                        data-status="<?= h($a->status ?? '') ?>"
+                                        <?php if ($shift['id']): ?>
+                                            data-progress-id="<?= (int)$shift['id'] ?>"
+                                        <?php endif; ?>
+                                    >
                                         <div class="act-row__left">
                                             <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>"><?= h($labelPretty) ?></span>
                                         </div>
@@ -322,13 +326,13 @@ echo $this->Html->css('support');
                                                 <?= h($a->title ?: ('ACT-'.$a->id)) ?>
                                             </a>
                                             <div class="act-row__meta">
-                                                <span class="meta-badge">
-                                                    <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
-                                                </span>
+                    <span class="meta-badge">
+                        <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
+                    </span>
                                                 <?php if ($a->start_time || $a->finish_time): ?>
                                                     <span class="meta-badge">
-                                                        <?= h(($a->start_time ?: '—') . '–' . ($a->finish_time ?: '—')) ?>
-                                                    </span>
+                            <?= h(($a->start_time ?: '—') . '–' . ($a->finish_time ?: '—')) ?>
+                        </span>
                                                 <?php endif; ?>
                                                 <?php if (!empty($a->location)): ?>
                                                     <span class="meta-text"><?= h($a->location) ?></span>
@@ -348,7 +352,7 @@ echo $this->Html->css('support');
                                                         <?= __('Complete activity') ?>
                                                     </button>
                                                 <?php else: ?>
-                                                    <?php if ($shift['has']): ?>
+                                                    <?php if ($hasShiftNote($a)): ?>
                                                         <a class="btn rf-btn js-open-shift-view" href="<?= $viewShiftUrl ?>" aria-haspopup="dialog">
                                                             <?= __('View Shift Note') ?>
                                                         </a>
@@ -909,6 +913,9 @@ echo $this->Html->css('support');
 
 <script>
     (function(){
+        // base progress-update view url (we'll append the id)
+        const PU_VIEW_BASE = <?= json_encode($this->Url->build(['controller' => 'ProgressUpdates', 'action' => 'view', '' ], ['escape' => false])) ?>;
+
         async function fetchAndOpenModal(url, modalIdCandidates){
             modalIdCandidates.forEach(id => document.getElementById(id)?.remove());
 
@@ -944,6 +951,46 @@ echo $this->Html->css('support');
             else modal.style.display='flex';
         }
 
+        function swapRowToView(row, viewUrl) {
+            if (!row) return;
+            const right = row.querySelector('.act-row__right');
+            if (right) {
+                right.innerHTML = '';
+                const a = document.createElement('a');
+                a.className = 'btn rf-btn js-open-shift-view';
+                a.href = viewUrl || '#';
+                a.setAttribute('aria-haspopup', 'dialog');
+                a.textContent = <?= json_encode(__('View Shift Note')) ?>;
+                right.appendChild(a);
+            }
+            const pill = row.querySelector('.pill');
+            if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
+            row.setAttribute('data-status', 'done');
+        }
+
+        // try to fix any rows that already show a "view" link or have an id
+        function normalizeExistingShiftButtons() {
+            document.querySelectorAll('.act-row').forEach(row => {
+                const existingView =
+                    row.querySelector('a.js-open-shift-view') ||
+                    row.querySelector('a[href*="/activities/viewShiftNote"]') ||
+                    row.querySelector('a[href*="/progress-updates/view/"]');
+
+                if (existingView) {
+                    swapRowToView(row, existingView.getAttribute('href'));
+                    return;
+                }
+
+                const pid = row.getAttribute('data-progress-id');
+                if (pid && /^\d+$/.test(pid)) {
+                    swapRowToView(row, PU_VIEW_BASE + pid);
+                }
+            });
+        }
+
+        // run it right away on load
+        normalizeExistingShiftButtons();
+
         document.addEventListener('click', async function(e){
             const addBtn = e.target.closest?.('.js-open-shift-add');
             const viewBtn = e.target.closest?.('.js-open-shift-view');
@@ -967,50 +1014,57 @@ echo $this->Html->css('support');
             }
         }, true);
 
-
+        // IMPORTANT: the shift-note modal might fire ANY of these event names, so listen to all
         if (!window.__SHIFT_CREATED_HANDLER_BOUND__) {
             window.__SHIFT_CREATED_HANDLER_BOUND__ = true;
-            document.addEventListener('shift-note:created', function (e) {
-                const activityId = e.detail?.activityId;
-                const viewUrl    = e.detail?.viewUrl || '#';
-                const redirect   = e.detail?.redirect || null;
+
+            const EVENT_NAMES = [
+                'shift-note:created',
+                'shiftNote:created',
+                'progress-update:created',
+                'progressUpdate:created'
+            ];
+
+            const handler = function (e) {
+                const d = e.detail || {};
+                // try every key shape we can think of
+                const activityId =
+                    d.activityId ||
+                    d.activity_id ||
+                    d.activityID ||
+                    d.activity?.id ||
+                    null;
+
+                // view url might come in different casings too
+                let viewUrl =
+                    d.viewUrl ||
+                    d.view_url ||
+                    d.view ||
+                    null;
+
+                // if we only got a progress_update_id, build the url
+                if (!viewUrl && d.progress_update_id) {
+                    viewUrl = PU_VIEW_BASE + d.progress_update_id;
+                }
 
                 if (activityId) {
                     const row = document.querySelector(`.act-row[data-activity-id="${activityId}"]`);
                     if (row) {
-                        row.setAttribute('data-status', 'done');
-                        const right = row.querySelector('.act-row__right');
-                        if (right) {
-                            right.innerHTML = '';
-                            const a = document.createElement('a');
-                            a.className = 'btn rf-btn js-open-shift-view';
-                            a.href = viewUrl;
-                            a.setAttribute('aria-haspopup', 'dialog');
-                            a.textContent = <?= json_encode(__('View Shift Note')) ?>;
-                            right.appendChild(a);
-                        }
-                        const pill = row.querySelector('.pill');
-                        if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
+                        swapRowToView(row, viewUrl || '#');
                     }
                 }
 
                 emitGlobalToast('success', <?= json_encode(__('Shift note has been created.')) ?>);
 
-                // only follow an explicit redirect; otherwise keep the swapped button
+                const redirect = d.redirect || d.redirectUrl || null;
                 if (redirect) {
                     window.location.href = redirect;
                 }
+            };
+
+            EVENT_NAMES.forEach(name => {
+                document.addEventListener(name, handler);
             });
         }
     })();
 </script>
-
-
-
-
-
-
-
-
-
-
