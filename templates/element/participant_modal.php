@@ -289,27 +289,49 @@ echo $this->Html->css('support');
                             <ul class="act-list" aria-label="<?= h(__('Activities list')) ?>">
                                 <?php foreach ($acts as $a): ?>
                                     <?php
+                                    // DEBUG: show what this activity actually has
+                                    if (!empty($_GET['debug_shift']) && $_GET['debug_shift'] == $a->id) {
+                                        debug($a);
+                                    }
+                                    ?>
+
+                                    <?php
                                     $labelPretty = $prettyStatus($a->status ?? '');
 
                                     $completeUrl = $this->Url->build(['controller'=>'Activities','action'=>'complete',$a->id]);
 
-                                    $shift = $extractShift($a);
-
-                                    $backNow = $this->request->getRequestTarget();
-                                    $addShiftUrl = $this->Url->build([
-                                        'controller' => 'Activities',
-                                        'action'     => 'addShiftNote',
-                                        (int)$a->id,
-                                        '?'          => ['modal'=>1,'back'=>$backNow]
-                                    ]);
-                                    $viewShiftUrl = $this->Url->build([
-                                        'controller' => 'Activities',
-                                        'action'     => 'viewShiftNote',
-                                        (int)$a->id,
-                                        '?'          => ['modal'=>1,'back'=>$backNow]
-                                    ]);
-                                    $doneLike = $isCompleted($a->status ?? null);
+                                    $shift       = $extractShift($a);
+                                    $actDump     = $a->toArray(); // get the raw data Cake gave us
                                     ?>
+                                    <script>
+                                        console.log('activity <?= (int)$a->id ?> SUMMARY', {
+                                            hasShiftNote: <?= $hasShiftNote($a) ? 'true' : 'false' ?>,
+                                            shiftExtracted: {
+                                                has: <?= $shift['has'] ? 'true' : 'false' ?>,
+                                                id: <?= (int)$shift['id'] ?>
+                                            },
+                                            status: <?= json_encode($a->status ?? null) ?>,
+                                            shift_note_id: <?= json_encode($a->shift_note_id ?? null) ?>,
+                                            progress_updates_count: <?= json_encode($a->progress_updates_count ?? null) ?>
+                                        });
+                                        console.log('activity <?= (int)$a->id ?> RAW', <?= json_encode($actDump, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>);
+                                    </script>
+                                <?php
+                                $backNow = $this->request->getRequestTarget();
+                                $addShiftUrl = $this->Url->build([
+                                    'controller' => 'Activities',
+                                    'action'     => 'addShiftNote',
+                                    (int)$a->id,
+                                    '?'          => ['modal'=>1,'back'=>$backNow]
+                                ]);
+                                $viewShiftUrl = $this->Url->build([
+                                    'controller' => 'Activities',
+                                    'action'     => 'viewShiftNote',
+                                    (int)$a->id,
+                                    '?'          => ['modal'=>1,'back'=>$backNow]
+                                ]);
+                                $doneLike = $isCompleted($a->status ?? null);
+                                ?>
                                     <li class="act-row"
                                         data-activity-id="<?= (int)$a->id ?>"
                                         data-status="<?= h($a->status ?? '') ?>"
@@ -317,7 +339,7 @@ echo $this->Html->css('support');
                                             data-progress-id="<?= (int)$shift['id'] ?>"
                                         <?php endif; ?>
                                     >
-                                        <div class="act-row__left">
+                                    <div class="act-row__left">
                                             <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>"><?= h($labelPretty) ?></span>
                                         </div>
 
@@ -326,13 +348,13 @@ echo $this->Html->css('support');
                                                 <?= h($a->title ?: ('ACT-'.$a->id)) ?>
                                             </a>
                                             <div class="act-row__meta">
-                    <span class="meta-badge">
-                        <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
-                    </span>
+                                                <span class="meta-badge">
+                                                    <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
+                                                </span>
                                                 <?php if ($a->start_time || $a->finish_time): ?>
                                                     <span class="meta-badge">
-                            <?= h(($a->start_time ?: '—') . '–' . ($a->finish_time ?: '—')) ?>
-                        </span>
+                                                        <?= h(($a->start_time ?: '—') . '–' . ($a->finish_time ?: '—')) ?>
+                                                    </span>
                                                 <?php endif; ?>
                                                 <?php if (!empty($a->location)): ?>
                                                     <span class="meta-text"><?= h($a->location) ?></span>

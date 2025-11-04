@@ -544,6 +544,7 @@ $this->Form->setTemplates([
                     console.warn('[shift-note] 422 payload:', data || text);
 
                     if (errors) {
+                        // 1) paint field-level errors like before
                         Object.entries(errors).forEach(([name, msgs]) => {
                             const message =
                                 Array.isArray(msgs) ? msgs.join(' ')
@@ -554,26 +555,43 @@ $this->Form->setTemplates([
                             setError(cleanName, message, true);
                         });
 
-                        const errKeys   = Object.keys(errors);
+                        const errKeys = Object.keys(errors);
+
+                        // 2) special case: activity has no times but form is locked
                         const hasStart  = errKeys.some(k => k === 'start_time'  || k.endsWith('.start_time'));
                         const hasFinish = errKeys.some(k => k === 'finish_time' || k.endsWith('.finish_time'));
-
                         const noVisibleStart  = !form.querySelector('[name="start_time"][type="time"]');
                         const noVisibleFinish = !form.querySelector('[name="finish_time"][type="time"]');
 
                         if ((hasStart || hasFinish) && (noVisibleStart || noVisibleFinish)) {
+                            // your old message
                             hideSummary();
-                            if (bottomMsg) {
-                                bottomMsg.style.display = 'block';
-                                bottomMsg.textContent = <?= json_encode(__('This activity is missing times. Edit the activity to add start/finish time, then try again.')) ?>;
-                            }
+                            bottomMsg.style.display = 'block';
+                            bottomMsg.textContent = <?= json_encode(__('This activity is missing times. Edit the activity to add start/finish time, then try again.')) ?>;
                             return;
                         }
 
+                        // 3) special case: activity has no support worker / account_id is 0 or missing
+                        const hasAccount = errKeys.some(k =>
+                            k === 'account_id' ||
+                            k.endsWith('.account_id') ||
+                            k === 'account' ||
+                            k.endsWith('.account')
+                        );
+
+                        if (hasAccount) {
+                            // give a clear “what to do”
+                            bottomMsg.style.display = 'block';
+                            bottomMsg.textContent = <?= json_encode(__('This activity has no support worker assigned. Edit the activity and add a support worker, then add the shift note again.')) ?>;
+                            return;
+                        }
+
+                        // fallback generic
                         showSummary((data && data.message) || T_fixAll);
                         return;
                     }
 
+                    // no structured errors → generic
                     showSummary((data && data.message) || T_fixAll);
                     return;
                 }
@@ -592,12 +610,37 @@ $this->Form->setTemplates([
                         redirect:          data.redirect ?? null
                     };
 
+                    // always fire these – participants modal relies on them
                     document.dispatchEvent(new CustomEvent('shift-note:created',   { detail }));
                     document.dispatchEvent(new CustomEvent('shiftNote:created',    { detail }));
                     document.dispatchEvent(new CustomEvent('progress-update:created', { detail }));
                     document.dispatchEvent(new CustomEvent('progressUpdate:created', { detail }));
 
-                    // page scripts will swap the button / redirect
+                    // --- extra logic only for NDIS Goals index ---
+                    // that page has .goals-shell on it
+                    const inGoalsIndex = !!document.querySelector('.goals-shell');
+                    if (inGoalsIndex) {
+                        const activityId = detail.activity_id || detail.activityId || null;
+                        if (activityId) {
+                            // find the activity inside an open goal card, so we know which card to reopen
+                            const anchor = document.querySelector(
+                                `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
+                            );
+                            const card = anchor ? anchor.closest('article.goal-card') : null;
+                            const goalId = card ? card.getAttribute('data-goal-id') : null;
+                            if (goalId) {
+                                sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                                sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
+                            }
+                        }
+
+                        // hard reload so Cake flash shows, restoreOpenCard() will do the rest
+                        window.location.assign(window.location.href);
+                        return;
+                    }
+
+                    // not on NDIS goals page → let the existing participant modal flow run
+                    // (parent code will swap "Add shift notes" → "View shift note")
                     return;
                 }
 

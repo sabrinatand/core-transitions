@@ -1314,12 +1314,24 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                         const ct = (r2.headers.get('content-type') || '').toLowerCase();
 
                         if (r2.ok) {
-                            try{ window.ModalStack?.closeTop?.(); }catch(_){}
-                            alert('<?= h(__('Shift notes saved.')) ?>');
-                            const anchor = document.querySelector(
-                                `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
-                            );
-                            await refreshActivitiesWithin(anchor || document.body);
+                            // close the modal
+                            try { window.ModalStack?.closeTop?.(); } catch (_) {}
+
+                            // try to remember which goal card was open so the index can restore it
+                            (function rememberOpenCard() {
+                                const anchor = document.querySelector(
+                                    `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
+                                );
+                                const card = anchor ? anchor.closest('article.goal-card') : null;
+                                const goalId = card ? card.getAttribute('data-goal-id') : null;
+                                if (goalId) {
+                                    sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                                    sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
+                                }
+                            })();
+
+                            // now do a real reload so Cake's Flash shows up
+                            window.location.assign(window.location.href);
                             return;
                         }
 
@@ -1561,17 +1573,3 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     .ra-controls { display:flex; align-items:center; gap:12px; }
     .ra-controls .status-label { font-weight:600; color:#374151; }
 </style>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
