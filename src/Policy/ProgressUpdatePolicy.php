@@ -27,11 +27,28 @@ class ProgressUpdatePolicy
     public function canAdd(IdentityInterface $u, ProgressUpdate $pu): bool
     {
         $role = $this->roleOf($u);
-        if ($role === 'admin') return true;
-        if ($role === 'supportworker') {
-            return (int)$pu->participant_id > 0
-                && $this->access->isAssignedTodayByAccount((int)$u->get('id'), (int)$pu->participant_id);
+
+        // Admins can always add shift notes
+        if ($role === 'admin') {
+            return true;
         }
+
+        if ($role === 'supportworker') {
+            $participantId = (int)$pu->participant_id;
+
+            // When the entity is still "blank" (GET/new form), allow showing the form.
+            // The real assignment check happens once participant_id is set (POST).
+            if ($participantId <= 0) {
+                return true;
+            }
+
+            // Once participant_id is known, enforce the "assigned today" rule
+            return $this->access->isAssignedTodayByAccount(
+                (int)$u->get('id'),
+                $participantId
+            );
+        }
+
         return false;
     }
 

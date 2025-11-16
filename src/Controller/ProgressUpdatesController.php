@@ -89,6 +89,13 @@ class ProgressUpdatesController extends AppController
             }
         }
 
+        // Pre-fill the entity with activity context so policies can see participant/account
+        if ($activity && $locked) {
+            $progressUpdate->activity_id    = (int)$activity->id;
+            $progressUpdate->participant_id = (int)$activity->participant_id;
+            $progressUpdate->account_id     = (int)($activity->account_id ?? 0);
+        }
+
         // GET (modal) -> render element
         if ($request->is('get') && $isModal) {
             $this->Authorization->authorize($progressUpdate, 'add');
