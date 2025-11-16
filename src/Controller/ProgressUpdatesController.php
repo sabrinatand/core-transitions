@@ -302,34 +302,44 @@ class ProgressUpdatesController extends AppController
         $absUrl = function ($urlLike): string {
             return \Cake\Routing\Router::url($urlLike, true);
         };
-        $sanitizeBack = function (?string $raw) use ($absUrl): string {
+        $sanitizeBack = function (?string $raw): string {
             $raw = trim((string)$raw);
-            if ($raw === '') return '';
-            if (preg_match('~^https?://~i', $raw)) {
-                try {
-                    $u = new \Cake\Http\Uri($raw);
-                    $hostOk = $u->getHost() === (new \Cake\Http\ServerRequest())->host();
-                    $schemeOk = in_array($u->getScheme(), ['http','https'], true);
-                    return ($hostOk && $schemeOk) ? (string)$u : '';
-                } catch (\Throwable $e) {
-                    return '';
-                }
+            if ($raw === '') {
+                return '';
             }
-            return '';
+            if (!preg_match('~^https?://~i', $raw)) {
+                return '';
+            }
+            try {
+                $u       = new \Cake\Http\Uri($raw);
+                $reqHost = (string)$this->getRequest()->host();
+                $hostOk  = $u->getHost() === $reqHost;
+                $schemeOk = in_array($u->getScheme(), ['http', 'https'], true);
+                return ($hostOk && $schemeOk) ? (string)$u : '';
+            } catch (\Throwable $e) {
+                return '';
+            }
         };
 
-        $backParam   = $sanitizeBack((string)($req->getData('back') ?: $req->getQuery('back') ?: ''));
-        $refAbs      = '';
-        $refRaw      = (string)$req->referer(true);
-        if ($refRaw && preg_match('~^https?://~i', $refRaw)) {
-            $refAbs = $sanitizeBack($refRaw);
+        // Upstream page (Activities view, list, etc.) – used as ?back= on the shift note view.
+        $backParamRaw = (string)($req->getData('back') ?: $req->getQuery('back') ?: '');
+        $upstreamAbs  = $sanitizeBack($backParamRaw);
+
+        if ($upstreamAbs === '') {
+            if ($activityId > 0) {
+                $upstreamAbs = $absUrl(['controller' => 'Activities', 'action' => 'view', $activityId]);
+            } else {
+                $upstreamAbs = $absUrl(['controller' => 'Activities', 'action' => 'index']);
+            }
         }
 
-        $fallbackAbs = $activityId > 0
-            ? $absUrl(['controller' => 'Activities', 'action' => 'view', $activityId])
-            : $absUrl(['controller' => 'Activities', 'action' => 'index']);
-
-        $backAbs = $backParam !== '' ? $backParam : ($refAbs !== '' ? $refAbs : $fallbackAbs);
+        // Canonical redirect after saving: always the shift note view, carrying upstream in ?back=
+        $viewAbs = $absUrl([
+            'controller' => 'ProgressUpdates',
+            'action'     => 'view',
+            $progressUpdate->id,
+            '?'          => array_filter(['back' => $upstreamAbs]),
+        ]);
 
         $accept = strtolower($req->getHeaderLine('Accept'));
         $isAjax = $req->is('ajax') || str_contains($accept, 'application/json');
@@ -342,7 +352,8 @@ class ProgressUpdatesController extends AppController
         if ($req->is('get') && (string)$req->getQuery('modal') === '1') {
             $activity = $progressUpdate->activity ?? null;
             $locked   = (bool)$activity;
-            $backUrl  = $backAbs;
+            // Pass upstream page into the modal so it can be preserved in ?back=
+            $backUrl  = $upstreamAbs;
 
             $this->viewBuilder()->setLayout('ajax');
             $this->set(compact(
@@ -367,11 +378,11 @@ class ProgressUpdatesController extends AppController
                     return $this->response->withType('application/json')
                         ->withStringBody(json_encode([
                             'success'  => true,
-                            'redirect' => $backAbs,
+                            'redirect' => $viewAbs,
                         ], JSON_UNESCAPED_UNICODE));
                 }
 
-                return $this->redirect($backAbs);
+                return $this->redirect($viewAbs);
             }
 
             if ($isAjax) {

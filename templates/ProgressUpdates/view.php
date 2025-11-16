@@ -23,21 +23,15 @@ $backResolvedAbs = $backParam !== ''
     : ($ref !== '' ? (preg_match('#^https?://#i', $ref) ? $ref : Router::url($ref, true)) : $fallbackIndexAbs);
 
 
-$selfUrlAbs = Router::url([
-    'action' => 'view',
-    $progressUpdate->id,
-    '?' => array_filter(['back' => $backParam])
-], true);
-
-
 $editUrl = Router::url([
     'action' => 'edit',
     $progressUpdate->id,
-    '?' => [
+    '?' => array_filter([
         'modal' => 1,
-        'back'  => $selfUrlAbs,
-    ]
+        'back'  => $backParam,
+    ]),
 ], true);
+
 
 $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
 ?>
