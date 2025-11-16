@@ -438,7 +438,11 @@ body.is-auth .main-content{
 .captcha-row .g-recaptcha{ margin:8px 0 0 0 !important; display:inline-block; }
 
 .panel-title{ text-align: center; margin-bottom: 4px; }
-.row-between{ margin-top: 4px; }
+.row-between{
+    margin-top: 4px;
+    display: flex;
+    justify-content: flex-end;  /* push "Forgot Password?" to the right edge */
+}
 
 .field{display:flex; flex-direction:column; gap:8px}
 .field__label{
