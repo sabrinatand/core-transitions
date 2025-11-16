@@ -33,7 +33,10 @@ $selfUrlAbs = Router::url([
 $editUrl = Router::url([
     'action' => 'edit',
     $progressUpdate->id,
-    '?' => ['back' => $this->getRequest()->getUri()->__toString()]
+    '?' => [
+        'modal' => 1,
+        'back'  => $selfUrlAbs,
+    ]
 ], true);
 
 $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
@@ -61,7 +64,11 @@ $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
         </div>
 
         <div class="pul-actions" style="display:flex;gap:8px;">
-            <a href="<?= h($editUrl) ?>" class="btn rf-btn primary"><?= __('Edit') ?></a>
+            <a
+                href="<?= h($editUrl) ?>"
+                class="btn rf-btn primary js-open-shiftnote-edit"
+                aria-haspopup="dialog"
+            ><?= __('Edit') ?></a>
         </div>
     </header>
 
@@ -190,6 +197,83 @@ $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
 
             const dest = candidates.find(isSameOriginUrl) || fallback;
             location.assign(dest);
+        });
+    })();
+</script>
+<script>
+    (function(){
+        function msOpen(el){
+            const MS = window.ModalStack || {};
+            if (typeof MS.show === 'function') MS.show(el);
+            else if (typeof MS.open === 'function') MS.open(el);
+            else if (el) el.style.display = 'flex';
+        }
+
+        function runScripts(container){
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach((old) => {
+                const s = document.createElement('script');
+                for (const {name, value} of Array.from(old.attributes)) {
+                    s.setAttribute(name, value);
+                }
+                if (old.src) {
+                    s.src = old.src;
+                    s.async = false;
+                    document.body.appendChild(s);
+                } else {
+                    s.text = old.textContent || '';
+                    document.body.appendChild(s);
+                }
+            });
+        }
+
+        async function openShiftNoteEditModal(url){
+            // Remove any existing edit modal instance
+            document.getElementById('shiftNoteEditModal')?.remove();
+
+            try {
+                const r = await fetch(url, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'text/html'
+                    },
+                    credentials: 'same-origin'
+                });
+
+                const html = await r.text();
+                if (!r.ok || !html) throw new Error('HTTP ' + r.status);
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = html.trim();
+
+                const modal = tmp.querySelector('#shiftNoteEditModal');
+                if (!modal) throw new Error('Modal HTML not found (#shiftNoteEditModal)');
+
+                modal.setAttribute('data-remove-on-close', 'true');
+                document.body.appendChild(modal);
+
+                runScripts(tmp);
+                runScripts(modal);
+
+                msOpen(modal);
+            } catch (err){
+                console.error('[EditShiftNoteModal] load failed:', err);
+                // Fallback: go to the edit page normally
+                window.location.assign(url);
+            }
+        }
+
+        document.addEventListener('click', function(e){
+            const btn = e.target.closest('.js-open-shiftnote-edit');
+            if (!btn) return;
+
+            // Allow Ctrl+Click / Cmd+Click to open in new tab as normal
+            if (e.metaKey || e.ctrlKey) return;
+
+            e.preventDefault();
+            const url = btn.getAttribute('href') || btn.getAttribute('data-edit-url');
+            if (!url) return;
+            openShiftNoteEditModal(url);
         });
     })();
 </script>

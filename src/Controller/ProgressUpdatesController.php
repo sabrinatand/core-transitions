@@ -334,6 +334,29 @@ class ProgressUpdatesController extends AppController
         $accept = strtolower($req->getHeaderLine('Accept'));
         $isAjax = $req->is('ajax') || str_contains($accept, 'application/json');
 
+        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
+        $accounts     = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
+        $activities   = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
+
+        // GET + modal=1 => return the edit modal HTML (for AJAX fetch)
+        if ($req->is('get') && (string)$req->getQuery('modal') === '1') {
+            $activity = $progressUpdate->activity ?? null;
+            $locked   = (bool)$activity;
+            $backUrl  = $backAbs;
+
+            $this->viewBuilder()->setLayout('ajax');
+            $this->set(compact(
+                'progressUpdate',
+                'participants',
+                'accounts',
+                'activities',
+                'activity',
+                'locked',
+                'backUrl'
+            ));
+            return $this->render('/element/edit_shift_note_modal');
+        }
+
         if ($req->is(['patch','post','put'])) {
             $progressUpdate = $this->ProgressUpdates->patchEntity($progressUpdate, (array)$req->getData());
 
@@ -363,10 +386,7 @@ class ProgressUpdatesController extends AppController
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
-        $participants = $this->ProgressUpdates->Participants->find('list', limit: 200)->all();
-        $accounts     = $this->ProgressUpdates->Accounts->find('list', limit: 200)->all();
-        $activities   = $this->ProgressUpdates->Activities->find('list', limit: 200)->all();
-
+        // Fallback: normal full-page edit (non-modal)
         $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
     }
 
