@@ -249,6 +249,36 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         </div>
     </header>
 
+    <script>
+        (function(){
+            try {
+                var url = new URL(window.location.href);
+                var openAdd = url.searchParams.get('open_add');
+
+                if (openAdd === '1') {
+                    // Remove the flag from the URL so we don't reopen endlessly after save
+                    url.searchParams.delete('open_add');
+                    var sp   = url.searchParams.toString();
+                    var newUrl = url.pathname + (sp ? ('?' + sp) : '') + url.hash;
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState(null, '', newUrl);
+                    }
+
+                    // Trigger the existing "+ New Activity" behaviour
+                    var btn = document.querySelector('.js-open-activity-add');
+                    if (btn) {
+                        // small delay to ensure listeners are bound
+                        setTimeout(function () {
+                            btn.click();
+                        }, 20);
+                    }
+                }
+            } catch (e) {
+                // swallow – not critical
+            }
+        })();
+    </script>
+
     <div id="actContainer" data-activities-container>
         <?php if ($showTable): ?>
             <div class="table-wrap card">

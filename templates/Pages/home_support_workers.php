@@ -75,8 +75,15 @@ $label = function(string $status): string {
         <aside class="swd-quick card">
             <h3 class="section-title"><?= __('Quick Actions') ?></h3>
             <?= $this->Html->link(
-                '🧭 ' . __('Create Goal'),
-                ['controller' => 'NdisGoals', 'action' => 'add'],
+                '🧭 ' . __('Create Activity'),
+                [
+                    'controller' => 'Activities',
+                    'action'     => 'index',
+                    '?'          => [
+                        'view'     => 'cards',
+                        'open_add' => 1,
+                    ],
+                ],
                 ['class' => 'qa-btn success']
             ) ?>
         </aside>
@@ -213,7 +220,6 @@ $label = function(string $status): string {
         window.addEventListener('hashchange', ensureFromHash);
     })();
 </script>
-
 
 <style>
     /* keep clicks from leaking when hidden */
