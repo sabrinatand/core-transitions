@@ -20,6 +20,7 @@ use Cake\Controller\Controller;
 use Cake\Event\EventInterface;
 use Authorization\Exception\ForbiddenException;
 use Authorization\Exception\AuthorizationRequiredException;
+use Cake\Http\Exception\NotFoundException;
 
 /**
  * Application Controller
@@ -64,15 +65,19 @@ class AppController extends Controller
         ));
         parent::beforeFilter($event);
 
-        $id = $this->request->getAttribute('identity');
-        $role = $id ? strtolower((string)$id->get('role')) : null;
+        $id   = $this->request->getAttribute('identity');
+        $role = $id ? strtolower((string)($id->get('role') ?? '')) : null;
+
+        // Treat "public/guest/anonymous" as logged-out
+        $isGuest = !$id || in_array($role ?? 'public', ['public', 'guest', 'anonymous'], true);
 
         \Cake\Log\Log::debug(sprintf(
-            '[%s/%s] identity=%s role=%s cookies=%s',
+            '[%s/%s] identity=%s role=%s isGuest=%s cookies=%s',
             strtolower((string)$this->request->getParam('controller')),
             strtolower((string)$this->request->getParam('action')),
             $id ? 'yes' : 'no',
             $role ?? '-',
+            $isGuest ? 'yes' : 'no',
             implode(',', array_keys($this->request->getCookieParams()))
         ));
 
@@ -93,13 +98,11 @@ class AppController extends Controller
             return;
         }
 
-        // Not logged in? send to /login (and skip authZ this time).
-        if (!$id) {
+        // Guest / logged-out user hitting a non-public route
+        // => pretend it doesn't exist (404), so they can't discover controllers.
+        if ($isGuest) {
             $this->Authorization->skipAuthorization();
-            $event->stopPropagation();
-            $this->Flash->error(__('Please log in to continue.'));
-            $this->redirect('/login');
-            return;
+            throw new NotFoundException();
         }
 
         // Enforce ACL via RequestPolicy for everything else (no try/catch here)
