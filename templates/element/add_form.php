@@ -93,7 +93,7 @@ $this->Form->setTemplates([
                         'rows'        => 4,
                         'maxlength'   => 200,                 // 200-char limit
                         'placeholder' => __('Add more details…'),
-                        'required'    => true,
+                        'required'    => false,
                     ]) ?>
                     <small class="char-hint" data-for="goal-create-description"></small>
                 </div>
@@ -375,29 +375,30 @@ $this->Form->setTemplates([
 
                         /**
                          * Completion rules:
-                         * - If participant is prefilled (hidden has value): require Title + Description.
-                         * - Otherwise (no hidden participant): require Participant + Title + Description.
-                         * Status/Difficulty are still native-required and handled by form.checkValidity().
+                         * - Always require Title.
+                         * - Require a Participant if there is a required <select> and no hidden participant.
+                         * - Status/Difficulty must have a value.
+                         * - Description is optional and should never block the Save button.
                          */
                         function isComplete(){
                             const titleOk = !!titleInput && hasValue(titleInput);
-                            const descOk  = !!descInput  && hasValue(descInput);
 
                             // Participant can be hidden (prefilled) OR selected
                             const hiddenHasVal = participantHidden && hasValue(participantHidden);
                             const selectHasVal = participantSelect && hasValue(participantSelect);
 
-                            // Participant rule:
-                            // - If hidden participant exists -> only need Title + Description.
-                            // - Else -> need Participant + Title + Description.
-                            if (hiddenHasVal) {
-                                if (!titleOk || !descOk) return false;
-                            } else {
-                                if (!(titleOk && descOk)) return false;
-                                if (!(selectHasVal || (participantSelect && !participantSelect.required))) return false;
+                            // If there is a required select, we need either hidden or selected participant
+                            const needsParticipant = !!(participantSelect && participantSelect.required);
+
+                            if (!titleOk) {
+                                return false;
                             }
 
-                            // Explicitly require status & difficulty to have values (don’t rely on checkValidity in nested modals)
+                            if (needsParticipant && !hiddenHasVal && !selectHasVal) {
+                                return false;
+                            }
+
+                            // Explicitly require status & difficulty to have values
                             const statusOk     = !statusSel     || hasValue(statusSel);
                             const difficultyOk = !difficultySel || hasValue(difficultySel);
 
