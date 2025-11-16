@@ -242,7 +242,16 @@ class ProgressUpdatesController extends AppController
         ])->toArray();
         $activities   = $locked ? [] : $this->ProgressUpdates->Activities->find('list', ['limit' => 200])->toArray();
 
-        $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked'));
+        $this->set(compact('progressUpdate','participants','accounts','activities','activity','locked','backUrl'));
+
+        // Only modal/AJAX usage is supported – do not render a full-page add.php
+        if ($request->is('ajax') || $isModal || $request->is(['post','put','patch'])) {
+            $this->viewBuilder()->setLayout('ajax');
+            return $this->render('/element/add_shift_note_modal');
+        }
+
+        // Absolute fallback: treat any other access as invalid
+        throw new \Cake\Http\Exception\InternalErrorException('Direct access to this endpoint is not allowed.');
     }
 
 
@@ -297,6 +306,7 @@ class ProgressUpdatesController extends AppController
 
         $req        = $this->request;
         $activityId = (int)($progressUpdate->activity_id ?? 0);
+        $isModal    = ((string)$req->getQuery('modal') === '1');
 
         // ---- helpers
         $absUrl = function ($urlLike): string {
@@ -320,7 +330,6 @@ class ProgressUpdatesController extends AppController
                 return '';
             }
         };
-
         // Upstream page (Activities view, list, etc.) – used as ?back= on the shift note view.
         $backParamRaw = (string)($req->getData('back') ?: $req->getQuery('back') ?: '');
         $upstreamAbs  = $sanitizeBack($backParamRaw);
@@ -340,6 +349,11 @@ class ProgressUpdatesController extends AppController
             $progressUpdate->id,
             '?'          => array_filter(['back' => $upstreamAbs]),
         ]);
+
+        // Block the old full-page edit URL – only modal/AJAX is supported
+        if ($req->is('get') && !$isModal) {
+            throw new \Cake\Http\Exception\InternalErrorException('Direct access to this endpoint is not allowed.');
+        }
 
         $accept = strtolower($req->getHeaderLine('Accept'));
         $isAjax = $req->is('ajax') || str_contains($accept, 'application/json');
@@ -397,9 +411,10 @@ class ProgressUpdatesController extends AppController
             $this->Flash->error(__('The shift note could not be saved. Please, try again.'));
         }
 
-        // Fallback: normal full-page edit (non-modal)
-        $this->set(compact('progressUpdate', 'participants', 'accounts', 'activities'));
+        // Absolute fallback – never render edit.php; this endpoint is modal-only
+        throw new \Cake\Http\Exception\InternalErrorException('Direct access to this endpoint is not allowed.');
     }
+
 
 
 }
