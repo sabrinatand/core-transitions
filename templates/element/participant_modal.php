@@ -241,7 +241,6 @@ echo $this->Html->css('support');
 
                             <div class="goal-card__topright">
                                 <span class="<?= $statusClass($g->status) ?>"><?= h($g->status_label ?? ucfirst((string)$g->status)) ?></span>
-                                <a class="goal-card__view" href="<?= $viewUrl ?>" aria-label="<?= h(__('View goal')) ?>">⋯</a>
                             </div>
 
                             <div class="goal-card__meta-left"></div>
@@ -280,9 +279,7 @@ echo $this->Html->css('support');
                                         ['class'=>'btn rf-btn primary js-open-activity-add','data-view'=>'cards','data-participant'=>(int)$participant->id,'data-goal'=>(int)$gid,'aria-haspopup'=>'dialog']
                                     ) ?>
                                 <?php endif; ?>
-                                <?php if ($actTotal > 0): ?>
-                                    <?= $this->Html->link(__('View'), ['controller'=>'Activities','action'=>'index','?' => ['goal_id'=>$gid,'view'=>'cards']], ['class'=>'btn rf-btn']) ?>
-                                <?php endif; ?>
+
                             </div>
                         </div>
 
