@@ -29,16 +29,12 @@ $label = function(string $status): string {
 };
 ?>
 <section class="swd-shell container">
-    <header class="swd-header">
-        <?php $this->start('page_heading'); ?>
-        <h1 class="topbar__title">Support Worker Dashboard</h1>
-        <?php $this->end(); ?>
-
-        <div class="swd-greeting">
-            <h2>Hi, <?= h($greetName) ?>!</h2>
-            <p class="muted">Here’s what’s happening today.</p>
-        </div>
-    </header>
+    <div class="page-heading">
+        <h1 class="page-heading__title">Support Worker Dashboard</h1>
+        <p class="page-heading__sub">
+            Welcome back, <?= h($greetName) ?> — here’s what’s happening today.
+        </p>
+    </div>
 
     <div class="swd-grid">
         <!-- Assigned Participants -->
