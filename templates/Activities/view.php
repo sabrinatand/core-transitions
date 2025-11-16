@@ -193,15 +193,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                         '?' => ['back' => $selfUrl] // absolute
                     ], ['class'=>'btn rf-btn small']) ?>
 
-                    <?php if ($can('edit')): ?>
-                        <?= $this->Html->link(__('Edit'), [
-                            'controller' => 'ProgressUpdates',
-                            'action' => 'edit',
-                            $update->id,
-                            '?' => ['back' => $selfUrl] // absolute
-                        ], ['class'=>'btn rf-btn small']) ?>
-                    <?php endif; ?>
-
                     <?php if ($can('delete')): ?>
                         <?= $this->Html->link(
                             __('Delete'),
