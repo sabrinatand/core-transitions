@@ -32,6 +32,10 @@ $editUrl = Router::url([
     ]),
 ], true);
 
+$identity = $this->request->getAttribute('identity');
+$role = strtolower((string)($identity?->get('role') ?? ''));
+$showEdit = in_array($role, ['admin', 'supportworker'], true); // hide for participants (and others)
+
 
 $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
 ?>
@@ -58,11 +62,13 @@ $fmt = function($v){ return $v === null || $v === '' ? '—' : (string)$v; };
         </div>
 
         <div class="pul-actions" style="display:flex;gap:8px;">
-            <a
-                href="<?= h($editUrl) ?>"
-                class="btn rf-btn primary js-open-shiftnote-edit"
-                aria-haspopup="dialog"
-            ><?= __('Edit') ?></a>
+            <?php if ($showEdit): ?>
+                <a
+                    href="<?= h($editUrl) ?>"
+                    class="btn rf-btn primary js-open-shiftnote-edit"
+                    aria-haspopup="dialog"
+                ><?= __('Edit') ?></a>
+            <?php endif; ?>
         </div>
     </header>
 
