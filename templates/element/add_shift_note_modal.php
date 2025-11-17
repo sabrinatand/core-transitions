@@ -51,7 +51,7 @@ $toHms = function ($val): ?string {
 /* ---------- Defaults from $activity ---------- */
 $actId            = $activity?->id ? (int)$activity->id : null;
 $defParticipantId = $activity?->participant_id ?? null;
-$defAccountId     = $activity?->account_id ?? null;         // 注意：Accounts 关联 -> account_id
+$defAccountId     = $activity?->account_id ?? null; // Accounts association -> account_id
 $defStartHms      = $toHms($activity?->start_time ?? null);
 $defFinishHms     = $toHms($activity?->finish_time ?? null);
 
@@ -128,10 +128,9 @@ $this->Form->setTemplates([
                     <?= $this->Form->hidden('participant_id', ['value' => (int)$activity->participant_id]) ?>
                     <?php
                     $identityId = (int)($identity?->get('id') ?? 0);
-                    $accountIdForHidden = (int)($activity->account_id ?: $identityId); // NEW: fallback to current user
+                    $accountIdForHidden = (int)($activity->account_id ?: $identityId);
                     ?>
                     <?= $this->Form->hidden('account_id', ['value' => $accountIdForHidden]) ?>
-                    <!--                    --><?php //= $this->Form->hidden('account_id',     ['value' => (int)$activity->account_id]) ?>
                     <?= $this->Form->hidden('start_time',     ['value' => $startHidden  ?? '']) ?>
                     <?= $this->Form->hidden('finish_time',    ['value' => $finishHidden ?? '']) ?>
 
@@ -261,7 +260,6 @@ $this->Form->setTemplates([
                 <small class="rf-error" data-error-for="next_steps" style="display:none;"></small>
             </fieldset>
 
-            <!-- bottom error specifically for hidden-activity-time errors -->
             <div id="shiftNoteBottomMsg"
                  class="rf-error-summary"
                  style="display:none;color:#b91c1c;font-weight:600;background:transparent;border:0;padding:0;margin:10px 0 0;">
@@ -292,7 +290,7 @@ $this->Form->setTemplates([
         const bottomMsg = root.querySelector('#shiftNoteBottomMsg');
         const submitBtn = root.querySelector('#pu_submit');
 
-        if (!form || form.__puBound) return; // avoid double-binding
+        if (!form || form.__puBound) return;
         form.__puBound = true;
 
         const T_onlySpaces   = <?= json_encode(__('This field cannot be only spaces.')) ?>;
@@ -305,14 +303,12 @@ $this->Form->setTemplates([
         const T_timeOrder    = <?= json_encode(__('Finish time must be later than or equal to start time.')) ?>;
         const T_fixAll       = <?= json_encode(__('Please fix the highlighted fields.')) ?>;
 
-        // make ALL summary messages show at the bottom, not the top
         function showSummary(msg, ok = false) {
             if (bottomMsg) {
                 bottomMsg.className = ok ? 'rf-success-summary' : 'rf-error-summary';
                 bottomMsg.style.display = 'block';
                 bottomMsg.textContent = String(msg || '');
             }
-            // always hide the top one so it never shows
             if (topMsg) {
                 topMsg.style.display = 'none';
                 topMsg.textContent = '';
@@ -321,7 +317,6 @@ $this->Form->setTemplates([
         function hideSummary() {
             if (bottomMsg) {
                 bottomMsg.style.display = 'none';
-                bottomMsg.textContent = '';
             }
             if (topMsg) {
                 topMsg.style.display = 'none';
@@ -335,7 +330,6 @@ $this->Form->setTemplates([
         function hasTags(v){ return /<[^>]+>/u.test(v); }
         function hasAngles(v){ return /[<>]/u.test(v); }
         function hasControl(v){ return /[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]/u.test(v); }
-        // robust word count: prefer Unicode, fallback to ASCII word split
         function wordCount(v){
             try {
                 const m = v.match(/[\p{L}\p{N}]+/gu);
@@ -356,7 +350,6 @@ $this->Form->setTemplates([
             if (msg) { msg.textContent = paint ? message : ''; msg.style.display = paint ? 'block' : 'none'; }
         }
 
-        // live counter
         function updateCharHint(el){
             const max = parseInt(el.getAttribute('maxlength') || '0', 10);
             if (!max) return;
@@ -410,7 +403,6 @@ $this->Form->setTemplates([
         function parseTimeFlexible(value){
             const str = String(value||'').trim();
             if (!str) return null;
-            // accept HH:MM or HH:MM:SS
             let m = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
             if (!m) return null;
             const h  = +m[1], mi = +m[2], s = m[3] ? +m[3] : 0;
@@ -424,7 +416,6 @@ $this->Form->setTemplates([
             const f  = form.querySelector('[name="finish_time"][type="time"]');
             const te = document.getElementById('timeError');
 
-            // locked modal case: no visible time inputs => skip
             if (!s && !f) { if (te){ te.textContent=''; te.style.display='none'; } return true; }
 
             let ok = true;
@@ -456,13 +447,11 @@ $this->Form->setTemplates([
         function validateRequiredSelect(name){
             const el = form.querySelector(`[name="${name}"]`);
             if (!el) return true;
-            // NEW: if hidden input, do not block on client (server already enforces)
             if (el.type === 'hidden') return true;
             const valid = !!String(el.value||'').trim();
             setError(name, valid ? '' : T_required, shouldShow(name));
             return valid;
         }
-
 
         function validateAll(){
             let ok = true;
@@ -523,7 +512,7 @@ $this->Form->setTemplates([
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json',   // we request JSON
+                        'Accept': 'application/json',
                         'X-CSRF-Token': csrfToken
                     },
                     body: new FormData(form),
@@ -533,18 +522,15 @@ $this->Form->setTemplates([
                 const text = await res.text();
                 const ct   = (res.headers.get('content-type') || '').toLowerCase();
 
-                // try to parse JSON no matter what
                 let data = null;
                 try { data = text ? JSON.parse(text) : null; } catch (_) {}
 
-                // 422 validation from server
                 if (res.status === 422) {
                     const errors = data && data.errors ? data.errors : null;
 
                     console.warn('[shift-note] 422 payload:', data || text);
 
                     if (errors) {
-                        // 1) paint field-level errors like before
                         Object.entries(errors).forEach(([name, msgs]) => {
                             const message =
                                 Array.isArray(msgs) ? msgs.join(' ')
@@ -557,21 +543,18 @@ $this->Form->setTemplates([
 
                         const errKeys = Object.keys(errors);
 
-                        // 2) special case: activity has no times but form is locked
                         const hasStart  = errKeys.some(k => k === 'start_time'  || k.endsWith('.start_time'));
                         const hasFinish = errKeys.some(k => k === 'finish_time' || k.endsWith('.finish_time'));
                         const noVisibleStart  = !form.querySelector('[name="start_time"][type="time"]');
                         const noVisibleFinish = !form.querySelector('[name="finish_time"][type="time"]');
 
                         if ((hasStart || hasFinish) && (noVisibleStart || noVisibleFinish)) {
-                            // your old message
                             hideSummary();
                             bottomMsg.style.display = 'block';
                             bottomMsg.textContent = <?= json_encode(__('This activity is missing times. Edit the activity to add start/finish time, then try again.')) ?>;
                             return;
                         }
 
-                        // 3) special case: activity has no support worker / account_id is 0 or missing
                         const hasAccount = errKeys.some(k =>
                             k === 'account_id' ||
                             k.endsWith('.account_id') ||
@@ -580,23 +563,19 @@ $this->Form->setTemplates([
                         );
 
                         if (hasAccount) {
-                            // give a clear “what to do”
                             bottomMsg.style.display = 'block';
                             bottomMsg.textContent = <?= json_encode(__('This activity has no support worker assigned. Edit the activity and add a support worker, then add the shift note again.')) ?>;
                             return;
                         }
 
-                        // fallback generic
                         showSummary((data && data.message) || T_fixAll);
                         return;
                     }
 
-                    // no structured errors → generic
                     showSummary((data && data.message) || T_fixAll);
                     return;
                 }
 
-                // if we GOT JSON (either because header said so OR because we parsed it anyway)
                 if (data && (data.success || data.created)) {
                     closeModal();
 
@@ -610,41 +589,28 @@ $this->Form->setTemplates([
                         redirect:          data.redirect ?? null
                     };
 
-                    // always fire these – participants modal relies on them
-                    document.dispatchEvent(new CustomEvent('shift-note:created',   { detail }));
-                    document.dispatchEvent(new CustomEvent('shiftNote:created',    { detail }));
+                    document.dispatchEvent(new CustomEvent('shift-note:created',      { detail }));
+                    document.dispatchEvent(new CustomEvent('shiftNote:created',       { detail }));
                     document.dispatchEvent(new CustomEvent('progress-update:created', { detail }));
-                    document.dispatchEvent(new CustomEvent('progressUpdate:created', { detail }));
+                    document.dispatchEvent(new CustomEvent('progressUpdate:created',  { detail }));
 
-                    // --- extra logic only for NDIS Goals index ---
-                    // that page has .goals-shell on it
-                    const inGoalsIndex = !!document.querySelector('.goals-shell');
-                    if (inGoalsIndex) {
-                        const activityId = detail.activity_id || detail.activityId || null;
-                        if (activityId) {
-                            // find the activity inside an open goal card, so we know which card to reopen
-                            const anchor = document.querySelector(
-                                `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
-                            );
-                            const card = anchor ? anchor.closest('article.goal-card') : null;
-                            const goalId = card ? card.getAttribute('data-goal-id') : null;
-                            if (goalId) {
-                                sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
-                                sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
-                            }
+                    const activityId = detail.activity_id || detail.activityId || null;
+                    if (activityId) {
+                        const anchor = document.querySelector(
+                            `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
+                        );
+                        const card = anchor ? anchor.closest('article.goal-card') : null;
+                        const goalId = card ? card.getAttribute('data-goal-id') : null;
+                        if (goalId) {
+                            sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                            sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
                         }
-
-                        // hard reload so Cake flash shows, restoreOpenCard() will do the rest
-                        window.location.assign(window.location.href);
-                        return;
                     }
 
-                    // not on NDIS goals page → let the existing participant modal flow run
-                    // (parent code will swap "Add shift notes" → "View shift note")
+                    window.location.assign(window.location.href);
                     return;
                 }
 
-                // fallback: we didn’t get usable JSON, so do old behavior
                 if (res.ok || res.redirected) {
                     closeModal();
                     if (res.url) window.location.assign(res.url);
@@ -663,3 +629,4 @@ $this->Form->setTemplates([
         });
     })();
 </script>
+
