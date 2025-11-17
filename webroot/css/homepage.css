@@ -14,7 +14,11 @@
     font-size: clamp(12px, 1.6vw, 16px);
 }
 
-.adb-shell.container { max-width: 1200px; margin: 0 auto; padding: 16px 0 24px; }
+.adb-shell.container { box-sizing: border-box;
+    width: 100%;
+    max-width: 1200px;           /* tweak if you want wider/narrower */
+    padding: 1.5rem 1.5rem 2rem;
+    margin: 0 auto;  }
 :root {
     --cream: #fffbf3;       /* page bg tint */
     --card:  #ffffff;       /* card bg */
