@@ -1538,16 +1538,18 @@
 /* Consistent control size */
 :root{ --ne-h: 44px; }
 
-/* Search box sizing + alignment */
-.ne-search{
-    box-sizing: border-box; height: var(--ne-h);
-    display:flex; align-items:center; gap:10px;
-    padding:0 16px;
-    background:#fff;
-    border-radius:9999px;
-    /* keep it tidy beside buttons */
-    flex: 0 1 520px;          /* shrinks if needed, max ~520px */
-    max-width: 60vw;          /* don't let it run too long */
+.ne-search {
+    box-sizing: border-box;
+    height: var(--ne-h);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    background: #fff;
+    border-radius: 9999px;
+    flex: 1 1 320px;
+    max-width: 520px;
+    min-width: 0;
 }
 
 .ne-search .search-input{

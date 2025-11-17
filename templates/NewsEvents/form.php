@@ -148,63 +148,6 @@ $this->Form->setTemplates([
         <?= $this->Form->end() ?>
     </div>
 </section>
-
-<style>
-    .rf-label { display:block; font-weight:600; margin-bottom:4px; color:#111827; }
-    .rf-input,
-    .rf-textarea,
-    .rf-form select.rf-input {
-        width: 100%;
-        border: 1px solid #e5e7eb;
-        border-radius: 10px;
-        min-height: 44px;
-        padding: 8px 12px;
-        font-size: 1rem;
-        background-color: #fff;
-    }
-    .rf-textarea { min-height: 150px; resize: vertical; }
-    #neForm .rf-input:focus,
-    #neForm .rf-textarea:focus,
-    #neForm select.rf-input:focus {
-        outline: none;
-        border-color: #d1d5db;
-        box-shadow: none;
-    }
-    #neForm .rf-field.error .rf-input,
-    #neForm .rf-field.error .rf-textarea,
-    #neForm .rf-field.error select.rf-input,
-    #neForm .is-invalid {
-        border-color: #b91c1c !important;
-        box-shadow: 0 0 0 3px rgba(185, 28, 28, .15);
-    }
-    #neForm .rf-error {
-        margin-top: 4px;
-        color: #b91c1c;
-        font-size: .78rem;
-    }
-    #neForm .char-hint {
-        display:block;
-        margin-top:4px;
-        font-size:.78rem;
-        color:#6b7280;
-    }
-    #neForm .char-hint.too-long {
-        color:#b91c1c;
-        font-weight:500;
-    }
-    .btn.rf-btn {
-        border: none;
-        background: #e5e7eb;
-        color: #111827;
-        padding: 6px 14px;
-        border-radius: 9999px;
-        cursor: pointer;
-        font-weight: 500;
-        font-size: .8rem;
-    }
-    .btn.rf-btn.primary { background: #6b4a1f; color: #fff; }
-</style>
-
 <script>
     (function(){
         const form = document.getElementById('neForm');
