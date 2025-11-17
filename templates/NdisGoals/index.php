@@ -1128,6 +1128,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         };
 
         function qsa(root, sel){ return Array.from((root || document).querySelectorAll(sel)); }
+
         function detectStatus(el){
             const d = el.getAttribute('data-status') || el.dataset?.status || '';
             const s = d.trim().toLowerCase();
@@ -1137,6 +1138,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             if (/\bscheduled\b/.test(txt)) return 'scheduled';
             return null;
         }
+
         function extractActivityId(row){
             const d1 = row.getAttribute('data-activity-id') || row.dataset?.activityId;
             if (d1 && /^\d+$/.test(d1)) return parseInt(d1,10);
@@ -1154,6 +1156,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             if (m2) return parseInt(m2[1],10);
             return null;
         }
+
         function hasNoteInfo(row){
             const id = row.getAttribute('data-progress-id') || row.dataset?.progressId;
             if (id && /^\d+$/.test(id)) return { has:true, id: parseInt(id,10) };
@@ -1165,6 +1168,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             }
             return { has:false, id:null };
         }
+
         function controlsHost(row){
             let host = row.querySelector('.ra-controls');
             if (!host){
@@ -1180,6 +1184,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             }
             return host;
         }
+
         function btn(label, variant='primary'){
             const b = document.createElement('button');
             b.type = 'button';
@@ -1187,6 +1192,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             b.textContent = label;
             return b;
         }
+
         function linkBtn(label, href){
             const a = document.createElement('a');
             a.className = 'btn rf-btn';
@@ -1210,11 +1216,76 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             window.scrollTo(0, prevY);
         }
 
+        // Custom confirm modal (replaces window.confirm)
+        function showConfirmModal(message) {
+            return new Promise((resolve) => {
+                let finished = false;
+                function done(result) {
+                    if (finished) return;
+                    finished = true;
+                    try {
+                        if (window.ModalStack && typeof window.ModalStack.closeTop === 'function') {
+                            window.ModalStack.closeTop();
+                        } else if (overlay) {
+                            overlay.style.display = 'none';
+                            if (overlay.dataset.removeOnClose === 'true') {
+                                overlay.remove();
+                            }
+                        }
+                    } catch (_) {}
+                    resolve(result);
+                }
+
+                const overlay = document.createElement('div');
+                overlay.className = 'modal-overlay';
+                overlay.id = 'activityCompleteConfirm';
+                overlay.setAttribute('data-remove-on-close', 'true');
+
+                overlay.innerHTML = `
+                    <div class="modal-content" role="dialog" aria-modal="true">
+                        <div class="modal-header">
+                            <h2 class="modal-title"><?= h(__('Confirm completion')) ?></h2>
+                            <button type="button" class="modal-close" aria-label="<?= h(__('Close')) ?>">×</button>
+                        </div>
+                        <div class="modal-body" style="padding: 18px 20px 10px;">
+                            <p>${message}</p>
+                        </div>
+                        <div class="modal-footer" style="padding: 10px 18px 16px; display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" class="btn rf-btn" data-role="cancel">
+                                <?= h(__('Cancel')) ?>
+                            </button>
+                            <button type="button" class="btn rf-btn primary" data-role="ok">
+                                <?= h(__('Complete')) ?>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                document.body.appendChild(overlay);
+
+                const okBtn     = overlay.querySelector('[data-role="ok"]');
+                const cancelBtn = overlay.querySelector('[data-role="cancel"]');
+                const closeBtn  = overlay.querySelector('.modal-close');
+
+                okBtn?.addEventListener('click',   () => done(true));
+                cancelBtn?.addEventListener('click', () => done(false));
+                closeBtn?.addEventListener('click',  () => done(false));
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) done(false);
+                });
+
+                if (window.ModalStack && typeof window.ModalStack.show === 'function') {
+                    window.ModalStack.show(overlay);
+                } else {
+                    overlay.style.display = 'flex';
+                }
+            });
+        }
+
         async function handleComplete(row){
             const id = extractActivityId(row);
             if (!id) { alert(TEXT.serverError); return; }
 
-            // Pre-check (keep your existing rule)
             try {
                 const check = await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'completeCheck'], ['escape'=>false]) ?>/'+id, {});
                 if (!check?.ok) { alert(check?.message || TEXT.mustCompletePrev); return; }
@@ -1223,10 +1294,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 return;
             }
 
-            // Confirm
-            if (!confirm(TEXT.confirmComplete)) return;
+            const ok = await showConfirmModal(TEXT.confirmComplete);
+            if (!ok) return;
 
-            // Remember open card + scroll, so restoreOpenCard() can bring the user back after reload
             try {
                 const card = row.closest('article.goal-card');
                 const goalId = card?.getAttribute('data-goal-id');
@@ -1236,16 +1306,13 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 }
             } catch(_) {}
 
-            // Complete → server sets Flash → hard reload to show a SINGLE success flash
             try {
                 await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'complete'], ['escape'=>false]) ?>/'+id, {});
-                // No alert here. Let Cake’s Flash render after navigation.
                 window.location.assign(window.location.href);
             } catch(e){
                 alert((e && e.message) ? e.message : TEXT.serverError);
             }
         }
-
 
         async function openAddNotesModal(activityId){
             const url = '<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add'], ['escape'=>false]) ?>'
@@ -1293,7 +1360,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 modal.setAttribute('data-remove-on-close', 'true');
                 document.body.appendChild(modal);
 
-                // make sure the modal’s own JS binds
                 runScripts(tmp);
                 runScripts(modal);
 
@@ -1306,7 +1372,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                 const form = modal.querySelector('form');
 
-                // if the modal itself already wired (your big script in the modal), don’t override
                 if (form && !form.__puBound && !form.__wired){
                     form.__wired = true;
                     form.addEventListener('submit', async (e)=>{
@@ -1317,20 +1382,17 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                             headers: {
                                 'X-Requested-With': 'XMLHttpRequest',
                                 'X-CSRF-Token': CSRF,
-                                // accept json first so 422 comes back as json
                                 'Accept':'application/json, text/html;q=0.9'
                             },
                             body: fd,
                             credentials: 'same-origin'
                         });
-                        const t = await r2.text();
+                        const t  = await r2.text();
                         const ct = (r2.headers.get('content-type') || '').toLowerCase();
 
                         if (r2.ok) {
-                            // close the modal
                             try { window.ModalStack?.closeTop?.(); } catch (_) {}
 
-                            // try to remember which goal card was open so the index can restore it
                             (function rememberOpenCard() {
                                 const anchor = document.querySelector(
                                     `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
@@ -1343,12 +1405,10 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                 }
                             })();
 
-                            // now do a real reload so Cake's Flash shows up
                             window.location.assign(window.location.href);
                             return;
                         }
 
-                        // not OK
                         if (ct.includes('application/json')) {
                             let data = {};
                             try { data = JSON.parse(t); } catch {}
@@ -1366,7 +1426,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                 return;
                             }
 
-                            // generic JSON error
                             if (bottom) {
                                 bottom.style.display = 'block';
                                 bottom.textContent = data.message || <?= json_encode(__('Please fix the fields.')) ?>;
@@ -1377,7 +1436,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                             return;
                         }
 
-                        // fallback to old behavior for HTML errors
                         const wrap = modal.querySelector('.modal-body') || modal;
                         wrap.innerHTML = t;
                     });
@@ -1402,7 +1460,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     const c = btn(TEXT.complete, 'primary');
                     c.addEventListener('click', () => handleComplete(row));
                     host.appendChild(c);
-                } else { // done/completed
+                } else {
                     if (note.has) {
                         const v = linkBtn(TEXT.viewNote, note.id ? ('<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'view'], ['escape'=>false]) ?>/'+note.id) : '#');
                         host.appendChild(v);
@@ -1416,6 +1474,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         };
     })();
 </script>
+
 
 <script>
     // ===== Activities Add  =====
