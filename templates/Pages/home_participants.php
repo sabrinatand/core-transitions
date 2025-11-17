@@ -141,7 +141,7 @@ $trophyIcon = $this->Url->image('trophy.png');
             </div>
         </aside>
 
-<!--        <!-- News & Events (under Support Team, same column) -->-->
+<!--        News & Events (under Support Team, same column) -->
 <!--        <aside class="news-section">-->
 <!--            <div class="section-head section-head--inline">-->
 <!--                <div class="section-title-wrap">-->
