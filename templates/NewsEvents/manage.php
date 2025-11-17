@@ -4,85 +4,98 @@ $qs = $this->request->getQueryParams();
 unset($qs['page']);
 $this->Paginator->options(['url' => ['action' => 'manage', '?' => $qs]]);
 ?>
-<section class="container">
-    <header class="list-head no-title">
-        <h1 class="sr-only"><?= h(__('Manage News & Events')) ?></h1>
+<section class="adb-shell container">
+    <div class="page-heading">
+        <h1 class="page-heading__title"><?= h(__('Manage News & Events')) ?></h1>
+        <p class="page-heading__sub">
+            <?= h(__('Create, filter, and edit news and event posts for the portal.')) ?>
+        </p>
+    </div>
 
-        <div class="ne-tools">
-            <?= $this->Form->create(null, [
-                'type' => 'get',
-                'class' => 'search-form',
-                'role'  => 'search',
-                'id'    => 'news-search-form',
-                'autocomplete' => 'off',
-                'url'   => $this->Url->build(['controller' => 'NewsEvents', 'action' => 'manage'], ['fullBase' => true]),
-            ]) ?>
-            <?= $this->Form->hidden('kind',    ['value' => $this->request->getQuery('kind','all')]) ?>
-            <?= $this->Form->hidden('sort_by', ['value' => $this->request->getQuery('sort_by','')]) ?>
+    <header class="list-head">
+        <div class="acct-toolbar" style="margin-bottom:14px;">
+            <nav class="tabs-nav" aria-hidden="true"></nav>
 
-            <div class="search ne-search">
-                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
-                <input
-                    class="search-input"
-                    type="search"
-                    name="q"
-                    id="newsSearchInput"
-                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                    placeholder="<?= __('Search by title or body') ?>"
-                    aria-label="<?= __('Search posts') ?>"
-                    autocomplete="off"
-                />
-            </div>
-            <?= $this->Form->end() ?>
+            <div class="pl-toolbar tools-right">
+                <?= $this->Form->create(null, [
+                    'type' => 'get',
+                    'class' => 'search-form',
+                    'role'  => 'search',
+                    'id'    => 'news-search-form',
+                    'autocomplete' => 'off',
+                    'url'   => $this->Url->build(['controller' => 'NewsEvents', 'action' => 'manage'], ['fullBase' => true]),
+                ]) ?>
+                <?= $this->Form->hidden('kind',    ['value' => $this->request->getQuery('kind','all')]) ?>
+                <?= $this->Form->hidden('sort_by', ['value' => $this->request->getQuery('sort_by','')]) ?>
 
-            <div class="filters-wrap">
-                <button id="newsFiltersBtn" class="btn-icon-filter ne-icon" type="button"
-                        aria-label="<?= h(__('Filters')) ?>" title="<?= h(__('Filters')) ?>">
-                    <img src="<?= $this->Url->image('icons/sort.png') ?>" alt="" width="18" height="18" />
-                </button>
-
-                <div id="newsFilterPopover" class="filter-popover" aria-hidden="true">
-                    <?= $this->Form->create(null, [
-                        'type' => 'get',
-                        'class' => 'filter-form',
-                        'id' => 'news-filter-form',
-                        'autocomplete' => 'off'
-                    ]) ?>
-                    <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
-
-                    <div class="filter-pop-grid">
-                        <?= $this->Form->control('kind', [
-                            'label'   => __('Type'),
-                            'options' => ['all' => __('All'), 'news' => __('News'), 'event' => __('Events')],
-                            'default' => $this->request->getQuery('kind','all'),
-                            'class'   => 'form-select'
-                        ]) ?>
-
-                        <?= $this->Form->control('sort_by', [
-                            'label'   => __('Sort By'),
-                            'options' => [
-                                ''        => __('Default'),
-                                'newest'  => __('Newest'),
-                                'oldest'  => __('Oldest'),
-                                'az'      => __('Title A-Z'),
-                                'za'      => __('Title Z-A'),
-                            ],
-                            'default' => $this->request->getQuery('sort_by',''),
-                            'class'   => 'form-select'
-                        ]) ?>
-                    </div>
-
-                    <div class="filter-pop-actions">
-                        <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit']) ?>
-                        <a id="newsFilterClearBtn"
-                           href="<?= $this->Url->build(['action' => 'manage']) ?>"
-                           class="btn rf-btn" role="button"><?= __('Clear') ?></a>
-                    </div>
-                    <?= $this->Form->end() ?>
+                <div class="search ne-search">
+                    <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+                    <input
+                        class="search-input"
+                        type="search"
+                        name="q"
+                        id="newsSearchInput"
+                        value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                        placeholder="<?= __('Search by title or body') ?>"
+                        aria-label="<?= __('Search posts') ?>"
+                        autocomplete="off"
+                    />
                 </div>
-            </div>
+                <?= $this->Form->end() ?>
 
-            <?= $this->Html->link(__('Add Post'), ['controller'=>'NewsEvents','action'=>'add'], ['class'=>'btn rf-btn primary ne-btn']) ?>
+                <div class="filters-wrap">
+                    <button id="newsFiltersBtn" class="btn-icon-filter ne-icon" type="button"
+                            aria-label="<?= h(__('Filters')) ?>" title="<?= h(__('Filters')) ?>">
+                        <img src="<?= $this->Url->image('icons/sort.png') ?>" alt="" width="18" height="18" />
+                    </button>
+
+                    <div id="newsFilterPopover" class="filter-popover" aria-hidden="true">
+                        <?= $this->Form->create(null, [
+                            'type' => 'get',
+                            'class' => 'filter-form',
+                            'id' => 'news-filter-form',
+                            'autocomplete' => 'off'
+                        ]) ?>
+                        <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
+
+                        <div class="filter-pop-grid">
+                            <?= $this->Form->control('kind', [
+                                'label'   => __('Type'),
+                                'options' => ['all' => __('All'), 'news' => __('News'), 'event' => __('Events')],
+                                'default' => $this->request->getQuery('kind','all'),
+                                'class'   => 'form-select'
+                            ]) ?>
+
+                            <?= $this->Form->control('sort_by', [
+                                'label'   => __('Sort By'),
+                                'options' => [
+                                    ''        => __('Default'),
+                                    'newest'  => __('Newest'),
+                                    'oldest'  => __('Oldest'),
+                                    'az'      => __('Title A-Z'),
+                                    'za'      => __('Title Z-A'),
+                                ],
+                                'default' => $this->request->getQuery('sort_by',''),
+                                'class'   => 'form-select'
+                            ]) ?>
+                        </div>
+
+                        <div class="filter-pop-actions">
+                            <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit']) ?>
+                            <a id="newsFilterClearBtn"
+                               href="<?= $this->Url->build(['action' => 'manage']) ?>"
+                               class="btn rf-btn" role="button"><?= __('Clear') ?></a>
+                        </div>
+                        <?= $this->Form->end() ?>
+                    </div>
+                </div>
+
+                <?= $this->Html->link(
+                    __('Add Post'),
+                    ['controller'=>'NewsEvents','action'=>'add'],
+                    ['class'=>'btn rf-btn primary ne-btn']
+                ) ?>
+            </div>
         </div>
     </header>
 
@@ -172,69 +185,6 @@ $this->Paginator->options(['url' => ['action' => 'manage', '?' => $qs]]);
     </div>
 </section>
 
-<style>
-    /* small cosmetics so it visually matches Accounts list */
-    .table-wrap.card { padding:0; }
-    .acct-table th { font-weight:600; }
-    .acct-table td { vertical-align:middle; }
-    .link.danger { color:#b04a4a; }
-    .list-head.no-title {
-        margin-bottom: 20px;   /* tweak 16–32px to taste */
-    }
-    .ne-tools{
-        display:flex;
-        align-items:center;
-        gap:12px;
-        margin-left:auto;         /* pushes tools to the right */
-    }
-
-    /* Kill default form spacing and make it inline */
-    .ne-tools .search-form{ display:flex; margin:0; }
-
-    /* Consistent control size */
-    :root{ --ne-h: 44px; }
-
-    /* Search box sizing + alignment */
-    .ne-search{
-        box-sizing: border-box; height: var(--ne-h);
-        display:flex; align-items:center; gap:10px;
-        padding:0 16px;
-        background:#fff;
-        border-radius:9999px;
-        /* keep it tidy beside buttons */
-        flex: 0 1 520px;          /* shrinks if needed, max ~520px */
-        max-width: 60vw;          /* don't let it run too long */
-    }
-
-    .ne-search .search-input{
-        border:0; outline:0; background:transparent;
-        height:100%; padding:0; min-width:220px;
-    }
-
-    .ne-icon {
-        box-sizing: border-box;
-        height: var(--ne-h);
-        width:  var(--ne-h);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        vertical-align: middle;
-        transform: translateY(6px);
-    }
-    .ne-icon img { display: block; }
-
-    /* Add Post button height alignment */
-    .ne-btn{
-        height:var(--ne-h);
-        display:inline-flex; align-items:center; justify-content:center;
-        padding:0 18px;
-        border-radius:9999px;
-    }
-
-    /* Optional: if your global .search styles fight these, scope them */
-    .list-head .ne-search{ box-shadow: none; }
-
-</style>
 <script>
     document.addEventListener('click', function (e) {
         const row = e.target.closest('.acct-table tbody tr.row-link');

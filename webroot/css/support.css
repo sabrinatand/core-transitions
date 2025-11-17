@@ -221,7 +221,7 @@
 #newActivityBtn {
     position: relative; top: -13px;
 }
-#plFiltersBtn, #gpFiltersBtn, #aswFiltersBtn {
+#plFiltersBtn, #gpFiltersBtn, #aswFiltersBtn, #newsFiltersBtn {
     position: relative; top: -8px;
 }
 
