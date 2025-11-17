@@ -1180,23 +1180,15 @@
     line-height: 1;
 }
 
-
-
-/* ---------- Table container ---------- */
-.table-wrap.card { padding: 0; overflow: hidden; }
-
-/* Show full table; allow horizontal scroll on narrow viewports */
 .table-wrap{ width: 100%; overflow-x: auto; position: relative; }
 .table-wrap::-webkit-scrollbar{ height: 8px; }
 .table-wrap::-webkit-scrollbar-thumb{ background: #e0d6c7; border-radius: 6px; }
 
-/* Keep header visible while scrolling horizontally */
 .acct-table thead th{ position: sticky; top: 0; z-index: 2; }
 
-/* ---------- Table ---------- */
 .acct-table{
     width: 100%;
-    min-width: 820px;              /* ensures columns don’t crush; scrolls instead */
+    min-width: 820px;
     border-collapse: separate;
     border-spacing: 0;
     table-layout: auto;
@@ -1523,6 +1515,68 @@
 }
 
 /** Manage News **/
+/* small cosmetics so it visually matches Accounts list */
+.table-wrap.card { padding:0;
+    margin-top: 0.75rem;
+    overflow-x: auto; }
+.acct-table th { font-weight:600; }
+.acct-table td { vertical-align:middle; }
+.link.danger { color:#b04a4a; }
+.list-head.no-title {
+    margin-bottom: 20px;   /* tweak 16–32px to taste */
+}
+.ne-tools{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-left:auto;         /* pushes tools to the right */
+}
+
+/* Kill default form spacing and make it inline */
+.ne-tools .search-form{ display:flex; margin:0; }
+
+/* Consistent control size */
+:root{ --ne-h: 44px; }
+
+/* Search box sizing + alignment */
+.ne-search{
+    box-sizing: border-box; height: var(--ne-h);
+    display:flex; align-items:center; gap:10px;
+    padding:0 16px;
+    background:#fff;
+    border-radius:9999px;
+    /* keep it tidy beside buttons */
+    flex: 0 1 520px;          /* shrinks if needed, max ~520px */
+    max-width: 60vw;          /* don't let it run too long */
+}
+
+.ne-search .search-input{
+    border:0; outline:0; background:transparent;
+    height:100%; padding:0; min-width:220px;
+}
+
+.ne-icon {
+    box-sizing: border-box;
+    height: var(--ne-h);
+    width:  var(--ne-h);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    transform: translateY(6px);
+}
+.ne-icon img { display: block; }
+
+/* Add Post button height alignment */
+.ne-btn{
+    height:var(--ne-h);
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:0 18px;
+    border-radius:9999px;
+}
+
+/* Optional: if your global .search styles fight these, scope them */
+.list-head .ne-search{ box-shadow: none; }
 
 
 

@@ -16,10 +16,14 @@ class ProgressUpdatePolicy
     public function canView(IdentityInterface $u, ProgressUpdate $pu): bool
     {
         $role = $this->roleOf($u);
+        $userId = (int)($u->get('id') ?? 0);
         if ($role === 'admin') return true;
         if ($role === 'supportworker') {
             return (int)$pu->participant_id > 0
                 && $this->access->isAssignedTodayByAccount((int)$u->get('id'), (int)$pu->participant_id);
+        }
+        if ($role === 'participant') {
+            return $userId > 0 && $userId === (int)$pu->participant_id;
         }
         return false;
     }
@@ -52,6 +56,12 @@ class ProgressUpdatePolicy
         return false;
     }
 
-    public function canEdit(IdentityInterface $u, ProgressUpdate $pu): bool { return $this->canAdd($u, $pu); }
+    public function canEdit(IdentityInterface $u, ProgressUpdate $pu): bool { return $this->canAdd($u, $pu);
+        $role   = $this->roleOf($u);
+        $userId = (int)($u->get('id') ?? 0);
+        if ($role === 'admin') return true;
+        if ($role === 'supportworker') return $userId > 0 && (int)$pu->account_id === $userId;
+        return false;
+    }
     public function canDelete(IdentityInterface $u, ProgressUpdate $pu): bool { return $this->canAdd($u, $pu); }
 }

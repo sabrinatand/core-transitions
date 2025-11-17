@@ -298,7 +298,10 @@ echo $this->Html->css('support');
                                     <?php
                                     $labelPretty = $prettyStatus($a->status ?? '');
 
-                                    $completeUrl = $this->Url->build(['controller'=>'Activities','action'=>'complete',$a->id]);
+                                    $completeUrl = $this->Url->build(
+                                        ['controller' => 'Activities', 'action' => 'complete', $a->id],
+                                        ['fullBase' => true, 'escape' => false]
+                                    );
 
                                     $shift       = $extractShift($a);
                                     $actDump     = $a->toArray(); // get the raw data Cake gave us
@@ -1077,7 +1080,13 @@ echo $this->Html->css('support');
                     });
                 }
             } else {
-                if (confirm(askMsg)) doComplete();
+                // Use the nice inline modal instead of the browser confirm
+                showNiceConfirm({
+                    title: <?= json_encode(__('Confirm completion')) ?>,
+                    message: askMsg,
+                    okText: <?= json_encode(__('Complete')) ?>,
+                    cancelText: <?= json_encode(__('Cancel')) ?>
+                }).then((ok) => { if (ok) doComplete(); });
             }
         }, true);
     })();
@@ -1464,5 +1473,35 @@ echo $this->Html->css('support');
                 );
             }, true);
         });
+    })();
+</script>
+
+<script>
+    (function(){
+        if (window.showNiceConfirm) return;
+
+        // Minimal confirm modal used when appConfirm is unavailable
+        window.showNiceConfirm = function({title, message, okText='OK', cancelText='Cancel'}) {
+            return new Promise((resolve) => {
+                const overlay = document.createElement('div');
+                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:5000;';
+                const box = document.createElement('div');
+                box.style.cssText = 'background:#fff;border-radius:12px;min-width:320px;max-width:90vw;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);';
+                box.innerHTML = `
+        <div style="font-weight:800;font-size:1.2rem;margin-bottom:8px;">${title || 'Confirm'}</div>
+        <div style="margin-bottom:14px;color:#374151;">${message || ''}</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" data-act="cancel" class="btn rf-btn">${cancelText}</button>
+          <button type="button" data-act="ok" class="btn rf-btn primary">${okText}</button>
+        </div>`;
+                overlay.appendChild(box);
+                document.body.appendChild(overlay);
+
+                function close(v){ try{ document.body.removeChild(overlay); }catch(_){} resolve(v); }
+                overlay.addEventListener('click', (e)=>{ if(e.target===overlay) close(false); });
+                box.querySelector('[data-act="cancel"]').addEventListener('click', ()=> close(false));
+                box.querySelector('[data-act="ok"]').addEventListener('click', ()=> close(true));
+            });
+        };
     })();
 </script>
