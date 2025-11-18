@@ -30,23 +30,20 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
         <h2 id="fp-heading" class="panel-title">Forgot password?</h2>
         <p class="panel-sub">Please enter your email address and we will email you a link to reset your password.</p>
 
-        <?= $this->Flash->render() ?>
-
         <?= $this->Html->script(
             'https://www.google.com/recaptcha/api.js?hl=' . h($lang),
             ['async' => true, 'defer' => true],
         ) ?>
 
+
         <?=
-        $this->Form->create(null, [
-            'method' => 'post',
+        $this->Form->create($forgotEntity ?? null, [
             'autocomplete' => 'off',
-            'novalidate' => true,
             'class' => 'login-form',
             'templates' => [
-                'inputContainer' => '{{content}}',
-                'inputContainerError' => '{{content}}{{error}}',
-                'input' => '<input type="{{type}}" name="{{name}}"{{attrs}} class="form-input">'
+                'inputContainer'       => '{{content}}',
+                'inputContainerError'  => '{{content}}{{error}}',
+                'input'                => '<input type="{{type}}" name="{{name}}"{{attrs}} class="form-input">'
             ]
         ])
         ?>
