@@ -201,7 +201,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     '_full'      => true,
                 ], ['escape' => false]);
 
-                // Pass ?back= to listForGoal so Activity links inherit it
                 $actsUrl = $this->Url->build([
                     'controller' => 'Activities',
                     'action'     => 'listForGoal',
@@ -421,14 +420,11 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 </section>
 
 <script>
-    /* === Minimal, drop-in helpers for this page === */
     (function () {
-        // ---- CSRF helpers ----
         const __csrf =
             document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
         function getCsrfToken() { return __csrf; }
 
-        // ---- URL helper (FIXED) ----
         function toUrl(path) {
             const base = '<?= $this->Url->build("/", ["escape" => false]) ?>'.replace(/\/+$/, '');
             if (!path) return base + '/';
@@ -437,7 +433,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             return base + '/' + String(path).replace(/^\/+/, '');
         }
 
-        // ---- POST JSON helper ----
         async function postJSON(pathOrUrl, data) {
             const url = toUrl(pathOrUrl);
             const res = await fetch(url, {
@@ -465,7 +460,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         window.toUrl = toUrl;
     })();
 </script>
-
 
 <script>
     window.__ROLE_FLAGS__ = { canEditStatus: <?= $canEditStatus ? 'true' : 'false' ?> };
@@ -1015,7 +1009,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 </script>
 
 <script>
-    // ===== Edit Goal  =====
     (() => {
         function runScripts(container){
             const scripts = container.querySelectorAll('script');
@@ -1147,7 +1140,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 </script>
 
 <script>
-    // ===== Recent Activities behavior (Complete/Add/View shift notes) =====
     (function () {
         const CSRF = getCsrfToken();
         const TEXT = {
@@ -1315,15 +1307,81 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             });
         }
 
+        function showInfoModal(message) {
+            return new Promise((resolve) => {
+                let finished = false;
+                function done() {
+                    if (finished) return;
+                    finished = true;
+                    try {
+                        if (window.ModalStack && typeof window.ModalStack.closeTop === 'function') {
+                            window.ModalStack.closeTop();
+                        } else if (overlay) {
+                            overlay.style.display = 'none';
+                            if (overlay.dataset.removeOnClose === 'true') {
+                                overlay.remove();
+                            }
+                        }
+                    } catch (_) {}
+                    resolve();
+                }
+
+                const overlay = document.createElement('div');
+                overlay.className = 'modal-overlay';
+                overlay.id = 'activityInfoModal';
+                overlay.setAttribute('data-remove-on-close', 'true');
+
+                overlay.innerHTML = `
+                    <div class="modal-content" role="dialog" aria-modal="true">
+                        <div class="modal-header">
+                            <h2 class="modal-title"><?= h(__('Notice')) ?></h2>
+                            <button type="button" class="modal-close" aria-label="<?= h(__('Close')) ?>">×</button>
+                        </div>
+                        <div class="modal-body" style="padding: 18px 20px 10px;">
+                            <p>${message}</p>
+                        </div>
+                        <div class="modal-footer" style="padding: 10px 18px 16px; display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" class="btn rf-btn primary" data-role="ok">
+                                <?= h(__('OK')) ?>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                document.body.appendChild(overlay);
+
+                const okBtn    = overlay.querySelector('[data-role="ok"]');
+                const closeBtn = overlay.querySelector('.modal-close');
+
+                okBtn?.addEventListener('click',   () => done());
+                closeBtn?.addEventListener('click', () => done());
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) done();
+                });
+
+                if (window.ModalStack && typeof window.ModalStack.show === 'function') {
+                    window.ModalStack.show(overlay);
+                } else {
+                    overlay.style.display = 'flex';
+                }
+            });
+        }
+
         async function handleComplete(row){
             const id = extractActivityId(row);
-            if (!id) { alert(TEXT.serverError); return; }
+            if (!id) {
+                await showInfoModal(TEXT.serverError);
+                return;
+            }
 
             try {
                 const check = await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'completeCheck'], ['escape'=>false]) ?>/'+id, {});
-                if (!check?.ok) { alert(check?.message || TEXT.mustCompletePrev); return; }
+                if (!check?.ok) {
+                    await showInfoModal(check?.message || TEXT.mustCompletePrev);
+                    return;
+                }
             } catch(e) {
-                alert(TEXT.serverError);
+                await showInfoModal(TEXT.serverError);
                 return;
             }
 
@@ -1343,7 +1401,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 await postJson('<?= $this->Url->build(['controller'=>'Activities','action'=>'complete'], ['escape'=>false]) ?>/'+id, {});
                 window.location.assign(window.location.href);
             } catch(e){
-                alert((e && e.message) ? e.message : TEXT.serverError);
+                await showInfoModal((e && e.message) ? e.message : TEXT.serverError);
             }
         }
 
@@ -1508,9 +1566,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     })();
 </script>
 
-
 <script>
-    // ===== Activities Add  =====
     (() => {
         if (window.__ACTIVITY_ADD_OPEN_HOOK_INSTALLED__) return;
         window.__ACTIVITY_ADD_OPEN_HOOK_INSTALLED__ = true;
@@ -1683,4 +1739,5 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         font-weight: 600;
     }
 </style>
+
 

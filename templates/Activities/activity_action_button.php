@@ -16,25 +16,21 @@ $chkUrl    = $this->Url->build(['controller' => 'Activities', 'action' => 'compl
 $doneUrl   = $this->Url->build(['controller' => 'Activities', 'action' => 'complete',      $activityId]);
 $updateUrl = $this->Url->build(['controller' => 'Activities', 'action' => 'updateStatus',  $activityId]);
 
-// Robust shift-note existence check (prefer contained association; fall back to a cheap exists())
 $hasShiftNote = false;
-// A. contained
 if (!empty($activity->progress_updates)) {
     $list = is_array($activity->progress_updates) ? $activity->progress_updates : iterator_to_array($activity->progress_updates);
     $hasShiftNote = !empty($list);
 }
-// B. DB exists() if still unknown
 if (!$hasShiftNote) {
     $ProgressUpdates = TableRegistry::getTableLocator()->get('ProgressUpdates');
     $hasShiftNote = $ProgressUpdates->exists(['activity_id' => $activityId]);
 }
 
-$status = strtolower((string)($activity->status ?? ''));
-// Be tolerant of either "done" or "completed"
+$status   = strtolower((string)($activity->status ?? ''));
 $doneLike = ($status === 'done' || $status === 'completed');
 
-// URLs for view/add shift note
 $backNow = $this->request->getRequestTarget();
+
 $viewUrl = $this->Url->build([
     'controller' => 'Activities',
     'action'     => 'viewShiftNote',
@@ -84,6 +80,7 @@ $addUrl = $this->Url->build([
             const m = document.querySelector('meta[name="csrfToken"]');
             return m ? m.content : '';
         }
+
         async function postJSON(url, data){
             const r = await fetch(url, {
                 method:'POST',
@@ -98,12 +95,93 @@ $addUrl = $this->Url->build([
             });
             const ct = (r.headers.get('content-type')||'').toLowerCase();
             let body = null;
-            try { body = ct.includes('application/json') ? await r.json() : await r.text(); } catch(_){}
+            try {
+                body = ct.includes('application/json') ? await r.json() : await r.text();
+            } catch(_){}
             return { ok:r.ok, status:r.status, body };
         }
 
-        // Swap to “View Shift Note” after save.
-        // A) Support external emitters:
+        function ensureConfirmModal() {
+            if (document.getElementById('confirmModal')) return;
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = '' +
+                '<div id="confirmModal" class="rf-dialog-overlay" style="display:none;">' +
+                '  <div class="rf-dialog">' +
+                '    <div class="rf-dialog-header"><h3 id="confirmTitle">Confirm</h3></div>' +
+                '    <div class="rf-dialog-body"><p id="confirmMessage">Are you sure?</p></div>' +
+                '    <div class="rf-dialog-footer">' +
+                '      <button class="btn rf-btn" id="confirmCancel">Cancel</button>' +
+                '      <button class="btn rf-btn primary" id="confirmOk">Yes, Complete</button>' +
+                '    </div>' +
+                '  </div>' +
+                '</div>';
+            document.body.appendChild(wrapper.firstElementChild);
+        }
+
+        function ensureAlertModal() {
+            if (document.getElementById('alertModal')) return;
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = '' +
+                '<div id="alertModal" class="rf-dialog-overlay" style="display:none;">' +
+                '  <div class="rf-dialog">' +
+                '    <div class="rf-dialog-header"><h3 id="alertTitle">Notice</h3></div>' +
+                '    <div class="rf-dialog-body"><p id="alertMessage"></p></div>' +
+                '    <div class="rf-dialog-footer">' +
+                '      <button class="btn rf-btn primary" id="alertOk">OK</button>' +
+                '    </div>' +
+                '  </div>' +
+                '</div>';
+            document.body.appendChild(wrapper.firstElementChild);
+        }
+
+        function showConfirm(message) {
+            ensureConfirmModal();
+            return new Promise(resolve => {
+                const modal = document.getElementById('confirmModal');
+                const msg   = document.getElementById('confirmMessage');
+                const okBtn = document.getElementById('confirmOk');
+                const cancelBtn = document.getElementById('confirmCancel');
+
+                msg.textContent = message;
+                modal.style.display = 'block';
+
+                function cleanup(result){
+                    modal.style.display = 'none';
+                    okBtn.removeEventListener('click', okHandler);
+                    cancelBtn.removeEventListener('click', cancelHandler);
+                    resolve(result);
+                }
+                function okHandler(){ cleanup(true); }
+                function cancelHandler(){ cleanup(false); }
+
+                okBtn.addEventListener('click', okHandler);
+                cancelBtn.addEventListener('click', cancelHandler);
+            });
+        }
+
+        function showAlert(message, title) {
+            ensureAlertModal();
+            return new Promise(resolve => {
+                const modal = document.getElementById('alertModal');
+                const msg   = document.getElementById('alertMessage');
+                const h3    = document.getElementById('alertTitle');
+                const okBtn = document.getElementById('alertOk');
+
+                msg.textContent = message || '';
+                if (title) h3.textContent = title;
+                modal.style.display = 'block';
+
+                function cleanup() {
+                    modal.style.display = 'none';
+                    okBtn.removeEventListener('click', okHandler);
+                    resolve();
+                }
+                function okHandler(){ cleanup(); }
+
+                okBtn.addEventListener('click', okHandler);
+            });
+        }
+
         if (!window.__SHIFTNOTE_LOCAL_SWAP_BOUND__) {
             window.__SHIFTNOTE_LOCAL_SWAP_BOUND__ = true;
             document.addEventListener('shift-note:created', function(e){
@@ -116,7 +194,8 @@ $addUrl = $this->Url->build([
 
                 let viewUrl = d.viewUrl || d.view_url;
                 if (!viewUrl) {
-                    viewUrl = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'viewShiftNote','__ACTID__'], false)) ?>.replace('__ACTID__', activityId)
+                    viewUrl = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'viewShiftNote','__ACTID__'], false)) ?>
+                            .replace('__ACTID__', activityId)
                         + '?modal=1&back=' + encodeURIComponent('<?= addslashes($backNow) ?>');
                 }
                 slot.innerHTML = '';
@@ -129,25 +208,20 @@ $addUrl = $this->Url->build([
             });
         }
 
-        // B) Self-contained fallback:
-        // If your modal doesn’t emit the event, we proxy the POST when the “Add Shift Note” link is clicked in
-        // no-JS/modal-hosts that return JSON {success:true,id:...}. If HTML is returned, we let it behave normally.
         if (!window.__SHIFTNOTE_FALLBACK_ADD_BOUND__) {
             window.__SHIFTNOTE_FALLBACK_ADD_BOUND__ = true;
             document.addEventListener('click', async function(e){
                 const addBtn = e.target.closest('.js-open-shift-add');
                 if (!addBtn) return;
-                // If the page uses your existing modal loader, do nothing; it will handle UI.
-                // We only run when the server returns JSON directly (e.g. inline modal or quick-create).
+
                 const href = addBtn.getAttribute('href') || addBtn.getAttribute('data-add-endpoint');
                 if (!href) return;
 
-                // Heuristic: if data-inline-post attribute is present, we try a direct POST and then emit the event.
                 if (addBtn.hasAttribute('data-inline-post')) {
                     e.preventDefault();
                     const res = await postJSON(href, {});
                     if (!res.ok || !res.body || !res.body.success) {
-                        alert((res.body && (res.body.message||res.body.error)) || 'Save failed.');
+                        await showAlert((res.body && (res.body.message||res.body.error)) || 'Save failed.', 'Error');
                         return;
                     }
                     const actId = addBtn.getAttribute('data-activity-id') || '';
@@ -160,7 +234,6 @@ $addUrl = $this->Url->build([
             });
         }
 
-        // Complete activity → swap to “Add Shift Note” (as before)
         if (!window.__ACT_ACTIONS_BOUND__) {
             window.__ACT_ACTIONS_BOUND__ = true;
 
@@ -175,19 +248,32 @@ $addUrl = $this->Url->build([
 
                 if (chk && done) {
                     let r = await postJSON(chk, {});
-                    if (!r.ok) { alert((r.body&&(r.body.message||r.body.error))||'Server error'); return; }
-                    if (r.body && r.body.ok === false) { alert(r.body.message||'Please complete the previous activity first.'); return; }
-                    if (!confirm('Mark this activity as Completed?')) return;
+                    if (!r.ok) {
+                        await showAlert((r.body && (r.body.message || r.body.error)) || 'Server error.', 'Error');
+                        return;
+                    }
+                    if (r.body && r.body.ok === false) {
+                        await showAlert(r.body.message || 'Please complete the previous activity first.', 'Notice');
+                        return;
+                    }
+
+                    const ok = await showConfirm('Mark this activity as Completed?');
+                    if (!ok) return;
 
                     r = await postJSON(done, {});
                     if (!r.ok || (r.body && r.body.success === false)) {
-                        alert((r.body&&(r.body.message||r.body.error))||'Update failed.'); return;
+                        await showAlert((r.body && (r.body.message || r.body.error)) || 'Update failed.', 'Error');
+                        return;
                     }
+
                 } else if (upd) {
-                    if (!confirm('Mark this activity as Completed?')) return;
+                    const ok = await showConfirm('Mark this activity as Completed?');
+                    if (!ok) return;
+
                     const r = await postJSON(upd, { status: 'done' });
                     if (!r.ok || (r.body && r.body.success === false)) {
-                        alert((r.body&&(r.body.message||r.body.error))||'Update failed.'); return;
+                        await showAlert((r.body && (r.body.message || r.body.error)) || 'Update failed.', 'Error');
+                        return;
                     }
                 } else {
                     return;
@@ -196,7 +282,8 @@ $addUrl = $this->Url->build([
                 const actId = String(btn.getAttribute('data-id') || '');
                 const slot = btn.closest('.js-shiftnote-slot');
                 if (slot) {
-                    const addHref = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'addShiftNote','__ACTID__'], false)) ?>.replace('__ACTID__', actId || slot.getAttribute('data-activity-id') || '')
+                    const addHref = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'addShiftNote','__ACTID__'], false)) ?>
+                            .replace('__ACTID__', actId || slot.getAttribute('data-activity-id') || '')
                         + '?modal=1&back=' + encodeURIComponent('<?= addslashes($backNow) ?>');
 
                     slot.innerHTML = '';
@@ -214,6 +301,8 @@ $addUrl = $this->Url->build([
     })();
 </script>
 <?php $this->end(); ?>
+
+
 
 
 
