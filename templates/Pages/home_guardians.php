@@ -94,43 +94,43 @@ $getProp = function($obj, string $path, $fallback = null) {
 
     <!-- News & Events -->
 
-<!--    <section class="card gdb-news" style="margin-top:18px;">-->
-<!--        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">-->
-<!--            <h3 style="margin:0;">--><?php //= __('News & Events') ?><!--</h3>-->
-<!--            --><?php //= $this->Html->link(
-//                __('View All'),
-//                ['controller' => 'NewsEvents', 'action' => 'index'],
-//                ['class' => 'btn btn-sm outline']
-//            ) ?>
-<!--        </div>-->
-<!---->
-<!--        --><?php //if (empty($newsEvents) || !$newsEvents->count()): ?>
-<!--            <p class="muted" style="margin-top:6px;">--><?php //= __('No news yet.') ?><!--</p>-->
-<!--        --><?php //else: ?>
-<!--            <ul class="g-news-list">-->
-<!--                --><?php //foreach ($newsEvents as $n):
-//                    $href  = $this->Url->build(['controller'=>'NewsEvents','action'=>'view',$n->slug]);
-//                    $src   = $n->image_path ? ltrim((string)$n->image_path, '/') : 'placeholder-news.png';
-//                    $alt   = $n->image_alt ?: $n->title;
-//                    ?>
-<!--                    <li class="g-news-item">-->
-<!--                        <a href="--><?php //= $href ?><!--" class="g-news-thumb">-->
-<!--                            --><?php //= $this->Html->image($src, ['alt' => $alt, 'loading' => 'lazy']) ?>
-<!--                        </a>-->
-<!--                        <div class="g-news-info">-->
-<!--                            <a href="--><?php //= $href ?><!--" class="g-news-title">--><?php //= h($n->title) ?><!--</a>-->
-<!--                            <div class="g-news-meta">-->
-<!--                                --><?php //= $n->created?->i18nFormat('d MMM y') ?>
-<!--                                --><?php //if ($n->kind === 'event'): ?>
-<!--                                    <span class="pill" style="margin-left:6px;">--><?php //= __('Event') ?><!--</span>-->
-<!--                                --><?php //endif; ?>
-<!--                            </div>-->
-<!--                        </div>-->
-<!--                    </li>-->
-<!--                --><?php //endforeach; ?>
-<!--            </ul>-->
-<!--        --><?php //endif; ?>
-<!--    </section>-->
+    <section class="card gdb-news" style="margin-top:18px;">
+        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;"><?= __('News & Events') ?></h3>
+            <?= $this->Html->link(
+                __('View All'),
+                ['controller' => 'NewsEvents', 'action' => 'index'],
+                ['class' => 'btn btn-sm outline']
+            ) ?>
+        </div>
+
+        <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
+            <p class="muted" style="margin-top:6px;"><?= __('No news yet.') ?></p>
+        <?php else: ?>
+            <ul class="g-news-list">
+                <?php foreach ($newsEvents as $n):
+                    $href  = $this->Url->build(['controller'=>'NewsEvents','action'=>'view',$n->slug]);
+                    $src   = $n->image_path ? ltrim((string)$n->image_path, '/') : 'placeholder-news.png';
+                    $alt   = $n->image_alt ?: $n->title;
+                    ?>
+                    <li class="g-news-item">
+                        <a href="<?= $href ?>" class="g-news-thumb">
+                            <?= $this->Html->image($src, ['alt' => $alt, 'loading' => 'lazy']) ?>
+                        </a>
+                        <div class="g-news-info">
+                            <a href="<?= $href ?>" class="g-news-title"><?= h($n->title) ?></a>
+                            <div class="g-news-meta">
+                                <?= $n->created?->i18nFormat('d MMM y') ?>
+                                <?php if ($n->kind === 'event'): ?>
+                                    <span class="pill" style="margin-left:6px;"><?= __('Event') ?></span>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
 
     <!-- Recent Updates -->
     <!-- Recent Updates -->

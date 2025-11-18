@@ -87,8 +87,55 @@ $label = function(string $status): string {
                 ['class' => 'qa-btn success']
             ) ?>
         </aside>
+        <!--        News & Events (under Support Team, same column) -->
+        <aside class="news-section">
+            <div class="section-head section-head--inline">
+                <div class="section-title-wrap">
+                    <h2 class="section-title"><?= __('News & Events') ?></h2>
+                    <p class="section-sub"><?= __('Latest updates') ?></p>
+                </div>
+                <?= $this->Html->link(
+                    __('View All'),
+                    ['controller' => 'NewsEvents', 'action' => 'index'],
+                    ['class' => 'link-viewall']
+                ) ?>
+            </div>
+
+            <div class="news-card card">
+                <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
+                    <span class="muted"><?= __('No news yet.') ?></span>
+                <?php else: ?>
+                    <ul class="news-list">
+                        <?php foreach ($newsEvents as $n):
+                            $href  = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $n->slug]);
+                            $thumb = $n->image_path ? '/' . ltrim((string)$n->image_path, '/') : $this->Url->image('placeholder-news.png');
+                            $alt   = $n->image_alt ?: $n->title;
+                            ?>
+                            <li class="news-item">
+                                <a href="<?= $href ?>" class="news-thumb">
+                                    <?= $this->Html->image(
+                                        ltrim((string)$n->image_path, '/'),    // e.g. "img/news/123.jpg"
+                                        ['alt' => $n->image_alt ?: $n->title, 'loading' => 'lazy']
+                                    ) ?>
+                                </a>
+                                <div class="news-info">
+                                    <a href="<?= $href ?>" class="news-title"><?= h($n->title) ?></a>
+                                    <div class="news-meta">
+                                        <?= $n->created?->i18nFormat('d MMM y') ?>
+                                        <?php if ($n->kind === 'event'): ?>
+                                            <span class="chip chip--sm">Event</span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        </aside>
     </div>
 </section>
+
 <script>
     (() => {
         // --- small helpers that match what Participants index uses ---
