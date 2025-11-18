@@ -361,16 +361,6 @@
 .swd-item .sub.muted, .swd-item .next { color: var(--muted, #6B5E52); }
 .swd-item .next { margin-top: 6px; display: flex; align-items: center; gap: 6px; }
 
-.status-pill {
-    justify-self: end;
-    background: #f4efe7;
-    color: var(--brand, #5B4424);
-    border: 1px solid #e1d3bb;
-    border-radius: 999px;
-    padding: 6px 12px;
-    font-weight: 700;
-    box-shadow: 0 2px 0 rgba(0,0,0,.08);
-}
 
 /* Quick Actions panel */
 .swd-quick .section-title {
@@ -406,7 +396,6 @@
     .swd-item {
         grid-template-columns: 1fr;
     }
-    .status-pill { justify-self: start; }
     .swd-item-main { grid-template-columns: auto 1fr; }
     .qa-btn { padding: 12px; }
 }
@@ -854,50 +843,7 @@
     font: 700 clamp(16px, 1.2rem + .3vw, 20px);
     margin: 0 0 10px;
 }
-.swd-list {
-    list-style: none; margin: 0; padding: 0; display: grid; gap: 12px;
-}
-.swd-item {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 14px;
-}
-.swd-item-main {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 12px;
-    align-items: center;
-}
-.swd-item .avatar {
-    width: clamp(36px, 4vw, 52px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: #E9D8BF;
-}
-.swd-item .name {
-    font: 600 clamp(14px, 1rem + .2vw, 18px);
-}
-.swd-item .sub { font: 500 13px/1.4 var(--font-body); color: var(--ink, #2B2B2B); }
-.swd-item .sub.muted, .swd-item .next { color: var(--muted, #6B5E52); }
-.swd-item .next { margin-top: 6px; display: flex; align-items: center; gap: 6px; }
 
-.status-pill {
-    justify-self: end;
-    background: #f4efe7;
-    color: var(--brand, #5B4424);
-    border: 1px solid #e1d3bb;
-    border-radius: 999px;
-    padding: 6px 12px;
-    font-weight: 700;
-    box-shadow: 0 2px 0 rgba(0,0,0,.08);
-}
-
-/* Quick Actions panel */
-.swd-quick .section-title {
-    font: 700 16px/1.2 var(--font-heading);
-    margin: 0 0 10px;
-}
 .qa-btn {
     display: block;
     text-decoration: none;
@@ -927,7 +873,6 @@
     .swd-item {
         grid-template-columns: 1fr;
     }
-    .status-pill { justify-self: start; }
     .swd-item-main { grid-template-columns: auto 1fr; }
     .qa-btn { padding: 12px; }
 }

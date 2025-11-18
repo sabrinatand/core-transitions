@@ -7,12 +7,12 @@
  */
 $this->assign('title', __('NDIS Goals'));
 
-$chipForStatus = fn (?string $s) => match ($s) {
-    'planned'     => 'planned',
-    'in_progress' => 'in_progress',
-    'on_hold'     => 'on_hold',
-    'completed'   => 'completed',
-    default       => 'in_progress',
+$chipForStatus = fn (?string $s) => match ((string)$s) {
+    'planned'     => 'chip chip-red',
+    'in_progress' => 'chip chip-blue',
+    'on_hold'     => 'chip chip-grey',
+    'completed'   => 'chip chip-green',
+    default       => 'chip',
 };
 $short = function (?string $t, int $limit = 140): string {
     $t = trim((string)$t);
@@ -193,7 +193,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 $desc    = trim(preg_replace('/\s+/u', ' ', $descSrc));
                 if ($desc !== '') $desc = mb_strwidth($desc) > 110 ? rtrim(mb_strimwidth($desc, 0, 110, '…')) : $desc;
 
-                $status  = $chipForStatus((string)$g->status);
+                $statusKey   = (string)$g->status;
+                $statusClass = $chipForStatus($statusKey);
                 $goalsIndexAbs = $this->Url->build([
                     'controller' => 'NdisGoals',
                     'action'     => $inArchived ? 'archived' : 'index',
@@ -216,18 +217,24 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     || !empty($g->archived)
                     || !empty($g->archived_at);
                 ?>
-                <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
+                <article
+                    class="goal-card row-link"
+                    data-goal-id="<?= (int)$g->id ?>"
+                    data-href="<?= $this->Url->build(['action' => 'view', $g->id]) ?>"
+                    data-activities-url="<?= h($actsUrl) ?>"
+                    tabindex="0"
+                >
                     <div class="goal-main">
                         <div class="goal-head">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
                             <div class="head-right">
-                                <span class="pill <?= h($status) ?>">
-                                    <?= h(match($status){
+                                <span class="status-pill <?= h($statusClass) ?>">
+                                    <?= h(match ($statusKey) {
                                         'planned'     => __('Not Started'),
                                         'in_progress' => __('In Progress'),
                                         'on_hold'     => __('On Hold'),
                                         'completed'   => __('Completed'),
-                                        default       => ucfirst($status)
+                                        default       => ucfirst($statusKey)
                                     }) ?>
                                 </span>
 
@@ -332,7 +339,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                         <div class="meta-row">
                             <div class="meta-left">
-                                <span class="avatar" aria-hidden="true"><?= h($initials) ?></span>
+                                    <span class="avatar-dot" aria-hidden="true">
+                                        <?= h($initials) ?>
+                                    </span>
                                 <?= $this->Html->link($pName, ['controller'=>'Participants','action'=>'view', $g->participant_id]) ?>
                             </div>
                             <div class="meta-right">
@@ -434,15 +443,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         window.postJson = postJSON;
         window.toUrl = toUrl;
     })();
-</script>
-
-
-<script>
     window.__ROLE_FLAGS__ = { canEditStatus: <?= $canEditStatus ? 'true' : 'false' ?> };
     window.__ACT_UPDATE_BASE__ = <?= json_encode($actUpdateBase, JSON_UNESCAPED_SLASHES) ?>;
-</script>
-
-<script>
     (() => {
         const searchForm  = document.getElementById('goals-search-form');
         const searchInput = document.getElementById('goalsSearchInput');
@@ -823,9 +825,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         document.addEventListener('DOMContentLoaded', restoreOpenCard);
         syncTabLinks();
     })();
-</script>
-
-<script>
     window.closeAllMenus = function(){
         document.querySelectorAll('.menu-pop.open').forEach(pop => {
             pop.classList.remove('open');
@@ -835,9 +834,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             }
         });
     };
-</script>
-
-<script>
     (function initModalStack(){
         if (window.ModalStack && typeof window.ModalStack.show === 'function') return;
 
@@ -887,9 +883,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             }
         });
     })();
-</script>
-
-<script>
     (() => {
         function runScripts(container){
             const scripts = container.querySelectorAll('script');
@@ -978,9 +971,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             if (e.target === overlay && window.ModalStack) window.ModalStack.closeTop();
         });
     })();
-</script>
-
-<script>
     // ===== Edit Goal  =====
     (() => {
         function runScripts(container){
@@ -1110,9 +1100,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             mo.observe(document.body, { childList:true, subtree:true });
         }catch(_){}
     })();
-</script>
-
-<script>
     // ===== Recent Activities behavior (Complete/Add/View shift notes) =====
     (function () {
         const CSRF = getCsrfToken();
@@ -1567,7 +1554,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         const btn = e.target.closest('[data-close-modal], .modal-close');
         if (!btn) return;
 
-        // target modal by id if provided
         const targetId = btn.getAttribute('data-close-modal');
         let modal = null;
 
@@ -1590,15 +1576,57 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             }
         }
 
-        // hard fallback
         if (modal) {
             modal.style.display = 'none';
         }
     });
+        (function () {
+        document.addEventListener('click', function (e) {
+            const card = e.target.closest('article.goal-card.row-link');
+            if (!card) return;
+
+            if (e.target.closest('a, button, .menu-btn, .menu-pop, .expander, .pd-toggle, input, select, textarea, label')) {
+                return;
+            }
+
+            // Ignore if user is selecting text
+            if (window.getSelection && window.getSelection().toString().length) {
+                return;
+            }
+
+            const url = card.getAttribute('data-href');
+            if (!url) return;
+
+            // Support Ctrl/Cmd click behaviour
+            if (e.metaKey || e.ctrlKey || e.button === 1) {
+                window.open(url, '_blank');
+            } else {
+                window.location.href = url;
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+
+        const card = e.target.closest('article.goal-card.row-link');
+        if (!card) return;
+
+        const url = card.getAttribute('data-href');
+        if (!url) return;
+
+        e.preventDefault();
+        window.location.href = url;
+    });
+    })();
+
 </script>
 
 <style>
-    .details{display:none;padding:10px 12px 4px;border-top:1px dashed #eee;}
+    .details{
+        display:none;
+        padding:16px 34px 12px;
+        border-top:1px dashed #eee;
+    }
     .details.open{display:block;}
     .goal-card.row-link { cursor:pointer; transition: box-shadow .15s ease, transform .05s ease; }
     .goal-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
