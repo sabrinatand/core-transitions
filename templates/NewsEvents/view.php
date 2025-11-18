@@ -15,54 +15,6 @@ $defaultBack = $isAdmin ? ['action' => 'manage'] : ['action' => 'index'];
 $backUrl     = $this->request->referer(true) ?: $defaultBack;
 ?>
 
-$backUrl = $this->request->referer(true) ?: ['action' => 'manage'];
-$isAdmin = (string)($this->Identity?->get('role') ?? '') === 'admin';
-?>
-
-<link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,600,0,0" />
-
-<section class="accv-shell container">
-    <!-- Header: back + actions -->
-    <header class="accv-head">
-        <div class="accv-left">
-            <?= $this->Html->link(
-                '<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span><span>' . h(__('Back')) . '</span>',
-                $backUrl,
-                ['class' => 'btn back-btn', 'escape' => false]
-            ) ?>
-        </div>
-
-        <?php if ($isAdmin): ?>
-            <div class="accv-right">
-                <?= $this->Html->link(
-                    '<span class="material-symbols-outlined" aria-hidden="true">edit</span><span>' . h(__('Edit')) . '</span>',
-                    ['action' => 'edit', $item->id],
-                    ['class' => 'btn act-btn', 'escape' => false]
-                ) ?>
-
-                <?= $this->Form->postLink(
-                    '<span class="material-symbols-outlined" aria-hidden="true">delete</span><span>' . h(__('Delete')) . '</span>',
-                    ['action' => 'delete', $item->id],
-                    [
-                        'class'        => 'btn danger-btn',
-                        'escape'       => false,
-                        'data-confirm' => __('Delete this post?'),
-                    ]
-                ) ?>
-            </div>
-        <?php endif; ?>
-    </header>
-
-    <!-- Main card -->
-    <article class="accv-card news-card">
-        <div class="news-top">
-            <div class="news-main">
-                <!-- Title (no heading) -->
-                <div class="block">
-                    <h2 class="news-title"><?= h($item->title) ?></h2>
-                </div>
-
 <link rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,600,0,0" />
 
@@ -153,7 +105,22 @@ $isAdmin = (string)($this->Identity?->get('role') ?? '') === 'admin';
             </div>
         </div>
 
-    <article class="news-body">
-        <?= $this->Text->autoParagraph(h($item->body)) ?>
+        <?php if ($isAdmin): ?>
+            <hr class="accv-sep" />
+            <div class="accv-meta">
+                <div class="meta-row">
+                    <span class="meta-label"><?= __('Created') ?>:</span>
+                    <span class="meta-value">
+                <?= $item->created?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
+            </span>
+                </div>
+                <div class="meta-row">
+                    <span class="meta-label"><?= __('Modified') ?>:</span>
+                    <span class="meta-value">
+                <?= $item->modified?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
+            </span>
+                </div>
+            </div>
+        <?php endif; ?>
     </article>
 </section>
