@@ -10,9 +10,11 @@ $isEvent   = ($item->kind === 'event');
 $kindLabel = $isEvent ? __('Event') : __('News');
 $chipClass = $isEvent ? 'chip chip-blue' : 'chip chip-grey';
 
-$backUrl = $this->request->referer(true) ?: ['action' => 'manage'];
-$isAdmin = (string)($this->Identity?->get('role') ?? '') === 'admin';
+$isAdmin       = (string)($this->Identity?->get('role') ?? '') === 'admin';
+$defaultBack   = $isAdmin ? ['action' => 'manage'] : ['action' => 'index'];
+$backUrl       = $this->request->referer(true) ?: $defaultBack;
 ?>
+
 
 <link rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,600,0,0" />

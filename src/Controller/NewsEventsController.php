@@ -36,10 +36,10 @@ class NewsEventsController extends AppController
         // public page
         $this->Authorization->skipAuthorization();
 
-        $N       = $this->NewsEvents;
-        $q       = trim((string)$this->request->getQuery('q', ''));
-        $kind    = strtolower((string)$this->request->getQuery('kind', 'all'));   // all | news | event
-        $sortBy  = (string)$this->request->getQuery('sort_by', 'newest');        // newest | oldest | az | za
+        $N      = $this->NewsEvents;
+        $q      = trim((string)$this->request->getQuery('q', ''));
+        $kind   = strtolower((string)$this->request->getQuery('kind', 'all'));   // all | news | event
+        $sortBy = (string)$this->request->getQuery('sort_by', 'newest');        // newest | oldest | az | za
 
         $query = $N->find()
             ->select(['id', 'title', 'slug', 'kind', 'created', 'image_path', 'image_alt', 'body']);
@@ -77,7 +77,7 @@ class NewsEventsController extends AppController
                 break;
         }
 
-        // paginator config (needed so Paginator helper doesn’t 500)
+        // paginator config (needed for Paginator in the template)
         $this->paginate = $this->paginate + [
                 'limit' => 9,
                 'order' => [$N->aliasField('created') => 'DESC'],
@@ -92,11 +92,11 @@ class NewsEventsController extends AppController
     {
         $this->Authorization->skipAuthorization();
 
-        // If it’s all digits, treat it as the numeric primary key
+        // If it’s all digits, treat it as numeric primary key (admin manage table links)
         if (ctype_digit($id)) {
             $item = $this->NewsEvents->get((int)$id);
         } else {
-            // Otherwise look up by slug
+            // Otherwise, look up by slug (public index + participant dashboard links)
             $item = $this->NewsEvents->find()
                 ->where(['slug' => $id])
                 ->firstOrFail();
