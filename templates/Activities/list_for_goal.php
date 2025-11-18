@@ -232,6 +232,9 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
         padding:8px 0;
         border-top:1px solid #dddddd;
     }
+    .goal-acts-ul > .goal-acts-li:first-child{
+        border-top:none;
+    }
     .goal-acts-li .marker{
         width:16px;
         text-align:center;

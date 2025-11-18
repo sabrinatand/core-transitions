@@ -30,7 +30,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 ?>
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
 
-<section class="goals-shell container">
+<section class="adb-shell goals-shell container">
     <meta name="csrfToken" content="<?= h($csrfToken) ?>">
 
     <div class="page-heading">
@@ -579,20 +579,60 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             syncTabLinks();
         });
 
-        document.addEventListener('click', (e) => {
+        // ---- Goal card action menu (three dots) ----
+        function closeMenus() {
+            document.querySelectorAll('.menu-pop.open').forEach(pop => {
+                pop.classList.remove('open');
+                const b = pop.previousElementSibling;
+                if (b && b.classList.contains('menu-btn')) {
+                    b.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+
+        document.addEventListener('click', function (e) {
             const btn = e.target.closest('.menu-btn');
-            const openMenus = document.querySelectorAll('.menu-pop.open');
-            if (!btn){
-                if (!e.target.closest('.menu-pop')) openMenus.forEach(m=>m.classList.remove('open'));
+            const inMenu = e.target.closest('.menu-pop');
+
+            // Clicked on a three-dot button
+            if (btn) {
+                const menu = btn.nextElementSibling;
+                const isOpen = menu && menu.classList.contains('open');
+
+                // Close all first
+                closeMenus();
+
+                // Toggle this one
+                if (!isOpen && menu) {
+                    menu.classList.add('open');
+                    btn.setAttribute('aria-expanded', 'true');
+                } else {
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+
+                // Don't let anything else interfere
+                e.preventDefault();
+                e.stopPropagation();
                 return;
             }
-            e.stopPropagation();
-            openMenus.forEach(m=>m.classList.remove('open'));
-            btn.nextElementSibling?.classList.add('open');
-            btn.setAttribute('aria-expanded', 'true');
+
+            // Clicked somewhere that is NOT inside a menu → close all
+            if (!inMenu) {
+                closeMenus();
+            }
         });
+
+
         document.addEventListener('keydown', e => {
-            if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open'));
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.menu-pop.open').forEach(pop => {
+                    pop.classList.remove('open');
+                    const b = pop.previousElementSibling;
+                    if (b && b.classList.contains('menu-btn')) {
+                        b.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
         });
 
         function openCardDetails(card, opts={remember:true}) {
