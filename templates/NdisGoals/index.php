@@ -201,7 +201,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     '_full'      => true,
                 ], ['escape' => false]);
 
-// Pass ?back= to listForGoal so Activity links inherit it
+                // Pass ?back= to listForGoal so Activity links inherit it
                 $actsUrl = $this->Url->build([
                     'controller' => 'Activities',
                     'action'     => 'listForGoal',
@@ -211,10 +211,19 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                         'back'  => $goalsIndexAbs,
                     ],
                 ], ['escape' => false]);
+
                 $isArchivedEntity = $inArchived
                     || (string)($g->status ?? '') === 'archived'
                     || !empty($g->archived)
                     || !empty($g->archived_at);
+
+                $canCompleteGoal = (
+                    !$isArchivedEntity
+                    && in_array($role, ['supportworker','admin'], true)
+                    && $totalActs > 0
+                    && $doneActs >= $totalActs
+                    && (string)$g->status !== 'completed'
+                );
                 ?>
                 <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
                     <div class="goal-main">
@@ -298,7 +307,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                             <?php if ($role === 'admin' && $inArchived): ?>
                                                 <?php
                                                 $redir = $this->Url->build(
-                                                    ['controller'=>'NdisGoals','action'=>'archived','?' => $this->request->getQueryParams()],
+                                                    ['controller'=>'NdisGoals','action'=>'archived','?' => $this->request->getQueryParams() ],
                                                     ['fullBase'=>true]
                                                 );
                                                 ?>
@@ -360,6 +369,27 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                 <div class="progress-label"><?= (int)$pct ?>%</div>
                             <?php endif; ?>
                         </div>
+
+                        <?php if ($canCompleteGoal): ?>
+                            <div class="goal-complete-wrap">
+                                <?= $this->Html->link(
+                                    __('Complete Goal'),
+                                    ['action' => 'complete', $g->id],
+                                    [
+                                        'class'            => 'btn rf-btn primary goal-complete-btn',
+                                        'data-confirm'     => true,
+                                        'data-title'       => __('Complete this goal?'),
+                                        'data-message'     => __('All activities are completed. Mark this goal as Completed?'),
+                                        'data-ok-label'    => __('Complete'),
+                                        'data-ok-class'    => 'btn-primary',
+                                        'data-cancel-label'=> __('Cancel'),
+                                        'data-cancel-class'=> 'btn-outline',
+                                        'data-icon'        => $this->Url->image('icons/check.png'),
+                                        'data-method'      => 'post',
+                                    ]
+                                ) ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <div class="card-foot">
@@ -402,7 +432,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         function toUrl(path) {
             const base = '<?= $this->Url->build("/", ["escape" => false]) ?>'.replace(/\/+$/, '');
             if (!path) return base + '/';
-            if (/^https?:\/\//i.test(path)) return path;     // full url
+            if (/^https?:\/\//i.test(path)) return path;
             if (String(path).startsWith('/')) return String(path);
             return base + '/' + String(path).replace(/^\/+/, '');
         }
@@ -863,7 +893,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         }
         function show(el){
             wire(el);
-            try { if (typeof closeAllMenus === 'function') closeAllMenus(); } catch(_) {}
+            try { if (typeof closeAllMenus === 'function') closeAllMenus(); } catch(_){}
             if (getComputedStyle(el).display === 'none') el.style.display = 'flex';
             stack.push(el);
         }
@@ -896,8 +926,12 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             scripts.forEach((old) => {
                 const s = document.createElement('script');
                 for (const {name, value} of Array.from(old.attributes)) s.setAttribute(name, value);
-                if (old.src) { s.src = old.src; s.async = false; }
-                else { s.text = old.textContent || ''; }
+                if (old.src) {
+                    s.src = old.src;
+                    s.async = false;
+                } else {
+                    s.text = old.textContent || '';
+                }
                 document.body.appendChild(s);
             });
         }
@@ -1216,7 +1250,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             window.scrollTo(0, prevY);
         }
 
-        // Custom confirm modal (replaces window.confirm)
         function showConfirmModal(message) {
             return new Promise((resolve) => {
                 let finished = false;
@@ -1567,18 +1600,15 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         const btn = e.target.closest('[data-close-modal], .modal-close');
         if (!btn) return;
 
-        // target modal by id if provided
         const targetId = btn.getAttribute('data-close-modal');
         let modal = null;
 
         if (targetId) {
             modal = document.getElementById(targetId);
         } else {
-            // otherwise close the closest overlay/dialog
             modal = btn.closest('.modal-overlay, [role="dialog"]');
         }
 
-        // prefer ModalStack if it exists
         if (window.ModalStack) {
             if (typeof window.ModalStack.close === 'function') {
                 window.ModalStack.close(modal);
@@ -1590,7 +1620,6 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             }
         }
 
-        // hard fallback
         if (modal) {
             modal.style.display = 'none';
         }
@@ -1644,4 +1673,14 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
     .ra-controls { display:flex; align-items:center; gap:12px; }
     .ra-controls .status-label { font-weight:600; color:#374151; }
+
+    .goal-complete-wrap {
+        margin-top: 8px;
+        display: flex;
+        justify-content: flex-end;
+    }
+    .goal-complete-btn {
+        font-weight: 600;
+    }
 </style>
+

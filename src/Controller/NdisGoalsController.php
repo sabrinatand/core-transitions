@@ -765,5 +765,56 @@ class NdisGoalsController extends AppController
 
         return $this->redirect($this->referer(['action' => 'archived'], true));
     }
+    // src/Controller/NdisGoalsController.php
+
+    public function complete($id = null)
+    {
+        $this->request->allowMethod(['post']);
+
+        $goal = $this->NdisGoals->get($id, [
+            'contain' => ['Activities'],
+        ]);
+
+        // Already completed
+        if ((string)$goal->status === 'completed') {
+            $this->Flash->success(__('This goal is already completed.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
+        // Collect activities (guard against null / non-iterable)
+        $activities = is_iterable($goal->activities ?? null) ? $goal->activities : [];
+
+        if (empty($activities)) {
+            $this->Flash->error(__('This goal has no activities and cannot be completed.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
+        // All activities must be finished: in our system "done" is the completed status.
+        // Also accept a legacy "completed" just in case.
+        $allCompleted = true;
+        foreach ($activities as $activity) {
+            $status = strtolower(trim((string)($activity->status ?? '')));
+            if (!in_array($status, ['done', 'completed'], true)) {
+                $allCompleted = false;
+                break;
+            }
+        }
+
+        if (!$allCompleted) {
+            $this->Flash->error(__('Not all activities under this goal are completed.'));
+            return $this->redirect($this->referer(['action' => 'index'], true));
+        }
+
+        $goal->status = 'completed';
+
+        if ($this->NdisGoals->save($goal)) {
+            $this->Flash->success(__('The goal has been marked as completed.'));
+        } else {
+            $this->Flash->error(__('The goal could not be completed. Please, try again.'));
+        }
+
+        return $this->redirect($this->referer(['action' => 'index'], true));
+    }
+
 }
 

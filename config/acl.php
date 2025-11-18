@@ -43,6 +43,7 @@ return [
             'archived' => ['admin', ],
             'archive'    => ['admin'],
             'unarchive'  => ['admin'],
+            'complete'  => ['admin', 'supportworker'],
         ],
         'participantsupportworkers' => [
             'index' => ['admin'],

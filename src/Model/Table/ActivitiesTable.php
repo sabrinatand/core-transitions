@@ -482,7 +482,125 @@ class ActivitiesTable extends Table
             ->limit(1)
             ->first();
     }
+
+    /**
+     * After saving an activity, refresh the status of its goal
+     * based on how many activities are done.
+     */
+    public function afterSave(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        $goalId = (int)($entity->goal_id ?? 0);
+        if ($goalId <= 0) {
+            return;
+        }
+
+        // Fetch the goal
+        $goal = $this->NdisGoals->find()
+            ->select(['id', 'status', 'is_archived'])
+            ->where(['id' => $goalId])
+            ->first();
+
+        if (!$goal) {
+            return;
+        }
+
+        // If already in_progress, on_hold, archived, or completed → no need to update
+        if (in_array((string)$goal->status, ['in_progress', 'on_hold', 'completed'], true)) {
+            return;
+        }
+
+        // Goal is still planned → check if ANY activity is completed
+        $hasCompleted = $this->find()
+            ->where([
+                'goal_id' => $goalId,
+                'status IN' => ['done', 'completed']
+            ])
+            ->count();
+
+        if ($hasCompleted > 0 && $goal->status === 'planned') {
+            $goal->status = 'in_progress';
+            $this->NdisGoals->save($goal, [
+                'validate' => false,
+                'checkRules' => false,
+            ]);
+        }
+    }
+
+
+
+    /**
+     * After deleting an activity, refresh the status of its goal.
+     */
+    public function afterDelete(EventInterface $event, EntityInterface $entity, ArrayObject $options): void
+    {
+        $goalId = (int)($entity->get('goal_id') ?? 0);
+        if ($goalId > 0) {
+            $this->refreshGoalStatus($goalId);
+        }
+    }
+
+    /**
+     * QC FIX 13:
+     * - If at least one activity for this goal is done (1/1 or 1/x),
+     *   and the goal is still planned and not archived,
+     *   update its status to in_progress.
+     * - This method does NOT auto-complete the goal; completion should be triggered
+     *   explicitly via a separate "Complete Goal" action.
+     */
+    protected function refreshGoalStatus(int $goalId): void
+    {
+        $assoc = $this->getAssociation('NdisGoals');
+        $Goals = $assoc->getTarget();
+
+        $goal = $Goals->find()
+            ->select(['id', 'status', 'is_archived'])
+            ->where(['id' => $goalId])
+            ->first();
+
+        if (!$goal) {
+            return;
+        }
+
+        // Do not touch archived or already completed/on-hold goals.
+        if ((int)($goal->is_archived ?? 0) !== 0) {
+            return;
+        }
+
+        if (in_array((string)$goal->status, ['completed', 'on_hold'], true)) {
+            return;
+        }
+
+        $activities = $this->find()
+            ->select(['id', 'status'])
+            ->where(['goal_id' => $goalId])
+            ->all();
+
+        $total = 0;
+        $done  = 0;
+
+        foreach ($activities as $activity) {
+            $total++;
+            if ((string)$activity->status === self::STATUS_DONE) {
+                $done++;
+            }
+        }
+
+        // No activities: keep current status as-is.
+        if ($total === 0) {
+            return;
+        }
+
+        // At least one done activity, goal currently planned -> move to in_progress.
+        if ($done >= 1 && (string)$goal->status === 'planned') {
+            $goal->status = 'in_progress';
+            $Goals->save($goal, [
+                'validate'   => false,
+                'checkRules' => false,
+            ]);
+        }
+    }
 }
+
 
 
 
