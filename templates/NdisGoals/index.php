@@ -604,18 +604,57 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
             const openMenus = document.querySelectorAll('.menu-pop.open');
+
             if (!btn){
-                if (!e.target.closest('.menu-pop')) openMenus.forEach(m=>m.classList.remove('open'));
+                if (!e.target.closest('.menu-pop')) {
+                    openMenus.forEach(m => {
+                        m.classList.remove('open');
+                        const card = m.closest('.goal-card');
+                        if (card) card.classList.remove('menu-open');
+                        const b = m.previousElementSibling;
+                        if (b && b.classList && b.classList.contains('menu-btn')) {
+                            b.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
                 return;
             }
+
             e.stopPropagation();
-            openMenus.forEach(m=>m.classList.remove('open'));
-            btn.nextElementSibling?.classList.add('open');
-            btn.setAttribute('aria-expanded', 'true');
+
+            // Close any other open menus first
+            openMenus.forEach(m => {
+                m.classList.remove('open');
+                const card = m.closest('.goal-card');
+                if (card) card.classList.remove('menu-open');
+                const b = m.previousElementSibling;
+                if (b && b.classList && b.classList.contains('menu-btn')) {
+                    b.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            const pop = btn.nextElementSibling;
+            if (pop) {
+                pop.classList.add('open');
+                btn.setAttribute('aria-expanded', 'true');
+                const card = btn.closest('.goal-card');
+                if (card) card.classList.add('menu-open');
+            }
         });
+
         document.addEventListener('keydown', e => {
-            if (e.key==='Escape') document.querySelectorAll('.menu-pop.open').forEach(m=>m.classList.remove('open'));
+            if (e.key !== 'Escape') return;
+            document.querySelectorAll('.menu-pop.open').forEach(m => {
+                m.classList.remove('open');
+                const card = m.closest('.goal-card');
+                if (card) card.classList.remove('menu-open');
+                const btn = m.previousElementSibling;
+                if (btn && btn.classList && btn.classList.contains('menu-btn')) {
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
         });
+
 
         function openCardDetails(card, opts={remember:true}) {
             const expander = card.querySelector('.expander');
@@ -853,6 +892,10 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     window.closeAllMenus = function(){
         document.querySelectorAll('.menu-pop.open').forEach(pop => {
             pop.classList.remove('open');
+
+            const card = pop.closest('.goal-card');
+            if (card) card.classList.remove('menu-open');
+
             const btn = pop.previousElementSibling;
             if (btn && btn.classList && btn.classList.contains('menu-btn')) {
                 btn.setAttribute('aria-expanded', 'false');
@@ -1690,13 +1733,20 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
     .goal-card.row-link:active{ transform: translateY(1px); }
 
     .menu{ position:relative; }
-    .goal-card{ overflow:visible; }
+    .goal-card{
+        position: relative;
+        overflow: visible;
+    }
+    .goal-card.menu-open {
+        z-index: 10;
+    }
     .menu-pop{
         position:absolute; top:36px; right:0;
         display:none; background:#fff; border:1px solid #e5e7eb;
         border-radius:10px; min-width:140px; box-shadow:0 8px 24px rgba(0,0,0,.07);
         z-index:2001;
     }
+
     .menu-pop.open{display:block}
     .menu-list{display:flex;flex-direction:column;padding:6px}
 
