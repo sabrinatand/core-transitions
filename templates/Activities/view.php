@@ -8,7 +8,8 @@ use Cake\Routing\Router;
 
 $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
-$goalsIndexAbs = Router::url(['controller' => 'NdisGoals', 'action' => 'index'], true);
+$goalsIndexAbs    = Router::url(['controller' => 'NdisGoals',   'action' => 'index'], true);
+$fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
 
 $this->set('breadcrumbs', [
     ['title' => __('Activities'), 'url' => ['controller' => 'Activities', 'action' => 'index']],
@@ -58,42 +59,58 @@ $sName = $activity->support_worker
 
 /**
  * Back / redirect handling
- * - if ?back= is present and NOT pointing to this same activity, use it
- * - else, if there is a referer, use referer
- * - else fallback to NdisGoals::index
+ * - if ?back= is present and NOT pointing to this same activity and NOT a shift-note view, use it
+ * - else, if referer is present and NOT a shift-note view, use referer
+ * - else fallback to Activities::index
  */
 $request      = $this->getRequest();
 $explicitBack = (string)($request->getQuery('back') ?? '');
 $referer      = (string)$request->referer(false);
 
-// Detect self-loop back like /activities/view/{id}
+/** detect shift-note / progress-update view URLs */
+$containsShiftView = function (string $url): bool {
+    if ($url === '') {
+        return false;
+    }
+    $u = strtolower($url);
+    return (
+        strpos($u, '/progress-updates/view') !== false ||
+        strpos($u, '/progressupdates/view') !== false
+    );
+};
+
+// current activity view path like /activities/view/123
 $currentPath = Router::url(['controller' => 'Activities', 'action' => 'view', $activity->id], false);
 
+// ignore explicitBack if it points to this same activity, or to a shift-note view
 if ($explicitBack !== '') {
-    $parsed    = parse_url($explicitBack);
-    $backPath  = (string)($parsed['path'] ?? '');
-    $isSelfUrl = ($backPath === $currentPath);
-    if ($isSelfUrl) {
-        // If back is pointing to this same activity view, ignore it to avoid loops
+    $parsed   = parse_url($explicitBack);
+    $backPath = (string)($parsed['path'] ?? '');
+    $isSelf   = ($backPath === $currentPath);
+
+    if ($isSelf || $containsShiftView($explicitBack)) {
         $explicitBack = '';
     }
 }
 
-if ($explicitBack !== '') {
+// decide safe back target
+if ($explicitBack !== '' && !$containsShiftView($explicitBack)) {
     $backSafe = $explicitBack;
-} elseif ($referer !== '') {
+} elseif ($referer !== '' && !$containsShiftView($referer)) {
     $backSafe = $referer;
 } else {
-    $backSafe = $goalsIndexAbs;
+    // final fallback: activities index (guardian dashboard问题不会走到这里，因为有正常的back / referer)
+    $backSafe = $fallbackIndexAbs;
 }
 
 /** self URL (absolute) to feed into back param of child pages (progress updates, etc.) */
+$selfBack = $explicitBack !== '' ? $explicitBack : null;
 $selfUrl = Router::url(
     [
         'controller' => 'Activities',
         'action'     => 'view',
         $activity->id,
-        '?'          => array_filter(['back' => $explicitBack]),
+        '?'          => array_filter(['back' => $selfBack]),
     ],
     true
 );
@@ -165,6 +182,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                 <?= $this->Html->link(
                     __('Delete'),
                     ['action' => 'delete', $activity->id, '?' => [
+                        // prefer explicit back if present, else goals index
                         'redirect' => $explicitBack !== '' ? $explicitBack : $goalsIndexAbs,
                     ]],
                     [
@@ -496,6 +514,10 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
     #shiftNoteAddModal select.rf-input,
     #shiftNoteAddModal textarea.rf-textarea { min-height:42px; }
 </style>
+
+
+
+
 
 
 
