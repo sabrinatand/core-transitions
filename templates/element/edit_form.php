@@ -39,7 +39,7 @@ $this->Form->setTemplates([
                 data-close-modal="goalEditModal"
                 aria-label="<?= h(__('Close')) ?>"
                 title="<?= h(__('Close')) ?>">
-                <?= $this->Html->image('close.png', ['alt' => '']) ?>
+                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
             </button>
         </header>
         <div class="modal-body">

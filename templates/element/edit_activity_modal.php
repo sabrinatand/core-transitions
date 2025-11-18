@@ -52,8 +52,13 @@ $this->Form->unlockField('account_id');
     <div class="modal-content" style="width: 980px !important; max-width: 96vw;">
         <header class="modal-header center-title">
             <h2 class="modal-title"><?= __('Edit Activity') ?></h2>
-            <button type="button" class="modal-close ico-btn" data-close-modal="activityEditModal" aria-label="<?= h(__('Close')) ?>">
-                <span aria-hidden="true" style="font-size:22px;line-height:1;">×</span>
+            <button
+                type="button"
+                class="modal-close ico-btn"
+                data-close-modal="activityEditModal"
+                aria-label="<?= h(__('Close')) ?>"
+                title="<?= h(__('Close')) ?>">
+                <?= $this->Html->image('icons/close.png', ['alt' => '']) ?>
             </button>
         </header>
 
