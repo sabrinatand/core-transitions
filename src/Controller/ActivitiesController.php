@@ -1368,7 +1368,7 @@ class ActivitiesController extends AppController
         } else {
             $activities = $this->Activities->find()
                 ->where([
-                    'Activities.ndis_goal_id' => $goalId,
+                    'Activities.goal_id' => $goalId,
                     'Activities.is_archived IS' => null,
                 ])
                 ->contain([

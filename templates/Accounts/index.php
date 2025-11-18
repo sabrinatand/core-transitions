@@ -314,7 +314,7 @@ $roleChip = function (?string $role): string {
         const searchForm  = document.getElementById('acct-search-form');   // search bar (q + hidden role/status/sort_by)
         const searchInput = document.getElementById('acctSearchInput');
 
-        const filtersBtn  = document.getElementById('filtersBtn');         // the "Filters" button
+        const filtersBtn  = document.getElementById('plFiltersBtn');         // the "Filters" button
         const popover     = document.getElementById('filterPopover');      // popover container
         const filterForm  = document.getElementById('acct-filter-form');   // form inside the popover
 

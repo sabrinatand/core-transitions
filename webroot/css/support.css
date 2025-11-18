@@ -235,6 +235,13 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
 }
+.filter-popover .form-group {
+    border: 0 !important;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+}
 .filter-pop-actions{
     display: flex;
     justify-content: flex-end;
@@ -254,7 +261,9 @@
 /* ===========================
    NDIS GOALS LIST + CARDS
    =========================== */
-.goals-shell.container{max-width: 1200px; margin: 0 auto; padding: 16px 0 24px;}
+.goals-shell.container{ max-width: 1200px;    /* match whatever .adb-shell uses */
+    margin: 0 auto;
+    padding: 16px 24px 24px;}
 .goals-title{margin:0;color:var(--brand,#5B4424);font-weight:800}
 
 /* Grid: single long row per goal */
@@ -297,8 +306,6 @@
 .meta-left{display:flex;align-items:center;gap:10px;min-width:0}
 .meta-left a,.meta-left a:visited,.meta-left a:hover,.meta-left a:active{color:#2B2B2B;font-size:16px}
 .meta-left a:hover{color:#888888}
-.avatar{width:38px;height:38px;border-radius:50%;display:inline-grid;place-items:center;font:700 16px/1 var(--font-heading);color:#fff;background:#595858;flex:0 0 38px;min-width:38px;flex-shrink:0}
-
 .meta-right{ justify-self:end; display:flex; align-items:center; gap:16px; }
 
 /* Status pill */
@@ -362,23 +369,21 @@
 /* Expander */
 .card-foot{ display:flex; justify-content:center; padding:8px; }
 .expander{
-    appearance:none;
-    background:transparent;
-    border:0;
-    box-shadow:none;
-    padding:4px;
-    border-radius:8px;
-    cursor:pointer;
-    color:#6b7280;
+    appearance: none;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0;
+    width: auto;
+    height: auto;
+    cursor: pointer;
 }
 .expander::after{
-    content:"⌄";
-    font-size:18px;
-    line-height:1;
-    display:inline-block;
-    transform:translateY(-1px);
-    transition:transform .2s ease, color .2s ease;
-    color:#6b7280;
+    content: "⌃";           /* up arrow – use "⌄" for down */
+    display: inline-block;
+    font-size: 24px;        /* increase/decrease to taste */
+    line-height: 1;
+    color: #6b7280;
 }
 .expander[aria-expanded="true"]::after{ transform:rotate(180deg); }
 .expander:hover, .expander:active{ background:transparent !important; color:#374151; }
@@ -399,17 +404,140 @@
 .assignee{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .assignee .avatar{width:26px;height:26px;font-size:12px;background:#ccbba6}
 .milestone{display:flex;align-items:center;gap:8px;color:#2b2b2b}
+/* Tablets & small laptops */
+@media (max-width: 900px) {
+    .goals-shell.container {
+        padding: 12px 12px 18px;
+    }
 
-/* Responsive */
-@media (max-width:720px){
-    .goal-title{font-size:18px}
-    .goal-desc{font-size:16px}
-    .meta-row{grid-template-columns:1fr auto}
+    .goals-grid {
+        max-width: 100%;
+        gap: 12px;
+    }
+
+    .goal-main {
+        padding: 14px 18px 10px;
+    }
+
+    /* Keep title on left, pill/menu on right */
+    .goal-head {
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+    }
+
+    .goal-title {
+        font-size: 20px;
+        margin-top: 4px;
+    }
+
+    .head-right {
+        margin-right: 0;         /* remove big negative offset */
+        gap: 8px;
+    }
+
+    /* Make pill + kebab a bit smaller */
+    .status-pill,
+    .pill {
+        font-size: 12px;
+        padding: 0 10px;
+        height: 26px;
+    }
+
+    .menu-btn {
+        padding: 4px 6px;
+        font-size: 18px;
+    }
+
+    .goal-desc {
+        font-size: 14px;
+    }
+
+    .meta-row {
+        grid-template-columns: 1fr auto;  /* still left + right */
+        gap: 8px;
+    }
+
+    .meta-left a {
+        font-size: 14px;
+    }
+
+    .meta-right {
+        justify-self: flex-end;
+        text-align: right;
+    }
+
+    /* Make toggle smaller but keep it on the right */
+    .pd-toggle {
+        font-size: 13px;
+        gap: 6px;
+        white-space: normal;   /* allow wrapping if needed */
+    }
+
+    .pd-toggle input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+    }
+
+    .progress {
+        height: 30px;
+        border-width: 2px;
+        margin-top: 8px;
+    }
+
+    .progress-label {
+        font-size: 13px;
+    }
 }
-@media (max-width:480px){
-    .goals-grid{ gap:12px }
-    .goal-desc{ font-size:14px }
+
+/* Phones */
+@media (max-width: 600px) {
+    .goals-shell.container {
+        padding: 10px 10px 16px;
+    }
+
+    .goal-main {
+        padding: 12px 14px 8px;
+    }
+
+    .goal-title {
+        font-size: 18px;
+    }
+
+    .goal-desc {
+        font-size: 13px;
+    }
+
+    .meta-left a {
+        font-size: 13px;
+    }
+
+    .status-pill,
+    .pill {
+        font-size: 11px;
+        padding: 0 8px;
+        height: 24px;
+    }
+
+    .pd-toggle {
+        font-size: 12px;
+        max-width: 180px;    /* so the long text wraps nicely */
+    }
+
+    .progress {
+        height: 26px;
+    }
+
+    .progress-label {
+        font-size: 12px;
+    }
+
+    /* Optional: slightly smaller kebab button */
+    .menu-btn {
+        font-size: 16px;
+    }
 }
+
+
 /* ===========================
    ADD FORM (Accounts)
    =========================== */
@@ -1119,12 +1247,9 @@ body.modal-open{
 .activity-card .muted{color:#6B5E52}
 
 .ac-top{display:grid;grid-template-columns:1fr auto;align-items:start;gap:8px}
-.ac-title{margin:0;font:700 20px/1.25 "Poppins",system-ui;color:#2B2B2B}
+.ac-title{margin:0;font:700 20px/1.25 "Poppins",system-ui;color:x#2B2B2B}
 .ac-top-right{display:flex;align-items:center;gap:10px}
 .ac-sw{display:flex;align-items:center;gap:8px}
-.avatar{width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;background:#E9D8BF;color:#5B4424;font-weight:800}
-.avatar.sm{width:28px;height:28px;font-size:12px}
-
 .ac-lines{margin-top:6px}
 .ac-line{font-size:16px;line-height:1.4}
 .ac-line .lbl{color:#6B5E52}

@@ -501,12 +501,23 @@ class ActivitiesTable extends Table
         }
 
         return $query
-            ->select(['id', 'goal_id', 'title', 'status', 'activity_date', 'start_time', 'finish_time', 'created'])
+            ->select([
+                'Activities.id',
+                'Activities.goal_id',
+                'Activities.title',
+                'Activities.status',
+                'Activities.activity_date',
+                'Activities.start_time',
+                'Activities.finish_time',
+                'Activities.created',
+                'Activities.is_milestone',
+            ])
             ->where(['Activities.goal_id' => $goalId])
             ->orderByDesc('Activities.activity_date')
             ->orderByDesc('Activities.created')
             ->limit($limit);
     }
+
 
     public function findPreviousFor(Activity $activity): ?Activity
     {
