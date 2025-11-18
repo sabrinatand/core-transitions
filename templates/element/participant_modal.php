@@ -245,7 +245,7 @@ echo $this->Html->css('support');
 
                             <div class="goal-card__meta-left"></div>
                             <div class="goal-card__meta-right">
-                                <?php if ($roleKey === 'admin'): ?>
+                                <?php if (in_array($roleKey, ['admin', 'supportworker'], true)): ?>
                                     <label class="pd-toggle">
                                         <input
                                             type="checkbox"
