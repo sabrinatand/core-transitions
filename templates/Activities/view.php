@@ -8,8 +8,7 @@ use Cake\Routing\Router;
 
 $this->assign('title', h($activity->title ?: ('ACT-' . (string)$activity->id)));
 
-$fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
-$goalsIndexAbs    = Router::url(['controller' => 'NdisGoals', 'action' => 'index'], true);
+$goalsIndexAbs = Router::url(['controller' => 'NdisGoals', 'action' => 'index'], true);
 
 $this->set('breadcrumbs', [
     ['title' => __('Activities'), 'url' => ['controller' => 'Activities', 'action' => 'index']],
@@ -57,18 +56,45 @@ $sName = $activity->support_worker
     ? trim(($activity->support_worker->first_name ?? '') . ' ' . ($activity->support_worker->last_name ?? ''))
     : null;
 
-/** absolute URLs for safe back */
-$fallbackIndexAbs = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
-$explicitBack     = (string)($this->getRequest()->getQuery('back') ?? '');
-$backSafe         = $fallbackIndexAbs;
-$selfUrl = Router::url(
-    ['controller' => 'Activities', 'action' => 'view', $activity->id, '?' => array_filter(['back' => $explicitBack])],
-    true
-);
+/**
+ * Back / redirect handling
+ * - if ?back= is present and NOT pointing to this same activity, use it
+ * - else, if there is a referer, use referer
+ * - else fallback to NdisGoals::index
+ */
+$request      = $this->getRequest();
+$explicitBack = (string)($request->getQuery('back') ?? '');
+$referer      = (string)$request->referer(false);
 
-/** self URL (absolute) to feed into back param of child pages */
+// Detect self-loop back like /activities/view/{id}
+$currentPath = Router::url(['controller' => 'Activities', 'action' => 'view', $activity->id], false);
+
+if ($explicitBack !== '') {
+    $parsed    = parse_url($explicitBack);
+    $backPath  = (string)($parsed['path'] ?? '');
+    $isSelfUrl = ($backPath === $currentPath);
+    if ($isSelfUrl) {
+        // If back is pointing to this same activity view, ignore it to avoid loops
+        $explicitBack = '';
+    }
+}
+
+if ($explicitBack !== '') {
+    $backSafe = $explicitBack;
+} elseif ($referer !== '') {
+    $backSafe = $referer;
+} else {
+    $backSafe = $goalsIndexAbs;
+}
+
+/** self URL (absolute) to feed into back param of child pages (progress updates, etc.) */
 $selfUrl = Router::url(
-    ['controller' => 'Activities', 'action' => 'view', $activity->id, '?' => array_filter(['back' => $explicitBack])],
+    [
+        'controller' => 'Activities',
+        'action'     => 'view',
+        $activity->id,
+        '?'          => array_filter(['back' => $explicitBack]),
+    ],
     true
 );
 
@@ -114,10 +140,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             href="<?= h($backSafe) ?>"
             class="rf-back-link"
             aria-label="<?= h(__('Back')) ?>"
-            id="actSmartBackTop"
-            data-smart-back="1"
-            data-fallback="<?= h($fallbackIndexAbs) ?>"
-            data-explicit-back="<?= h($explicitBack) ?>"
+            id="actBackTop"
         >
             <?= $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']) ?>
         </a>
@@ -141,7 +164,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             <?php if ($can('delete')): ?>
                 <?= $this->Html->link(
                     __('Delete'),
-                    // pass redirect preference: explicit back if present, else a safe goals index
                     ['action' => 'delete', $activity->id, '?' => [
                         'redirect' => $explicitBack !== '' ? $explicitBack : $goalsIndexAbs,
                     ]],
@@ -190,7 +212,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                         'controller' => 'ProgressUpdates',
                         'action' => 'view',
                         $update->id,
-                        '?' => ['back' => $selfUrl] // absolute
+                        '?' => ['back' => $selfUrl]
                     ], ['class'=>'btn rf-btn small']) ?>
 
                     <?php if ($can('delete')): ?>
@@ -220,7 +242,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     <a href="<?= $this->Url->build([
                         'controller' => 'ProgressUpdates',
                         'action'     => 'add',
-                        '?' => ['activity_id' => $activity->id, 'modal' => 1, 'back' => $selfUrl] // absolute
+                        '?' => ['activity_id' => $activity->id, 'modal' => 1, 'back' => $selfUrl]
                     ]) ?>"
                        class="btn rf-btn primary js-open-shiftnote-add"
                        data-activity-id="<?= (int)$activity->id ?>"
@@ -317,10 +339,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         <a
             href="<?= h($backSafe) ?>"
             class="btn rf-btn"
-            id="actSmartBackBottom"
-            data-smart-back="1"
-            data-fallback="<?= h($fallbackIndexAbs) ?>"
-            data-explicit-back="<?= h($explicitBack) ?>"
+            id="actBackBottom"
         ><?= h(__('Back')) ?></a>
     </div>
 </section>
@@ -332,98 +351,6 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
     .chip-grey  { background:#f3f4f6; color:#374151; }
     .chip-amber { background:#fef3c7; color:#92400e; }
 </style>
-
-<script>
-    (function(){
-        const ACT_ID = <?= (int)$activity->id ?>;
-        const KEY_PER_ACT = 'ACT:back:' + ACT_ID;   // per-activity back target
-        const KEY_LASTLIST = 'ACT:lastList';        // optional global last list
-
-        function isSameOriginUrl(u){
-            try{ const url = new URL(u, location.origin); return url.origin === location.origin; }
-            catch(e){ return false; }
-        }
-        function isChildPage(u){
-            try{
-                const url = new URL(u, location.origin);
-                const p = url.pathname.toLowerCase();
-                return /(progress[-_]updates|shift[-_]notes|activities\/(add|edit))/.test(p);
-            }catch(e){ return false; }
-        }
-        function activityViewId(u){
-            try{
-                const url = new URL(u, location.origin);
-                const m = url.pathname.match(/\/activities\/view\/(\d+)(?:\/|$)/i);
-                return m ? m[1] : null;
-            }catch(e){ return null; }
-        }
-
-        const explicitBack = (new URL(location.href)).searchParams.get('back') || '';
-
-        // establish per-activity back (idempotent)
-        (function establishPerActivityBack(){
-            let stored = '';
-            try{ stored = sessionStorage.getItem(KEY_PER_ACT) || ''; } catch(_){}
-
-            if (explicitBack && isSameOriginUrl(explicitBack)) {
-                try { sessionStorage.setItem(KEY_PER_ACT, explicitBack); } catch(_){}
-                return;
-            }
-            if (stored) return;
-
-            const ref = document.referrer || '';
-            const canUseRef = ref && isSameOriginUrl(ref) && !isChildPage(ref) &&
-                (activityViewId(ref) !== activityViewId(location.href));
-
-            let lastList = '';
-            try { lastList = sessionStorage.getItem(KEY_LASTLIST) || ''; } catch(_){}
-
-            const candidate = canUseRef ? ref : (isSameOriginUrl(lastList) ? lastList : '');
-            if (candidate) {
-                try { sessionStorage.setItem(KEY_PER_ACT, candidate); } catch(_){}
-            }
-        })();
-
-        // remember a global list-like referrer
-        (function rememberGlobalList(){
-            const ref = document.referrer || '';
-            if (!ref || !isSameOriginUrl(ref) || isChildPage(ref)) return;
-            const curViewId = activityViewId(location.href);
-            const refViewId = activityViewId(ref);
-            if (curViewId && refViewId && curViewId === refViewId) return;
-            try { sessionStorage.setItem(KEY_LASTLIST, ref); } catch(_){}
-        })();
-
-        // smart back click
-        document.addEventListener('click', function(e){
-            const a = e.target.closest('a[data-smart-back="1"]');
-            if (!a) return;
-
-            e.preventDefault();
-
-            const fallback = a.getAttribute('data-fallback') || '/';
-            const explicitAttr = a.getAttribute('data-explicit-back') || '';
-
-            let perAct = '';
-            let lastList = '';
-            try { perAct   = sessionStorage.getItem(KEY_PER_ACT)   || ''; } catch(_){}
-            try { lastList = sessionStorage.getItem(KEY_LASTLIST)  || ''; } catch(_){}
-
-            const ref = document.referrer || '';
-
-            const candidates = [
-                explicitAttr,
-                perAct,
-                (isSameOriginUrl(lastList) ? lastList : ''),
-                (ref && isSameOriginUrl(ref) && !isChildPage(ref)) ? ref : '',
-                fallback
-            ].filter(Boolean);
-
-            const dest = candidates.find(isSameOriginUrl) || fallback;
-            location.assign(dest);
-        });
-    })();
-</script>
 
 <script>
     (function(){
@@ -556,7 +483,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.js-open-shiftnote-add');
             if (!btn) return;
-            if (e.metaKey || e.ctrlKey) return; // allow new tab
+            if (e.metaKey || e.ctrlKey) return;
             e.preventDefault();
             const id = btn.getAttribute('data-activity-id') || '';
             openShiftNoteAddModal(id);
@@ -569,6 +496,8 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
     #shiftNoteAddModal select.rf-input,
     #shiftNoteAddModal textarea.rf-textarea { min-height:42px; }
 </style>
+
+
 
 
 

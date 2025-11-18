@@ -31,6 +31,9 @@ $participantOptions = $participantOptions ?? [];
 $selectedParticipantId = $selectedParticipantId ?? null;
 $q = (string)($q ?? '');
 
+// remember current dashboard URL as origin/back target
+$dashboardOrigin = $this->getRequest()->getRequestTarget();
+
 $label = function($status): string {
     $s = (string)$status;
     return match ($s) {
@@ -133,7 +136,6 @@ $getProp = function($obj, string $path, $fallback = null) {
     </section>
 
     <!-- Recent Updates -->
-    <!-- Recent Updates -->
     <section class="gdb-updates">
         <div class="section-heading">
             <h2 class="section-h2"><?= __('Recent Updates') ?></h2>
@@ -157,7 +159,6 @@ $getProp = function($obj, string $path, $fallback = null) {
                         $rawStatus = (string)$getProp($a, 'status', '');
                         $slug = strtolower(trim($rawStatus));
 
-// map common variants → canonical
                         $map = [
                             'done'        => 'completed',
                             'complete'    => 'completed',
@@ -233,7 +234,12 @@ $getProp = function($obj, string $path, $fallback = null) {
 
                             <div class="update-actions">
                                 <a class="btn btn-sm outline"
-                                   href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',(int)$getProp($a,'id',0)]) ?>">
+                                   href="<?= $this->Url->build([
+                                       'controller' => 'Activities',
+                                       'action'     => 'view',
+                                       (int)$getProp($a,'id',0),
+                                       '?'          => ['origin' => $dashboardOrigin],
+                                   ]) ?>">
                                     <?= __('View Activity') ?>
                                 </a>
                             </div>
@@ -280,7 +286,6 @@ $getProp = function($obj, string $path, $fallback = null) {
                             <div class="linked-person__title">
                                 <h4><?= h($pname !== '' ? $pname : ('#'.$pid)) ?></h4>
 
-                                <!-- Open profile → Overview only -->
                                 <a href="#"
                                    class="btn btn-sm outline"
                                    data-pv-open
@@ -291,7 +296,6 @@ $getProp = function($obj, string $path, $fallback = null) {
                                 </a>
                             </div>
 
-                            <!-- View All Goals → Goals only (underline link style) -->
                             <a href="#"
                                class="link-underline"
                                data-pv-open
@@ -333,8 +337,8 @@ $getProp = function($obj, string $path, $fallback = null) {
                                         <header class="goal-card__head">
                                             <h5 class="goal-card__title"><?= h($gt) ?></h5>
                                             <span class="pill pill--<?= h(preg_replace('/[^a-z0-9]+/i','_', strtolower($gs ?: 'default'))) ?>">
-      <?= h($label($gs)) ?>
-    </span>
+                                                <?= h($label($gs)) ?>
+                                            </span>
                                         </header>
 
                                         <?php if ($desc !== ''): ?>
@@ -363,7 +367,12 @@ $getProp = function($obj, string $path, $fallback = null) {
                                         <div class="goal-card__actions">
                                             <?= $this->Html->link(
                                                 __('Open goal'),
-                                                ['controller' => 'NdisGoals', 'action' => 'view', (int)($g->id ?? 0)],
+                                                [
+                                                    'controller' => 'NdisGoals',
+                                                    'action'     => 'view',
+                                                    (int)($g->id ?? 0),
+                                                    '?'          => ['back' => $dashboardOrigin],
+                                                ],
                                                 ['class' => 'link-underline']
                                             ) ?>
                                         </div>
@@ -381,20 +390,21 @@ $getProp = function($obj, string $path, $fallback = null) {
 
 
     <!-- PV MODAL -->
-<div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
-    <div class="modal-content modal-xl">
-        <header class="modal-header center-title">
-            <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
-            <button
-                type="button"
-                class="modal-close ico-btn"
-                data-close-modal="pvModal"
-                aria-label="<?= h(__('Close')) ?>"
-                title="<?= h(__('Close')) ?>"><?= $this->Html->image('icons/close.png', ['alt' => '']) ?></button>
-        </header>
-        <div id="pvModalBody" class="modal-body is-pv"></div>
+    <div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
+        <div class="modal-content modal-xl">
+            <header class="modal-header center-title">
+                <h2 class="modal-title"><?= __('Participant Detail') ?></h2>
+                <button
+                    type="button"
+                    class="modal-close ico-btn"
+                    data-close-modal="pvModal"
+                    aria-label="<?= h(__('Close')) ?>"
+                    title="<?= h(__('Close')) ?>"><?= $this->Html->image('icons/close.png', ['alt' => '']) ?></button>
+            </header>
+            <div id="pvModalBody" class="modal-body is-pv"></div>
+        </div>
     </div>
-</div>
+</section>
 
 <style>
     /* ====== Base / utilities ====== */
@@ -431,7 +441,7 @@ $getProp = function($obj, string $path, $fallback = null) {
     }
     .goal-card__bar>span{
         position:absolute; inset:0 auto 0 0; height:100%;
-        background:#22c55e; /* readable green */
+        background:#22c55e;
         border-radius:999px;
     }
     .goal-card__pct{
@@ -445,13 +455,8 @@ $getProp = function($obj, string $path, $fallback = null) {
         color:#6b7280; font-size:.9rem;
     }
 
-
-    /* Actions */
     .goal-card__actions{ margin-top:10px; }
 
-    /* Reuse your colored “pill” status chips (already defined) */
-
-    /* Section heading sits OUTSIDE the card to clarify hierarchy */
     .section-heading{
         display:flex; justify-content:space-between; align-items:flex-end;
         margin-top:6px; margin-bottom:8px;
@@ -478,10 +483,8 @@ $getProp = function($obj, string $path, $fallback = null) {
         outline:2px solid #8B5E3C;
         outline-offset:2px;
     }
-    /* Card wrapper without heavy inner padding so items feel connected to heading */
     .card--flush{ padding:8px; }
 
-    /* Update list layout */
     .updates-list{ list-style:none; padding:0; margin:0; display:grid; gap:12px; }
     .update-card{
         border:1px solid #eef2f7; border-radius:12px; padding:14px;
@@ -492,7 +495,7 @@ $getProp = function($obj, string $path, $fallback = null) {
     .update-activity{ font-size:1.05rem; }
     .update-goal{ color:#64748b; }
     .dot{ color:#cad2e1; }
-    /* Linked participants spacing to match card content look */
+
     .linked-person{
         border-top:1px solid #eee;
         padding-top:12px;
@@ -509,14 +512,10 @@ $getProp = function($obj, string $path, $fallback = null) {
         gap:12px; margin-top:10px;
     }
 
-
-    /* Meta row directly under title */
     .update-meta{ margin-top:.25rem; font-size:.9rem; color:#6b7280; display:flex; gap:6px; align-items:center; }
 
-    /* Body text hierarchy */
     .update-desc{ margin:.6rem 0 0; font-size:1rem; color:#111827; }
 
-    /* Notes block */
     .update-notes{
         margin-top:.6rem; background:#f8fafc; border:1px solid #eef2f7;
         border-radius:8px; padding:10px;
@@ -524,15 +523,12 @@ $getProp = function($obj, string $path, $fallback = null) {
     .update-notes__title{ font-weight:600; margin-bottom:4px; }
     .update-notes__body{ color:#111827; }
 
-    /* Empty state */
     .empty-state{ padding:16px; text-align:left; }
 
-    /* Keep “Show All Updates” from cramping on small widths */
     @media (max-width:640px){
         .section-heading{ flex-direction:column; align-items:flex-start; gap:8px; }
     }
 
-    /* Updates list */
     .updates-list .update-card{border:1px solid #eef2f7;border-radius:12px;padding:10px}
     .update-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
     .update-title{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -541,40 +537,34 @@ $getProp = function($obj, string $path, $fallback = null) {
     .update-notes{margin-top:.5rem;background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:8px}
     .update-actions{margin-top:.5rem}
 
-    /* Progress bar */
     .progress{display:flex;align-items:center;gap:8px;margin-top:2px}
     .progress .bar{position:relative;flex:1;height:8px;background:#f1f5f9;border-radius:999px;overflow:hidden}
     .progress .bar>span{position:absolute;left:0;top:0;bottom:0;background:#10b981;border-radius:999px}
     .progress .percent{font-size:.9rem;color:#374151}
 
-    /* ====== Layout: full-width by default; 2-col only when .has-news ====== */
     .gdb-shell{
         display:grid;
-        grid-template-columns: 1fr;          /* full width when no news */
+        grid-template-columns: 1fr;
         gap:16px;
         align-items:start;
     }
     .gdb-shell > .gdb-header{ grid-column: 1 / -1; }
 
-    /* Toggle this class via JS only if a .gdb-news card exists */
     .gdb-shell.has-news{ grid-template-columns: 320px 1fr; }
     .gdb-shell.has-news > .gdb-news{    grid-column: 1; }
     .gdb-shell.has-news > .gdb-updates{ grid-column: 2; }
     .gdb-shell.has-news > .gdb-linked{  grid-column: 2; }
 
-    /* Remove vertical gaps some frameworks add between stacked cards */
     .gdb-shell .card + .card{ margin-top:0 !important; }
     .gdb-shell > .gdb-updates,
     .gdb-shell > .gdb-linked{ margin:0 !important; }
 
-    /* Mobile: always single column */
     @media (max-width:980px){
         .gdb-shell,
         .gdb-shell.has-news{ grid-template-columns:1fr; }
         .gdb-shell > *{ grid-column:1 !important; }
     }
 
-    /* ====== Optional niceties for News list (if you unhide it later) ====== */
     .g-news-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
     .g-news-item{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center}
     .g-news-thumb img{width:84px;height:64px;object-fit:cover;border-radius:8px;display:block}
@@ -582,7 +572,6 @@ $getProp = function($obj, string $path, $fallback = null) {
     .g-news-title:hover{text-decoration:underline}
     .g-news-meta{color:#6b7280;font-size:.9rem}
 
-    /* Reset any theme pill background/text */
     .pill{
         background: transparent !important;
         color: inherit !important;
@@ -595,7 +584,6 @@ $getProp = function($obj, string $path, $fallback = null) {
         box-shadow: 0 0 0 1px rgba(0,0,0,.03) inset;
     }
 
-    /* Make sure our variants always win (higher specificity + !important) */
     .update-card .pill.pill--planned{
         background:#e0e7ff !important; color:#3730a3 !important; border-color:#c7d2fe !important;
     }
@@ -620,10 +608,8 @@ $getProp = function($obj, string $path, $fallback = null) {
 
 </style>
 
-
 <script>
     (() => {
-        /* ---------- Modal helpers ---------- */
         function msOpen(el){
             if (!el) return;
             const MS = window.ModalStack || {};
@@ -639,7 +625,6 @@ $getProp = function($obj, string $path, $fallback = null) {
             el.style.display = 'none';
         }
 
-        /* ---------- Tab helpers inside injected PV ---------- */
         function activatePVTab(root, tab){
             if (!root || !tab) return;
             const t = tab.toLowerCase();
@@ -657,7 +642,6 @@ $getProp = function($obj, string $path, $fallback = null) {
                 else { panel.setAttribute('hidden', ''); panel.style.display = 'none'; }
             });
 
-            // Nudge any JS-driven tabs
             root.querySelector('[data-tab="'+t+'"]')?.click?.();
             root.querySelector('[data-pv-tab="'+t+'"]')?.click?.();
         }
@@ -676,7 +660,6 @@ $getProp = function($obj, string $path, $fallback = null) {
             });
         }
 
-        /* ---------- Persist/restore PV state ---------- */
         const PV_STORE_KEY = 'gd_pv_state';
 
         function writePVToSession(pv){ try { sessionStorage.setItem(PV_STORE_KEY, JSON.stringify(pv || {})); } catch{} }
@@ -725,14 +708,12 @@ $getProp = function($obj, string $path, $fallback = null) {
             history.pushState(state, '', href);
         }
 
-        /* ---------- PV open/close + fetch ---------- */
         let pvFetchCtl = null;
         function openPVById(pid, tab, only, {remember=true, pushState=true} = {}){
             const body  = document.getElementById('pvModalBody');
             const shell = document.getElementById('pvModal');
             if (!body || !shell || !pid) return;
 
-            // Remember state so back/refresh re-opens
             if (remember){
                 setPVState({ id: String(pid), tab: (tab||'').toLowerCase(), only: (only||'').toLowerCase() }, pushState);
             }
@@ -741,7 +722,6 @@ $getProp = function($obj, string $path, $fallback = null) {
             body.innerHTML = '<div style="padding:16px;">Loading…</div>';
             msOpen(shell);
 
-            // Build URL for Participants::view($id) modal
             let url = '<?= $this->Url->build(['controller' => 'Participants', 'action' => 'view', '__ID__']) ?>'
                 .replace('__ID__', String(pid)) + '?modal=1';
             if (tab) url += '&tab=' + encodeURIComponent(tab);
@@ -756,7 +736,11 @@ $getProp = function($obj, string $path, $fallback = null) {
             })
                 .then(async (r) => {
                     const html = await r.text().catch(()=>'');
-                    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + r.statusText + ' — ' + html.slice(0,400));
+
+                    if (!r.ok) {
+                        const detail = html ? (' — ' + html.slice(0, 400)) : '';
+                        throw new Error('HTTP ' + r.status + ' ' + r.statusText + detail);
+                    }
                     return html;
                 })
                 .then((html) => {
@@ -778,11 +762,8 @@ $getProp = function($obj, string $path, $fallback = null) {
             clearPVState();
         }
 
-        // Expose for debugging if needed
         window.__openPVById = openPVById;
 
-        /* ---------- Event bindings ---------- */
-        // Click to open
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-pv-open]');
             if (!btn) return;
@@ -793,7 +774,6 @@ $getProp = function($obj, string $path, $fallback = null) {
             openPVById(id, tab, only, {remember:true, pushState:true});
         });
 
-        // Close buttons / overlay / Esc
         document.addEventListener('click', (e) => {
             const closer = e.target.closest('[data-close-modal="pvModal"]');
             if (closer) closePV();
@@ -804,18 +784,15 @@ $getProp = function($obj, string $path, $fallback = null) {
             if (e.key === 'Escape') closePV();
         });
 
-        // Restore PV on load (URL first, then session)
         window.addEventListener('DOMContentLoaded', () => {
             const fromUrl = readPVFromUrl();
             const fromStore = readPVFromSession();
             const pv = fromUrl || fromStore;
             if (pv && pv.id){
-                // If URL had no pv but session did, don't push new history; just open.
                 openPVById(pv.id, pv.tab, pv.only, {remember:true, pushState:!!fromUrl});
             }
         });
 
-        // Handle back/forward within dashboard: open/close according to URL
         window.addEventListener('popstate', () => {
             const pv = readPVFromUrl();
             if (pv && pv.id){
@@ -828,3 +805,5 @@ $getProp = function($obj, string $path, $fallback = null) {
         });
     })();
 </script>
+
+

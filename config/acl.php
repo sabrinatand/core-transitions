@@ -131,7 +131,7 @@ return [
             'completecheck'=> ['admin','supportworker'],
             'addshiftnote'=> ['admin','supportworker'],
             'addShiftNote' => ['admin','supportworker'],
-            'viewshiftnote' => ['admin','supportworker'],
+            'viewshiftnote' => ['admin','supportworker','guardian'],
         ],
         'progressupdates' => [
             'index' => ['admin','supportworker','guardian','participant'],

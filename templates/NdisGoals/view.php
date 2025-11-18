@@ -9,6 +9,7 @@ $this->assign('title', h($ndisGoal->title));
 $this->set('breadcrumbs', [
     ['title' => __('NDIS Goals'), 'url' => ['controller' => 'NdisGoals', 'action' => 'index']],
 ]);
+
 $chipForStatus = fn (?string $s) => match ($s) {
     'planned'     => 'chip chip-red',
     'in_progress' => 'chip chip-blue',
@@ -30,11 +31,24 @@ $isArchived  = ((int)($ndisGoal->is_archived ?? 0) === 1)
     || strtolower((string)($ndisGoal->status ?? '')) === 'archived'
     || !empty($ndisGoal->archived_at ?? null);
 
-$backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisGoals', 'action' => 'index'];
+// Resolve original "entry" URL for this goal view
+$request = $this->getRequest();
+$rawBack = $backUrl ?? null;
+if (is_array($rawBack)) {
+    $rawBack = $this->Url->build($rawBack, true);
+}
+$originUrl = (string)(
+    $request->getQuery('back')
+    ?? $rawBack
+    ?? $request->referer(true)
+    ?? $this->Url->build(['controller' => 'NdisGoals', 'action' => 'index'], true)
+);
+
+// This is where the Back button on Goal page should go
+$backSafe = $originUrl;
 ?>
 
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
-<?php //= $this->Html->script('goal-edit-form', ['block' => true]) ?>
 
 <head>
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
@@ -45,8 +59,11 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
             $backSafe,
-            ['escape'=>false,'class'=>'rf-back-link','aria-label'=>__('Back'),
-                'onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
+            [
+                'escape'    => false,
+                'class'     => 'rf-back-link',
+                'aria-label'=> __('Back'),
+            ]
         ) ?>
 
         <h1 class="rf-title" id="goalPageTitle"><?= h($ndisGoal->title) ?></h1>
@@ -76,7 +93,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 ><?= __('Add Activity') ?></a>
             <?php endif; ?>
 
-
             <?php if ($isAdmin && !$isArchived): ?>
                 <?php
                 $editUrl = $this->Url->build([
@@ -85,7 +101,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                     $ndisGoal->id,
                     '?'          => [
                         'modal'    => 1,
-                        'redirect' => $this->request->getRequestTarget(), // come back to THIS view after save
+                        'redirect' => $this->request->getRequestTarget(),
                     ]
                 ]);
                 ?>
@@ -106,9 +122,9 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                             'data-title'         => __('Unarchive goal?'),
                             'data-message'       => __('Restore this goal to the Active list?'),
                             'data-ok-label'      => __('Unarchive'),
-                            'data-ok-class'      => 'btn-brown',          // solid pill (same style as your “Confirm”)
+                            'data-ok-class'      => 'btn-brown',
                             'data-cancel-label'  => __('Cancel'),
-                            'data-cancel-class'  => 'btn-outline-brown',  // outline pill (same as “Filters”)
+                            'data-cancel-class'  => 'btn-outline-brown',
                             'data-icon'          => $this->Url->image('icons/unarchive.png'),
                             'data-method'        => 'post',
                         ]
@@ -148,7 +164,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                             'data-ok-class'      => 'btn-brown',
                             'data-cancel-label'  => __('Cancel'),
                             'data-cancel-class'  => 'btn-outline-brown',
-                            'data-icon'          => $this->Url->image('icons/archive.png'),   // swap to your archive icon path
+                            'data-icon'          => $this->Url->image('icons/archive.png'),
                             'data-method'        => 'post',
                         ]
                     ) ?>
@@ -177,8 +193,8 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($ndisGoal->status) ?>">
-            <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
-          </span>
+                        <?= h($ndisGoal->status_label ?? ucfirst((string)$ndisGoal->status)) ?>
+                    </span>
                 </p>
             </div>
 
@@ -216,7 +232,16 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 <ul class="pvm-people">
                     <?php foreach ($ndisGoal->activities as $a): ?>
                         <li>
-                            <a class="pvm-person" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
+                            <a class="pvm-person"
+                               href="<?= $this->Url->build([
+                                   'controller' => 'Activities',
+                                   'action'     => 'view',
+                                   $a->id,
+                                   '?'          => array_filter([
+                                       // pass original entry URL down to activity
+                                       'origin' => $originUrl,
+                                   ]),
+                               ]) ?>">
                                 <span class="pvm-person-name"><?= h($a->title ?: __('(Untitled Activity)')) ?></span>
                                 <?php if (!empty($a->status)): ?>
                                     <span class="chip <?= $chipForStatus($a->status) ?>"><?= h(ucfirst((string)$a->status)) ?></span>
@@ -235,12 +260,12 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         <?= $this->Html->link(
             __('Back'),
             $backSafe,
-            ['class'=>'btn rf-btn','onclick'=>'if (window.history.length > 1) { history.back(); return false; }']
+            ['class'=>'btn rf-btn']
         ) ?>
     </div>
 </section>
 
-<!-- Edit Goal modal loader (now executes inline/external <script> tags) -->
+<!-- Edit Goal modal loader (unchanged except for using current page URL as redirect) -->
 <script>
     (function () {
         function runScripts(container){
@@ -277,7 +302,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 if (window.RFGoalModal) window.RFGoalModal.show(modal);
                 else modal.style.display = 'flex';
 
-                // execute any scripts from the fetched fragment
                 runScripts(tmp);
                 runScripts(modal);
 
@@ -296,14 +320,12 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             if (!base) return;
 
             const u = new URL(base, window.location.origin);
-            // ensure we only add redirect once (and point back to THIS view page)
             if (!u.searchParams.has('redirect')) {
                 u.searchParams.set('redirect', window.location.href);
             }
             openGoalEdit(u.toString());
         });
 
-        // close handlers (backdrop / X / Cancel inside injected form)
         document.addEventListener('click', (e) => {
             if (e.target.closest('[data-close-modal="goalEditModal"]')) {
                 const el = document.getElementById('goalEditModal');
@@ -317,8 +339,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
     })();
 </script>
 
-
-<!-- Compose-on patch to ensure counters wire up (safe even if goal-edit-form.js already does it) -->
 <script>
     (function () {
         function cap(el){
@@ -363,8 +383,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
 </script>
 
 <style>
-    /* minimal modal look used by add/edit modals (from your index.php) */
-
     .modal-overlay[style*="display: flex"] { display:flex; }
     .modal-content{
         max-height: 92vh; display:flex; flex-direction:column;
@@ -381,6 +399,7 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
     .modal-close:hover{ color:#111827; }
     .modal-body{ overflow:auto; padding-right:12px; }
 </style>
+
 <script>
     (function(){
         function msOpen(el){
@@ -400,7 +419,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         }
 
         async function openActivityAddModal(params){
-            // remove any existing instance
             document.getElementById('activityAddModal')?.remove();
 
             const addBase = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
@@ -445,7 +463,6 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
                 msOpen(modal);
             } catch (err) {
                 console.error('[AddActivityModal] load failed:', err);
-                // graceful fallback to the full add page
                 const fallback = addBase + (addBase.includes('?') ? '&' : '?')
                     + (pid ? ('participant_id=' + pid + '&') : '')
                     + (gid ? ('goal_id=' + gid + '&') : '')
@@ -454,11 +471,10 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
             }
         }
 
-        // Intercept clicks on the Add Activity button on this page
         document.addEventListener('click', function(e){
             const btn = e.target.closest('.js-open-activity-add');
             if (!btn) return;
-            if (e.metaKey || e.ctrlKey) return; // allow open-in-new-tab
+            if (e.metaKey || e.ctrlKey) return;
             e.preventDefault();
             openActivityAddModal({
                 view:        btn.getAttribute('data-view') || 'cards',
@@ -468,3 +484,4 @@ $backSafe = $backUrl ?? $this->request->referer(true) ?: ['controller' => 'NdisG
         });
     })();
 </script>
+
