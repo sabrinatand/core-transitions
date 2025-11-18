@@ -215,7 +215,6 @@ $this->Form->unlockField('account_id');
                         'label'    => false,
                         'required' => true,
                         'class'    => 'rf-input',
-                        'min'      => $minDate ?? null,
                         'max'      => $maxDate ?? '9999-12-31',
                     ]) ?>
                 </div>

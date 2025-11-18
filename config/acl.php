@@ -43,6 +43,7 @@ return [
             'archived' => ['admin', ],
             'archive'    => ['admin'],
             'unarchive'  => ['admin'],
+            'complete'  => ['admin', 'supportworker'],
         ],
         'participantsupportworkers' => [
             'index' => ['admin'],
@@ -130,7 +131,7 @@ return [
             'completecheck'=> ['admin','supportworker'],
             'addshiftnote'=> ['admin','supportworker'],
             'addShiftNote' => ['admin','supportworker'],
-            'viewshiftnote' => ['admin','supportworker'],
+            'viewshiftnote' => ['admin','supportworker','guardian'],
         ],
         'progressupdates' => [
             'index' => ['admin','supportworker','guardian','participant'],

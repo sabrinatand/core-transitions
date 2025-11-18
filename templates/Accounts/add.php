@@ -8,6 +8,14 @@ $this->assign('title', $fromParticipants ? __('Add Participant') : __('Add Accou
 $this->Html->css('forms.css', ['block' => true]);
 $this->Html->script('show-password.js', ['block' => true]);
 
+// Error under fields, red, same rf-* style as other forms
+$this->Form->setTemplates([
+    'inputContainer'      => '<div class="rf-field">{{content}}</div>',
+    'inputContainerError' => '<div class="rf-field error">{{content}}<div class="rf-error">{{error}}</div></div>',
+    'label'               => '<label class="rf-label"{{attrs}}>{{text}}</label>',
+    'error'               => '<div class="rf-error">{{content}}</div>',
+]);
+
 $fromParticipants = $fromParticipants ?? false;
 $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 ?>
@@ -17,17 +25,25 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         <?= $this->Html->link(
             $this->Html->image('back.png', ['alt' => __('Back'), 'class' => 'rf-back-icon']),
             $backSafe,
-            ['escape' => false, 'class' => 'rf-back-link', 'aria-label' => __('Back'),
-                'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
+            [
+                'escape' => false,
+                'class' => 'rf-back-link',
+                'aria-label' => __('Back'),
+                'onclick' => 'if (window.history.length > 1) { history.back(); return false; }'
+            ]
         ) ?>
         <h1 class="rf-title"><?= $fromParticipants ? __('Add Participant') : __('Add Account') ?></h1>
-        <button type="submit" form="accountForm" class="btn rf-btn primary"><?= __('Create') ?></button>
+        <button type="submit"
+                form="accountForm"
+                class="btn rf-btn primary"
+                data-role="submit-account"
+                disabled><?= __('Create') ?></button>
     </header>
 
     <div class="rf-card">
         <?= $this->Form->create($account, [
             'id' => 'accountForm',
-            'novalidate' => true,
+            'novalidate' => false,
             'class' => 'rf-form',
             'data-mode' => 'add',
         ]) ?>
@@ -94,7 +110,6 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         <div id="pwMatch" class="pw-match muted is-hidden" aria-live="polite"></div>
 
         <?php if ($fromParticipants): ?>
-            <!-- LOCKED ROLE (Participant) when coming from Participants index -->
             <?= $this->Form->hidden('role', ['value' => 'participant', 'id' => 'roleHidden']) ?>
             <div class="rf-field">
                 <label class="rf-label"><?= __('Role *') ?></label>
@@ -167,12 +182,15 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 $backSafe,
                 ['class' => 'btn rf-btn', 'onclick' => 'if (window.history.length > 1) { history.back(); return false; }']
             ) ?>
-            <button type="submit" class="btn rf-btn primary"><?= __('Create') ?></button>
+            <button type="submit"
+                    class="btn rf-btn primary"
+                    data-role="submit-account"
+                    disabled><?= __('Create') ?></button>
         </div>
 
         <?= $this->Form->end() ?>
 
-        <!-- Confirm modal (unchanged) -->
+        <!-- Confirm modal -->
         <div id="confirmModal" class="modal-overlay" style="display:none;">
             <div class="modal-content modal-sm">
                 <header class="modal-header">
@@ -196,13 +214,18 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         const roleSel = document.getElementById('roleSelect');
         const participantBlock = document.getElementById('block-participant');
         const fromParticipants = <?= $fromParticipants ? 'true' : 'false' ?>;
+        const form = document.getElementById('accountForm');
+        const dobEl = document.getElementById('participantDob');
+        const dobErr = document.getElementById('dobError');
+        const modal = document.getElementById('confirmModal');
+        const confirmText = document.getElementById('confirmText');
+        let pendingSubmit = false;
 
         function showRole(role){
             if (!participantBlock) return;
             participantBlock.style.display = (role === 'participant') ? 'block' : 'none';
         }
 
-        // If adding from Participants page, force participant block visible even without a select
         if (fromParticipants) {
             showRole('participant');
         } else if (roleSel) {
@@ -210,7 +233,6 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             roleSel.addEventListener('change', e => showRole(e.target.value.toLowerCase()));
         }
 
-        // Char counter
         function bindCounter(el){
             const max = parseInt(el.getAttribute('maxlength')||'0', 10);
             const hint = document.querySelector(`.char-hint[data-for="${el.getAttribute('name')}"]`);
@@ -224,16 +246,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         }
         document.querySelectorAll('.rf-form textarea[maxlength]').forEach(bindCounter);
 
-        // Clean in-UI confirm + DOB check
-        const form = document.getElementById('accountForm');
-        const dobEl = document.getElementById('participantDob');
-        const dobErr = document.getElementById('dobError');
-        const modal = document.getElementById('confirmModal');
-        const confirmBtn = document.getElementById('confirmCreateBtn');
-        const confirmText = document.getElementById('confirmText');
-        let pendingSubmit = false;
-
-        // ===== Live password strength + match =====
+        // ===== Password widgets =====
         const p1 = document.getElementById('pw1');
         const p2 = document.getElementById('pw2');
         const box = document.getElementById('pwStrength');
@@ -249,27 +262,10 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         } : {};
         const matchEl = document.getElementById('pwMatch');
 
-        // ---- Show/hide widgets only after user starts typing ----
-        function show(el, on) { if (!el) return; el.classList.toggle('is-hidden', !on); }
-
-// Reveal strength after first keystroke in password (and hide again if cleared)
-        p1?.addEventListener('input', () => {
-            const hasValue = (p1.value || '').length > 0;
-            show(box, hasValue);
-            validatePasswords();
-        });
-
-// Reveal match only after user types in confirm (hide again if cleared)
-        p2?.addEventListener('input', () => {
-            const hasValue = (p2.value || '').length > 0;
-            show(matchEl, hasValue);
-            validatePasswords();
-        });
-        p2?.addEventListener('change', () => {
-            if (!(p2.value || '').length) show(matchEl, false);
-        });
+        function showEl(el, on) { if (!el) return; el.classList.toggle('is-hidden', !on); }
 
         function reqClass(ok, el){ if (!el) return; el.classList.toggle('ok', ok); el.classList.toggle('fail', !ok); }
+
         function scorePassword(s) {
             const tests = {
                 len:   s.length >= 8,
@@ -277,13 +273,11 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 lower: /[a-z]/.test(s),
                 num:   /\d/.test(s),
                 spec:  /[^A-Za-z0-9]/.test(s),
-                space: !/\s/.test(s), // no spaces
+                space: !/\s/.test(s),
             };
 
-            // update tick/cross UI
             Object.keys(tests).forEach(k => reqClass(tests[k], reqEls[k]));
 
-            // score out of 6 (count *all* criteria, including no-spaces)
             let score = 0;
             if (tests.len)   score++;
             if (tests.upper) score++;
@@ -292,10 +286,8 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             if (tests.spec)  score++;
             if (tests.space) score++;
 
-            // meter %
             const pct = Math.round((score / 6) * 100);
 
-            // label + color (only 6/6 is “Good”)
             let txt = '<?= addslashes(__('Very weak')) ?>';
             if (score <= 1) txt = '<?= addslashes(__('Very weak')) ?>';
             else if (score === 2) txt = '<?= addslashes(__('Weak')) ?>';
@@ -305,7 +297,6 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
 
             if (fill) {
                 fill.style.width = pct + '%';
-                // red for 0–2, amber for 3–5, green for 6
                 fill.style.background = (score === 6) ? '#16a34a' : (score >= 3 ? '#f59e0b' : '#ef4444');
             }
             if (label) label.textContent = txt;
@@ -333,7 +324,8 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             return ok;
         }
 
-        function validatePasswords({ enforce = false } = {}) {
+        function validatePasswords(opts) {
+            const enforce = (opts && opts.enforce) || false;
             const { score } = scorePassword(p1?.value || '');
             const strongEnough = (score === 6);
             const okMatch = showMatch();
@@ -346,12 +338,25 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             if (!okMatch)      { p2?.focus(); return false; }
             return true;
         }
-        p1?.addEventListener('input', () => validatePasswords());
-        p2?.addEventListener('input', () => validatePasswords());
-        validatePasswords();
 
+        p1?.addEventListener('input', () => {
+            const hasValue = (p1.value || '').length > 0;
+            showEl(box, hasValue);
+            validatePasswords();
+            recomputeButtonState();
+        });
 
+        p2?.addEventListener('input', () => {
+            const hasValue = (p2.value || '').length > 0;
+            showEl(matchEl, hasValue);
+            validatePasswords();
+            recomputeButtonState();
+        });
+        p2?.addEventListener('change', () => {
+            if (!(p2.value || '').length) showEl(matchEl, false);
+        });
 
+        // ===== DOB =====
         function validateDob(){
             if (!dobEl || !dobEl.value) { if (dobErr) dobErr.style.display='none'; return true; }
             const today = new Date(); today.setHours(0,0,0,0);
@@ -367,8 +372,12 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
             }
             return ok;
         }
-        dobEl?.addEventListener('change', validateDob);
+        dobEl?.addEventListener('change', () => {
+            validateDob();
+            recomputeButtonState();
+        });
 
+        // ===== Modal helpers =====
         function openModal(msg){ confirmText.textContent = msg; modal.style.display = 'flex'; }
         function closeModal(){ modal.style.display = 'none'; }
         document.addEventListener('click', e => {
@@ -377,12 +386,155 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
         });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
+        // ===== Submit buttons (header + footer) =====
+        const submitButtons = document.querySelectorAll('[data-role="submit-account"]');
+
+        function setSubmitEnabled(on) {
+            submitButtons.forEach(btn => {
+                if (on) btn.removeAttribute('disabled');
+                else btn.setAttribute('disabled', 'disabled');
+            });
+        }
+
+        function closestField(el) {
+            let node = el;
+            while (node && node !== document) {
+                if (node.classList && node.classList.contains('rf-field')) return node;
+                node = node.parentElement;
+            }
+            return el && el.parentElement ? el.parentParent : null;
+        }
+
+        function clearAllJsErrors() {
+            if (!form) return;
+            const wraps = form.querySelectorAll('.rf-field.error');
+            wraps.forEach(w => w.classList.remove('error'));
+            const jsErrs = form.querySelectorAll('.rf-error.__js');
+            jsErrs.forEach(n => n.parentNode && n.parentNode.removeChild(n));
+        }
+
+        function addJsError(el, message) {
+            if (!el) return;
+            const wrap = closestField(el) || el;
+            wrap.classList.add('error');
+            const div = document.createElement('div');
+            div.className = 'rf-error __js';
+            div.textContent = message || 'Please fix this field.';
+            wrap.appendChild(div);
+        }
+
+        function getLabelTextFor(el) {
+            if (!form || !el) return el.name || '';
+            const id = el.id;
+            if (id) {
+                const lbl = form.querySelector('label[for="' + id + '"]');
+                if (lbl && lbl.textContent.trim()) return lbl.textContent.replace('*', '').trim();
+            }
+            if (el.placeholder) return el.placeholder;
+            return el.name || '';
+        }
+
+        function basicEmailValid(v) {
+            if (!v) return false;
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+        }
+
+        function validateRequiredField(el) {
+            if (!el || !el.name) return null;
+            const name = el.name;
+            const labelText = getLabelTextFor(el) || name;
+            const value = (el.value || '').trim();
+
+            if (!value) {
+                return labelText + ' is required.';
+            }
+            if (name === 'email' && !basicEmailValid(value)) {
+                return 'Please enter a valid email address.';
+            }
+            return null;
+        }
+
+        function isFieldFilledForButton(name, el) {
+            if (!el) return false;
+            const v = (el.value || '').trim();
+            if (!v) return false;
+            if (name === 'role' && fromParticipants) return true;
+            return true;
+        }
+
+        function recomputeButtonState() {
+            if (!form) { setSubmitEnabled(false); return; }
+
+            const requiredNames = ['first_name', 'last_name', 'email', 'password', 'confirm_password'];
+            if (!fromParticipants) requiredNames.push('role');
+
+            let ok = true;
+            for (let i = 0; i < requiredNames.length; i++) {
+                const name = requiredNames[i];
+                const el = form.querySelector('[name="' + name + '"]');
+                if (!isFieldFilledForButton(name, el)) {
+                    ok = false;
+                    break;
+                }
+            }
+            setSubmitEnabled(ok);
+        }
+
+        if (form) {
+            const requiredSelector = [
+                'input[name="first_name"]',
+                'input[name="last_name"]',
+                'input[name="email"]',
+                'input[name="password"]',
+                'input[name="confirm_password"]',
+                'select[name="role"]'
+            ].join(',');
+
+            form.querySelectorAll(requiredSelector).forEach(el => {
+                el.addEventListener('input', recomputeButtonState);
+                el.addEventListener('change', recomputeButtonState);
+            });
+        }
+        roleSel?.addEventListener('change', recomputeButtonState);
+        recomputeButtonState();
+
+        function runFullValidationOnSubmit() {
+            if (!form) return false;
+            clearAllJsErrors();
+
+            let hasError = false;
+            const requiredNames = ['first_name', 'last_name', 'email', 'password', 'confirm_password'];
+            if (!fromParticipants) requiredNames.push('role');
+
+            requiredNames.forEach(name => {
+                const el = form.querySelector('[name="' + name + '"]');
+                if (!el) return;
+                const msg = validateRequiredField(el);
+                if (msg) {
+                    hasError = true;
+                    addJsError(el, msg);
+                }
+            });
+
+            const pwdOk = validatePasswords({ enforce: true });
+            if (!pwdOk) hasError = true;
+
+            if (participantBlock && participantBlock.style.display !== 'none' && dobEl && dobEl.value) {
+                if (!validateDob()) {
+                    hasError = true;
+                }
+            }
+
+            return !hasError;
+        }
+
         form?.addEventListener('submit', function(e){
             if (pendingSubmit) return;
             e.preventDefault();
-            if (!validateDob()) return;
-            if (!validatePasswords()) return;
 
+            if (!runFullValidationOnSubmit()) {
+                return;
+            }
 
             const email = (form.querySelector('input[name="email"]')?.value || '').trim();
             const roleText = fromParticipants
@@ -397,10 +549,16 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'index'];
                 : `<?= addslashes(__('Create this account now?')) ?>`;
             openModal(msg);
         });
+
         document.getElementById('confirmCreateBtn')?.addEventListener('click', function(){
-            pendingSubmit = true; closeModal(); form?.submit();
+            pendingSubmit = true;
+            closeModal();
+            form?.submit();
         });
     })();
 </script>
+
+
+
 
 
