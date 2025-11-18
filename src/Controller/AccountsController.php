@@ -408,33 +408,73 @@ class AccountsController extends AppController
     /** Forgot password */
     public function forgotPassword()
     {
-        if ($this->request->is('post')) {
-            if (!$this->Recaptcha->verify()) {
-                $this->Flash->error(__('reCAPTCHA verification failed.'));
-                return $this->redirect(['action' => 'forgotPassword']);
-            }
-            $email = strtolower(trim((string)$this->request->getData('email', '')));
-            $this->Flash->success(__('If your email is registered, a reset link has been sent.'));
-            $account = $this->Accounts->find()->where(['email' => $email])->first();
-            if (!$account) return $this->redirect(['action' => 'login']);
+        $this->request->allowMethod(['get', 'post']);
 
-            $token = bin2hex(random_bytes(32));
-            $account->reset_token = $token;
-            $account->reset_token_expiry = new FrozenTime('+15 minutes');
-            $this->Accounts->save($account);
+        // Entity for form binding + error display (like login)
+        $forgotEntity = $this->Accounts->newEmptyEntity();
+        $this->set(compact('forgotEntity'));
 
-            $resetLink = Router::url(['controller' => 'Accounts', 'action' => 'resetPassword', 'token' => $token], true);
-            $mailer = new Mailer('default');
-            $mailer->setTo($account->email)
-                ->setSubject('Password Reset Request')
-                ->setEmailFormat('html')
-                ->setViewVars(['account' => $account, 'resetLink' => $resetLink])
-                ->viewBuilder()->setTemplate('password_reset');
-            $mailer->deliver();
+        if (!$this->request->is('post')) {
+            return;
+        }
 
+        $post = $this->request->getData();
+
+        // --- Server-side validation (mirror login email rules) ---
+        $validator = new Validator();
+        $validator->requirePresence('email', true)
+            ->notEmptyString('email', 'Email is required.')
+            ->email('email', false, 'Please enter a valid email address.');
+
+        $errors = $validator->validate($post);
+        if ($errors) {
+            $forgotEntity->set($post);
+            $forgotEntity->setErrors($errors);
+            $this->Flash->error(__('Please fix the errors and try again.'));
+            return;
+        }
+
+        // --- reCAPTCHA check (same behaviour as login) ---
+        try {
+            $recaptchaOk = $this->Recaptcha->verify();
+        } catch (\Throwable $e) {
+            $recaptchaOk = false;
+        }
+
+        if (!$recaptchaOk) {
+            $this->Flash->error(__('Please verify that you are not a robot.'));
+            // keep user on the same page with their email + errors
+            return;
+        }
+
+        // --- Normal forgot-password flow ---
+        $email = strtolower(trim((string)$post['email']));
+        $this->Flash->success(__('If your email is registered, a reset link has been sent.'));
+
+        $account = $this->Accounts->find()->where(['email' => $email])->first();
+        if (!$account) {
             return $this->redirect(['action' => 'login']);
         }
-        return $this->render('forgot_password');
+
+        $token = bin2hex(random_bytes(32));
+        $account->reset_token        = $token;
+        $account->reset_token_expiry = new FrozenTime('+15 minutes');
+        $this->Accounts->save($account);
+
+        $resetLink = Router::url(
+            ['controller' => 'Accounts', 'action' => 'resetPassword', 'token' => $token],
+            true
+        );
+
+        $mailer = new Mailer('default');
+        $mailer->setTo($account->email)
+            ->setSubject('Password Reset Request')
+            ->setEmailFormat('html')
+            ->setViewVars(['account' => $account, 'resetLink' => $resetLink])
+            ->viewBuilder()->setTemplate('password_reset');
+        $mailer->deliver();
+
+        return $this->redirect(['action' => 'login']);
     }
 
     /** Reset password */
