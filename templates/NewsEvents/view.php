@@ -10,6 +10,11 @@ $isEvent   = ($item->kind === 'event');
 $kindLabel = $isEvent ? __('Event') : __('News');
 $chipClass = $isEvent ? 'chip chip-blue' : 'chip chip-grey';
 
+$isAdmin     = (string)($this->Identity?->get('role') ?? '') === 'admin';
+$defaultBack = $isAdmin ? ['action' => 'manage'] : ['action' => 'index'];
+$backUrl     = $this->request->referer(true) ?: $defaultBack;
+?>
+
 $backUrl = $this->request->referer(true) ?: ['action' => 'manage'];
 $isAdmin = (string)($this->Identity?->get('role') ?? '') === 'admin';
 ?>
@@ -104,22 +109,7 @@ $isAdmin = (string)($this->Identity?->get('role') ?? '') === 'admin';
             </div>
         </div>
 
-        <!-- Single line between content/image and meta -->
-        <hr class="accv-sep" />
-
-        <div class="accv-meta">
-            <div class="meta-row">
-                <span class="meta-label"><?= __('Created') ?>:</span>
-                <span class="meta-value">
-                    <?= $item->created?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
-                </span>
-            </div>
-            <div class="meta-row">
-                <span class="meta-label"><?= __('Modified') ?>:</span>
-                <span class="meta-value">
-                    <?= $item->modified?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
-                </span>
-            </div>
-        </div>
+    <article class="news-body">
+        <?= $this->Text->autoParagraph(h($item->body)) ?>
     </article>
 </section>
