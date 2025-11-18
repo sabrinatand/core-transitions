@@ -85,7 +85,7 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
             }
 
             if (!empty($a->is_milestone)) {
-                $chips[] = '<span class="chip chip-grey">'
+                $chips[] = '<span class="status-pill chip chip-milestone">'
                     . h(__('Milestone'))
                     . '</span>';
             }
@@ -149,11 +149,22 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
 
                 <div class="mid">
                     <h5 class="act-title">
+                        <?php if (!empty($a->is_milestone)): ?>
+                            <span
+                                class="milestone-icon"
+                                aria-label="<?= h(__('Milestone')) ?>"
+                                title="<?= h(__('Milestone')) ?>"
+                            >
+                                ★
+                            </span>
+                        <?php endif; ?>
+
                         <?= $this->Html->link($title, $viewUrl, [
                             'data-activity-link' => '1',
                             'data-goal-id'       => (int)$goalId,
                         ]) ?>
                     </h5>
+
 
                     <div class="act-sub muted">
                         <?php if ($date): ?>
@@ -219,7 +230,7 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
         gap:10px;
         align-items:flex-start;
         padding:8px 0;
-        border-top:1px dashed #eee;
+        border-top:1px solid #dddddd;
     }
     .goal-acts-li .marker{
         width:16px;
@@ -252,7 +263,22 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
         line-height:1.3;
         font-weight:600;
         color: #4b6398;
+        display:flex;
+        align-items:center;
+        gap:6px;
     }
+    .milestone-icon{
+        font-size:1.3rem;
+        color:#f59e0b;
+        display:inline-block;
+        line-height:1;
+    }
+    .chip-milestone{
+        background: #FEF3C7;
+        color: #92400E;
+        border: 1px solid #FCD34D;
+    }
+
 
     .act-title a{
         color:inherit;
