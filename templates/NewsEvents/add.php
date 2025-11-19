@@ -44,7 +44,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'manage'];
 
         <?= $this->Form->control('title', [
             'label'       => __('Title *'),
-            'maxlength'   => 120,
+            'maxlength'   => 80,
             'class'       => 'rf-input',
             'placeholder' => __('Enter post title'),
         ]) ?>
@@ -62,7 +62,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'manage'];
 
         <?= $this->Form->control('slug', [
             'label'       => __('Slug (URL, optional)'),
-            'maxlength'   => 160,
+            'maxlength'   => 80,
             'class'       => 'rf-input',
             'placeholder' => __('Leave blank to auto-generate from the title'),
         ]) ?>
@@ -72,6 +72,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'manage'];
             'label'       => __('Body *'),
             'rows'        => 6,
             'class'       => 'rf-textarea',
+            'maxlength'   => 1500,
             'placeholder' => __('Write the news or event details…'),
         ]) ?>
 
@@ -88,7 +89,7 @@ $backSafe = $this->request->referer(true) ?: ['action' => 'manage'];
 
         <?= $this->Form->control('image_alt', [
             'label'       => __('Image description (for screen readers)'),
-            'maxlength'   => 160,
+            'maxlength'   => 80,
             'class'       => 'rf-input',
             'placeholder' => __('Short description of the image (optional)'),
         ]) ?>
