@@ -29,12 +29,13 @@ if (!isset($map[$norm]) && str_starts_with($norm, 'admin')) {
 $roleKey = $map[$norm] ?? $norm;
 
 $statusClass = function($s){
-    return match($s){
-        'completed'   => 'chip chip-green',
-        'in_progress' => 'chip chip-blue',
-        'on_hold'     => 'chip chip-grey',
-        'planned'     => 'chip chip-red',
-        default       => 'chip chip-grey',
+    $v = strtolower((string)$s);
+    return match($v){
+        'completed', 'done' => 'chip chip-green',
+        'in_progress'       => 'chip chip-blue',
+        'on_hold'           => 'chip chip-grey',
+        'planned', 'scheduled' => 'chip chip-red',
+        default             => 'chip chip-grey',
     };
 };
 
@@ -51,58 +52,95 @@ $prettyStatus = function (?string $s): string {
 
 $actStatusClass = function (?string $s): string {
     $v = strtolower((string)$s);
-    if ($v === 'completed') return 'st-done';
+    if ($v === 'completed' || $v === 'done') return 'st-done';
     return 'st-' . preg_replace('/[^a-z0-9]+/', '-', $v);
 };
 
 $isCompleted = fn(?string $s): bool => in_array(strtolower((string)$s), ['done','completed'], true);
 
+/**
+ * Extract a shift-note (progress-update) id if it is explicitly linked.
+ * This only looks at shift_note / shift_notes relations.
+ */
 $extractShift = function($a): array {
     $id = 0;
 
+    // 1) explicit shift_note_id
     if (!empty($a->shift_note_id)) {
         $id = (int)$a->shift_note_id;
     }
 
+    // 2) has single shift_note relation
     if ($id <= 0 && !empty($a->shift_note?->id)) {
         $id = (int)$a->shift_note->id;
     }
 
+    // 3) has shift_notes collection
     if ($id <= 0 && !empty($a->shift_notes)) {
-        $arr = is_array($a->shift_notes) ? $a->shift_notes : iterator_to_array($a->shift_notes);
+        $arr = is_array($a->shift_notes)
+            ? $a->shift_notes
+            : (is_iterable($a->shift_notes) ? iterator_to_array($a->shift_notes) : []);
         foreach ($arr as $sn) {
-            if (!empty($sn->id)) { $id = (int)$sn->id; break; }
+            if (!empty($sn->id)) {
+                $id = (int)$sn->id;
+                break;
+            }
         }
     }
 
+    // 4) fallback: use first progress_update as "shift note"
+    if ($id <= 0 && !empty($a->progress_update?->id)) {
+        $id = (int)$a->progress_update->id;
+    }
+
     if ($id <= 0 && !empty($a->progress_updates)) {
-        $pu = is_array($a->progress_updates) ? $a->progress_updates : iterator_to_array($a->progress_updates);
-        foreach ($pu as $row) {
-            if (!empty($row->id)) { $id = (int)$row->id; break; }
+        $arr = is_array($a->progress_updates)
+            ? $a->progress_updates
+            : (is_iterable($a->progress_updates) ? iterator_to_array($a->progress_updates) : []);
+        foreach ($arr as $pu) {
+            if (!empty($pu->id)) {
+                $id = (int)$pu->id;
+                break;
+            }
         }
     }
 
     return ['has' => $id > 0, 'id' => $id];
 };
-$hasShiftNote = function($a) use ($extractShift): bool {
 
+
+/**
+ * Determine if an activity already has a shift note.
+ *
+ * Rules:
+ * - If there is an explicit shift_note / shift_notes relation -> true
+ * - Otherwise, only if the activity is in a completed state AND there are progress_updates
+ */
+$hasShiftNote = function($a) use ($extractShift, $isCompleted): bool {
     $shift = $extractShift($a);
-    if ($shift['has']) return true;
+    if ($shift['has']) {
+        return true;
+    }
 
-    if (isset($a->progress_updates_count) && (int)$a->progress_updates_count > 0) return true;
+    if (!$isCompleted($a->status ?? null)) {
+        return false;
+    }
+
+    if (isset($a->progress_updates_count) && (int)$a->progress_updates_count > 0) {
+        return true;
+    }
+
     if (!empty($a->progress_updates)) {
-        $arr = is_array($a->progress_updates) ? $a->progress_updates : (is_iterable($a->progress_updates) ? iterator_to_array($a->progress_updates) : []);
-        if (count(array_filter($arr, fn($row) => !empty($row->id))) > 0) return true;
+        $arr = is_array($a->progress_updates)
+            ? $a->progress_updates
+            : (is_iterable($a->progress_updates) ? iterator_to_array($a->progress_updates) : []);
+        if (count(array_filter($arr, fn($row) => !empty($row->id))) > 0) {
+            return true;
+        }
     }
 
-    if (!empty($a->shift_note?->id)) return true;
-    if (!empty($a->shift_notes)) {
-        $arr = is_array($a->shift_notes) ? $a->shift_notes : (is_iterable($a->shift_notes) ? iterator_to_array($a->shift_notes) : []);
-        if (count(array_filter($arr, fn($row) => !empty($row->id))) > 0) return true;
-    }
     return false;
 };
-
 
 $normalizePeople = function(array $items): array {
     $out = [];
@@ -139,6 +177,14 @@ $supportRows = !empty($participant->support_workers)
     : (!empty($participant->participant_support_workers) ? $normalizePeople((array)$participant->participant_support_workers) : []);
 
 $initial = strtoupper(mb_substr($participant->first_name ?: ($participant->last_name ?: $fullName), 0, 1));
+
+$goalUpdateBase = rtrim(
+        $this->Url->build([
+            'controller' => 'NdisGoals',
+            'action'     => 'complete',
+        ], ['escape' => false]),
+        '/'
+    ) . '/';
 
 echo $this->Html->css('support');
 ?>
@@ -209,14 +255,42 @@ echo $this->Html->css('support');
                 <div class="empty muted"><?= __('No goals yet.') ?></div>
             <?php else: ?>
                 <?php foreach ($goals as $g):
-                    $total = (int)($g->total_milestones ?? 0);
-                    $done  = (int)($g->completed_milestones ?? 0);
-                    $pct   = $total > 0 ? max(0, min(100, (int)round($done * 100 / $total)))
-                        : (($g->status === 'completed') ? 100 : 0);
-                    $gid   = (int)$g->id;
-                    $acts  = $activitiesByGoal[$gid] ?? [];
-                    $actCount = is_array($acts) ? count($acts)
-                        : (method_exists($acts, 'count') ? (int)$acts->count() : count((array)$acts));
+                    $gid = (int)$g->id;
+
+                    $rawActs = $activitiesByGoal[$gid] ?? [];
+                    if (is_array($rawActs)) {
+                        $acts = $rawActs;
+                    } elseif (is_iterable($rawActs)) {
+                        $acts = [];
+                        foreach ($rawActs as $__a) {
+                            $acts[] = $__a;
+                        }
+                    } else {
+                        $acts = [];
+                    }
+                    // QC FIX 18: oldest at top, latest at bottom
+                    if (!empty($acts)) {
+                        $acts = array_values(array_reverse($acts, false));
+                    }
+                    $actTotal = count($acts);
+                    $actDone  = 0;
+                    foreach ($acts as $__a) {
+                        if ($isCompleted($__a->status ?? null)) {
+                            $actDone++;
+                        }
+                    }
+                    $allDone = ($actTotal > 0 && $actDone === $actTotal);
+                    $anyDone = ($actDone > 0);
+
+                    $goalStatusRaw = strtolower((string)($g->status ?? ''));
+                    $goalStatus = $goalStatusRaw;
+
+                    if (!in_array($goalStatus, ['done','completed','cancelled'], true) && $anyDone) {
+                        $goalStatus = 'in_progress';
+                    }
+
+                    $progressPct = $actTotal > 0 ? max(0, min(100, (int)round($actDone * 100 / $actTotal))) : 0;
+
                     $showOnDash = (bool)($g->show_on_dashboard ?? false);
                     $viewUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'view',$g->id]);
                     $endpoint = $this->Url->build([
@@ -226,10 +300,19 @@ echo $this->Html->css('support');
                         (int)$g->id
                     ], ['_full' => true]);
 
-                    $actTotal = $actCount;
-                    $actDone  = 0;
-                    foreach ((array)$acts as $__a) { if ($isCompleted($__a->status ?? null)) { $actDone++; } }
-                    $actPct = $actTotal > 0 ? (int)round(($actDone / $actTotal) * 100) : 0;
+                    $goalChipLabel = match ($goalStatus) {
+                        'scheduled'   => __('Scheduled'),
+                        'in_progress' => __('In Progress'),
+                        'done', 'completed' => __('Completed'),
+                        'on_hold'     => __('On Hold'),
+                        'cancelled'   => __('Cancelled'),
+                        default       => $g->status_label ?? ucfirst((string)$goalStatus),
+                    };
+
+                    $canCompleteGoal =
+                        in_array($roleKey, ['admin','supportworker'], true)
+                        && $allDone
+                        && !in_array($goalStatus, ['done','completed'], true);
                     ?>
                     <article class="goal-card" aria-labelledby="goal-ttl-<?= $gid ?>">
                         <header class="goal-card__head">
@@ -240,7 +323,18 @@ echo $this->Html->css('support');
                             </div>
 
                             <div class="goal-card__topright">
-                                <span class="<?= $statusClass($g->status) ?>"><?= h($g->status_label ?? ucfirst((string)$g->status)) ?></span>
+                                <?php if ($canCompleteGoal): ?>
+                                    <button
+                                        type="button"
+                                        class="btn rf-btn primary js-complete-goal"
+                                        data-goal-id="<?= (int)$g->id ?>"
+                                        data-goal-title="<?= h($g->title ?: __('Goal')) ?>">
+                                        <?= __('Complete goal') ?>
+                                    </button>
+                                <?php endif; ?>
+                                <span class="<?= $statusClass($goalStatus) ?>">
+                                    <?= h($goalChipLabel) ?>
+                                </span>
                             </div>
 
                             <div class="goal-card__meta-left"></div>
@@ -261,7 +355,7 @@ echo $this->Html->css('support');
                         </header>
 
                         <div class="goal-card__progress" role="group" aria-label="<?= h(__('Goal progress')) ?>">
-                            <div class="pvm-bar"><span style="width:<?= $actTotal ? $actPct : $pct ?>%"></span></div>
+                            <div class="pvm-bar"><span style="width:<?= $progressPct ?>%"></span></div>
                             <div class="goal-card__progress-label">
                                 <?= $actTotal ? h("{$actDone}/{$actTotal} " . __('activities')) : h(__('No activities yet')) ?>
                             </div>
@@ -289,13 +383,10 @@ echo $this->Html->css('support');
                             <ul class="act-list" aria-label="<?= h(__('Activities list')) ?>">
                                 <?php foreach ($acts as $a): ?>
                                     <?php
-                                    // DEBUG: show what this activity actually has
                                     if (!empty($_GET['debug_shift']) && $_GET['debug_shift'] == $a->id) {
                                         debug($a);
                                     }
-                                    ?>
 
-                                    <?php
                                     $labelPretty = $prettyStatus($a->status ?? '');
 
                                     $completeUrl = $this->Url->build(
@@ -304,7 +395,7 @@ echo $this->Html->css('support');
                                     );
 
                                     $shift       = $extractShift($a);
-                                    $actDump     = $a->toArray(); // get the raw data Cake gave us
+                                    $actDump     = $a->toArray();
                                     ?>
                                     <script>
                                         console.log('activity <?= (int)$a->id ?> SUMMARY', {
@@ -320,22 +411,16 @@ echo $this->Html->css('support');
                                         console.log('activity <?= (int)$a->id ?> RAW', <?= json_encode($actDump, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>);
                                     </script>
                                 <?php
-                                // base of the app, e.g. "/team009-app_fit3048"
                                 $base = rtrim($this->Url->build('/', ['escape' => false]), '/');
 
-                                // full URL that Cake builds, e.g. "/team009-app_fit3048/participants"
                                 $participantsIndex = $this->Url->build(
                                     ['controller' => 'Participants', 'action' => 'index'],
                                     ['escape' => false]
                                 );
 
-                                // strip the app base off so we only keep "/participants"
                                 $participantsIndex = preg_replace('#^' . preg_quote($base, '#') . '#', '', $participantsIndex);
-
-                                // make sure it starts with exactly one slash
                                 $participantsIndex = '/' . ltrim($participantsIndex, '/');
 
-                                // now this is "/participants#pv/20/goals"
                                 $backNow = $participantsIndex . '#pv/' . (int)$participant->id . '/goals';
 
                                 $addShiftUrl = $this->Url->build([
@@ -360,7 +445,7 @@ echo $this->Html->css('support');
                                         '?'          => ['back' => $backNow]
                                     ]);
                                 }
-                                    $doneLike = $isCompleted($a->status ?? null);
+                                $doneLike = $isCompleted($a->status ?? null);
                                 ?>
                                     <li class="act-row"
                                         data-activity-id="<?= (int)$a->id ?>"
@@ -369,7 +454,7 @@ echo $this->Html->css('support');
                                             data-progress-id="<?= (int)$shift['id'] ?>"
                                         <?php endif; ?>
                                     >
-                                    <div class="act-row__left">
+                                        <div class="act-row__left">
                                             <span class="pill <?= h($actStatusClass($a->status ?? '')) ?>"><?= h($labelPretty) ?></span>
                                         </div>
 
@@ -591,7 +676,7 @@ echo $this->Html->css('support');
     .goal-card__meta-left{ grid-column:1/2; grid-row:2/3; }
     .goal-card__meta-right{ grid-column:2/3; grid-row:2/3; display:flex; justify-content:flex-end; margin-top:8px; }
     @media (max-width:560px){ .goal-card__meta-right{ justify-content:flex-start; margin-top:6px; } }
-    .goal-card__title{ margin:0;font:800 22px/1.25 "Poppins",system-ui;color:#2B2B2B }
+    .goal-card__title{ margin:0;font:800 22px/1.25 "Poppins",system-ui;color:#2B2BB2 }
     .goal-card__title-link{ color:inherit;text-decoration:none }
     .goal-card__title-link:focus-visible{ outline:3px solid #cdb898;outline-offset:3px;border-radius:10px }
     .goal-card__view{ display:inline-flex; align-items:center; justify-content:center; width:36px;height:36px;border-radius:10px;text-decoration:none;color:#6B5E52;background:#F6F2EA }
@@ -647,16 +732,13 @@ echo $this->Html->css('support');
     window.handleAppRedirect = function (redirect) {
         if (!redirect) return;
 
-        // base like "http://localhost/team009-app_fit3048"
         var APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
 
-        // helper that also forces reload if target == current
         function go(target) {
             var currentNoOrigin = location.pathname + location.search + location.hash;
             var targetNoOrigin  = target.replace(location.origin, '');
 
             if (targetNoOrigin === currentNoOrigin) {
-                // we navigated to the same place -> force refresh
                 setTimeout(function () {
                     location.reload();
                 }, 30);
@@ -665,32 +747,26 @@ echo $this->Html->css('support');
             }
         }
 
-        // normalise so we can read pathname/query
         var a = document.createElement('a');
         a.href = redirect;
 
         var path   = a.pathname || '';
         var search = a.search   || '';
 
-        // match /participants/view/{id}
         var m = path.match(/\/participants\/view\/(\d+)/);
         if (m) {
             var participantId = m[1];
 
-            // read ?tab=... from original redirect
             var params = new URLSearchParams(search);
             var tab    = (params.get('tab') || 'overview').toLowerCase();
 
-            // we want the index with the hash, not /participants/view/...
             var target = APP_BASE + '/participants#pv/' + participantId + '/' + tab;
 
-            // are we already on /participants ?
             var onParticipantsIndex =
                 location.pathname.replace(/\/+$/, '') === (APP_BASE + '/participants').replace(/\/+$/, '');
 
             go(target);
 
-            // if we were already on index, force reload so flash shows
             if (onParticipantsIndex) {
                 setTimeout(function () {
                     window.location.reload();
@@ -699,7 +775,6 @@ echo $this->Html->css('support');
             return;
         }
 
-        // fallback = old behaviour
         if (/^https?:\/\//i.test(redirect)) {
             go(redirect);
         } else if (redirect.startsWith('/')) {
@@ -888,10 +963,10 @@ echo $this->Html->css('support');
         window.__COMPLETE_HANDLER_BOUND__ = true;
         window.__COMPLETE_CLICK_LOCK__ = false;
 
-        const CSRF = (document.querySelector('meta[name="csrfToken"]')?.content) || '';
+        const CSRF =
+            (document.querySelector('meta[name="csrfToken"]')?.content) || <?= json_encode($csrf) ?>;
+        const GOAL_UPDATE_BASE = <?= json_encode($goalUpdateBase, JSON_UNESCAPED_SLASHES) ?>;
 
-        /* FIX for participant modal reload:
-   force our openPVById to override any earlier one, so it uses the app base */
         const APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
 
         window.openPVById = async function (participantId, tab) {
@@ -901,7 +976,6 @@ echo $this->Html->css('support');
             params.set('modal', '1');
             if (tab) params.set('tab', tab);
 
-            // this will become: http://localhost/team009-app_fit3048/participants/view/29?modal=1&tab=goals
             const url = APP_BASE + '/participants/view/' + encodeURIComponent(participantId) + '?' + params.toString();
 
             const container =
@@ -963,10 +1037,9 @@ echo $this->Html->css('support');
             }, 600);
         }
 
-        async function postComplete(url){
-            // send as form-data, like the version that worked
+        async function postComplete(url, statusValue){
             const form = new URLSearchParams();
-            form.set('status', 'done');
+            form.set('status', statusValue || 'done');
 
             const res = await fetch(url, {
                 method: 'POST',
@@ -974,7 +1047,6 @@ echo $this->Html->css('support');
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-Token': CSRF,
-                    // do NOT force JSON here – controller may just redirect
                     'Accept': 'application/json, text/html;q=0.9, */*;q=0.1'
                 },
                 body: form
@@ -987,7 +1059,6 @@ echo $this->Html->css('support');
                 return data;
             }
 
-            // if controller just redirected to a page with flash
             return {
                 success: res.ok,
                 redirect: res.redirected ? res.url : null
@@ -995,7 +1066,7 @@ echo $this->Html->css('support');
         }
 
         document.addEventListener('click', async function(e){
-            const btn = e.target.closest?.('.js-complete-activity');
+            const btn = e.target.closest?.('.js-complete-activity, .js-complete-goal');
             if (!btn) return;
 
             if (e.__completeHandled) return;
@@ -1008,33 +1079,61 @@ echo $this->Html->css('support');
             e.preventDefault();
             e.stopImmediatePropagation?.();
 
-            const url   = btn.getAttribute('data-url') || '';
-            const title = btn.getAttribute('data-title') || '';
+            const isGoal = btn.classList.contains('js-complete-goal');
+
+            const url = isGoal
+                ? (GOAL_UPDATE_BASE + encodeURIComponent(btn.getAttribute('data-goal-id') || ''))
+                : (btn.getAttribute('data-url') || '');
+
+            const title = isGoal
+                ? (btn.getAttribute('data-goal-title') || '')
+                : (btn.getAttribute('data-title') || '');
+
             const askMsg = title
-                ? <?= json_encode(__('Mark activity “{0}” as Completed?', '___'), JSON_UNESCAPED_UNICODE) ?>.replace('___', title)
-                : <?= json_encode(__('Mark this activity as Completed?'), JSON_UNESCAPED_UNICODE) ?>;
+                ? (isGoal
+                        ? <?= json_encode(__('Mark goal “{0}” as Completed?', '___'), JSON_UNESCAPED_UNICODE) ?>.replace('___', title)
+                        : <?= json_encode(__('Mark activity “{0}” as Completed?', '___'), JSON_UNESCAPED_UNICODE) ?>.replace('___', title)
+                )
+                : (isGoal
+                        ? <?= json_encode(__('Mark this goal as Completed?'), JSON_UNESCAPED_UNICODE) ?>
+                        : <?= json_encode(__('Mark this activity as Completed?'), JSON_UNESCAPED_UNICODE) ?>
+                );
 
             if (!url) return;
 
             const doComplete = async () => {
                 try {
-                    const data = await postComplete(url);
+                    const data = await postComplete(url, 'done');
 
-                    // if some other script listening to 'activity:completed' blows up,
-                    // we still want to redirect / refresh
-                    try {
-                        document.dispatchEvent(new CustomEvent('activity:completed', {
-                            detail: { activityId: data?.activity_id || null, title }
-                        }));
-                    } catch (err) {
-                        console.warn('[activity:completed listener error]', err);
+                    if (!isGoal) {
+                        try {
+                            document.dispatchEvent(new CustomEvent('activity:completed', {
+                                detail: { activityId: data?.activity_id || null, title }
+                            }));
+                        } catch (err) {
+                            console.warn('[activity:completed listener error]', err);
+                        }
+                    }
+
+                    if (isGoal) {
+                        let target = data && data.redirect ? String(data.redirect) : '';
+
+                        if (!target) {
+
+                            target = APP_BASE + '/participants';
+                        }
+
+                        if (target.indexOf('#') !== -1) {
+                            target = target.split('#')[0];
+                        }
+
+                        window.location.href = target;
+                        return;
                     }
 
                     if (data.redirect) {
-                        // controller already told us where to go
                         window.handleAppRedirect(data.redirect);
                     } else {
-                        // force it back to the same participant modal/hash so flash shows
                         const shell = document.querySelector('#pvModalBody .pvm-shell, .pvm-shell');
                         const pid = shell && shell.getAttribute('data-participant-id');
                         const activeTabEl = document.querySelector('#pvModalBody .pvm-tab.is-active, .pvm-tab.is-active');
@@ -1043,48 +1142,51 @@ echo $this->Html->css('support');
                         if (pid) {
                             const target = APP_BASE + '/participants#pv/' + encodeURIComponent(pid) + '/' + tab;
                             window.location.href = target;
-                            // tiny nudge so the flash actually renders even if we were already on /participants
                             setTimeout(function () {
                                 try { window.location.reload(); } catch (e) {}
                             }, 40);
                         } else {
-                            // last resort — old behaviour
                             pvRefreshCurrentWithFallback();
                         }
                     }
 
                 } catch (err) {
-                    console.error('[complete-activity]', err);
+                    console.error('[complete-activity-or-goal]', err);
                     emitGlobalToast('error', (err?.message || 'Error'));
                     alert('Update failed: ' + (err?.message || 'Unknown'));
                 }
             };
 
+
             if (window.appConfirm && typeof window.appConfirm === 'function') {
                 const cfg = {
-                    title: <?= json_encode(__('Confirm completion')) ?>,
+                    title: isGoal
+                        ? <?= json_encode(__('Confirm goal completion')) ?>
+                        : <?= json_encode(__('Confirm completion')) ?>,
                     message: askMsg,
-                    okText: <?= json_encode(__('Complete')) ?>,
-                    // try all the common callback names
+                    okText: isGoal
+                        ? <?= json_encode(__('Complete goal')) ?>
+                        : <?= json_encode(__('Complete')) ?>,
                     onOk: doComplete,
                     onConfirm: doComplete,
                     ok: doComplete
                 };
 
-                // some implementations return a promise instead
                 const maybePromise = window.appConfirm(cfg);
                 if (maybePromise && typeof maybePromise.then === 'function') {
                     maybePromise.then((res) => {
-                        // if dialog resolves truthy, run it
                         if (res !== false) doComplete();
                     });
                 }
             } else {
-                // Use the nice inline modal instead of the browser confirm
                 showNiceConfirm({
-                    title: <?= json_encode(__('Confirm completion')) ?>,
+                    title: isGoal
+                        ? <?= json_encode(__('Confirm goal completion')) ?>
+                        : <?= json_encode(__('Confirm completion')) ?>,
                     message: askMsg,
-                    okText: <?= json_encode(__('Complete')) ?>,
+                    okText: isGoal
+                        ? <?= json_encode(__('Complete goal')) ?>
+                        : <?= json_encode(__('Complete')) ?>,
                     cancelText: <?= json_encode(__('Cancel')) ?>
                 }).then((ok) => { if (ok) doComplete(); });
             }
@@ -1129,7 +1231,6 @@ echo $this->Html->css('support');
                 'view=' + view,
                 pid ? ('participant_id=' + pid) : '',
                 gid ? ('goal_id=' + gid) : '',
-                // important: give the controller a real redirect target
                 'redirect=' + backUrl,
                 'back=' + backUrl
             ].filter(Boolean).join('&');
@@ -1198,7 +1299,6 @@ echo $this->Html->css('support');
 
 <script>
     (function(){
-        // base progress-update view url (we'll append the id)
         const PU_VIEW_BASE = <?= json_encode($this->Url->build(['controller' => 'ProgressUpdates', 'action' => 'view'], ['escape' => false])) ?> + '/';
 
         async function fetchAndOpenModal(url, modalIdCandidates){
@@ -1238,6 +1338,7 @@ echo $this->Html->css('support');
 
         function swapRowToView(row, viewUrl) {
             if (!row) return;
+
             const right = row.querySelector('.act-row__right');
             if (right) {
                 right.innerHTML = '';
@@ -1248,14 +1349,28 @@ echo $this->Html->css('support');
                 a.textContent = <?= json_encode(__('View Shift Note')) ?>;
                 right.appendChild(a);
             }
-            const pill = row.querySelector('.pill');
-            if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
-            row.setAttribute('data-status', 'done');
+
+            const status = (row.getAttribute('data-status') || '').toLowerCase();
+            const doneLike = status === 'done' || status === 'completed';
+            if (doneLike) {
+                const pill = row.querySelector('.pill');
+                if (pill) pill.textContent = <?= json_encode(__('Completed')) ?>;
+            }
+
+            if (doneLike) {
+                row.setAttribute('data-status', 'done');
+            }
         }
 
-        // try to fix any rows that already show a "view" link or have an id
+        function isDoneStatus(row) {
+            const s = (row.getAttribute('data-status') || '').toLowerCase();
+            return s === 'done' || s === 'completed';
+        }
+
         function normalizeExistingShiftButtons() {
             document.querySelectorAll('.act-row').forEach(row => {
+                if (!isDoneStatus(row)) return;
+
                 const existingView =
                     row.querySelector('a.js-open-shift-view') ||
                     row.querySelector('a[href*="/activities/viewShiftNote"]') ||
@@ -1273,7 +1388,6 @@ echo $this->Html->css('support');
             });
         }
 
-        // run it right away on load
         normalizeExistingShiftButtons();
 
         document.addEventListener('click', async function(e){
@@ -1281,19 +1395,16 @@ echo $this->Html->css('support');
             const viewBtn = e.target.closest?.('.js-open-shift-view');
             if (!addBtn && !viewBtn) return;
 
-            // let ctrl+click etc work
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 
             const href = (addBtn || viewBtn).getAttribute('href');
 
-            // if it's the view button, just go to the page (it has ?back=...)
             if (viewBtn) {
                 e.preventDefault();
                 window.location.assign(href);
                 return;
             }
 
-            // keep existing modal behaviour for "add"
             e.preventDefault();
             try{
                 await fetchAndOpenModal(href, [
@@ -1309,9 +1420,7 @@ echo $this->Html->css('support');
             }
         }, true);
 
-        // IMPORTANT: the shift-note / activity add modal might fire ANY of these events
         if (window.__SHIFT_CREATED_HANDLER_BOUND__ === 'pvm-shift-handler-v5') {
-            // already bound
         } else {
             window.__SHIFT_CREATED_HANDLER_BOUND__ = 'pvm-shift-handler-v5';
 
@@ -1352,7 +1461,6 @@ echo $this->Html->css('support');
             const handler = function (e) {
                 const d = e.detail || {};
 
-                // tell the modal “I will navigate” so it doesn’t also redirect
                 e.preventDefault();
 
                 const activityId =
@@ -1367,12 +1475,10 @@ echo $this->Html->css('support');
                     d.view_url ||
                     null;
 
-                // build view url from progress_update_id if needed
                 if (!viewUrl && d.progress_update_id) {
                     viewUrl = PU_VIEW_BASE + d.progress_update_id;
                 }
 
-                // update the activity row inside participant modal if present
                 if (activityId) {
                     const row = document.querySelector('.act-row[data-activity-id="' + activityId + '"]');
                     if (row && typeof swapRowToView === 'function') {
@@ -1380,10 +1486,8 @@ echo $this->Html->css('support');
                     }
                 }
 
-                // show toast like before
                 emitGlobalToast('success', <?= json_encode(__('Saved successfully.')) ?>);
 
-                // if server told us to go somewhere, honour that (for ALL contexts)
                 const redirect = d.redirect || d.redirectUrl || null;
                 if (redirect) {
                     if (typeof window.handleAppRedirect === 'function') {
@@ -1395,7 +1499,6 @@ echo $this->Html->css('support');
                     return;
                 }
 
-                // otherwise pick what to do based on page
                 const context = d.context || detectPageContext();
 
                 if (context === 'participants') {
@@ -1413,18 +1516,15 @@ echo $this->Html->css('support');
                 }
 
                 if (context === 'activities') {
-                    // you opened add-activity from /activities -> just reload index so flash shows
                     location.reload();
                     return;
                 }
 
                 if (context === 'ndisgoals') {
-                    // you opened it from NDIS goal list -> reload that page
                     location.reload();
                     return;
                 }
 
-                // fallback
                 location.reload();
             };
 
@@ -1437,7 +1537,6 @@ echo $this->Html->css('support');
 
 <script>
     (function () {
-        // don’t double-bind the debugger
         if (window.__PVM_EVENT_DEBUG__) return;
         window.__PVM_EVENT_DEBUG__ = true;
 
@@ -1480,7 +1579,6 @@ echo $this->Html->css('support');
     (function(){
         if (window.showNiceConfirm) return;
 
-        // Minimal confirm modal used when appConfirm is unavailable
         window.showNiceConfirm = function({title, message, okText='OK', cancelText='Cancel'}) {
             return new Promise((resolve) => {
                 const overlay = document.createElement('div');
@@ -1505,3 +1603,12 @@ echo $this->Html->css('support');
         };
     })();
 </script>
+
+
+
+
+
+
+
+
+

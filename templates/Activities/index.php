@@ -1,4 +1,3 @@
-
 <?php
 /**
  * @var \App\View\AppView $this
@@ -45,6 +44,7 @@ $prettyStatus = function (?string $s): string {
     };
 };
 
+// NEW: your chip helper for card layout
 $chipForStatus = static function (?string $s): string {
     return match (strtolower((string)$s)) {
         'scheduled'   => 'chip chip-grey',
@@ -107,8 +107,8 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         <h1 class="page-heading__title">
             <?= __('Activities') ?>
             <span class="muted" style="font-size:1.1rem;" data-activities-counter>
-            <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-        </span>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+            </span>
         </h1>
     </div>
 
@@ -448,6 +448,8 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
                     </div>
                 <?php else: ?>
+
+                    <!-- YOUR STYLED CARD LAYOUT, WITH MAIN'S LOGIC MERGED IN -->
                     <ul class="goal-acts-ul act-long-ul">
                         <?php foreach ($activities as $a): ?>
                             <?php
@@ -482,6 +484,15 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     . '</span>';
                             }
 
+                            // MAIN LOGIC: canCompleteActivity
+                            $statusNow = (string)($a->status ?? '');
+                            $canCompleteActivity = false;
+                            if ($isAdmin && !in_array($statusNow, ['done', 'cancelled'], true)) {
+                                $canCompleteActivity = true;
+                            } elseif ($isSupportWorker && $userId && (int)$a->account_id === $userId && !in_array($statusNow, ['done', 'cancelled'], true)) {
+                                $canCompleteActivity = true;
+                            }
+
                             $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
                             ?>
                             <li class="goal-acts-li act-row row-link"
@@ -491,7 +502,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 tabindex="0"
                                 aria-label="<?= h(__('View activity: {0}', $title)) ?>"
                             >
-
                                 <div class="mid">
                                     <h5 class="act-title">
                                         <?php if (!empty($a->is_milestone)): ?>
@@ -529,19 +539,29 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 <div class="right" title="<?= h($pName) ?>">
                                     <?php if ($pName): ?>
                                         <div class="ac-right-top">
-                <span class="avatar" aria-hidden="true">
-                    <?= h(mb_strtoupper(mb_substr($pName, 0, 1))) ?>
-                </span>
+                                            <span class="avatar" aria-hidden="true">
+                                                <?= h(mb_strtoupper(mb_substr($pName, 0, 1))) ?>
+                                            </span>
                                             <span class="assignees wrap-ellipsis-lg"><?= h($pName) ?></span>
                                         </div>
                                     <?php endif; ?>
 
                                     <div class="ac-right-actions">
-                                        <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                        <?php if ($canCompleteActivity): ?>
+                                            <button
+                                                type="button"
+                                                class="btn rf-btn primary"
+                                                data-role="complete-activity"
+                                                data-activity-id="<?= (int)$a->id ?>">
+                                                <?= __('Mark as completed') ?>
+                                            </button>
+                                        <?php endif; ?>
+
+                                        <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)): ?>
                                             <a href="<?= $this->Url->build([
-                                                'controller' => 'ProgressUpdates',
-                                                'action'     => 'add',
-                                                '?'          => [
+                                                'controller'=>'ProgressUpdates',
+                                                'action'    =>'add',
+                                                '?' => [
                                                     'activity_id' => $a->id,
                                                     'modal'       => 1,
                                                     'back'        => $this->request->getRequestTarget()
@@ -560,13 +580,12 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                             ) ?>
                                         <?php else: ?>
                                             <span class="muted small">
-                    <?= __('Shift note available after completion.') ?>
-                </span>
+                                                <?= __('Shift note available after completion.') ?>
+                                            </span>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             </li>
-
                         <?php endforeach; ?>
                     </ul>
                 <?php endif; ?>
@@ -594,7 +613,11 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
 <style>
     .chip { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.75rem; line-height:1.2; }
     .chip-blue { background:#e0f2ff; color:#0366d6; }
-    .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
+
+    .act-card.row-link {
+        transition: box-shadow .15s ease, transform .05s ease;
+        cursor: pointer;
+    }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
 
@@ -604,6 +627,12 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         border-color:#d1d5db;
     }
     .btn.rf-btn.gray:hover { background:#d1d5db; }
+
+    #shiftNoteAddModal input[type="time"].rf-input,
+    #shiftNoteAddModal select.rf-input,
+    #shiftNoteAddModal textarea.rf-textarea {
+        min-height:42px;
+    }
 </style>
 
 <script>
@@ -919,7 +948,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
 
         document.addEventListener('click', function (e) {
-            const card = e.target.closest('.act-card.row-link');
+            const card = e.target.closest('.act-card.row-link, .goal-acts-li.row-link');
             if (!card) return;
             if (e.target.closest('a, button, select, input, textarea, label, [role="button"]')) return;
             if (window.getSelection?.().toString().length) return;
@@ -929,7 +958,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter' && e.key !== ' ') return;
-            const card = e.target.closest('.act-card.row-link');
+            const card = e.target.closest('.act-card.row-link, .goal-acts-li.row-link');
             if (!card) return;
             const url = card.getAttribute('data-href');
             if (url) { e.preventDefault(); openUrl(url, false); }
@@ -1128,12 +1157,12 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
 
             let label = '';
             const row = btn.closest('tr');
-            const card = btn.closest('.act-card');
+            const card = btn.closest('.act-card, .goal-acts-li');
             if (row) {
                 const titleEl = row.querySelector('.txt-strong');
                 if (titleEl) label = titleEl.textContent.trim();
             } else if (card) {
-                const titleEl = card.querySelector('.act-card__title');
+                const titleEl = card.querySelector('.act-card__title, .act-title');
                 if (titleEl) label = titleEl.textContent.trim();
             }
             if (!label) label = 'activity #' + id;
@@ -1147,12 +1176,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
     })();
 </script>
-
-<style>
-    .act-card.row-link { transition: box-shadow .15s ease, transform .05s ease; cursor: pointer; }
-    .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
-    .act-card.row-link:active { transform: translateY(1px); }
-</style>
 
 <script>
     (function(){
@@ -1316,11 +1339,3 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
     })();
 </script>
-<style>
-    #shiftNoteAddModal input[type="time"].rf-input,
-    #shiftNoteAddModal select.rf-input,
-    #shiftNoteAddModal textarea.rf-textarea {
-        min-height:42px;
-    }
-</style>
-

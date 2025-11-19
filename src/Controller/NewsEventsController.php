@@ -33,23 +33,75 @@ class NewsEventsController extends AppController
 
     public function index()
     {
-        // public, so skip
+        // public page
         $this->Authorization->skipAuthorization();
 
-        $items = $this->NewsEvents->find()
-            ->select(['id', 'title', 'slug', 'kind', 'created', 'image_path', 'image_alt', 'body'])
-            ->order(['created' => 'DESC'])
-            ->limit(30)
-            ->all();
+        $N      = $this->NewsEvents;
+        $q      = trim((string)$this->request->getQuery('q', ''));
+        $kind   = strtolower((string)$this->request->getQuery('kind', 'all'));   // all | news | event
+        $sortBy = (string)$this->request->getQuery('sort_by', 'newest');        // newest | oldest | az | za
+
+        $query = $N->find()
+            ->select(['id', 'title', 'slug', 'kind', 'created', 'image_path', 'image_alt', 'body']);
+
+        // filter by type
+        if (in_array($kind, ['news', 'event'], true)) {
+            $query->where([$N->aliasField('kind') => $kind]);
+        }
+
+        // free-text search
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_') . '%';
+            $query->where(function ($exp) use ($like, $N) {
+                return $exp->or_([
+                    $N->aliasField('title') . ' LIKE' => $like,
+                    $N->aliasField('body')  . ' LIKE' => $like,
+                ]);
+            });
+        }
+
+        // sort options (matches the dropdown in the public index template)
+        switch ($sortBy) {
+            case 'az':
+                $query->orderAsc($N->aliasField('title'));
+                break;
+            case 'za':
+                $query->orderDesc($N->aliasField('title'));
+                break;
+            case 'oldest':
+                $query->orderAsc($N->aliasField('created'));
+                break;
+            case 'newest':
+            default:
+                $query->orderDesc($N->aliasField('created'));
+                break;
+        }
+
+        // paginator config (needed for Paginator in the template)
+        $this->paginate = $this->paginate + [
+                'limit' => 9,
+                'order' => [$N->aliasField('created') => 'DESC'],
+            ];
+
+        $items = $this->paginate($query);
 
         $this->set(compact('items'));
     }
 
-    public function view(int $id)
+    public function view(string $id)
     {
         $this->Authorization->skipAuthorization();
 
-        $item = $this->NewsEvents->get($id);
+        // If it’s all digits, treat it as numeric primary key (admin manage table links)
+        if (ctype_digit($id)) {
+            $item = $this->NewsEvents->get((int)$id);
+        } else {
+            // Otherwise, look up by slug (public index + participant dashboard links)
+            $item = $this->NewsEvents->find()
+                ->where(['slug' => $id])
+                ->firstOrFail();
+        }
+
         $this->set(compact('item'));
     }
 

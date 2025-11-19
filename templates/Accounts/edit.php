@@ -265,7 +265,7 @@ $isSuper = !empty($account->is_super_admin); // ← add
                     ? `${name} (${email})`
                     : (name || email || '<?= addslashes(__('this account')) ?>');
 
-                const titleEl   = modal?.querySelector('.modal-header h3');
+                const titleEl   = document.getElementById('confirmTitle');
                 const prevTitle = titleEl?.textContent;
                 if (titleEl) titleEl.textContent = '<?= addslashes(__('Confirm account update')) ?>';
 

@@ -211,6 +211,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                         'back'  => $goalsIndexAbs,
                     ],
                 ], ['escape' => false]);
+
                 $isArchivedEntity = $inArchived
                     || (string)($g->status ?? '') === 'archived'
                     || !empty($g->archived)
@@ -224,18 +225,12 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     && (string)$g->status !== 'completed'
                 );
                 ?>
-                <article
-                    class="goal-card row-link"
-                    data-goal-id="<?= (int)$g->id ?>"
-                    data-href="<?= $this->Url->build(['action' => 'view', $g->id]) ?>"
-                    data-activities-url="<?= h($actsUrl) ?>"
-                    tabindex="0"
-                >
+                <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
                     <div class="goal-main">
                         <div class="goal-head">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
                             <div class="head-right">
-                                <span class="status-pill <?= h($statusClass) ?>">
+                                <span class="pill <?= h($statusClass) ?>">
                                     <?= h(match ($statusKey) {
                                         'planned'     => __('Not Started'),
                                         'in_progress' => __('In Progress'),
@@ -312,7 +307,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                             <?php if ($role === 'admin' && $inArchived): ?>
                                                 <?php
                                                 $redir = $this->Url->build(
-                                                    ['controller'=>'NdisGoals','action'=>'archived','?' => $this->request->getQueryParams()],
+                                                    ['controller'=>'NdisGoals','action'=>'archived','?' => $this->request->getQueryParams() ],
                                                     ['fullBase'=>true]
                                                 );
                                                 ?>
@@ -346,9 +341,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
 
                         <div class="meta-row">
                             <div class="meta-left">
-                                    <span class="avatar-dot" aria-hidden="true">
-                                        <?= h($initials) ?>
-                                    </span>
+                                <span class="avatar" aria-hidden="true"><?= h($initials) ?></span>
                                 <?= $this->Html->link($pName, ['controller'=>'Participants','action'=>'view', $g->participant_id]) ?>
                             </div>
                             <div class="meta-right">
@@ -467,8 +460,14 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         window.postJson = postJSON;
         window.toUrl = toUrl;
     })();
+</script>
+
+<script>
     window.__ROLE_FLAGS__ = { canEditStatus: <?= $canEditStatus ? 'true' : 'false' ?> };
     window.__ACT_UPDATE_BASE__ = <?= json_encode($actUpdateBase, JSON_UNESCAPED_SLASHES) ?>;
+</script>
+
+<script>
     (() => {
         const searchForm  = document.getElementById('goals-search-form');
         const searchInput = document.getElementById('goalsSearchInput');
@@ -603,59 +602,60 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             syncTabLinks();
         });
 
-        // ---- Goal card action menu (three dots) ----
-        function closeMenus() {
-            document.querySelectorAll('.menu-pop.open').forEach(pop => {
-                pop.classList.remove('open');
-                const b = pop.previousElementSibling;
-                if (b && b.classList.contains('menu-btn')) {
-                    b.setAttribute('aria-expanded', 'false');
-                }
-            });
-        }
-
-        document.addEventListener('click', function (e) {
+        document.addEventListener('click', (e) => {
             const btn = e.target.closest('.menu-btn');
-            const inMenu = e.target.closest('.menu-pop');
+            const openMenus = document.querySelectorAll('.menu-pop.open');
 
-            // Clicked on a three-dot button
-            if (btn) {
-                const menu = btn.nextElementSibling;
-                const isOpen = menu && menu.classList.contains('open');
-
-                // Close all first
-                closeMenus();
-
-                // Toggle this one
-                if (!isOpen && menu) {
-                    menu.classList.add('open');
-                    btn.setAttribute('aria-expanded', 'true');
-                } else {
-                    btn.setAttribute('aria-expanded', 'false');
+            if (!btn){
+                if (!e.target.closest('.menu-pop')) {
+                    openMenus.forEach(m => {
+                        m.classList.remove('open');
+                        const card = m.closest('.goal-card');
+                        if (card) card.classList.remove('menu-open');
+                        const b = m.previousElementSibling;
+                        if (b && b.classList && b.classList.contains('menu-btn')) {
+                            b.setAttribute('aria-expanded', 'false');
+                        }
+                    });
                 }
-
-                // Don't let anything else interfere
-                e.preventDefault();
-                e.stopPropagation();
                 return;
             }
 
-            // Clicked somewhere that is NOT inside a menu → close all
-            if (!inMenu) {
-                closeMenus();
+            e.stopPropagation();
+
+            // Close any other open menus first
+            openMenus.forEach(m => {
+                m.classList.remove('open');
+                const card = m.closest('.goal-card');
+                if (card) card.classList.remove('menu-open');
+                const b = m.previousElementSibling;
+                if (b && b.classList && b.classList.contains('menu-btn')) {
+                    b.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            const pop = btn.nextElementSibling;
+            if (pop) {
+                pop.classList.add('open');
+                btn.setAttribute('aria-expanded', 'true');
+                const card = btn.closest('.goal-card');
+                if (card) card.classList.add('menu-open');
             }
         });
+
         document.addEventListener('keydown', e => {
-            if (e.key === 'Escape') {
-                document.querySelectorAll('.menu-pop.open').forEach(pop => {
-                    pop.classList.remove('open');
-                    const b = pop.previousElementSibling;
-                    if (b && b.classList.contains('menu-btn')) {
-                        b.setAttribute('aria-expanded', 'false');
-                    }
-                });
-            }
+            if (e.key !== 'Escape') return;
+            document.querySelectorAll('.menu-pop.open').forEach(m => {
+                m.classList.remove('open');
+                const card = m.closest('.goal-card');
+                if (card) card.classList.remove('menu-open');
+                const btn = m.previousElementSibling;
+                if (btn && btn.classList && btn.classList.contains('menu-btn')) {
+                    btn.setAttribute('aria-expanded', 'false');
+                }
+            });
         });
+
 
         function openCardDetails(card, opts={remember:true}) {
             const expander = card.querySelector('.expander');
@@ -887,15 +887,25 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         document.addEventListener('DOMContentLoaded', restoreOpenCard);
         syncTabLinks();
     })();
+</script>
+
+<script>
     window.closeAllMenus = function(){
         document.querySelectorAll('.menu-pop.open').forEach(pop => {
             pop.classList.remove('open');
+
+            const card = pop.closest('.goal-card');
+            if (card) card.classList.remove('menu-open');
+
             const btn = pop.previousElementSibling;
             if (btn && btn.classList && btn.classList.contains('menu-btn')) {
                 btn.setAttribute('aria-expanded', 'false');
             }
         });
     };
+</script>
+
+<script>
     (function initModalStack(){
         if (window.ModalStack && typeof window.ModalStack.show === 'function') return;
 
@@ -945,6 +955,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             }
         });
     })();
+</script>
+
+<script>
     (() => {
         function runScripts(container){
             const scripts = container.querySelectorAll('script');
@@ -1037,7 +1050,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             if (e.target === overlay && window.ModalStack) window.ModalStack.closeTop();
         });
     })();
-    // ===== Edit Goal  =====
+</script>
+
+<script>
     (() => {
         function runScripts(container){
             const scripts = container.querySelectorAll('script');
@@ -1166,7 +1181,9 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             mo.observe(document.body, { childList:true, subtree:true });
         }catch(_){}
     })();
-    // ===== Recent Activities behavior (Complete/Add/View shift notes) =====
+</script>
+
+<script>
     (function () {
         const CSRF = getCsrfToken();
         const TEXT = {
@@ -1707,66 +1724,30 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
             modal.style.display = 'none';
         }
     });
-        (function () {
-        document.addEventListener('click', function (e) {
-            const card = e.target.closest('article.goal-card.row-link');
-            if (!card) return;
-
-            if (e.target.closest('a, button, .menu-btn, .menu-pop, .expander, .pd-toggle, input, select, textarea, label')) {
-                return;
-            }
-
-            // Ignore if user is selecting text
-            if (window.getSelection && window.getSelection().toString().length) {
-                return;
-            }
-
-            const url = card.getAttribute('data-href');
-            if (!url) return;
-
-            // Support Ctrl/Cmd click behaviour
-            if (e.metaKey || e.ctrlKey || e.button === 1) {
-                window.open(url, '_blank');
-            } else {
-                window.location.href = url;
-            }
-        });
-
-        document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-
-        const card = e.target.closest('article.goal-card.row-link');
-        if (!card) return;
-
-        const url = card.getAttribute('data-href');
-        if (!url) return;
-
-        e.preventDefault();
-        window.location.href = url;
-    });
-    })();
-
 </script>
 
 <style>
-    .details{
-        display:none;
-        padding:16px 34px 12px;
-        border-top:1px dashed #eee;
-    }
+    .details{display:none;padding:10px 12px 4px;border-top:1px dashed #eee;}
     .details.open{display:block;}
     .goal-card.row-link { cursor:pointer; transition: box-shadow .15s ease, transform .05s ease; }
     .goal-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .goal-card.row-link:active{ transform: translateY(1px); }
 
     .menu{ position:relative; }
-    .goal-card{ overflow:visible; }
+    .goal-card{
+        position: relative;
+        overflow: visible;
+    }
+    .goal-card.menu-open {
+        z-index: 10;
+    }
     .menu-pop{
         position:absolute; top:36px; right:0;
         display:none; background:#fff; border:1px solid #e5e7eb;
         border-radius:10px; min-width:140px; box-shadow:0 8px 24px rgba(0,0,0,.07);
         z-index:2001;
     }
+
     .menu-pop.open{display:block}
     .menu-list{display:flex;flex-direction:column;padding:6px}
 
@@ -1809,3 +1790,5 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
         font-weight: 600;
     }
 </style>
+
+
