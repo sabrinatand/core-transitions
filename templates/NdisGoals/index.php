@@ -193,7 +193,8 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                 $desc    = trim(preg_replace('/\s+/u', ' ', $descSrc));
                 if ($desc !== '') $desc = mb_strwidth($desc) > 110 ? rtrim(mb_strimwidth($desc, 0, 110, '…')) : $desc;
 
-                $status  = $chipForStatus((string)$g->status);
+                $statusKey   = (string)$g->status;
+                $statusClass = $chipForStatus($statusKey);
                 $goalsIndexAbs = $this->Url->build([
                     'controller' => 'NdisGoals',
                     'action'     => $inArchived ? 'archived' : 'index',
@@ -229,13 +230,13 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                         <div class="goal-head">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
                             <div class="head-right">
-                                <span class="pill <?= h($status) ?>">
-                                    <?= h(match($status){
+                                <span class="pill <?= h($statusClass) ?>">
+                                    <?= h(match ($statusKey) {
                                         'planned'     => __('Not Started'),
                                         'in_progress' => __('In Progress'),
                                         'on_hold'     => __('On Hold'),
                                         'completed'   => __('Completed'),
-                                        default       => ucfirst($status)
+                                        default       => ucfirst($statusKey)
                                     }) ?>
                                 </span>
 
