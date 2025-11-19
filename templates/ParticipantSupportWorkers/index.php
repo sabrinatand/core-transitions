@@ -3,47 +3,71 @@
  * View: ParticipantSupportWorkers/index (ASW clean version)
  *
  * @var \App\View\AppView $this
- * @var \Cake\Collection\CollectionInterface|\App\Model\Entity\Account[] $participants
+ * @var \Cake\Collection\CollectionInterface|array<\App\Model\Entity\Account> $participants
  * @var array<int,array{id:int,label:string,email?:string}> $allSupportWorkers
  * @var string $csrf
  */
 $this->assign('title', __('Assign Support Workers'));
 
-$today = new \DateTimeImmutable('today');
+// IMPORTANT: echo the modal so it's in the DOM
+echo $this->element('assign_support_worker_modal', [
+    'allSupportWorkers' => $allSupportWorkers ?? [],
+    'csrf'              => $csrf ?? '',
+]);
+
+$today = new DateTimeImmutable('today');
 $csrf  = (string)($csrf ?? $this->request->getAttribute('csrfToken') ?? '');
 
 $getVal = static function ($src, array $keys) {
     foreach ($keys as $k) {
-        if ($src === null) continue;
-        if (is_array($src) && array_key_exists($k, $src)) return $src[$k];
+        if ($src === null) {
+            continue;
+        }
+        if (is_array($src) && array_key_exists($k, $src)) {
+            return $src[$k];
+        }
         if (is_object($src)) {
-            if (method_exists($src, 'get') && $src->get($k) !== null) return $src->get($k);
-            if (isset($src->$k)) return $src->$k;
+            if (method_exists($src, 'get') && $src->get($k) !== null) {
+                return $src->get($k);
+            }
+            if (isset($src->$k)) {
+                return $src->$k;
+            }
         }
     }
+
     return null;
 };
-$toDate = static function ($v): ?\DateTimeImmutable {
-    if ($v instanceof \DateTimeInterface) return \DateTimeImmutable::createFromInterface($v);
-    if ($v === null) return null;
+$toDate = static function ($v): ?DateTimeImmutable {
+    if ($v instanceof DateTimeInterface) {
+        return DateTimeImmutable::createFromInterface($v);
+    }
+    if ($v === null) {
+        return null;
+    }
     $s = trim((string)$v);
-    if ($s === '' || $s === '0000-00-00' || $s === '0000-00-00 00:00:00') return null;
-    try { return new \DateTimeImmutable($s); } catch (\Throwable $e) { return null; }
+    if ($s === '' || $s === '0000-00-00' || $s === '0000-00-00 00:00:00') {
+        return null;
+    }
+    try {
+        return new DateTimeImmutable($s);
+    } catch (Throwable $e) {
+        return null;
+    }
 };
-$fmtDate = static fn(?\DateTimeImmutable $d): string => $d ? $d->format('d/m/Y') : '—';
-$fmtDT   = static fn(?\DateTimeImmutable $d): string => $d ? $d->format('d/m/Y, h:i a') : '—';
+$fmtDate = static fn(?DateTimeImmutable $d): string => $d ? $d->format('d/m/Y') : '—';
+$fmtDT   = static fn(?DateTimeImmutable $d): string => $d ? $d->format('d/m/Y, h:i a') : '—';
 
 $status = (string)($this->request->getQuery('status') ?? 'all'); // all | has-sw | no-sw
 $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_asc | name_desc | newest | oldest
 ?>
-
 <section class="adb-shell container gp-shell" aria-label="<?= h(__('Assign Support Workers')) ?>">
     <div class="page-heading">
         <h1 class="page-heading__title">
             <?= __('Assign Support Workers') ?>
             <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-            <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-        </span>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+            </span>
         </h1>
         <p class="page-heading__sub muted" style="margin:.25rem 0 0;">
             <?= __('Select a participant to assign or remove support workers. Use Filters to focus on who needs attention.') ?>
@@ -54,13 +78,13 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         <?= $this->Form->create(null, [
             'type' => 'get',
             'url'  => ['action' => 'index'],
-            'class'=> 'search-form',
+            'class' => 'search-form',
             'role' => 'search',
             'id'   => 'asw-search-form',
-            'autocomplete' => 'off'
+            'autocomplete' => 'off',
         ]) ?>
         <?= $this->Form->hidden('status', ['value' => $status]) ?>
-        <?= $this->Form->hidden('sort',   ['value' => $sort]) ?>
+        <?= $this->Form->hidden('sort', ['value' => $sort]) ?>
 
         <div class="search">
             <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -99,9 +123,9 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                 <?= $this->Form->create(null, [
                     'type' => 'get',
                     'url'  => ['action' => 'index'],
-                    'class'=> 'filter-form',
+                    'class' => 'filter-form',
                     'id'   => 'asw-filter-form',
-                    'autocomplete' => 'off'
+                    'autocomplete' => 'off',
                 ]) ?>
                 <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
 
@@ -111,12 +135,12 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                             'label'   => __('Status'),
                             'options' => [
                                 'all'   => __('All'),
-                                'has-sw'=> __('With support workers'),
+                                'has-sw' => __('With support workers'),
                                 'no-sw' => __('Without support workers'),
                             ],
                             'default' => $status,
                             'class'   => 'form-select',
-                            'id'      => 'asw_status'
+                            'id'      => 'asw_status',
                         ]) ?>
                     </div>
                     <div class="form-group">
@@ -131,7 +155,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                             ],
                             'default' => $sort,
                             'class'   => 'form-select',
-                            'id'      => 'asw_sort'
+                            'id'      => 'asw_sort',
                         ]) ?>
                     </div>
                 </div>
@@ -145,75 +169,175 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         </div>
     </div>
 
+    <?php
+    // Normalise participants so we can safely count + loop
+    $participantsArr = [];
+    if (is_array($participants)) {
+        $participantsArr = $participants;
+    } elseif ($participants instanceof Traversable) {
+        foreach ($participants as $pp) {
+            $participantsArr[] = $pp;
+        }
+    }
+    $participantsEmpty = count($participantsArr) === 0;
+    ?>
 
     <div id="aswContainer" data-asw-container>
-        <?php if (empty($participants) || (is_countable($participants) && count($participants) === 0)): ?>
-            <div class="asw-card asw-card--empty">
+        <?php if ($participantsEmpty) : ?>
+            <div class="asw-empty">
                 <p class="asw-empty-text"><?= __('No participants found.') ?></p>
             </div>
-        <?php else: ?>
-            <div class="asw-grid gp-grid">
-                <?php foreach ($participants as $p): ?>
+        <?php else : ?>
+            <div class="asw-grid task-grid">
+                <?php foreach ($participantsArr as $p) : ?>
                     <?php
                     $pid   = (int)$p->id;
-                    $pname = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) ?: ($p->email ?? ('#' . $pid));
+                    $pname = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) ?: ($p->email ?? '#' . $pid);
                     $links = $p->support_workers ?? [];
+                    $hasLinks = !empty($links);
+
+                    // summary + counts
+                    $swCount = 0;
+                    $swNames = [];
+                    if ($hasLinks && is_iterable($links)) {
+                        foreach ($links as $L) {
+                            $swCount++;
+                            $fn = trim((string)($getVal($L, ['first_name']) ?? ''));
+                            $ln = trim((string)($getVal($L, ['last_name'])  ?? ''));
+                            $nm = trim($fn . ' ' . $ln);
+                            if ($nm === '') {
+                                $nm = (string)($getVal($L, ['email']) ?? '');
+                            }
+                            if ($nm !== '' && count($swNames) < 2) {
+                                $swNames[] = $nm;
+                            }
+                        }
+                    }
+                    if (!$hasLinks) {
+                        $summary = __('No support workers yet');
+                    } else {
+                        $summary = sprintf(
+                            '%s (%d)',
+                            implode(', ', $swNames) . ( $swCount > count($swNames) ? ' +' : ''),
+                            $swCount,
+                        );
+                    }
+
+                    $statusLabel = $hasLinks ? __('Assigned') : __('Needs assignment');
+                    $statusClass = $hasLinks ? 'chip chip-green' : 'chip chip-grey';
+
+                    // first assignment id for Manage link
+                    $firstLinkId = null;
+                    if ($hasLinks && is_iterable($links)) {
+                        foreach ($links as $L) {
+                            $J   = $getVal($L, ['_joinData']);
+                            $lid = (int)($getVal($L, ['link_id']) ?? $getVal($J, ['id']) ?? 0);
+                            if ($lid) {
+                                $firstLinkId = $lid;
+                                break;
+                            }
+                        }
+                    }
                     ?>
-                    <article class="asw-card" aria-labelledby="asw-title-<?= $pid ?>">
-                        <header class="asw-card-head">
-                            <div class="asw-card-titles">
-                                <h2 id="asw-title-<?= $pid ?>" class="asw-card-title"><?= h($pname) ?></h2>
-                                <span class="asw-id">#<?= $pid ?></span>
+                    <article
+                        class="asw-card task-card"
+                        data-participant-id="<?= $pid ?>"
+                        role="button"
+                        tabindex="0"
+                        aria-expanded="false"
+                    >
+                        <span class="task-card-flag <?= $hasLinks ? 'flag-assigned' : 'flag-unassigned' ?>"></span>
+
+                        <div class="task-card-top">
+                            <div class="task-card-main">
+                                <div class="task-card-title-row">
+                                    <h2 class="task-card-title"><?= h($pname) ?></h2>
+                                    <span class="task-card-id muted">#<?= $pid ?></span>
+                                </div>
+                                <div class="task-card-sub muted">
+                                    <?= h($summary) ?>
+                                </div>
+                                <div class="task-card-meta">
+                                    <span class="<?= h($statusClass) ?> task-card-status">
+                                        <?= h($statusLabel) ?>
+                                    </span>
+                                </div>
                             </div>
 
-                            <button
-                                class="btn rf-btn small js-open-add js-open-psw-add psv-connect-btn"
-                                data-participant-id="<?= $pid ?>"
-                                data-participant-name="<?= h($pname) ?>"
-                                type="button"
-                            ><?= __('Assign support worker') ?></button>
-                        </header>
+                            <div class="task-card-actions">
+                                <!-- ALWAYS allow assigning more -->
+                                <button
+                                    class="btn rf-btn small js-open-add js-open-psw-add psv-connect-btn"
+                                    data-participant-id="<?= $pid ?>"
+                                    data-participant-name="<?= h($pname) ?>"
+                                    type="button"
+                                >
+                                    <?= $hasLinks
+                                        ? __('Assign another support worker')
+                                        : __('Assign support worker') ?>
+                                </button>
 
-                        <div class="asw-card-body">
+                                <?php if ($hasLinks && $firstLinkId) : ?>
+                                    <?= $this->Html->link(
+                                        __('Manage'),
+                                        ['controller' => 'ParticipantSupportWorkers', 'action' => 'view', $firstLinkId],
+                                        ['class' => 'btn rf-btn small']
+                                    ) ?>
+                                <?php endif; ?>
+
+                                <button
+                                    class="task-card-toggle"
+                                    type="button"
+                                    aria-label="<?= h(__('View details')) ?>"
+                                    aria-expanded="false"
+                                >
+                                    <span class="material-symbols-outlined">expand_more</span>
+                                </button>
+                            </div>
+
+                        </div>
+
+                        <div class="task-card-details" hidden>
                             <ul class="asw-list" id="swlist-<?= $pid ?>">
-                                <?php if (empty($links)): ?>
+                                <?php if (empty($links)) : ?>
                                     <li class="asw-list-empty"><?= __('No support workers yet.') ?></li>
-                                <?php else: foreach ($links as $L): ?>
-                                    <?php
-                                    $J = $getVal($L, ['_joinData']);
-                                    $accountId = (int)($getVal($L, ['account_id','id']) ?? 0);
-                                    $firstName = (string)($getVal($L, ['first_name']) ?? '');
-                                    $lastName  = (string)($getVal($L, ['last_name'])  ?? '');
-                                    $email     = (string)($getVal($L, ['email'])      ?? '');
-                                    $display   = trim($firstName . ' ' . $lastName) ?: ($email ?: ('#' . $accountId));
-                                    $linkId    = (int)($getVal($L, ['link_id']) ?? $getVal($J, ['id']) ?? 0);
+                                <?php else :
+                                    foreach ($links as $L) : ?>
+                                        <?php
+                                        $J = $getVal($L, ['_joinData']);
+                                        $accountId = (int)($getVal($L, ['account_id','id']) ?? 0);
+                                        $firstName = (string)($getVal($L, ['first_name']) ?? '');
+                                        $lastName  = (string)($getVal($L, ['last_name'])  ?? '');
+                                        $email     = (string)($getVal($L, ['email'])      ?? '');
+                                        $display   = trim($firstName . ' ' . $lastName) ?: ($email ?: '#' . $accountId);
+                                        $linkId    = (int)($getVal($L, ['link_id']) ?? $getVal($J, ['id']) ?? 0);
 
-                                    $startDt   = $toDate($getVal($J, ['start_date','startDate']) ?? $getVal($L, ['start_date','startDate']));
-                                    $endDt     = $toDate($getVal($J, ['end_date','endDate'])     ?? $getVal($L, ['end_date','endDate']));
-                                    $createdDt = $toDate($getVal($J, ['created','created_at'])  ?? $getVal($L, ['created','created_at']));
-                                    $modifiedDt= $toDate(
-                                        $getVal($J, ['modified','modified_at','updated','updated_at']) ??
-                                        $getVal($L, ['modified','modified_at','updated','updated_at'])
-                                    );
+                                        $startDt   = $toDate($getVal($J, ['start_date','startDate']) ?? $getVal($L, ['start_date','startDate']));
+                                        $endDt     = $toDate($getVal($J, ['end_date','endDate'])     ?? $getVal($L, ['end_date','endDate']));
+                                        $createdDt = $toDate($getVal($J, ['created','created_at'])  ?? $getVal($L, ['created','created_at']));
+                                        $modifiedDt = $toDate(
+                                            $getVal($J, ['modified','modified_at','updated','updated_at']) ??
+                                            $getVal($L, ['modified','modified_at','updated','updated_at']),
+                                        );
 
-                                    $isActive    = !$endDt || $endDt >= $today;
-                                    $statusClass = $isActive ? 'asw-chip asw-chip--green' : 'asw-chip asw-chip--grey';
+                                                                        $isActive    = !$endDt || $endDt >= $today;
+                                                                        $statusChip  = $isActive ? 'asw-chip asw-chip--green' : 'asw-chip asw-chip--grey';
 
-                                    $accountUrl = $this->Url->build([
-                                        'controller' => 'Accounts',
-                                        'action'     => 'view',
-                                        $accountId,
-                                        '?' => array_filter([
-                                            'assignment_id'  => $linkId ?: null,
-                                            'participant_id' => $pid ?: null,
-                                        ]),
-                                    ]);
-                                    ?>
-                                    <li class="asw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
+                                                                        $accountUrl = $this->Url->build([
+                                                                            'controller' => 'Accounts',
+                                                                            'action'     => 'view',
+                                                                            $accountId,
+                                                                            '?' => array_filter([
+                                                                                'assignment_id'  => $linkId ?: null,
+                                                                                'participant_id' => $pid ?: null,
+                                                                            ]),
+                                                                        ]);
+                                        ?>
+                                    <li class="asw-item sw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
                                         <div class="asw-left">
                                             <a class="asw-person" href="<?= $accountUrl ?>">
                                                 <span class="asw-person-name"><?= h($display) ?></span>
-                                                <?php if ($email !== ''): ?>
+                                                <?php if ($email !== '') : ?>
                                                     <span class="asw-person-email"><?= h($email) ?></span>
                                                 <?php endif; ?>
                                             </a>
@@ -222,7 +346,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                         <div class="asw-right">
                                             <span class="asw-chip"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
                                             <span class="asw-chip"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
-                                            <span class="<?= $statusClass ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
+                                            <span class="<?= $statusChip ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
                                             <span class="asw-chip" title="<?= h(__('Assigned at')) ?>"><?= __('Assigned:') ?> <?= h($fmtDT($createdDt)) ?></span>
                                             <span class="asw-chip" title="<?= h(__('Last updated')) ?>"><?= __('Updated:') ?> <?= h($fmtDT($modifiedDt)) ?></span>
 
@@ -231,7 +355,8 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                             </button>
                                         </div>
                                     </li>
-                                <?php endforeach; endif; ?>
+                                    <?php endforeach;
+                                endif; ?>
                             </ul>
                         </div>
                     </article>
@@ -252,12 +377,133 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
     </div>
 </section>
 
-<?= $this->element('assign_support_worker_modal', [
-    'allSupportWorkers' => $allSupportWorkers ?? [],
-    'csrf' => $csrf ?? ''
-]) ?>
+<style>
+    /* --- layout to mimic the task cards --- */
+    .task-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-top: 18px;
+    }
+    .task-card {
+        position: relative;
+        background: #fff;
+        border-radius: 10px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 2px 6px rgba(15,23,42,0.08);
+        padding: 14px 18px 10px 26px;
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 100%;
+        cursor: pointer;
+        transition: box-shadow .15s ease, transform .15s ease;
+    }
+    .task-card:hover {
+        box-shadow: 0 6px 14px rgba(15,23,42,0.12);
+        transform: translateY(-1px);
+    }
+    @media (min-width: 900px) {
+        .task-card {
+            flex: 1 1 calc(50% - 12px);
+        }
+    }
+    .task-card-flag {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 5px;
+        border-radius: 10px 0 0 10px;
+        background: #e5e7eb;
+    }
+    .task-card-flag.flag-assigned { background: #22c55e; }
+    .task-card-flag.flag-unassigned { background: #fbbf24; }
+    .task-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+    }
+    .task-card-main {
+        min-width: 0;
+    }
+    .task-card-title-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 4px;
+    }
+    .task-card-title {
+        font-size: 1rem;
+        font-weight: 600;
+        margin: 0;
+    }
+    .task-card-id {
+        font-size: 0.85rem;
+    }
+    .task-card-sub {
+        font-size: 0.88rem;
+        margin-bottom: 6px;
+    }
+    .task-card-meta {
+        margin-top: 4px;
+    }
+    .task-card-status {
+        font-size: 0.78rem;
+    }
+    .task-card-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+    .task-card-actions .btn.small {
+        padding-inline: 14px;
+        height: 32px;
+        font-size: 0.85rem;
+    }
+    .task-card-toggle {
+        border: none;
+        background: #f3f4f6;
+        border-radius: 999px;
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .task-card-toggle .material-symbols-outlined {
+        font-size: 20px;
+    }
+    .task-card.is-open .task-card-toggle .material-symbols-outlined {
+        transform: rotate(180deg);
+    }
+    .task-card-details {
+        margin-top: 10px;
+        border-top: 1px solid #e5e7eb;
+        padding-top: 10px;
+    }
+    .asw-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    .asw-list-empty {
+        font-size: 0.9rem;
+        color: #6b7280;
+    }
+    .asw-empty {
+        margin-top: 30px;
+        text-align: center;
+    }
+    .asw-empty-text {
+        color: #6b7280;
+    }
+</style>
+
 <script>
-    /* ===== Keep your existing hooks for modal + removal (unchanged) ===== */
+    /* ===== Keep your existing hooks for modal + removal ===== */
     (function(){
         const CSRF = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
         const T_FAILED_REM  = <?= json_encode(__('Failed to remove link.')) ?>;
@@ -267,11 +513,12 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         if (!window.msOpen)  window.msOpen  = el => { if (!el) return; (window.ModalStack?.show?.(el) ?? (el.style.display='flex')); };
         if (!window.msClose) window.msClose = el => { if (!el) return; (window.ModalStack?.close?.(el) ?? (el.style.display='none')); };
 
+        // ASSIGN – open modal
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-psw-add.psv-connect-btn');
             if(!btn) return;
 
-            const pid = btn.dataset.participantId;
+            const pid   = btn.dataset.participantId;
             const pname = btn.dataset.participantName || '';
             const modal = document.getElementById('assignSWModal');
             if (!modal) { console.warn('[assign_support_worker_modal] missing'); return; }
@@ -286,6 +533,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
             window.SWCombo?.openInitialListForParticipant?.(String(pid || ''));
         });
 
+        // REMOVE – unlink
         document.addEventListener('click', async (e) => {
             const btn = e.target.closest('.js-psw-remove');
             if (!btn) return;
@@ -304,7 +552,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
             if (!linkId) return;
 
             try {
-                const res = await fetch(<?= json_encode($this->Url->build(['controller'=>'ParticipantSupportWorkers','action'=>'unlink'])) ?>, {
+                const res = await fetch(<?= json_encode($this->Url->build(['controller' => 'ParticipantSupportWorkers','action' => 'unlink'])) ?>, {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: {
@@ -344,19 +592,74 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         });
     })();
 
-    /* ===== Search + Filter behaviour EXACTLY like Guardian page ===== */
-    (() => {
-        const searchForm  = document.getElementById('asw-search-form');  // like gp-search-form
-        const searchInput = document.getElementById('aswSearchInput');   // like gpSearchInput
+    /* === Make the cards clickable to expand/collapse details === */
+    (function () {
+        function toggleDetails(card) {
+            if (!card) return;
+            var details = card.querySelector('.task-card-details');
+            var toggle  = card.querySelector('.task-card-toggle');
+            if (!details) return;
 
-        const filtersBtn  = document.getElementById('aswFiltersBtn');    // like gpFiltersBtn
-        const popover     = document.getElementById('aswFilterPopover'); // like gpFilterPopover
-        const filterForm  = document.getElementById('asw-filter-form');  // like gp-filter-form
-        const clearBtn    = document.getElementById('aswFilterClear');   // like gpFilterClear
+            var isOpen = !details.hasAttribute('hidden');
+            if (isOpen) {
+                details.setAttribute('hidden', 'hidden');
+                card.classList.remove('is-open');
+                card.setAttribute('aria-expanded', 'false');
+                if (toggle) toggle.setAttribute('aria-expanded', 'false');
+            } else {
+                details.removeAttribute('hidden');
+                card.classList.add('is-open');
+                card.setAttribute('aria-expanded', 'true');
+                if (toggle) toggle.setAttribute('aria-expanded', 'true');
+            }
+        }
+
+        document.addEventListener('click', function (e) {
+            // expand/collapse via the chevron button
+            var toggleBtn = e.target.closest('.task-card-toggle');
+            if (toggleBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleDetails(toggleBtn.closest('.task-card'));
+                return;
+            }
+
+            var card = e.target.closest('.task-card');
+            if (!card) return;
+
+            // ignore clicks on interactive elements inside the card
+            if (e.target.closest('.psv-connect-btn') ||
+                e.target.closest('.js-psw-remove') ||
+                e.target.closest('a')) {
+                return;
+            }
+
+            toggleDetails(card);
+        });
+
+        // keyboard accessibility for the whole card
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            var card = e.target.closest('.task-card');
+            if (!card) return;
+            if (e.target.closest('button, a, input, select, textarea')) return;
+            e.preventDefault();
+            toggleDetails(card);
+        });
+    })();
+
+    /* ===== Search + Filter behaviour (same as guardian) ===== */
+    (() => {
+        const searchForm  = document.getElementById('asw-search-form');
+        const searchInput = document.getElementById('aswSearchInput');
+
+        const filtersBtn  = document.getElementById('aswFiltersBtn');
+        const popover     = document.getElementById('aswFilterPopover');
+        const filterForm  = document.getElementById('asw-filter-form');
+        const clearBtn    = document.getElementById('aswFilterClear');
 
         if (!searchForm) return;
 
-        // ensure hidden fields exist in search form (status/sort carried during typing)
         function ensureHidden(name){
             let el = searchForm.querySelector(`[name="${name}"]`);
             if (!el) {
@@ -389,7 +692,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
 
             const fetchUrl = base + '?' + params.toString();
 
-            // Clean URL like guardian page (only non-empty)
             const clean = new URLSearchParams();
             if (fd.get('q'))      clean.set('q', String(fd.get('q')));
             if (fd.get('status')) clean.set('status', String(fd.get('status')));
@@ -424,7 +726,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                 });
         }
 
-        // input handlers identical to guardian
         if (searchInput) {
             searchInput.addEventListener('compositionstart', () => { composing = true; });
             searchInput.addEventListener('compositionend',   () => { composing = false; queueSearch(0); });
@@ -434,7 +735,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
             });
         }
 
-        // popover open/close same as guardian (display: block/none)
         function openPopover(){
             if (!popover) return;
             popover.style.display = 'block';
@@ -461,7 +761,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // apply & clear mirror guardian behaviour (sync hidden fields on search form, then run ajax)
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
             hStatus.value = filterForm.querySelector('[name="status"]')?.value || 'all';

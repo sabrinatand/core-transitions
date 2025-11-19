@@ -24,6 +24,15 @@ class ParticipantSupportWorkersController extends AppController
 //        }
     }
 
+    public function view($id = null)
+    {
+        $participantSupportWorker = $this->ParticipantSupportWorkers->get($id, [
+            'contain' => ['Participants', 'Accounts'], // table associations
+        ]);
+
+        $this->set(compact('participantSupportWorker'));
+    }
+
     public function beforeFilter(EventInterface $event): void
     {
         parent::beforeFilter($event);
