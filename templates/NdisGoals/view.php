@@ -298,11 +298,15 @@ if ($entry !== '') {
                     ) ?>
 
                     <?php
-                    $redir = $this->Url->build(['controller'=>'NdisGoals','action'=>'archived'], ['fullBase'=>true]);
+// Prefer the immediate parent if available, else the journey origin.
+// ($backSafe and $entry are already computed above as PATHS; build absolute + encode '#' so it survives query)
+                    $redirTarget = $backSafe !== '' ? $backSafe : $entry;
+                    $redirAbs    = $this->Url->build($redirTarget, ['fullBase' => true]); // e.g. http://localhost/.../activities/view/123#pv/...
+                    $redirParam  = str_replace('#', '%23', $redirAbs);                    // keep fragment inside ?redirect=
                     ?>
                     <?= $this->Html->link(
                         __('Delete'),
-                        ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id, '?' => ['redirect' => $redir]],
+                        ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id, '?' => ['redirect' => $redirParam]],
                         [
                             'class'              => 'btn rf-btn danger',
                             'data-confirm'       => true,
