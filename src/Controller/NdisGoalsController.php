@@ -815,6 +815,46 @@ class NdisGoalsController extends AppController
 
         return $this->redirect($this->referer(['action' => 'index'], true));
     }
+    // src/Controller/NdisGoalsController.php
+
+//    public function updateStatus($id = null)
+//    {
+//        // Re-use the same logic as "complete"
+//        return $this->complete($id);
+//    }
+    public function updateStatus($id = null)
+    {
+        $this->request->allowMethod(['post']);
+
+        $goal = $this->NdisGoals->get($id, [
+            'contain' => ['Activities']
+        ]);
+
+        $activities = $goal->activities ?? [];
+        if (empty($activities)) {
+            return $this->response->withType('json')->withStringBody(json_encode([
+                'success' => false,
+                'message' => 'This goal has no activities.'
+            ]));
+        }
+
+        foreach ($activities as $a) {
+            if (!in_array(strtolower((string)$a->status), ['done', 'completed'], true)) {
+                return $this->response->withType('json')->withStringBody(json_encode([
+                    'success' => false,
+                    'message' => 'Not all activities are completed.'
+                ]));
+            }
+        }
+
+        $goal->status = 'completed';
+        $this->NdisGoals->save($goal);
+
+        return $this->response->withType('json')->withStringBody(json_encode([
+            'success' => true,
+            'message' => 'Goal completed'
+        ]));
+    }
 
 }
 
