@@ -63,57 +63,60 @@ $sName = $activity->support_worker
  * - else, if referer is present and NOT a shift-note view, use referer
  * - else fallback to Activities::index
  */
-$request      = $this->getRequest();
-$explicitBack = (string)($request->getQuery('back') ?? '');
-$referer      = (string)$request->referer(false);
+$request   = $this->getRequest();
+$selfPath  = Router::url(['controller' => 'Activities', 'action' => 'view', $activity->id], false);
+$referer   = (string)$request->referer(true);
 
-/** detect shift-note / progress-update view URLs */
-$containsShiftView = function (string $url): bool {
-    if ($url === '') {
-        return false;
+$indexAbs  = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
+
+// sticky origin across the whole journey
+$entry = (string)$request->getQuery('entry');
+if ($entry === '' || $entry === null) {
+    $entry = ($referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) ? $referer : $indexAbs;
+}
+
+// immediate parent: only trust ?back=; do NOT fall back to referer when we already have an entry,
+// otherwise after returning from a child page, "Back" would bounce us back into the child again.
+$explicitBack = (string)$request->getQuery('back');
+if ($explicitBack === '' && $entry === '' && $referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) {
+    $explicitBack = $referer;
+}
+
+// Prefer explicit back (when supplied), else the original entry/origin.
+$backSafe = $explicitBack !== '' ? $explicitBack : $entry;
+
+
+// Normalise entry/back/backSafe to include the app base prefix if they are root-relative.
+$base = (string)($request->getAttribute('base') ?? ''); // e.g. '/team009-app_fit3048'
+$norm = function (?string $u) use ($base): string {
+    $u = (string)($u ?? '');
+    if ($u === '') return $u;
+    // Absolute URL? Leave as-is.
+    if (preg_match('~^https?://~i', $u)) return $u;
+    // If it starts with '/' but not with the app base, prefix the base.
+    if ($base !== '' && str_starts_with($u, '/') && !str_starts_with($u, $base . '/')) {
+        return $base . $u;
     }
-    $u = strtolower($url);
-    return (
-        strpos($u, '/progress-updates/view') !== false ||
-        strpos($u, '/progressupdates/view') !== false
-    );
+    return $u;
 };
 
-// current activity view path like /activities/view/123
-$currentPath = Router::url(['controller' => 'Activities', 'action' => 'view', $activity->id], false);
+$entry = $norm($entry);
+$explicitBack = $norm($explicitBack);
+$backSafe = $norm($backSafe);
 
-// ignore explicitBack if it points to this same activity, or to a shift-note view
-if ($explicitBack !== '') {
-    $parsed   = parse_url($explicitBack);
-    $backPath = (string)($parsed['path'] ?? '');
-    $isSelf   = ($backPath === $currentPath);
-
-    if ($isSelf || $containsShiftView($explicitBack)) {
-        $explicitBack = '';
-    }
+// Carry the journey origin forward when navigating back to parent (e.g., Goal view)
+if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
+    $backSafe .= (strpos($backSafe, '?') !== false ? '&' : '?') . 'entry=' . rawurlencode($entry);
 }
 
-// decide safe back target
-if ($explicitBack !== '' && !$containsShiftView($explicitBack)) {
-    $backSafe = $explicitBack;
-} elseif ($referer !== '' && !$containsShiftView($referer)) {
-    $backSafe = $referer;
-} else {
-    // final fallback: activities index (guardian dashboard问题不会走到这里，因为有正常的back / referer)
-    $backSafe = $fallbackIndexAbs;
-}
+// self URL to pass down to child pages/modals, preserving entry
+$selfUrl = Router::url([
+    'controller' => 'Activities',
+    'action'     => 'view',
+    $activity->id,
+    '?'          => ['entry' => $entry]
+], true);
 
-/** self URL (absolute) to feed into back param of child pages (progress updates, etc.) */
-$selfBack = $explicitBack !== '' ? $explicitBack : null;
-$selfUrl = Router::url(
-    [
-        'controller' => 'Activities',
-        'action'     => 'view',
-        $activity->id,
-        '?'          => array_filter(['back' => $selfBack]),
-    ],
-    true
-);
 
 $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
 
@@ -171,7 +174,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
         <div class="rf-actions" style="display:flex;gap:10px;">
             <?php if ($uiCanEdit($activity)) : ?>
-                <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>?back=<?= urlencode($selfUrl) ?>"
+                <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>?back=<?= urlencode($selfUrl) ?>&entry=<?= urlencode($entry) ?>"
                    class="btn rf-btn primary js-open-activity-edit"
                    data-activity-id="<?= (int)$activity->id ?>">
                     <?= __('Edit Activity') ?>
@@ -293,7 +296,10 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     <?php if ($activity->ndis_goal): ?>
                         <?= $this->Html->link(
                             h($activity->ndis_goal->title),
-                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id]
+                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id, '?' => [
+                                'back'  => $selfUrl,
+                                'entry' => $entry
+                            ]]
                         ) ?>
                     <?php else: ?>
                         <?= __('—') ?>

@@ -31,28 +31,94 @@ $isArchived  = ((int)($ndisGoal->is_archived ?? 0) === 1)
     || strtolower((string)($ndisGoal->status ?? '')) === 'archived'
     || !empty($ndisGoal->archived_at ?? null);
 
-// Resolve original "entry" URL for this goal view
-$request = $this->getRequest();
-$rawBack = $backUrl ?? null;
-if (is_array($rawBack)) {
-    $rawBack = $this->Url->build($rawBack, true);
-}
-$originUrl = (string)(
-    $request->getQuery('back')
-    ?? $rawBack
-    ?? $request->referer(true)
-    ?? $this->Url->build(['controller' => 'NdisGoals', 'action' => 'index'], true)
-);
+$request   = $this->getRequest();
+$selfPath  = $request->getPath();
+$referer   = (string)$request->referer(true);
+$indexAbs  = $this->Url->build(['controller' => 'NdisGoals','action' => 'index'], ['fullBase' => true]);
 
-// This is where the Back button on Goal page should go
-$backSafe = $originUrl;
+
+// --- Base-aware, double-safe back/entry (store as PATHS w/out base; render with base once)
+$base = (string)($request->getAttribute('base') ?? ''); // e.g. '/team009-app_fit3048'
+
+// Index (for fallback). We’ll strip base off it next.
+$indexPathWithBase = $this->Url->build(['controller' => 'NdisGoals','action' => 'index'], ['fullBase' => false]);
+
+// Helper: strip host + query into path, ensure leading '/', then REMOVE one leading app base.
+// Returns a PATH WITHOUT the app base (e.g. '/ndis-goals')
+$toPathNoBase = function (?string $u) use ($base): string {
+    $u = (string)($u ?? '');
+    if ($u === '') return '';
+
+    if (preg_match('~^https?://~i', $u)) {
+        $parts = parse_url($u);
+        $p = (string)($parts['path'] ?? '/');
+        $q = isset($parts['query']) ? ('?' . $parts['query']) : '';
+        $u = $p . $q;
+    }
+    if ($u === '') $u = '/';
+    if ($u[0] !== '/') $u = '/' . ltrim($u, '/');
+
+    if ($base !== '' && str_starts_with($u, rtrim($base, '/') . '/')) {
+        $u = substr($u, strlen(rtrim($base, '/')));
+        if ($u === '' || $u[0] !== '/') $u = '/' . ltrim($u, '/');
+    }
+    return $u;
+};
+
+// 1) Decide raw paths (NO base). 'entry' is the journey origin.
+// If 'entry' exists, do NOT fall back to referer for backPath; avoids bouncing to child.
+$entryPath = (string)$request->getQuery('entry');
+if ($entryPath === '' || $entryPath === null) {
+    $entryPath = ($referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) ? $referer : $indexPathWithBase;
+}
+$backPath = (string)$request->getQuery('back');
+if ($backPath === '' && ($entryPath === '' || $entryPath === null) && $referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) {
+    $backPath = $referer;
+}
+
+$entryPath    = $toPathNoBase($entryPath) ?: $toPathNoBase($indexPathWithBase);
+$backPath     = $toPathNoBase($backPath);
+$currentPath  = $toPathNoBase($this->request->getRequestTarget());
+$selfNoBase   = $toPathNoBase($selfPath);
+
+// 2) Final hrefs – PATHS only; Cake adds the base once
+$entry    = $entryPath;
+$backSafe = $backPath !== '' ? $backPath : $entryPath;
+
+// Pick parent vs origin based on where the journey started
+if ($entry !== '' && $backPath !== '') {
+    $stripQ = static fn(string $u): string => preg_replace('~\?.*$~','', $u);
+    $entryNoQ = $stripQ($entryPath);
+    $backNoQ  = $stripQ($backPath);
+
+    $entryIsGoalsFamily = str_starts_with($entryNoQ, '/ndis-goals');
+    if ($entryIsGoalsFamily) {
+        // Journey started from Goals (e.g., /ndis-goals or /ndis-goals/archived): prefer origin
+        $backSafe = $entryPath;
+    } else {
+        // Journey started outside Goals (e.g., Activities): prefer the immediate parent
+        $backSafe = $backPath;
+    }
+}
+
+// Hard guard: if backSafe points to this same Goal view, use origin instead.
+if ($backSafe !== '' && preg_replace('~\?.*$~','', $backSafe) === $selfNoBase) {
+    $backSafe = $entry;
+}
+
+// Carry the journey origin forward when navigating back to parent (e.g., Goal index)
+if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
+    $backSafe .= (str_contains($backSafe, '?') ? '&' : '?') . 'entry=' . rawurlencode($entry);
+}
+
+
+
 ?>
 
-<?= $this->Html->css('rf-form', ['block' => true]) ?>
+<?php $rfFormHref = $this->Url->assetUrl('css/rf-form.css'); ?>
+<link rel="stylesheet" href="<?= h($rfFormHref) ?>">
 
-<head>
-    <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
-</head>
+<?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
 
 <section class="rf-shell container">
     <header class="rf-header">
@@ -82,7 +148,8 @@ $backSafe = $originUrl;
                             'modal'          => 1,
                             'goal_id'        => $gid,
                             'participant_id' => $pid,
-                            'back'           => $this->request->getRequestTarget(),
+                            'back'           => $currentPath,
+                            'entry'          => $entryPath,
                         ]
                     ]) ?>"
                     class="btn rf-btn primary js-open-activity-add"
@@ -99,9 +166,10 @@ $backSafe = $originUrl;
                     'controller' => 'NdisGoals',
                     'action'     => 'edit',
                     $ndisGoal->id,
-                    '?'          => [
+                    '?' => [
                         'modal'    => 1,
-                        'redirect' => $this->request->getRequestTarget(),
+                        'redirect' => $currentPath,
+                        'entry'    => $entryPath,
                     ]
                 ]);
                 ?>
@@ -237,12 +305,12 @@ $backSafe = $originUrl;
                                    'controller' => 'Activities',
                                    'action'     => 'view',
                                    $a->id,
-                                   '?'          => array_filter([
-                                       // pass original entry URL down to activity
-                                       'origin' => $originUrl,
-                                   ]),
+                                   '?' => [
+                                       'back'  => $currentPath,
+                                       'entry' => $entryPath,
+                                   ],
                                ]) ?>">
-                                <span class="pvm-person-name"><?= h($a->title ?: __('(Untitled Activity)')) ?></span>
+                            <span class="pvm-person-name"><?= h($a->title ?: __('(Untitled Activity)')) ?></span>
                                 <?php if (!empty($a->status)): ?>
                                     <span class="chip <?= $chipForStatus($a->status) ?>"><?= h(ucfirst((string)$a->status)) ?></span>
                                 <?php endif; ?>
@@ -257,11 +325,7 @@ $backSafe = $originUrl;
     </div>
 
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
-        <?= $this->Html->link(
-            __('Back'),
-            $backSafe,
-            ['class'=>'btn rf-btn']
-        ) ?>
+        <?= $this->Html->link(__('Back'), $backSafe, ['class'=>'btn rf-btn']) ?>
     </div>
 </section>
 
