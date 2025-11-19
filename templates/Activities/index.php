@@ -27,6 +27,9 @@ $isAdmin         = $role === 'admin';
 $isGuardian      = $role === 'guardian';
 $userId          = (int)($identity?->get('id') ?? 0);
 
+// Only support workers and admins can see "Add Shift Note"
+$canAddShiftNote = ($isSupportWorker || $isAdmin);
+
 $viewMode  = (string)($this->request->getQuery('view') ?? 'cards');
 $showTable = $viewMode === 'table';
 
@@ -376,7 +379,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                             </button>
                                         <?php endif; ?>
 
-                                        <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                        <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)): ?>
                                             <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
                                                role="menuitem"
                                                class="menu-item js-open-shiftnote-add"
@@ -505,7 +508,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 </button>
                             <?php endif; ?>
 
-                            <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                            <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)): ?>
                                 <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
                                    class="btn rf-btn primary js-open-shiftnote-add"
                                    data-activity-id="<?= (int)$a->id ?>"
@@ -950,7 +953,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        // ---------- generic confirm helper (still available for other uses) ----------
         function showConfirm(message, onOk, opts) {
             opts = opts || {};
             if (!appModal || !appMsg || !appOk) {
@@ -1013,7 +1015,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             });
         }
 
-        // dedicated confirm modal for "Mark as completed"
         function showActivityCompleteConfirm(message) {
             return new Promise((resolve) => {
                 let finished = false;
@@ -1285,5 +1286,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         min-height:42px;
     }
 </style>
+
 
 
