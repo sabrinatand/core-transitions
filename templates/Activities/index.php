@@ -1,14 +1,15 @@
 <?php
 /**
  * @var \App\View\AppView $this
- * @var \Cake\Datasource\ResultSetInterface|\App\Model\Entity\Activity[] $activities
+ * @var \Cake\Datasource\ResultSetInterface|array<\App\Model\Entity\Activity> $activities
  * @var \App\Model\Entity\Participant|null $participant
  * @var \Cake\Collection\CollectionInterface $goalOptions
  * @var \Cake\Collection\CollectionInterface|null $participantOptions
  * @var string|null $from
  * @var string|null $to
- * @var int|string|null $goalId
+ * @var string|int|null $goalId
  */
+use Cake\I18n\FrozenTime;
 
 $this->assign('title', __('Activities'));
 
@@ -16,7 +17,10 @@ $identity = $this->request->getAttribute('identity');
 $authz    = $this->request->getAttribute('authorization');
 
 $can = function (string $ability, $resource) use ($authz, $identity): bool {
-    if (!$authz || !$identity || !is_object($resource)) return false;
+    if (!$authz || !$identity || !is_object($resource)) {
+        return false;
+    }
+
     return (bool)$authz->can($identity, $ability, $resource);
 };
 
@@ -56,41 +60,49 @@ $chipForStatus = static function (?string $s): string {
     };
 };
 
-$statusClass = fn(?string $s): string =>
-    'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
+$statusClass = fn(?string $s): string => 'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
 
 $makeActivityCode = fn($activity): string => 'ACT-' . (string)$activity->id;
 
 $shortPlain = function (?string $t, int $limit = 160): string {
     $t = trim((string)$t);
-    if ($t === '') return '';
+    if ($t === '') {
+        return '';
+    }
     $t = preg_replace('/\s+/u', ' ', $t);
+
     return mb_strwidth($t) > $limit ? rtrim(mb_strimwidth($t, 0, $limit, '…')) : $t;
 };
 
 $qVal = trim((string)($this->request->getQuery('q') ?? ''));
 
 $fmtDate = function ($v): string {
-    if (empty($v)) return '—';
+    if (empty($v)) {
+        return '—';
+    }
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
             return $v->i18nFormat('dd MMM yyyy');
         }
         $ts = strtotime((string)$v);
-        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy') : (string)$v;
-    } catch (\Throwable $e) {
+
+        return $ts ? (new FrozenTime($ts))->i18nFormat('dd MMM yyyy') : (string)$v;
+    } catch (Throwable $e) {
         return (string)$v;
     }
 };
 $fmtDateTime = function ($v): string {
-    if (empty($v)) return '—';
+    if (empty($v)) {
+        return '—';
+    }
     try {
         if (is_object($v) && method_exists($v, 'i18nFormat')) {
             return $v->i18nFormat('dd MMM yyyy, h:mm a');
         }
         $ts = strtotime((string)$v);
-        return $ts ? (new \Cake\I18n\FrozenTime($ts))->i18nFormat('dd MMM yyyy, h:mm a') : (string)$v;
-    } catch (\Throwable $e) {
+
+        return $ts ? (new FrozenTime($ts))->i18nFormat('dd MMM yyyy, h:mm a') : (string)$v;
+    } catch (Throwable $e) {
         return (string)$v;
     }
 };
@@ -119,15 +131,15 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             'class' => 'search-form',
             'role' => 'search',
             'id' => 'act-search-form',
-            'autocomplete' => 'off'
+            'autocomplete' => 'off',
         ]) ?>
         <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
         <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
         <?= $this->Form->hidden('participant_id', ['value' => $this->request->getQuery('participant_id')]) ?>
-        <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
-        <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
-        <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
-        <?= $this->Form->hidden('status',         ['value' => $this->request->getQuery('status')]) ?>
+        <?= $this->Form->hidden('goal_id', ['value' => $this->request->getQuery('goal_id')]) ?>
+        <?= $this->Form->hidden('from', ['value' => $this->request->getQuery('from')]) ?>
+        <?= $this->Form->hidden('to', ['value' => $this->request->getQuery('to')]) ?>
+        <?= $this->Form->hidden('status', ['value' => $this->request->getQuery('status')]) ?>
 
         <div class="search">
             <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
@@ -170,14 +182,14 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     'url'  => ['action' => 'index'],
                     'class' => 'filter-form',
                     'id' => 'act-filter-form',
-                    'autocomplete' => 'off'
+                    'autocomplete' => 'off',
                 ]) ?>
                 <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
                 <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
-                <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
+                <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
 
                 <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
-                    <?php if (!empty($participantOptions)): ?>
+                    <?php if (!empty($participantOptions)) : ?>
                         <div class="form-group">
                             <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
                             <?php
@@ -189,20 +201,20 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                             ?>
                             <select id="fp_participant_id" name="participant_id" class="form-select"
                                 <?= $isParticipant ? 'disabled aria-disabled="true"' : '' ?>>
-                                <?php if (!$isParticipant): ?>
+                                <?php if (!$isParticipant) : ?>
                                     <option value=""><?= __('All participants') ?></option>
                                 <?php endif; ?>
-                                <?php foreach ($participantOptions as $p): ?>
+                                <?php foreach ($participantOptions as $p) : ?>
                                     <?php
                                     $pid  = (int)$p->id;
-                                    $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid);
+                                    $name = trim(($p->first_name ?? '') . ' ' . ($p->last_name ?? '')) ?: '#' . $pid;
                                     ?>
                                     <option value="<?= $pid ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
                                         <?= h($name) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <?php if ($isParticipant): ?>
+                            <?php if ($isParticipant) : ?>
                                 <input type="hidden" name="participant_id" value="<?= (int)$currentPid ?>">
                             <?php endif; ?>
                         </div>
@@ -219,11 +231,11 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         <select id="fp_status" name="status" class="form-select">
                             <?php $curStatus = (string)($this->request->getQuery('status') ?? ''); ?>
                             <option value=""><?= __('All statuses') ?></option>
-                            <option value="scheduled"   <?= $curStatus==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                            <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                            <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                            <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                            <option value="on_hold"     <?= $curStatus==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
+                            <option value="scheduled"   <?= $curStatus === 'scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                            <option value="in_progress" <?= $curStatus === 'in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                            <option value="done"        <?= $curStatus === 'done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                            <option value="cancelled"   <?= $curStatus === 'cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                            <option value="on_hold"     <?= $curStatus === 'on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
                         </select>
                     </div>
 
@@ -253,7 +265,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             </div>
         </div>
 
-        <?php if ($isAdmin || $isSupportWorker): ?>
+        <?php if ($isAdmin || $isSupportWorker) : ?>
             <a
                 href="<?= $this->Url->build(['action' => 'add']) ?>"
                 class="btn rf-btn primary js-open-activity-add"
@@ -294,7 +306,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     </script>
 
     <div id="actContainer" data-activities-container>
-        <?php if ($showTable): ?>
+        <?php if ($showTable) : ?>
             <div class="table-wrap card">
                 <table class="acct-table">
                     <thead>
@@ -310,11 +322,11 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     </tr>
                     </thead>
                     <tbody>
-                    <?php foreach ($activities as $a): ?>
+                    <?php foreach ($activities as $a) : ?>
                         <?php
                         $activityCode = $makeActivityCode($a);
-                        $pName = $a->participant ? trim(($a->participant->first_name ?? '').' '.($a->participant->last_name ?? '')) : '';
-                        $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
+                        $pName = $a->participant ? trim(($a->participant->first_name ?? '') . ' ' . ($a->participant->last_name ?? '')) : '';
+                        $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '') . ' ' . ($a->support_worker->last_name ?? '')) : '';
                         $firstLetter = strtoupper(mb_substr($a->title ?: 'A', 0, 1));
                         $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
 
@@ -333,14 +345,16 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     <div class="cell-stack">
                                         <div class="txt-strong wrap-wide">
                                             <?= h($a->title ?: $activityCode) ?>
-                                            <?php if ($a->is_milestone): ?>
+                                            <?php if ($a->is_milestone) : ?>
                                                 <span class="chip chip-blue" style="margin-left:6px;"><?= __('Milestone') ?></span>
                                             <?php endif; ?>
                                         </div>
                                         <div class="muted small wrap-ellipsis-lg">
                                             <?= __('Code: {0}', h($activityCode)) ?>
-                                            <?php if ($a->activity_date): ?> • <?= h($a->activity_date) ?><?php endif; ?>
-                                            <?php if ($a->start_time || $a->finish_time): ?>
+                                            <?php if ($a->activity_date) :
+                                                ?> • <?= h($a->activity_date) ?><?php
+                                            endif; ?>
+                                            <?php if ($a->start_time || $a->finish_time) : ?>
                                                 • <?= h(($a->start_time ?: '—') . ' – ' . ($a->finish_time ?: '—')) ?>
                                             <?php endif; ?>
                                         </div>
@@ -356,11 +370,11 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
 
                             <td>
                                 <div style="display:flex;align-items:center;gap:8px;">
-                                    <?php if (!empty($a->status)): ?>
+                                    <?php if (!empty($a->status)) : ?>
                                         <span class="pill status <?= $statusClass($a->status) ?>">
                                             <?= $prettyStatus($a->status) ?>
                                         </span>
-                                    <?php else: ?>
+                                    <?php else : ?>
                                         <span class="muted">—</span>
                                     <?php endif; ?>
                                 </div>
@@ -377,11 +391,11 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                             <?= $this->Html->link(
                                                 __('Edit'),
                                                 ['action' => 'edit', $a->id, '?' => ['modal' => 1, 'back' => $this->request->getRequestTarget()]],
-                                                ['role' => 'menuitem', 'class' => 'menu-item js-open-activity-edit']
+                                                ['role' => 'menuitem', 'class' => 'menu-item js-open-activity-edit'],
                                             ) ?>
                                         <?php endif; ?>
 
-                                        <?php if ($canCompleteActivity): ?>
+                                        <?php if ($canCompleteActivity) : ?>
                                             <button
                                                 type="button"
                                                 class="menu-item"
@@ -392,23 +406,30 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                             </button>
                                         <?php endif; ?>
 
-                                        <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)): ?>
-                                            <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
+                                        <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)) : ?>
+                                            <a href="<?= $this->Url->build(['controller' => 'ProgressUpdates','action' => 'add','?' => ['activity_id' => $a->id, 'modal' => 1, 'back' => $this->request->getRequestTarget()]]) ?>"
                                                role="menuitem"
                                                class="menu-item js-open-shiftnote-add"
                                                data-activity-id="<?= (int)$a->id ?>"
                                                aria-haspopup="dialog">
                                                 <?= __('Add Shift Note') ?>
                                             </a>
-                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)) : ?>
                                             <?= $this->Html->link(__('View Shift Note'), [
                                                 'controller' => 'ProgressUpdates',
                                                 'action' => 'view',
-                                                $a->progress_update->id
-                                            ], ['role' => 'menuitem', 'class' => 'menu-item']) ?>
-                                        <?php else: ?>
-                                            <span class="muted menu-item"><?= __('Shift note available after completion.') ?></span>
+                                                $a->progress_update->id,
+                                            ], [
+                                                'class' => 'btn rf-btn gray',
+                                                'style' => 'margin-top:.5rem;',
+                                            ]) ?>
+                                        <?php else : ?>
+                                            <div class="muted shift-note-hint">
+                                                <?= __('Shift note available after completion.') ?>
+                                            </div>
                                         <?php endif; ?>
+
+
 
                                         <?php if ($can('delete', $a)) : ?>
                                             <?= $this->Form->postLink(
@@ -417,8 +438,8 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                                 [
                                                     'class'   => 'menu-item danger',
                                                     'role'    => 'menuitem',
-                                                    'confirm' => __('Delete activity {0}?', $activityCode)
-                                                ]
+                                                    'confirm' => __('Delete activity {0}?', $activityCode),
+                                                ],
                                             ) ?>
                                         <?php endif; ?>
                                     </div>
@@ -427,7 +448,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         </tr>
                     <?php endforeach; ?>
 
-                    <?php if (count($activities) === 0): ?>
+                    <?php if (count($activities) === 0) : ?>
                         <tr>
                             <td colspan="8" class="muted" style="text-align:center;">
                                 <?= $qVal !== '' ? __('No matching search results :(') : __('No activities yet.') ?>
@@ -437,9 +458,9 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                     </tbody>
                 </table>
             </div>
-        <?php else: ?>
-            <div class="act-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">
-                <?php if (empty($activities) || $activities->count() === 0): ?>
+        <?php else : ?>
+            <div class="act-cards">
+                <?php if (empty($activities) || $activities->count() === 0) : ?>
                     <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>'); grid-column:1 / -1;">
                         <div class="empty-illustration" aria-hidden="true"></div>
                         <h3 class="empty-title">
@@ -447,11 +468,10 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         </h3>
                         <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
                     </div>
-                <?php else: ?>
-
+                <?php else : ?>
                     <!-- YOUR STYLED CARD LAYOUT, WITH MAIN'S LOGIC MERGED IN -->
                     <ul class="goal-acts-ul act-long-ul">
-                        <?php foreach ($activities as $a): ?>
+                        <?php foreach ($activities as $a) : ?>
                             <?php
                             $activityCode = $makeActivityCode($a);
                             $title   = trim((string)($a->title ?? '')) ?: $activityCode;
@@ -474,7 +494,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 $chips[] = sprintf(
                                     '<span class="status-pill %s">%s</span>',
                                     h($chipForStatus($a->status)),
-                                    h($prettyStatus($a->status))
+                                    h($prettyStatus($a->status)),
                                 );
                             }
 
@@ -503,22 +523,18 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 aria-label="<?= h(__('View activity: {0}', $title)) ?>"
                             >
                                 <div class="mid">
-                                    <h5 class="act-title">
-                                        <?php if (!empty($a->is_milestone)): ?>
-                                            <span
-                                                class="milestone-icon"
-                                                aria-label="<?= h(__('Milestone')) ?>"
-                                                title="<?= h(__('Milestone')) ?>"
-                                            >★</span>
+                                    <h3 class="goal-title act-title">
+                                        <?php if (!empty($a->is_milestone)) : ?>
+                                            <span class="milestone-icon" aria-label="<?= h(__('Milestone')) ?>" title="<?= h(__('Milestone')) ?>">★</span>
                                         <?php endif; ?>
                                         <?= h($title) ?>
-                                    </h5>
+                                    </h3>
 
                                     <div class="act-sub muted">
-                                        <?php if ($dateLabel && $dateLabel !== '—'): ?>
+                                        <?php if ($dateLabel && $dateLabel !== '—') : ?>
                                             <?= h($dateLabel) ?>
                                         <?php endif; ?>
-                                        <?php if ($start || $finish): ?>
+                                        <?php if ($start || $finish) : ?>
                                             • <?= h(($start ?: '—') . ' – ' . ($finish ?: '—')) ?>
                                         <?php endif; ?>
                                     </div>
@@ -529,7 +545,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                         <span>• <?= __('Activity Code: {0}', h($activityCode)) ?></span>
                                     </div>
 
-                                    <?php if ($chips): ?>
+                                    <?php if ($chips) : ?>
                                         <div class="chips">
                                             <?= implode('', $chips) ?>
                                         </div>
@@ -537,7 +553,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                 </div>
 
                                 <div class="right" title="<?= h($pName) ?>">
-                                    <?php if ($pName): ?>
+                                    <?php if ($pName) : ?>
                                         <div class="ac-right-top">
                                             <span class="avatar" aria-hidden="true">
                                                 <?= h(mb_strtoupper(mb_substr($pName, 0, 1))) ?>
@@ -547,7 +563,43 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     <?php endif; ?>
 
                                     <div class="ac-right-actions">
-                                        <?php if ($canCompleteActivity): ?>
+                                        <?php
+                                        // same condition as your old "else" branch:
+                                        $showHint =
+                                            !($canAddShiftNote && $a->status === 'done' && empty($a->progress_update))
+                                            && !($a->status === 'done' && !empty($a->progress_update));
+                                        ?>
+
+                                        <?php if ($showHint) : ?>
+                                            <span class="muted shift-note-hint" style="margin-bottom:6px;">
+                                            <?= __('Shift note available after completion.') ?>
+                                            </span>
+                                        <?php endif; ?>
+
+                                        <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)) : ?>
+                                            <a href="<?= $this->Url->build([
+                                                'controller' => 'ProgressUpdates',
+                                                'action'    => 'add',
+                                                '?' => [
+                                                    'activity_id' => $a->id,
+                                                    'modal'       => 1,
+                                                    'back'        => $this->request->getRequestTarget(),
+                                                ],
+                                            ]) ?>"
+                                               class="btn rf-btn primary js-open-shiftnote-add"
+                                               data-activity-id="<?= (int)$a->id ?>"
+                                               aria-haspopup="dialog">
+                                                <?= __('Add Shift Note') ?>
+                                            </a>
+                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)) : ?>
+                                            <?= $this->Html->link(
+                                                __('View Shift Note'),
+                                                ['controller' => 'ProgressUpdates', 'action' => 'view', $a->progress_update->id],
+                                                ['class' => 'btn rf-btn gray'],
+                                            ) ?>
+                                        <?php endif; ?>
+
+                                        <?php if ($canCompleteActivity) : ?>
                                             <button
                                                 type="button"
                                                 class="btn rf-btn primary"
@@ -556,34 +608,8 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                                 <?= __('Mark as completed') ?>
                                             </button>
                                         <?php endif; ?>
-
-                                        <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)): ?>
-                                            <a href="<?= $this->Url->build([
-                                                'controller'=>'ProgressUpdates',
-                                                'action'    =>'add',
-                                                '?' => [
-                                                    'activity_id' => $a->id,
-                                                    'modal'       => 1,
-                                                    'back'        => $this->request->getRequestTarget()
-                                                ]
-                                            ]) ?>"
-                                               class="btn rf-btn primary js-open-shiftnote-add"
-                                               data-activity-id="<?= (int)$a->id ?>"
-                                               aria-haspopup="dialog">
-                                                <?= __('Add Shift Note') ?>
-                                            </a>
-                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
-                                            <?= $this->Html->link(
-                                                __('View Shift Note'),
-                                                ['controller' => 'ProgressUpdates', 'action' => 'view', $a->progress_update->id],
-                                                ['class' => 'btn rf-btn gray']
-                                            ) ?>
-                                        <?php else: ?>
-                                            <span class="muted small">
-                                                <?= __('Shift note available after completion.') ?>
-                                            </span>
-                                        <?php endif; ?>
                                     </div>
+
                                 </div>
                             </li>
                         <?php endforeach; ?>
@@ -620,6 +646,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     }
     .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
     .act-card.row-link:active { transform: translateY(1px); }
+
 
     .btn.rf-btn.gray {
         background:#e5e7eb;
@@ -1199,7 +1226,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         async function openActivityAddModal(params){
             document.getElementById('activityAddModal')?.remove();
 
-            const addBase = <?= json_encode($this->Url->build(['controller'=>'Activities','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
+            const addBase = <?= json_encode($this->Url->build(['controller' => 'Activities','action' => 'add']), JSON_UNESCAPED_SLASHES) ?>;
             const view    = encodeURIComponent(params?.view || 'cards');
             const pid     = Number(params?.participant || 0) || 0;
             const gid     = Number(params?.goal || 0) || 0;
@@ -1286,7 +1313,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         async function openShiftNoteAddModal(activityId){
             document.getElementById('shiftNoteAddModal')?.remove();
 
-            const addBase = <?= json_encode($this->Url->build(['controller'=>'ProgressUpdates','action'=>'add']), JSON_UNESCAPED_SLASHES) ?>;
+            const addBase = <?= json_encode($this->Url->build(['controller' => 'ProgressUpdates','action' => 'add']), JSON_UNESCAPED_SLASHES) ?>;
             const backUrl = encodeURIComponent(window.location.href);
             const qs = [
                 'modal=1',
