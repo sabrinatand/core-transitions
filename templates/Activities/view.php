@@ -70,14 +70,14 @@ $referer   = (string)$request->referer(true);
 $indexAbs  = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
 
 // sticky origin across the whole journey
-$entry = (string)$request->getQuery('entry');
+$entry = rawurldecode((string)$request->getQuery('entry'));
 if ($entry === '' || $entry === null) {
     $entry = ($referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) ? $referer : $indexAbs;
 }
 
 // immediate parent: only trust ?back=; do NOT fall back to referer when we already have an entry,
 // otherwise after returning from a child page, "Back" would bounce us back into the child again.
-$explicitBack = (string)$request->getQuery('back');
+$explicitBack = rawurldecode((string)$request->getQuery('back'));
 if ($explicitBack === '' && $entry === '' && $referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) {
     $explicitBack = $referer;
 }
@@ -105,9 +105,84 @@ $explicitBack = $norm($explicitBack);
 $backSafe = $norm($backSafe);
 
 // Carry the journey origin forward when navigating back to parent (e.g., Goal view)
+// Insert query before any #fragment to keep '#pv/...'
+$__appendQueryBeforeFragment = static function (string $url, string $paramKV): string {
+    if ($url === '') return $url;
+    $hashPos = strpos($url, '#');
+    if ($hashPos !== false) {
+        $head = substr($url, 0, $hashPos);
+        $frag = substr($url, $hashPos);
+        $sep  = (strpos($head, '?') !== false ? '&' : '?');
+        return $head . $sep . $paramKV . $frag;
+    }
+    $sep = (strpos($url, '?') !== false ? '&' : '?');
+    return $url . $sep . $paramKV;
+};
+
+// Prefer a clean /participants#pv/... URL instead of ?entry=... for the final hop
+$participantsIndex   = \Cake\Routing\Router::url(['controller' => 'Participants', 'action' => 'index'], false);
+$pointsToParticipants = function (string $u) use ($participantsIndex): bool {
+    $s = (string)$u;
+    // If absolute, compare by PATH only
+    if (preg_match('~^https?://~i', $s)) {
+        $parts = parse_url($s);
+        $s = (string)($parts['path'] ?? '');
+    }
+    $pathNoQ = preg_replace('~[#?].*$~', '', $s);
+    return rtrim($pathNoQ, '/') === rtrim($participantsIndex, '/');
+};
+// Extract "#pv/..." even if entry is double-encoded
+$extractPvHash = static function (?string $u): string {
+    $s = (string)($u ?? '');
+    for ($i = 0; $i < 3; $i++) {
+        $d = rawurldecode($s);
+        if ($d === $s) break;
+        $s = $d;
+    }
+    $hp = strpos($s, '#');
+    return ($hp !== false) ? substr($s, $hp) : '';
+};
+
+$encodeHash = static function (?string $u): string {
+    $u = (string)($u ?? '');
+    return str_contains($u, '#') ? str_replace('#', '%23', $u) : $u;
+};
+
+
+$pvHash = $extractPvHash($entry);
+
+$entrySafe = $encodeHash($entry);
+
+$stripQueryInFragment = static function (string $u): string {
+    $p = strpos($u, '#');
+    if ($p === false) return $u;
+    $head = substr($u, 0, $p);
+    $frag = substr($u, $p + 1);
+    $frag = preg_replace('~[?&].*$~', '', $frag); // remove everything after first ? or &
+    return $head . '#' . $frag;
+};
+
+// If the target already has "#pv/..", strip any trailing "&entry=..." that may have leaked into the fragment
+$backSafe = $stripQueryInFragment($backSafe);
+
 if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
-    $backSafe .= (strpos($backSafe, '?') !== false ? '&' : '?') . 'entry=' . rawurlencode($entry);
+    if ($pointsToParticipants($backSafe)) {
+        // Prefer PV hash from entry; else derive from THIS activity’s participant
+        if (strpos($backSafe, '#') === false) {
+            $pid  = (int)($activity->participant_id ?? ($activity->participant?->id ?? 0));
+            $hash = $pvHash !== '' ? $pvHash : ($pid ? ('#pv/' . $pid . '/goals') : '');
+            if ($hash !== '') {
+                $backSafe .= $hash;
+            }
+        }
+        // Do NOT append ?entry= when targeting /participants
+    } else {
+        $backSafe = $__appendQueryBeforeFragment($backSafe, 'entry=' . rawurlencode($entry));
+    }
 }
+
+
+
 
 // self URL to pass down to child pages/modals, preserving entry
 $selfUrl = Router::url([
@@ -298,7 +373,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                             h($activity->ndis_goal->title),
                             ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id, '?' => [
                                 'back'  => $selfUrl,
-                                'entry' => $entry
+                                'entry' => $entrySafe, // '#' encoded to '%23'
                             ]]
                         ) ?>
                     <?php else: ?>

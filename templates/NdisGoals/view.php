@@ -52,8 +52,9 @@ $toPathNoBase = function (?string $u) use ($base): string {
     if (preg_match('~^https?://~i', $u)) {
         $parts = parse_url($u);
         $p = (string)($parts['path'] ?? '/');
-        $q = isset($parts['query']) ? ('?' . $parts['query']) : '';
-        $u = $p . $q;
+        $q = isset($parts['query'])    ? ('?' . $parts['query'])       : '';
+        $f = isset($parts['fragment']) ? ('#' . $parts['fragment'])    : '';
+        $u = $p . $q . $f; // keep fragment
     }
     if ($u === '') $u = '/';
     if ($u[0] !== '/') $u = '/' . ltrim($u, '/');
@@ -67,11 +68,11 @@ $toPathNoBase = function (?string $u) use ($base): string {
 
 // 1) Decide raw paths (NO base). 'entry' is the journey origin.
 // If 'entry' exists, do NOT fall back to referer for backPath; avoids bouncing to child.
-$entryPath = (string)$request->getQuery('entry');
+$entryPath = rawurldecode((string)$request->getQuery('entry'));
 if ($entryPath === '' || $entryPath === null) {
     $entryPath = ($referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) ? $referer : $indexPathWithBase;
 }
-$backPath = (string)$request->getQuery('back');
+$backPath  = rawurldecode((string)$request->getQuery('back'));
 if ($backPath === '' && ($entryPath === '' || $entryPath === null) && $referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) {
     $backPath = $referer;
 }
@@ -107,11 +108,73 @@ if ($backSafe !== '' && preg_replace('~\?.*$~','', $backSafe) === $selfNoBase) {
 }
 
 // Carry the journey origin forward when navigating back to parent (e.g., Goal index)
+// Insert the query *before* any #fragment so the #pv/... hash remains parseable.
+$__appendQueryBeforeFragment = static function (string $url, string $paramKV): string {
+    if ($url === '') return $url;
+    $hashPos = strpos($url, '#');
+    if ($hashPos !== false) {
+        $head = substr($url, 0, $hashPos);
+        $frag = substr($url, $hashPos); // includes '#...'
+        $sep  = (str_contains($head, '?') ? '&' : '?');
+        return $head . $sep . $paramKV . $frag;
+    }
+    $sep = (str_contains($url, '?') ? '&' : '?');
+    return $url . $sep . $paramKV;
+};
+
+// Prefer a clean /participants#pv/... URL instead of ?entry=... for the final hop
+$participantsWithBase = $this->Url->build(['controller' => 'Participants', 'action' => 'index'], ['fullBase' => false]);
+$participantsNoBase   = $toPathNoBase($participantsWithBase);
+$pointsToParticipants = static function (string $u) use ($participantsNoBase): bool {
+    $pathNoQ = preg_replace('~[#?].*$~', '', (string)$u);
+    return rtrim($pathNoQ, '/') === rtrim($participantsNoBase, '/');
+};
+$extractPvHash = static function (?string $u) : string {
+    $s = (string)($u ?? '');
+    for ($i = 0; $i < 3; $i++) {
+        $d = rawurldecode($s);
+        if ($d === $s) break;
+        $s = $d;
+    }
+    $hp = strpos($s, '#');
+    return ($hp !== false) ? substr($s, $hp) : '';
+};
+
+$encodeHash = static function (?string $u): string {
+    $u = (string)($u ?? '');
+    return str_contains($u, '#') ? str_replace('#', '%23', $u) : $u;
+};
+
+$pvHash = $extractPvHash($entry);
+
+$entryPathSafe = $encodeHash($entryPath);
+
+$stripQueryInFragment = static function (string $u): string {
+    $p = strpos($u, '#');
+    if ($p === false) return $u;
+    $head = substr($u, 0, $p);
+    $frag = substr($u, $p + 1);
+    $frag = preg_replace('~[?&].*$~', '', $frag);
+    return $head . '#' . $frag;
+};
+
+$backSafe = $stripQueryInFragment($backSafe);
+
 if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
-    $backSafe .= (str_contains($backSafe, '?') ? '&' : '?') . 'entry=' . rawurlencode($entry);
+    if ($pointsToParticipants($backSafe)) {
+        // Prefer PV hash from entry; else derive from THIS goal’s participant
+        if (strpos($backSafe, '#') === false) {
+            $pid  = (int)($ndisGoal->participant_id ?? ($ndisGoal->participant?->id ?? 0));
+            $hash = $pvHash !== '' ? $pvHash : ($pid ? ('#pv/' . $pid . '/goals') : '');
+            if ($hash !== '') {
+                $backSafe .= $hash;
+            }
+        }
+        // do NOT append ?entry when targeting /participants
+    } else {
+        $backSafe = $__appendQueryBeforeFragment($backSafe, 'entry=' . rawurlencode($entry));
+    }
 }
-
-
 
 ?>
 
@@ -149,7 +212,7 @@ if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
                             'goal_id'        => $gid,
                             'participant_id' => $pid,
                             'back'           => $currentPath,
-                            'entry'          => $entryPath,
+                            'entry'          => $entryPathSafe,
                         ]
                     ]) ?>"
                     class="btn rf-btn primary js-open-activity-add"
@@ -169,7 +232,7 @@ if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
                     '?' => [
                         'modal'    => 1,
                         'redirect' => $currentPath,
-                        'entry'    => $entryPath,
+                        'entry'    => $entryPathSafe,
                     ]
                 ]);
                 ?>
@@ -307,7 +370,7 @@ if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
                                    $a->id,
                                    '?' => [
                                        'back'  => $currentPath,
-                                       'entry' => $entryPath,
+                                       'entry' => $entryPathSafe,
                                    ],
                                ]) ?>">
                             <span class="pvm-person-name"><?= h($a->title ?: __('(Untitled Activity)')) ?></span>

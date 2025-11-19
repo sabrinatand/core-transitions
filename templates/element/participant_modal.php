@@ -292,7 +292,23 @@ echo $this->Html->css('support');
                     $progressPct = $actTotal > 0 ? max(0, min(100, (int)round($actDone * 100 / $actTotal))) : 0;
 
                     $showOnDash = (bool)($g->show_on_dashboard ?? false);
-                    $viewUrl = $this->Url->build(['controller'=>'NdisGoals','action'=>'view',$g->id]);
+                    // Build a back/entry that preserves the PV hash so Goal view returns to the Goals tab.
+                    $__base = rtrim($this->Url->build('/', ['escape' => false]), '/');
+                    $__pIndex = $this->Url->build(['controller' => 'Participants', 'action' => 'index'], ['escape' => false]);
+                    $__pIndex = preg_replace('#^' . preg_quote($__base, '#') . '#', '', $__pIndex);
+                    $__pIndex = '/' . ltrim($__pIndex, '/'); // now root-relative, no app base
+                    $__goalsBack = $__pIndex . '#pv/' . (int)$participant->id . '/goals';
+
+                    $viewUrl = $this->Url->build([
+                        'controller' => 'NdisGoals',
+                        'action'     => 'view',
+                        $g->id,
+                        '?'          => [
+                            // both carry the hash; server will decode and use it in the Back link
+                            'back'  => $__goalsBack,
+                            'entry' => $__goalsBack,
+                        ]
+                    ]);
                     $endpoint = $this->Url->build([
                         'prefix'     => false,
                         'controller' => 'NdisGoals',
@@ -702,6 +718,65 @@ echo $this->Html->css('support');
     .meta-text{ opacity:.9 }
     .act-row__right{ display:flex; align-items:center; gap:8px }
 </style>
+<!-- Safety net v3: normalise /participants URL & fragment -->
+<script>
+    (function(){
+        var path = location.pathname;
+        if (!/\/participants\/?$/.test(path)) return;
+
+        var u = new URL(location.href);
+
+        // Robust decode to unwrap %2523 -> %23 -> '#'
+        function multiDecode(s){
+            var v = s || '';
+            for (var i = 0; i < 3; i++) {
+                try {
+                    var d = decodeURIComponent(v);
+                    if (d === v) break;
+                    v = d;
+                } catch (e) { break; }
+            }
+            return v;
+        }
+
+        // Keep only "#pv/<id>/<tab>" and drop any trailing "&entry=..." junk
+        function cleanHash(h){
+            if (!h) return '';
+            var m = h.match(/^#pv\/\d+\/[A-Za-z0-9_-]+/);
+            return m ? m[0] : '';
+        }
+
+        var hadEntry  = u.searchParams.has('entry');
+        var hashNow   = u.hash || '';
+        var candidate = cleanHash(hashNow);
+
+        if (!candidate && hadEntry) {
+            var e = multiDecode(u.searchParams.get('entry') || '');
+            var hp = e.indexOf('#');
+            if (hp !== -1) candidate = cleanHash(e.slice(hp));
+        }
+        if (!candidate) {
+            var last = sessionStorage.getItem('pv:last') || '';
+            candidate = cleanHash(last);
+        }
+        if (candidate) sessionStorage.setItem('pv:last', candidate);
+
+        // Also fix the case where the fragment itself has "&entry="
+        var badFrag = /[?&]entry=/.test(hashNow);
+
+        if (hadEntry || badFrag || /\bentry=/.test(location.search)) {
+            var clean = path + (candidate || '');
+            // Compare against the FULL current URL parts so we actually drop ?entry=...
+            var current = location.pathname + location.search + location.hash;
+            if (clean !== current) {
+                history.replaceState(null, '', clean);
+                setTimeout(function(){
+                    window.dispatchEvent(new HashChangeEvent('hashchange'));
+                }, 0);
+            }
+        }
+    })();
+</script>
 
 <script>
     (function(){
