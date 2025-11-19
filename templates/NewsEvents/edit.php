@@ -48,7 +48,7 @@ $this->Form->setTemplates([
         <!-- Title -->
         <?= $this->Form->control('title', [
             'label'       => __('Title *'),
-            'maxlength'   => 160,
+            'maxlength'   => 80,
             'required'    => true,
             'class'       => 'rf-input',
             'placeholder' => __('Short headline')
@@ -59,7 +59,7 @@ $this->Form->setTemplates([
         <?= $this->Form->control('slug', [
             'label'       => __('Slug *'),
             'required'    => true,
-            'maxlength'   => 180,
+            'maxlength'   => 80,
             'pattern'     => '[a-z0-9\-]+',
             'class'       => 'rf-input',
             'placeholder' => __('e.g. spring-program-launch'),
@@ -84,7 +84,7 @@ $this->Form->setTemplates([
             'rows'        => 10,
             'required'    => true,
             'class'       => 'rf-textarea',
-            'maxlength'   => 2000,
+            'maxlength'   => 1500,
             'placeholder' => __('Write the post content…')
         ]) ?>
         <small class="char-hint" data-for="body"></small>
@@ -106,8 +106,10 @@ $this->Form->setTemplates([
         <?= $this->Form->control('image_alt', [
             'label'       => __('Image alt text (optional)'),
             'class'       => 'rf-input',
+            'maxlength'   => 80,
             'placeholder' => __('Describe the image for accessibility')
         ]) ?>
+
 
         <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.2rem;">
             <?= $this->Html->link(
@@ -191,19 +193,19 @@ $this->Form->setTemplates([
         const rules = {
             title: {
                 required: true,
-                max: 160,
+                max: 80,
                 messages: {
                     required: "<?= h(__('Title is required.')) ?>",
-                    max: "<?= h(__('Title must be 160 characters or fewer.')) ?>"
+                    max: "<?= h(__('Title must be 80 characters or fewer.')) ?>"
                 }
             },
             slug: {
                 required: true,
-                max: 180,
+                max: 80,
                 pattern: /^[a-z0-9-]+$/,
                 messages: {
                     required: "<?= h(__('Slug is required.')) ?>",
-                    max: "<?= h(__('Slug must be 180 characters or fewer.')) ?>",
+                    max: "<?= h(__('Slug must be 80 characters or fewer.')) ?>",
                     pattern: "<?= h(__('Only a–z, 0–9, and hyphens are allowed.')) ?>"
                 }
             },
@@ -215,10 +217,10 @@ $this->Form->setTemplates([
             },
             body: {
                 required: true,
-                max: 2000,
+                max: 1500,
                 messages: {
                     required: "<?= h(__('Content is required.')) ?>",
-                    max: "<?= h(__('Content must be 2000 characters or fewer.')) ?>"
+                    max: "<?= h(__('Content must be 1500 characters or fewer.')) ?>"
                 }
             }
         };

@@ -63,57 +63,135 @@ $sName = $activity->support_worker
  * - else, if referer is present and NOT a shift-note view, use referer
  * - else fallback to Activities::index
  */
-$request      = $this->getRequest();
-$explicitBack = (string)($request->getQuery('back') ?? '');
-$referer      = (string)$request->referer(false);
+$request   = $this->getRequest();
+$selfPath  = Router::url(['controller' => 'Activities', 'action' => 'view', $activity->id], false);
+$referer   = (string)$request->referer(true);
 
-/** detect shift-note / progress-update view URLs */
-$containsShiftView = function (string $url): bool {
-    if ($url === '') {
-        return false;
+$indexAbs  = Router::url(['controller' => 'Activities', 'action' => 'index'], true);
+
+// sticky origin across the whole journey
+$entry = rawurldecode((string)$request->getQuery('entry'));
+if ($entry === '' || $entry === null) {
+    $entry = ($referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) ? $referer : $indexAbs;
+}
+
+// immediate parent: only trust ?back=; do NOT fall back to referer when we already have an entry,
+// otherwise after returning from a child page, "Back" would bounce us back into the child again.
+$explicitBack = rawurldecode((string)$request->getQuery('back'));
+if ($explicitBack === '' && $entry === '' && $referer && parse_url($referer, PHP_URL_PATH) !== $selfPath) {
+    $explicitBack = $referer;
+}
+
+// Prefer explicit back (when supplied), else the original entry/origin.
+$backSafe = $explicitBack !== '' ? $explicitBack : $entry;
+
+
+// Normalise entry/back/backSafe to include the app base prefix if they are root-relative.
+$base = (string)($request->getAttribute('base') ?? ''); // e.g. '/team009-app_fit3048'
+$norm = function (?string $u) use ($base): string {
+    $u = (string)($u ?? '');
+    if ($u === '') return $u;
+    // Absolute URL? Leave as-is.
+    if (preg_match('~^https?://~i', $u)) return $u;
+    // If it starts with '/' but not with the app base, prefix the base.
+    if ($base !== '' && str_starts_with($u, '/') && !str_starts_with($u, $base . '/')) {
+        return $base . $u;
     }
-    $u = strtolower($url);
-    return (
-        strpos($u, '/progress-updates/view') !== false ||
-        strpos($u, '/progressupdates/view') !== false
-    );
+    return $u;
 };
 
-// current activity view path like /activities/view/123
-$currentPath = Router::url(['controller' => 'Activities', 'action' => 'view', $activity->id], false);
+$entry = $norm($entry);
+$explicitBack = $norm($explicitBack);
+$backSafe = $norm($backSafe);
 
-// ignore explicitBack if it points to this same activity, or to a shift-note view
-if ($explicitBack !== '') {
-    $parsed   = parse_url($explicitBack);
-    $backPath = (string)($parsed['path'] ?? '');
-    $isSelf   = ($backPath === $currentPath);
+// Carry the journey origin forward when navigating back to parent (e.g., Goal view)
+// Insert query before any #fragment to keep '#pv/...'
+$__appendQueryBeforeFragment = static function (string $url, string $paramKV): string {
+    if ($url === '') return $url;
+    $hashPos = strpos($url, '#');
+    if ($hashPos !== false) {
+        $head = substr($url, 0, $hashPos);
+        $frag = substr($url, $hashPos);
+        $sep  = (strpos($head, '?') !== false ? '&' : '?');
+        return $head . $sep . $paramKV . $frag;
+    }
+    $sep = (strpos($url, '?') !== false ? '&' : '?');
+    return $url . $sep . $paramKV;
+};
 
-    if ($isSelf || $containsShiftView($explicitBack)) {
-        $explicitBack = '';
+// Prefer a clean /participants#pv/... URL instead of ?entry=... for the final hop
+$participantsIndex   = \Cake\Routing\Router::url(['controller' => 'Participants', 'action' => 'index'], false);
+$pointsToParticipants = function (string $u) use ($participantsIndex): bool {
+    $s = (string)$u;
+    // If absolute, compare by PATH only
+    if (preg_match('~^https?://~i', $s)) {
+        $parts = parse_url($s);
+        $s = (string)($parts['path'] ?? '');
+    }
+    $pathNoQ = preg_replace('~[#?].*$~', '', $s);
+    return rtrim($pathNoQ, '/') === rtrim($participantsIndex, '/');
+};
+// Extract "#pv/..." even if entry is double-encoded
+$extractPvHash = static function (?string $u): string {
+    $s = (string)($u ?? '');
+    for ($i = 0; $i < 3; $i++) {
+        $d = rawurldecode($s);
+        if ($d === $s) break;
+        $s = $d;
+    }
+    $hp = strpos($s, '#');
+    return ($hp !== false) ? substr($s, $hp) : '';
+};
+
+$encodeHash = static function (?string $u): string {
+    $u = (string)($u ?? '');
+    return str_contains($u, '#') ? str_replace('#', '%23', $u) : $u;
+};
+
+
+$pvHash = $extractPvHash($entry);
+
+$entrySafe = $encodeHash($entry);
+
+$stripQueryInFragment = static function (string $u): string {
+    $p = strpos($u, '#');
+    if ($p === false) return $u;
+    $head = substr($u, 0, $p);
+    $frag = substr($u, $p + 1);
+    $frag = preg_replace('~[?&].*$~', '', $frag); // remove everything after first ? or &
+    return $head . '#' . $frag;
+};
+
+// If the target already has "#pv/..", strip any trailing "&entry=..." that may have leaked into the fragment
+$backSafe = $stripQueryInFragment($backSafe);
+
+if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
+    if ($pointsToParticipants($backSafe)) {
+        // Prefer PV hash from entry; else derive from THIS activity’s participant
+        if (strpos($backSafe, '#') === false) {
+            $pid  = (int)($activity->participant_id ?? ($activity->participant?->id ?? 0));
+            $hash = $pvHash !== '' ? $pvHash : ($pid ? ('#pv/' . $pid . '/goals') : '');
+            if ($hash !== '') {
+                $backSafe .= $hash;
+            }
+        }
+        // Do NOT append ?entry= when targeting /participants
+    } else {
+        $backSafe = $__appendQueryBeforeFragment($backSafe, 'entry=' . rawurlencode($entry));
     }
 }
 
-// decide safe back target
-if ($explicitBack !== '' && !$containsShiftView($explicitBack)) {
-    $backSafe = $explicitBack;
-} elseif ($referer !== '' && !$containsShiftView($referer)) {
-    $backSafe = $referer;
-} else {
-    // final fallback: activities index (guardian dashboard问题不会走到这里，因为有正常的back / referer)
-    $backSafe = $fallbackIndexAbs;
-}
 
-/** self URL (absolute) to feed into back param of child pages (progress updates, etc.) */
-$selfBack = $explicitBack !== '' ? $explicitBack : null;
-$selfUrl = Router::url(
-    [
-        'controller' => 'Activities',
-        'action'     => 'view',
-        $activity->id,
-        '?'          => array_filter(['back' => $selfBack]),
-    ],
-    true
-);
+
+
+// self URL to pass down to child pages/modals, preserving entry
+$selfUrl = Router::url([
+    'controller' => 'Activities',
+    'action'     => 'view',
+    $activity->id,
+    '?'          => ['entry' => $entry]
+], true);
+
 
 $statusLabel = $activity->status_label ?? $prettyStatus($activity->status);
 
@@ -171,7 +249,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
 
         <div class="rf-actions" style="display:flex;gap:10px;">
             <?php if ($uiCanEdit($activity)) : ?>
-                <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>?back=<?= urlencode($selfUrl) ?>"
+                <a href="<?= $this->Url->build(['action'=>'edit', $activity->id]) ?>?back=<?= urlencode($selfUrl) ?>&entry=<?= urlencode($entry) ?>"
                    class="btn rf-btn primary js-open-activity-edit"
                    data-activity-id="<?= (int)$activity->id ?>">
                     <?= __('Edit Activity') ?>
@@ -293,7 +371,10 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     <?php if ($activity->ndis_goal): ?>
                         <?= $this->Html->link(
                             h($activity->ndis_goal->title),
-                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id]
+                            ['controller' => 'NdisGoals', 'action' => 'view', $activity->ndis_goal->id, '?' => [
+                                'back'  => $selfUrl,
+                                'entry' => $entrySafe, // '#' encoded to '%23'
+                            ]]
                         ) ?>
                     <?php else: ?>
                         <?= __('—') ?>

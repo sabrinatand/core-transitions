@@ -28,7 +28,7 @@ class NewsEventsTable extends Table
         // Title
         $validator
             ->scalar('title')
-            ->maxLength('title', 160, __('Title must be 160 characters or fewer.'))
+            ->maxLength('title', 80, __('Title must be 80 characters or fewer.'))
             ->requirePresence('title', 'create')
             ->notEmptyString('title', __('Title is required.'))
             ->add('title', 'noAngle', [
@@ -39,7 +39,7 @@ class NewsEventsTable extends Table
         // Slug
         $validator
             ->scalar('slug')
-            ->maxLength('slug', 180, __('Slug must be 180 characters or fewer.'))
+            ->maxLength('slug', 80, __('Slug must be 80 characters or fewer.'))
             ->requirePresence('slug', 'create')
             ->notEmptyString('slug', __('Slug is required.'))
             ->add('slug', 'validFormat', [
@@ -55,10 +55,11 @@ class NewsEventsTable extends Table
             ->inList('kind', ['news', 'event'], __('Invalid type.'));
 
         // Body
+        // Body
         $validator
             ->scalar('body')
-            // keep this in sync with form (2000)
-            ->maxLength('body', 2000, __('Content must be 2000 characters or fewer.'))
+            // keep this in sync with form (1500)
+            ->maxLength('body', 1500, __('Content must be 1500 characters or fewer.'))
             ->requirePresence('body', 'create')
             ->notEmptyString('body', __('Content is required.'))
             ->add('body', 'noAngle', [
@@ -73,9 +74,10 @@ class NewsEventsTable extends Table
             ->allowEmptyString('image_path');
 
         // Image alt
+        // Image alt
         $validator
             ->scalar('image_alt')
-            ->maxLength('image_alt', 160)
+            ->maxLength('image_alt', 80, __('Image alt text must be 80 characters or fewer.'))
             ->allowEmptyString('image_alt')
             ->add('image_alt', 'noAngle', [
                 'rule'    => ['custom', '/^[^<>]*$/'],

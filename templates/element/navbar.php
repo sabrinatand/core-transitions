@@ -233,9 +233,11 @@ $resolveIcon = function (array $link) use ($defaultIcon): string {
     (function(){
         try{
             const MOBILE = window.matchMedia('(max-width: 768px)');
-            const saved  = localStorage.getItem('sbState') || 'collapsed';
-            document.body.classList.toggle('sidebar-expanded', saved === 'expanded');
-            document.body.classList.toggle('sidebar-collapsed', saved !== 'expanded');
+            // Always start in collapsed mode on desktop; ignore any old stored state
+            localStorage.removeItem('sbState');
+            const saved = 'collapsed';
+            document.body.classList.add('sidebar-collapsed');
+            document.body.classList.remove('sidebar-expanded');
 
             // NEW: session flag = immediate one-shot force (no timing race)
             const force = sessionStorage.getItem('sbForceHover') === '1';
@@ -289,9 +291,9 @@ $resolveIcon = function (array $link) use ($defaultIcon): string {
         if (!sidebar || !toggles.length) return;
 
         function setDesktop(state){
+            // Desktop is controlled by hover only; this just ensures base classes.
             BODY.classList.toggle('sidebar-expanded', state === 'expanded');
             BODY.classList.toggle('sidebar-collapsed', state === 'collapsed');
-            localStorage.setItem(KEY, state);
             toggles.forEach(btn => btn.setAttribute('aria-expanded', state === 'expanded' ? 'true' : 'false'));
         }
         function openMobile(){
@@ -308,35 +310,44 @@ $resolveIcon = function (array $link) use ($defaultIcon): string {
             (sidebar.getAttribute('data-open') === 'true') ? closeMobile() : openMobile();
         }
 
-        const saved = localStorage.getItem(KEY);
+        // Ignore any stored state – desktop is always collapsed by default
         if (MOBILE.matches) {
             closeMobile();
             setDesktop('collapsed');
         } else {
-            setDesktop(saved === 'expanded' ? 'expanded' : 'collapsed');
+            setDesktop('collapsed');
         }
 
         toggles.forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', (e) => {
                 if (MOBILE.matches) {
+                    // Mobile: burger opens/closes the drawer
+                    e.preventDefault();
+                    e.stopPropagation();
                     toggleMobile();
                 } else {
-                    const now = BODY.classList.contains('sidebar-expanded') ? 'expanded' : 'collapsed';
-                    setDesktop(now === 'expanded' ? 'collapsed' : 'expanded');
+                    // Desktop: **hard ignore** this click so it can’t lock anything
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return;
                 }
+
                 setTimeout(() => {
-                    if (window.updateSidebarOffsetForModal) window.updateSidebarOffsetForModal();
+                    if (window.updateSidebarOffsetForModal) {
+                        window.updateSidebarOffsetForModal();
+                    }
                 }, 260);
             });
         });
+
 
         MOBILE.addEventListener('change', (e) => {
             if (e.matches) {
                 closeMobile();
                 setDesktop('collapsed');
             } else {
-                const saved = localStorage.getItem(KEY) || 'collapsed';
-                setDesktop(saved);
+                // Desktop: always return to collapsed; hover handles expansion.
+                setDesktop('collapsed');
             }
             if (window.updateSidebarOffsetForModal) window.updateSidebarOffsetForModal();
         });
@@ -457,17 +468,18 @@ $resolveIcon = function (array $link) use ($defaultIcon): string {
 
         toggles.forEach(btn => {
             btn.addEventListener('click', function(ev){
-                ev.preventDefault();
                 if (MOBILE.matches) {
+                    // Mobile: still open/close the drawer
+                    ev.preventDefault();
+                    ev.stopPropagation();
                     toggleMobile();
                 } else {
-                    const expanded = BODY.classList.contains('sidebar-expanded');
-                    BODY.classList.toggle('sidebar-expanded', !expanded);
-                    BODY.classList.toggle('sidebar-collapsed',  expanded);
-                    localStorage.setItem('sbState', expanded ? 'collapsed' : 'expanded');
-                    toggles.forEach(b=>b.setAttribute('aria-expanded', !expanded ? 'true':'false'));
+                    // Desktop: **fully block** this click so it can’t toggle classes anywhere
+                    ev.preventDefault();
+                    ev.stopImmediatePropagation();
+                    return;
                 }
-            }, { passive: true });
+            }, { passive: false });
         });
 
         scrim.addEventListener('click', closeMobile);
@@ -478,9 +490,9 @@ $resolveIcon = function (array $link) use ($defaultIcon): string {
                 BODY.classList.remove('sidebar-expanded');
                 BODY.classList.add('sidebar-collapsed');
             } else {
-                const saved = localStorage.getItem('sbState') || 'collapsed';
-                BODY.classList.toggle('sidebar-expanded', saved === 'expanded');
-                BODY.classList.toggle('sidebar-collapsed', saved !== 'expanded');
+                // Desktop: always collapsed
+                BODY.classList.remove('sidebar-expanded');
+                BODY.classList.add('sidebar-collapsed');
                 closeMobile();
             }
         });
@@ -490,9 +502,9 @@ $resolveIcon = function (array $link) use ($defaultIcon): string {
             BODY.classList.add('sidebar-collapsed');
             BODY.classList.remove('sidebar-expanded');
         } else {
-            const saved = localStorage.getItem('sbState') || 'collapsed';
-            BODY.classList.toggle('sidebar-expanded', saved === 'expanded');
-            BODY.classList.toggle('sidebar-collapsed', saved !== 'expanded');
+            // Desktop: start collapsed; hover scripts handle expansion/hold
+            BODY.classList.add('sidebar-collapsed');
+            BODY.classList.remove('sidebar-expanded');
         }
     });
     document.addEventListener('DOMContentLoaded', function(){
