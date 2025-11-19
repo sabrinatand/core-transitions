@@ -640,12 +640,33 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
     .chip { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.75rem; line-height:1.2; }
     .chip-blue { background:#e0f2ff; color:#0366d6; }
 
+    .goal-acts-li.row-link,
     .act-card.row-link {
-        transition: box-shadow .15s ease, transform .05s ease;
+        position: relative;
         cursor: pointer;
+        transition: box-shadow .16s ease, transform .12s ease;
     }
-    .act-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }
-    .act-card.row-link:active { transform: translateY(1px); }
+
+    .goal-acts-li.row-link:hover,
+    .act-card.row-link:hover {
+        box-shadow: 0 16px 40px rgba(0,0,0,.08);
+        transform: translateY(-1px);
+    }
+
+    .goal-acts-li.row-link:active,
+    .act-card.row-link:active {
+        transform: translateY(1px);
+        box-shadow: 0 8px 22px rgba(0,0,0,.06);
+    }
+
+    .goal-acts-li.row-link:focus-visible,
+    .act-card.row-link:focus-visible {
+        outline: 2px solid #c9a36a;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 1px #c9a36a, 0 10px 26px rgba(0,0,0,.08);
+    }
+
+
 
 
     .btn.rf-btn.gray {
