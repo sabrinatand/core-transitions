@@ -12,6 +12,7 @@
 use Cake\I18n\FrozenTime;
 
 $this->assign('title', __('Activities'));
+$indexAbs = $this->Url->build(['action' => 'index'], ['fullBase' => true]);
 
 $identity = $this->request->getAttribute('identity');
 $authz    = $this->request->getAttribute('authorization');
@@ -390,7 +391,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                         <?php if ($can('edit', $a)) : ?>
                                             <?= $this->Html->link(
                                                 __('Edit'),
-                                                ['action' => 'edit', $a->id, '?' => ['modal' => 1, 'back' => $this->request->getRequestTarget()]],
+                                                ['action' => 'edit', $a->id, '?' => ['modal' => 1, 'back' => $indexAbs]],
                                                 ['role' => 'menuitem', 'class' => 'menu-item js-open-activity-edit'],
                                             ) ?>
                                         <?php endif; ?>
@@ -407,7 +408,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                         <?php endif; ?>
 
                                         <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)) : ?>
-                                            <a href="<?= $this->Url->build(['controller' => 'ProgressUpdates','action' => 'add','?' => ['activity_id' => $a->id, 'modal' => 1, 'back' => $this->request->getRequestTarget()]]) ?>"
+                                            <a href="<?= $this->Url->build(['controller' => 'ProgressUpdates','action' => 'add','?' => ['activity_id' => $a->id, 'modal' => 1, 'back' => $indexAbs]]) ?>"
                                                role="menuitem"
                                                class="menu-item js-open-shiftnote-add"
                                                data-activity-id="<?= (int)$a->id ?>"
@@ -583,7 +584,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                                 '?' => [
                                                     'activity_id' => $a->id,
                                                     'modal'       => 1,
-                                                    'back'        => $this->request->getRequestTarget(),
+                                                    'back'        => $indexAbs,
                                                 ],
                                             ]) ?>"
                                                class="btn rf-btn primary js-open-shiftnote-add"
@@ -1251,7 +1252,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             const view    = encodeURIComponent(params?.view || 'cards');
             const pid     = Number(params?.participant || 0) || 0;
             const gid     = Number(params?.goal || 0) || 0;
-            const backUrl = encodeURIComponent(window.location.href);
+            const backUrl = encodeURIComponent('<?= $indexAbs ?>');
 
             const qs = [
                 'modal=1',
@@ -1335,7 +1336,7 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             document.getElementById('shiftNoteAddModal')?.remove();
 
             const addBase = <?= json_encode($this->Url->build(['controller' => 'ProgressUpdates','action' => 'add']), JSON_UNESCAPED_SLASHES) ?>;
-            const backUrl = encodeURIComponent(window.location.href);
+            const backUrl = encodeURIComponent('<?= $indexAbs ?>');
             const qs = [
                 'modal=1',
                 activityId ? ('activity_id=' + encodeURIComponent(activityId)) : '',

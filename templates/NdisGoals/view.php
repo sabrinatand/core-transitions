@@ -22,10 +22,11 @@ $totalActivities      = count($ndisGoal->activities ?? []);
 $completedActivities  = count(array_filter($ndisGoal->activities ?? [], fn($a) => $a->status === 'done'));
 $progressPercent      = $totalActivities > 0 ? (int)round($completedActivities * 100 / $totalActivities) : 0;
 
-$identity    = $this->request->getAttribute('identity');
-$role        = strtolower((string)($identity?->get('role') ?? ''));
-$isAdmin     = $role === 'admin';
-$isGuardian  = $role === 'guardian';
+$identity        = $this->request->getAttribute('identity');
+$role            = strtolower((string)($identity?->get('role') ?? ''));
+$isAdmin         = $role === 'admin';
+$isGuardian      = $role === 'guardian';
+$isSupportworker = $role === 'supportworker';
 
 $isArchived  = ((int)($ndisGoal->is_archived ?? 0) === 1)
     || strtolower((string)($ndisGoal->status ?? '')) === 'archived'
@@ -145,6 +146,40 @@ $encodeHash = static function (?string $u): string {
     return str_contains($u, '#') ? str_replace('#', '%23', $u) : $u;
 };
 
+
+// --- NDIS Goals index detectors (keep URLs clean when returning to index/archived)
+$goalsIndexWithBase = $this->Url->build(['controller' => 'NdisGoals', 'action' => 'index'], ['fullBase' => false]);
+$goalsArchivedWithBase = $this->Url->build(['controller' => 'NdisGoals', 'action' => 'archived'], ['fullBase' => false]);
+
+$goalsIndexNoBase = $toPathNoBase($goalsIndexWithBase);
+$goalsArchivedNoBase = $toPathNoBase($goalsArchivedWithBase);
+
+$pointsToGoalsIndex = static function (string $u) use ($goalsIndexNoBase, $goalsArchivedNoBase): bool {
+    $pathNoQ = preg_replace('~[#?].*$~', '', (string)$u);
+    $pathNoQ = rtrim($pathNoQ, '/');
+    return $pathNoQ === rtrim($goalsIndexNoBase, '/') || $pathNoQ === rtrim($goalsArchivedNoBase, '/');
+};
+
+// Remove a single query parameter from a URL while preserving any #fragment.
+$__stripParam = static function (string $url, string $param): string {
+    $hashPos = strpos($url, '#');
+    $frag = ($hashPos !== false) ? substr($url, $hashPos) : '';
+    $head = ($hashPos !== false) ? substr($url, 0, $hashPos) : $url;
+
+    $parts = parse_url($head) ?: [];
+    $path = (string)($parts['path'] ?? '');
+    $qs = [];
+
+    if (!empty($parts['query'])) {
+        parse_str($parts['query'], $qs);
+        unset($qs[$param]);
+    }
+
+    $query = http_build_query($qs);
+    return $path . ($query ? ('?' . $query) : '') . $frag;
+};
+
+
 $pvHash = $extractPvHash($entry);
 
 $entryPathSafe = $encodeHash($entryPath);
@@ -160,18 +195,20 @@ $stripQueryInFragment = static function (string $u): string {
 
 $backSafe = $stripQueryInFragment($backSafe);
 
-if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
+if ($entry !== '') {
     if ($pointsToParticipants($backSafe)) {
         // Prefer PV hash from entry; else derive from THIS goal’s participant
         if (strpos($backSafe, '#') === false) {
             $pid  = (int)($ndisGoal->participant_id ?? ($ndisGoal->participant?->id ?? 0));
             $hash = $pvHash !== '' ? $pvHash : ($pid ? ('#pv/' . $pid . '/goals') : '');
-            if ($hash !== '') {
-                $backSafe .= $hash;
-            }
+            if ($hash !== '') $backSafe .= $hash;
         }
-        // do NOT append ?entry when targeting /participants
-    } else {
+        // never append ?entry for /participants
+    } elseif ($pointsToGoalsIndex($backSafe)) {
+        // keep the Goals index/archived URL clean — strip any pre-existing entry
+        $backSafe = $__stripParam($backSafe, 'entry');
+    } elseif (strpos($backSafe, 'entry=') === false) {
+        // propagate origin everywhere else
         $backSafe = $__appendQueryBeforeFragment($backSafe, 'entry=' . rawurlencode($entry));
     }
 }
@@ -198,7 +235,7 @@ if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
         <h1 class="rf-title" id="goalPageTitle"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
-            <?php if (!$isGuardian && !$isArchived): ?>
+            <?php if (($isAdmin || $isSupportworker) && !$isArchived): ?>
                 <?php
                 $gid = (int)$ndisGoal->id;
                 $pid = (int)($ndisGoal->participant_id ?? $ndisGoal->participant?->id ?? 0);
@@ -262,11 +299,26 @@ if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
                     ) ?>
 
                     <?php
-                    $redir = $this->Url->build(['controller'=>'NdisGoals','action'=>'archived'], ['fullBase'=>true]);
+                    // Prefer the immediate parent if available, else the journey origin.
+                    // If that target is an Activities "view/:id" page, redirect to Activities index instead
+                    $activitiesIndexAbs = $this->Url->build(['controller' => 'Activities', 'action' => 'index'], ['fullBase' => true]);
+                    $maybeTarget        = $backSafe !== '' ? $backSafe : $entry;
+
+                    // Use the already-defined $toPathNoBase helper above to normalise, then strip query/fragment
+                    $maybePathNoBase = $toPathNoBase($maybeTarget);
+                    $maybePathNoBase = preg_replace('~[#?].*$~', '', $maybePathNoBase);
+                    $pointsToActivitiesView = (bool)preg_match('~^/activities/view/\d+$~i', rtrim($maybePathNoBase, '/'));
+
+                    $redirAbs   = $pointsToActivitiesView
+                        ? $activitiesIndexAbs
+                        : $this->Url->build($maybeTarget, ['fullBase' => true]);
+
+                    $redirParam = str_replace('#', '%23', $redirAbs); // keep fragment inside ?redirect=
+
                     ?>
                     <?= $this->Html->link(
                         __('Delete'),
-                        ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id, '?' => ['redirect' => $redir]],
+                        ['controller' => 'NdisGoals', 'action' => 'delete', $ndisGoal->id, '?' => ['redirect' => $redirParam]],
                         [
                             'class'              => 'btn rf-btn danger',
                             'data-confirm'       => true,
@@ -311,16 +363,15 @@ if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
             <h4 class="pul-subtitle"><?= __('Goal Overview') ?></h4>
 
             <div class="pul-info">
+                <?php
+                $pName = $ndisGoal->hasValue('participant')
+                    ? trim(($ndisGoal->participant->first_name ?? '') . ' ' . ($ndisGoal->participant->last_name ?? ''))
+                    : null;
+                ?>
                 <p><strong><?= __('Participant: ') ?></strong>
-                    <?php if ($ndisGoal->hasValue('participant')): ?>
-                        <?= $this->Html->link(
-                            h(trim(($ndisGoal->participant->first_name ?? '') . ' ' . ($ndisGoal->participant->last_name ?? ''))),
-                            ['controller'=>'Participants','action'=>'view',$ndisGoal->participant->id]
-                        ) ?>
-                    <?php else: ?>
-                        <?= __('Not Available') ?>
-                    <?php endif; ?>
+                    <?= $pName !== '' ? h($pName) : __('Not Available') ?>
                 </p>
+
 
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($ndisGoal->status) ?>">
@@ -331,9 +382,16 @@ if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
 
             <div class="pul-info">
                 <p><strong><?= __('Target Date: ') ?></strong> <?= h($ndisGoal->target_date) ?: '—' ?></p>
-                <p><strong><?= __('Goal ID: ') ?></strong> <?= $this->Number->format($ndisGoal->id) ?></p>
+
+                <?php if ($isAdmin): ?>
+                    <p><strong><?= __('Goal ID: ') ?></strong> <?= $this->Number->format($ndisGoal->id) ?></p>
+                <?php endif; ?>
+
                 <p><strong><?= __('Created: ') ?></strong> <?= h($ndisGoal->created) ?></p>
-                <p><strong><?= __('Modified: ') ?></strong> <?= h($ndisGoal->modified) ?></p>
+
+                <?php if ($isAdmin): ?>
+                    <p><strong><?= __('Modified: ') ?></strong> <?= h($ndisGoal->modified) ?></p>
+                <?php endif; ?>
             </div>
 
             <div class="pul-info">

@@ -128,7 +128,7 @@ class PagesController extends AppController
             }
 
             $NdisGoals = $this->fetchTable('NdisGoals');
-            $goals = $NdisGoals->find('active')
+            $goals = $NdisGoals->find()
                 ->select([
                     'NdisGoals.id', 'NdisGoals.title', 'NdisGoals.description',
                     'NdisGoals.status', 'NdisGoals.target_date', 'NdisGoals.difficulty',
@@ -136,6 +136,7 @@ class PagesController extends AppController
                 ])
                 ->where([
                     'NdisGoals.participant_id'    => $participant->id,
+                    'NdisGoals.is_archived'       => 0, // only non-archived goals
                     'NdisGoals.status IN'         => ['planned', 'in_progress', 'on_hold', 'completed'],
                     'NdisGoals.show_on_dashboard' => true,
                 ])

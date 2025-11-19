@@ -45,7 +45,7 @@ foreach ($allNonArchivedGoals as $g) {
 $visibleGoals = array_slice(
     array_values(array_filter(
         $allNonArchivedGoals,
-        fn($g) => in_array((string)($g->status ?? ''), ['planned','in_progress'], true)
+        fn($g) => in_array((string)($g->status ?? ''), ['planned','in_progress','completed'], true)
     )), 0, 5
 );
 
@@ -57,7 +57,15 @@ $supportTeam = isset($supportTeam)
 /** icons for headings */
 $goalsIcon      = $this->Url->image('goals.png');
 $milestonesIcon = $this->Url->image('milestones.png');
-$trophyIcon = $this->Url->image('trophy.png');
+$trophyIcon     = $this->Url->image('trophy.png');
+
+/**
+ * When a participant clicks "View Details" on a goal from this dashboard,
+ * we want the Goal page "Back" button to simply return them here.
+ * We use the participant dashboard/index URL as the ?entry=... param.
+ */
+// Send them back to "/" (their home page) when leaving a goal
+$participantEntry = '/';
 ?>
 
 <section class="pdb-shell">
@@ -336,17 +344,25 @@ $trophyIcon = $this->Url->image('trophy.png');
                             </div>
 
                             <div class="goal-footer">
-                                <div class="act-count"><?= $actDone ?>/<?= $actTotal ?> <?= __('Activities Completed') ?></div>
+                                <div class="act-count">
+                                    <?= $actDone ?>/<?= $actTotal ?> <?= __('Activities Completed') ?>
+                                </div>
                                 <div class="goal-actions">
-                                    <button
-                                        class="btn-sm"
-                                        data-goal='<?= h(json_encode([
-                                            'title'       => (string)$g->title,
-                                            'description' => (string)($g->description ?? ''),
-                                            'status'      => $label((string)$g->status),
-                                            'target'      => $safeTarget,
-                                        ], JSON_UNESCAPED_UNICODE)) ?>'
-                                        onclick="openGoalModal(this)"><?= __('View Details') ?></button>
+                                    <?= $this->Html->link(
+                                        __('View Details'),
+                                        [
+                                            'controller' => 'NdisGoals',
+                                            'action'     => 'view',
+                                            $g->id,
+                                            '?' => [
+                                                'entry' => $participantEntry,
+                                            ],
+                                        ],
+                                        [
+                                            'class' => 'btn-sm',
+                                            'role'  => 'button',
+                                        ]
+                                    ) ?>
                                 </div>
                             </div>
                         </article>

@@ -681,26 +681,67 @@ class NdisGoalsController extends AppController
 
         $ok ? $this->Flash->success($msg) : $this->Flash->error($msg);
 
-        // Read redirect from query/body, then normalize to a safe URL.
-        $redirect = (string)($this->request->getQuery('redirect')
-            ?? $this->request->getData('redirect') ?? '');
+        // Read desired return target: prefer explicit ?redirect, else fall back to ?back / ?entry / Referer.
+        $redirectRaw = (string)(
+            $this->request->getQuery('redirect')
+            ?? $this->request->getData('redirect')
+            ?? $this->request->getQuery('back')
+            ?? $this->request->getData('back')
+            ?? $this->request->getQuery('entry')
+            ?? ''
+        );
 
-        // If it’s URL-encoded (because it came in as a query param), decode once.
-        if ($redirect !== '') {
-            $decoded = urldecode($redirect);
+        // Decode once (our view percent-encodes '#' so fragments survive).
+        $decoded = $redirectRaw !== '' ? urldecode($redirectRaw) : '';
 
-            // Normalize to absolute URL using Router (works for absolute or app-relative).
-            // Router::url(string|array, true) returns fullBase URL.
+        // Normalise to absolute, accepting absolute inputs as-is.
+        $normalized = '';
+        if ($decoded !== '') {
             try {
                 $normalized = \Cake\Routing\Router::url($decoded, true);
             } catch (\Throwable $e) {
                 $normalized = '';
             }
+        }
 
-            if ($normalized !== '') {
+        // Same-origin guard (avoid accidental open-redirects) + avoid dead Activities view targets.
+        if ($normalized !== '') {
+            $app = parse_url(\Cake\Routing\Router::fullBaseUrl());
+            $tgt = parse_url($normalized);
+            $sameOrigin = !isset($tgt['host']) || strcasecmp($tgt['host'] ?? '', $app['host'] ?? '') === 0;
+
+            if ($sameOrigin) {
+                // Strip app base from path for reliable matching
+                $base = (string)($this->request->getAttribute('base') ?? '');
+                $path = (string)($tgt['path'] ?? '/');
+                if ($base !== '' && str_starts_with($path, rtrim($base, '/') . '/')) {
+                    $path = substr($path, strlen(rtrim($base, '/')));
+                    if ($path === '' || $path[0] !== '/') $path = '/' . ltrim($path, '/');
+                }
+                $path = rtrim($path, '/');
+
+                // If redirect target is an Activities view page, go to Activities index instead
+                if (preg_match('~^/activities/view/\d+$~i', $path)) {
+                    return $this->redirect(['controller' => 'Activities', 'action' => 'index']);
+                }
+
                 return $this->redirect($normalized);
             }
         }
+
+        // As a last resort, use HTTP referer if present and same-origin.
+        $ref = (string)($this->request->referer(true) ?? '');
+        if ($ref !== '') {
+            $app = parse_url(\Cake\Routing\Router::fullBaseUrl());
+            $tgt = parse_url($ref);
+            $sameOrigin = !isset($tgt['host']) || strcasecmp($tgt['host'] ?? '', $app['host'] ?? '') === 0;
+            if ($sameOrigin) {
+                return $this->redirect($ref);
+            }
+        }
+
+        // Fallback: archived list (only archived goals can be deleted)
+        return $this->redirect(['controller' => 'NdisGoals', 'action' => 'archived']);
 
         // Fallback: always go back to Archived (only archived goals can be deleted)
         return $this->redirect(['controller' => 'NdisGoals', 'action' => 'archived']);
