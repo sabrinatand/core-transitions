@@ -22,10 +22,11 @@ $totalActivities      = count($ndisGoal->activities ?? []);
 $completedActivities  = count(array_filter($ndisGoal->activities ?? [], fn($a) => $a->status === 'done'));
 $progressPercent      = $totalActivities > 0 ? (int)round($completedActivities * 100 / $totalActivities) : 0;
 
-$identity    = $this->request->getAttribute('identity');
-$role        = strtolower((string)($identity?->get('role') ?? ''));
-$isAdmin     = $role === 'admin';
-$isGuardian  = $role === 'guardian';
+$identity        = $this->request->getAttribute('identity');
+$role            = strtolower((string)($identity?->get('role') ?? ''));
+$isAdmin         = $role === 'admin';
+$isGuardian      = $role === 'guardian';
+$isSupportworker = $role === 'supportworker';
 
 $isArchived  = ((int)($ndisGoal->is_archived ?? 0) === 1)
     || strtolower((string)($ndisGoal->status ?? '')) === 'archived'
@@ -234,7 +235,7 @@ if ($entry !== '') {
         <h1 class="rf-title" id="goalPageTitle"><?= h($ndisGoal->title) ?></h1>
 
         <div class="rf-actions" style="display:flex;gap:10px;">
-            <?php if (!$isGuardian && !$isArchived): ?>
+            <?php if (($isAdmin || $isSupportworker) && !$isArchived): ?>
                 <?php
                 $gid = (int)$ndisGoal->id;
                 $pid = (int)($ndisGoal->participant_id ?? $ndisGoal->participant?->id ?? 0);
@@ -370,9 +371,16 @@ if ($entry !== '') {
 
             <div class="pul-info">
                 <p><strong><?= __('Target Date: ') ?></strong> <?= h($ndisGoal->target_date) ?: '—' ?></p>
-                <p><strong><?= __('Goal ID: ') ?></strong> <?= $this->Number->format($ndisGoal->id) ?></p>
+
+                <?php if ($isAdmin): ?>
+                    <p><strong><?= __('Goal ID: ') ?></strong> <?= $this->Number->format($ndisGoal->id) ?></p>
+                <?php endif; ?>
+
                 <p><strong><?= __('Created: ') ?></strong> <?= h($ndisGoal->created) ?></p>
-                <p><strong><?= __('Modified: ') ?></strong> <?= h($ndisGoal->modified) ?></p>
+
+                <?php if ($isAdmin): ?>
+                    <p><strong><?= __('Modified: ') ?></strong> <?= h($ndisGoal->modified) ?></p>
+                <?php endif; ?>
             </div>
 
             <div class="pul-info">

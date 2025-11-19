@@ -21,6 +21,11 @@ $activityLabel = $activityTitle !== '' ? ($activityTitle . ' (' . $activityCode 
 
 $authz    = $this->request->getAttribute('authorization');
 $identity = $this->request->getAttribute('identity');
+
+$role            = strtolower((string)($identity?->get('role') ?? ''));
+$isAdmin         = $role === 'admin';
+$isSupportworker = $role === 'supportworker';
+
 $can = function (string $ability) use ($authz, $identity, $activity): bool {
     return $authz && $identity ? (bool)$authz->can($identity, $ability, $activity) : false;
 };
@@ -377,9 +382,11 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                         <?= h($statusLabel) ?>
                     </span>
                 </p>
-                <p><strong><?= __('Milestone: ') ?></strong>
-                    <?= (int)$activity->is_milestone === 1 ? __('Yes') : __('No') ?>
-                </p>
+                <?php if ($isAdmin || $isSupportworker): ?>
+                    <p><strong><?= __('Milestone: ') ?></strong>
+                        <?= (int)$activity->is_milestone === 1 ? __('Yes') : __('No') ?>
+                    </p>
+                <?php endif; ?>
             </div>
             <div class="pul-info">
                 <p><strong><?= __('Goal: ') ?></strong>
@@ -425,14 +432,16 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             </blockquote>
         </div>
 
-        <!-- Meta -->
-        <div class="pul-card">
-            <h4 class="pul-subtitle"><?= __('Details & History') ?></h4>
-            <div class="pul-info">
-                <p><strong><?= __('Created: ') ?></strong><?= h($fmtDateTime($activity->created)) ?></p>
-                <p><strong><?= __('Modified: ') ?></strong><?= h($fmtDateTime($activity->modified)) ?></p>
+        <?php if ($isAdmin): ?>
+            <!-- Meta -->
+            <div class="pul-card">
+                <h4 class="pul-subtitle"><?= __('Details & History') ?></h4>
+                <div class="pul-info">
+                    <p><strong><?= __('Created: ') ?></strong><?= h($fmtDateTime($activity->created)) ?></p>
+                    <p><strong><?= __('Modified: ') ?></strong><?= h($fmtDateTime($activity->modified)) ?></p>
+                </div>
             </div>
-        </div>
+        <?php endif; ?>
     </div>
 
     <div class="rf-actions" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
