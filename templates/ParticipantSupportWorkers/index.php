@@ -252,8 +252,8 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                             <div class="task-card-main">
                                 <div class="task-card-title-row">
                                     <h2 class="task-card-title"><?= h($pname) ?></h2>
-                                    <span class="task-card-id muted">#<?= $pid ?></span>
                                 </div>
+
                                 <div class="task-card-sub muted">
                                     <?= h($summary) ?>
                                 </div>
@@ -301,64 +301,70 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                             <ul class="asw-list" id="swlist-<?= $pid ?>">
                                 <?php if (empty($links)) : ?>
                                     <li class="asw-list-empty"><?= __('No support workers yet.') ?></li>
-                                <?php else :
-                                    foreach ($links as $L) : ?>
+                                <?php else : ?>
+                                    <?php foreach ($links as $L) : ?>
                                         <?php
-                                        $J = $getVal($L, ['_joinData']);
                                         $accountId = (int)($getVal($L, ['account_id','id']) ?? 0);
                                         $firstName = (string)($getVal($L, ['first_name']) ?? '');
                                         $lastName  = (string)($getVal($L, ['last_name'])  ?? '');
                                         $email     = (string)($getVal($L, ['email'])      ?? '');
                                         $display   = trim($firstName . ' ' . $lastName) ?: ($email ?: '#' . $accountId);
-                                        $linkId    = (int)($getVal($L, ['link_id']) ?? $getVal($J, ['id']) ?? 0);
+                                        $linkId    = (int)($getVal($L, ['link_id']) ?? 0);
 
-                                        $startDt   = $toDate($getVal($J, ['start_date','startDate']) ?? $getVal($L, ['start_date','startDate']));
-                                        $endDt     = $toDate($getVal($J, ['end_date','endDate'])     ?? $getVal($L, ['end_date','endDate']));
-                                        $createdDt = $toDate($getVal($J, ['created','created_at'])  ?? $getVal($L, ['created','created_at']));
-                                        $modifiedDt = $toDate(
-                                            $getVal($J, ['modified','modified_at','updated','updated_at']) ??
-                                            $getVal($L, ['modified','modified_at','updated','updated_at']),
-                                        );
+                                        $J = $getVal($L, ['_joinData']);
 
-                                                                        $isActive    = !$endDt || $endDt >= $today;
-                                                                        $statusChip  = $isActive ? 'asw-chip asw-chip--green' : 'asw-chip asw-chip--grey';
+                                        $startRaw    = $getVal($J, ['start_date','startDate'])    ?? $getVal($L, ['start_date','startDate']);
+                                        $endRaw      = $getVal($J, ['end_date','endDate'])        ?? $getVal($L, ['end_date','endDate']);
+                                        $createdRaw  = $getVal($J, ['created','created_at'])      ?? $getVal($L, ['created','created_at']);
+                                        $modifiedRaw = $getVal($J, ['modified','modified_at','updated','updated_at'])
+                                            ?? $getVal($L, ['modified','modified_at','updated','updated_at']);
 
-                                                                        $accountUrl = $this->Url->build([
-                                                                            'controller' => 'Accounts',
-                                                                            'action'     => 'view',
-                                                                            $accountId,
-                                                                            '?' => array_filter([
-                                                                                'assignment_id'  => $linkId ?: null,
-                                                                                'participant_id' => $pid ?: null,
-                                                                            ]),
-                                                                        ]);
+
+                                        $startDt   = $toDate($startRaw);
+                                        $endDt     = $toDate($endRaw);
+                                        $createdDt = $toDate($createdRaw);
+                                        $modifiedDt = $toDate($modifiedRaw);
+
+                                        $accountUrl = $this->Url->build([
+                                            'controller' => 'Accounts',
+                                            'action'     => 'view',
+                                            $accountId,
+                                            '?' => array_filter([
+                                                'assignment_id'  => $linkId ?: null,
+                                                'participant_id' => $pid ?: null,
+                                            ]),
+                                        ]);
                                         ?>
-                                    <li class="asw-item sw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
-                                        <div class="asw-left">
-                                            <a class="asw-person" href="<?= $accountUrl ?>">
-                                                <span class="asw-person-name"><?= h($display) ?></span>
-                                                <?php if ($email !== '') : ?>
-                                                    <span class="asw-person-email"><?= h($email) ?></span>
-                                                <?php endif; ?>
-                                            </a>
-                                        </div>
+                                        <li class="asw-item sw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
+                                            <div class="asw-left">
+                                                <a class="asw-person" href="<?= $accountUrl ?>">
+                                                    <span class="asw-person-name"><?= h($display) ?></span>
+                                                    <?php if ($email !== '') : ?>
+                                                        <span class="asw-person-email"><?= h($email) ?></span>
+                                                    <?php endif; ?>
+                                                </a>
+                                            </div>
 
-                                        <div class="asw-right">
-                                            <span class="asw-chip"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
-                                            <span class="asw-chip"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
-                                            <span class="<?= $statusChip ?>"><?= $isActive ? __('Active') : __('Ended') ?></span>
-                                            <span class="asw-chip" title="<?= h(__('Assigned at')) ?>"><?= __('Assigned:') ?> <?= h($fmtDT($createdDt)) ?></span>
-                                            <span class="asw-chip" title="<?= h(__('Last updated')) ?>"><?= __('Updated:') ?> <?= h($fmtDT($modifiedDt)) ?></span>
+                                            <div class="asw-right">
+                                                <span class="asw-chip"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
+                                                <span class="asw-chip"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
 
-                                            <button class="asw-link asw-link--danger js-psw-remove" type="button" data-link-id="<?= $linkId ?>">
-                                                <?= __('Remove') ?>
-                                            </button>
-                                        </div>
-                                    </li>
-                                    <?php endforeach;
-                                endif; ?>
+                                                <button
+                                                    class="btn rf-btn btn-remove js-psw-remove"
+                                                    type="button"
+                                                    data-link-id="<?= $linkId ?>"
+                                                >
+                                                    <?= __('Remove') ?>
+                                                </button>
+
+                                            </div>
+
+                                        </li>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </ul>
                         </div>
+
                     </article>
                 <?php endforeach; ?>
             </div>
@@ -378,11 +384,10 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
 </section>
 
 <style>
-    /* --- layout to mimic the task cards --- */
     .task-grid {
         display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
+        flex-direction: column;
+        gap: 18px;
         margin-top: 18px;
     }
     .task-card {
@@ -391,10 +396,10 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         border-radius: 10px;
         border: 1px solid #e5e7eb;
         box-shadow: 0 2px 6px rgba(15,23,42,0.08);
-        padding: 14px 18px 10px 26px;
+        padding: 18px 24px 16px 30px;
         display: flex;
         flex-direction: column;
-        flex: 1 1 100%;
+        flex: 1 1 auto;
         cursor: pointer;
         transition: box-shadow .15s ease, transform .15s ease;
     }
@@ -434,22 +439,19 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         margin-bottom: 4px;
     }
     .task-card-title {
-        font-size: 1rem;
+        font-size: 1.5rem;
         font-weight: 600;
         margin: 0;
     }
-    .task-card-id {
-        font-size: 0.85rem;
-    }
     .task-card-sub {
-        font-size: 0.88rem;
+        font-size: 0.98rem;
         margin-bottom: 6px;
     }
     .task-card-meta {
         margin-top: 4px;
     }
     .task-card-status {
-        font-size: 0.78rem;
+        font-size: 0.98rem;
     }
     .task-card-actions {
         display: flex;
@@ -464,14 +466,19 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
     }
     .task-card-toggle {
         border: none;
-        background: #f3f4f6;
+        background: none;
+        color: grey;
         border-radius: 999px;
-        width: 32px;
-        height: 32px;
+        width: 12px;
+        height: 30px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         cursor: pointer;
+    }
+    .task-card-toggle:hover {
+        background: none;
+        color: darkgrey;
     }
     .task-card-toggle .material-symbols-outlined {
         font-size: 20px;
@@ -485,21 +492,64 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         padding-top: 10px;
     }
     .asw-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-    .asw-list-empty {
-        font-size: 0.9rem;
-        color: #6b7280;
-    }
-    .asw-empty {
-        margin-top: 30px;
-        text-align: center;
-    }
-    .asw-empty-text {
-        color: #6b7280;
-    }
+        .asw-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .asw-list-empty {
+            font-size: 0.95rem;
+            color: #6b7280;
+        }
+
+        .asw-person-name {
+            font-size: 1rem;
+            font-weight: 500;
+        }
+        .asw-person-email {
+            font-size: 0.95rem;
+        }
+
+        .asw-chip {
+            display: inline-flex;
+            align-items: center;
+            font-size: 0.95rem;
+        }
+
+        .asw-link,
+        .asw-link--danger {
+            font-size: 0.95rem;
+        }
+
+        .asw-empty {
+            margin-top: 30px;
+            text-align: center;
+        }
+        .asw-empty-text {
+            color: #6b7280;
+            font-size: 1rem;
+        }
+        .asw-right .btn.btn-remove {
+            border-radius: 999px;
+            border: 1px solid #b91c1c;
+            background: transparent;
+            color: #b91c1c;
+            height: 20px;
+            padding: 4px 10px;
+            font-size: 1rem;
+            line-height: 1;
+            font-weight: 500;
+            letter-spacing: 0.03em;
+            box-sizing: border-box;
+        }
+
+        .asw-right .btn.btn-remove:hover {
+            background: #fee2e2;
+            border-color: #b91c1c;
+            color: #7f1d1d;
+        }
+
+
 </style>
 
 <script>

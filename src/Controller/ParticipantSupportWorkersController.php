@@ -230,10 +230,20 @@ class ParticipantSupportWorkersController extends AppController
         $this->Authorization->skipAuthorization();
         $this->request->allowMethod(['post']);
 
-        $aid   = (int)($this->request->getData('account_id') ?? 0);
-        $pid   = (int)($this->request->getData('participant_id') ?? 0);
-        $start = trim((string)($this->request->getData('start_date') ?? ''));
-        $end   = trim((string)($this->request->getData('end_date') ?? ''));
+        $aid = (int)($this->request->getData('account_id') ?? 0);
+        $pid = (int)($this->request->getData('participant_id') ?? 0);
+
+        // Accept both start_date / end_date and startDate / endDate
+        $start = trim((string)(
+            $this->request->getData('start_date')
+            ?? $this->request->getData('startDate')
+            ?? ''
+        ));
+        $end = trim((string)(
+            $this->request->getData('end_date')
+            ?? $this->request->getData('endDate')
+            ?? ''
+        ));
 
         if ($aid <= 0 || $pid <= 0) {
             return $this->response->withType('application/json')
@@ -246,14 +256,19 @@ class ParticipantSupportWorkersController extends AppController
 
         $link = $this->ParticipantSupportWorkers->newEmptyEntity();
         $data = ['account_id' => $aid, 'participant_id' => $pid];
-        if ($start !== '') { $data['start_date'] = $start; }
-        if ($end   !== '') { $data['end_date']   = $end;   }
+
+        if ($start !== '') {
+            $data['start_date'] = $start;
+        }
+        if ($end !== '') {
+            $data['end_date'] = $end;
+        }
 
         $link = $this->ParticipantSupportWorkers->patchEntity($link, $data);
 
         if (!$link->getErrors() && $this->ParticipantSupportWorkers->save($link)) {
             $Accounts = $this->fetchTable('Accounts');
-            $sw = $Accounts->get($aid, ['fields'=>['id','first_name','last_name','email']]);
+            $sw = $Accounts->get($aid, ['fields' => ['id','first_name','last_name','email']]);
 
             return $this->response->withType('application/json')
                 ->withStringBody(json_encode([
@@ -265,7 +280,7 @@ class ParticipantSupportWorkersController extends AppController
                         'last_name'  => (string)($sw->last_name ?? ''),
                         'email'      => (string)($sw->email ?? ''),
                         'start_date' => $link->start_date ? $link->start_date->format('Y-m-d') : null,
-                        'end_date'   => $link->end_date ? $link->end_date->format('Y-m-d') : null,
+                        'end_date'   => $link->end_date   ? $link->end_date->format('Y-m-d')   : null,
                     ],
                 ]));
         }
@@ -278,6 +293,7 @@ class ParticipantSupportWorkersController extends AppController
                 'errors'  => $link->getErrors(),
             ]));
     }
+
 
     /**
      * AJAX: unlink by link id
