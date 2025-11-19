@@ -45,7 +45,7 @@ foreach ($allNonArchivedGoals as $g) {
 $visibleGoals = array_slice(
     array_values(array_filter(
         $allNonArchivedGoals,
-        fn($g) => in_array((string)($g->status ?? ''), ['planned','in_progress'], true)
+        fn($g) => in_array((string)($g->status ?? ''), ['planned','in_progress','completed'], true)
     )), 0, 5
 );
 
