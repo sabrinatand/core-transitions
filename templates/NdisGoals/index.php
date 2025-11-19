@@ -508,8 +508,9 @@ $entrySafe = $encodeHash($entryParam);
         const filterForm  = document.getElementById('goals-filter-form');
         const clearBtn    = document.getElementById('goalsFilterClear');
 
-        const OPEN_KEY   = 'ndisGoals.openGoalId';
-        const SCROLL_KEY = 'ndisGoals.scrollY';
+        const OPEN_KEY     = 'ndisGoals.openGoalId';   // existing: which goal to focus
+        const EXPANDED_KEY = 'ndisGoals.expanded';     // 'true' | 'false' — was the card open?
+        const SCROLL_KEY   = 'ndisGoals.scrollY';
 
         function ensureHidden(name){
             if (!searchForm) return null;
@@ -727,11 +728,14 @@ $entrySafe = $encodeHash($entryParam);
                 if (body && window.enhanceRecentActivities) window.enhanceRecentActivities(body);
             }
 
-            if (opts.remember) {
+            if (opts.forget) {
                 const id = card.getAttribute('data-goal-id');
-                if (id) sessionStorage.setItem(OPEN_KEY, String(id));
+                if (id) {
+                    sessionStorage.setItem(OPEN_KEY, String(id));       // keep focus on same goal
+                    sessionStorage.setItem(EXPANDED_KEY, 'false');      // remember it was closed
+                }
             }
-        }
+        } // ← close openCardDetails here
 
         function closeCardDetails(card, opts={forget:true}) {
             const expander = card.querySelector('.expander');
@@ -757,7 +761,10 @@ $entrySafe = $encodeHash($entryParam);
                     a.addEventListener('click', () => {
                         const id = card.getAttribute('data-goal-id');
                         if (id) {
+                            const isOpen =
+                                card.querySelector('.expander')?.getAttribute('aria-expanded') === 'true';
                             sessionStorage.setItem(OPEN_KEY, String(id));
+                            sessionStorage.setItem(EXPANDED_KEY, isOpen ? 'true' : 'false');
                             sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || 0));
                         }
                     });
@@ -790,7 +797,10 @@ $entrySafe = $encodeHash($entryParam);
                         if (a.classList?.contains('js-goal-edit') || a.hasAttribute('data-edit-url')) return;
                         const id = card.getAttribute('data-goal-id');
                         if (id) {
+                            const isOpen =
+                                card.querySelector('.expander')?.getAttribute('aria-expanded') === 'true';
                             sessionStorage.setItem(OPEN_KEY, String(id));
+                            sessionStorage.setItem(EXPANDED_KEY, isOpen ? 'true' : 'false');
                             sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || 0));
                         }
                     });
@@ -802,41 +812,56 @@ $entrySafe = $encodeHash($entryParam);
             const opened = document.querySelector('.goal-card .details.open');
             if (opened) {
                 const card = opened.closest('.goal-card');
-                const id = card?.getAttribute('data-goal-id');
+                const id = card.getAttribute('data-goal-id');
                 if (id) {
+                    const isOpen =
+                        card.querySelector('.expander')?.getAttribute('aria-expanded') === 'true';
                     sessionStorage.setItem(OPEN_KEY, String(id));
+                    sessionStorage.setItem(EXPANDED_KEY, isOpen ? 'true' : 'false');
                     sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || 0));
                 }
             }
         });
 
-        function restoreOpenCard() {
-            const id = sessionStorage.getItem(OPEN_KEY);
-            if (!id) return;
-            const esc = window.CSS && CSS.escape ? CSS.escape(id) : id.replace(/"/g, '\\"');
-            const card = document.querySelector(`.goal-card[data-goal-id="${esc}"]`);
-            if (!card) return;
+            function restoreOpenCard() {
+                const id = sessionStorage.getItem(OPEN_KEY);
+                if (!id) return;
+                const esc = window.CSS && CSS.escape ? CSS.escape(id) : id.replace(/"/g, '\\"');
+                const card = document.querySelector(`.goal-card[data-goal-id="${esc}"]`);
+                if (!card) return;
 
-            openCardDetails(card, {remember:false});
-
-            const savedY = sessionStorage.getItem(SCROLL_KEY);
-            const y = savedY !== null ? parseInt(savedY || '0', 10) : NaN;
-            if (savedY !== null && !Number.isNaN(y) && y >= 0) {
-                setTimeout(() => window.scrollTo(0, y), 0);
-            } else {
-                setTimeout(() => {
-                    try {
-                        const rect = card.getBoundingClientRect();
-                        const top  = rect.top + window.scrollY - 16;
-                        window.scrollTo({ top, behavior: 'auto' });
-                    } catch(_){
-                        card.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'auto' });
+                const expanded = sessionStorage.getItem(EXPANDED_KEY) === 'true';
+                if (expanded) {
+                    openCardDetails(card, {remember:false});
+                } else {
+                    // ensure closed visuals
+                    const expander = card.querySelector('.expander');
+                    const details  = card.querySelector('.details');
+                    if (expander && details) {
+                        expander.setAttribute('aria-expanded', 'false');
+                        details.classList.remove('open');
+                        details.setAttribute('aria-hidden', 'true');
                     }
-                }, 0);
-            }
-        }
+                }
 
-        function hasOpenModal(){
+                const savedY = sessionStorage.getItem(SCROLL_KEY);
+                const y = savedY !== null ? parseInt(savedY || '0', 10) : NaN;
+                if (savedY !== null && !Number.isNaN(y) && y >= 0) {
+                    setTimeout(() => window.scrollTo(0, y), 0);
+                } else {
+                    setTimeout(() => {
+                        try {
+                            const rect = card.getBoundingClientRect();
+                            const top  = rect.top + window.scrollY - 16;
+                            window.scrollTo({ top, behavior: 'auto' });
+                        } catch(_){
+                            card.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'auto' });
+                        }
+                    }, 0);
+                }
+            }
+
+            function hasOpenModal(){
             try {
                 if (window.ModalStack && typeof window.ModalStack.isOpen === 'function' && window.ModalStack.isOpen()) {
                     return true;
@@ -1469,6 +1494,7 @@ $entrySafe = $encodeHash($entryParam);
                 const goalId = card?.getAttribute('data-goal-id');
                 if (goalId) {
                     sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                    sessionStorage.setItem('ndisGoals.expanded', 'true'); // we were inside details
                     sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
                 }
             } catch(_) {}
@@ -1564,10 +1590,11 @@ $entrySafe = $encodeHash($entryParam);
                                 const anchor = document.querySelector(
                                     `[data-activity-id="${activityId}"], [data-id="${activityId}"]`
                                 );
-                                const card = anchor ? anchor.closest('article.goal-card') : null;
-                                const goalId = card ? card.getAttribute('data-goal-id') : null;
+                                const card   = anchor ? anchor.closest('article.goal-card') : null;
+                                const goalId = card   ? card.getAttribute('data-goal-id')   : null;
                                 if (goalId) {
                                     sessionStorage.setItem('ndisGoals.openGoalId', String(goalId));
+                                    sessionStorage.setItem('ndisGoals.expanded', 'true'); // notes were from an open details view
                                     sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
                                 }
                             })();
