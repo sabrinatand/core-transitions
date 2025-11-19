@@ -131,6 +131,17 @@ $pointsToParticipants = function (string $u) use ($participantsIndex): bool {
     $pathNoQ = preg_replace('~[#?].*$~', '', $s);
     return rtrim($pathNoQ, '/') === rtrim($participantsIndex, '/');
 };
+$activitiesIndex = \Cake\Routing\Router::url(['controller' => 'Activities', 'action' => 'index'], false);
+$pointsToActivities = function (string $u) use ($activitiesIndex): bool {
+    $s = (string)$u;
+    // If absolute, compare by PATH only
+    if (preg_match('~^https?://~i', $s)) {
+        $parts = parse_url($s);
+        $s = (string)($parts['path'] ?? '');
+    }
+    $pathNoQ = preg_replace('~[#?].*$~', '', $s);
+    return rtrim($pathNoQ, '/') === rtrim($activitiesIndex, '/');
+};
 // Extract "#pv/..." even if entry is double-encoded
 $extractPvHash = static function (?string $u): string {
     $s = (string)($u ?? '');
@@ -165,7 +176,11 @@ $stripQueryInFragment = static function (string $u): string {
 // If the target already has "#pv/..", strip any trailing "&entry=..." that may have leaked into the fragment
 $backSafe = $stripQueryInFragment($backSafe);
 
-if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
+if ($pointsToActivities($backSafe)) {
+    // Keep Activities index clean: remove any existing entry param if present.
+    $backSafe = preg_replace('~([?&])entry=[^&#]*~', '$1', $backSafe);
+    $backSafe = rtrim(rtrim($backSafe, '&'), '?');
+} elseif ($entry !== '' && strpos($backSafe, 'entry=') === false) {
     if ($pointsToParticipants($backSafe)) {
         // Prefer PV hash from entry; else derive from THIS activity’s participant
         if (strpos($backSafe, '#') === false) {

@@ -27,6 +27,25 @@ $noGoals     = ($goalsCount === 0);
 $csrfToken       = (string)($this->request->getAttribute('csrfToken') ?? '');
 $actUpdateBase   = rtrim($this->Url->build(['controller'=>'Activities','action'=>'updateStatus','_full'=>false], ['escape'=>false]), '/') . '/';
 $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin'], true);
+
+// -- journey helpers (index origin + safe entry)
+$request = $this->request;
+$indexAbsUrl = $this->Url->build(
+    ['controller' => 'NdisGoals', 'action' => $inArchived ? 'archived' : 'index', '?' => $this->request->getQueryParams(), '_full' => true],
+    ['escape' => false]
+);
+
+$encodeHash = static function (?string $u): string {
+    $u = (string)($u ?? '');
+    return str_contains($u, '#') ? str_replace('#', '%23', $u) : $u;
+};
+
+$entryParam  = (string)($request->getQuery('entry') ?? '');
+if ($entryParam === '') {
+    $entryParam = $indexAbsUrl; // index is the journey origin if none provided
+}
+$entrySafe = $encodeHash($entryParam);
+
 ?>
 <?= $this->Html->css('rf-form', ['block' => true]) ?>
 
@@ -209,6 +228,7 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                     '?'          => [
                         'limit' => 20,
                         'back'  => $goalsIndexAbs,
+                        'entry' => $entrySafe,
                     ],
                 ], ['escape' => false]);
 
@@ -244,16 +264,20 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                     <button class="menu-btn" aria-haspopup="true" aria-expanded="false" title="<?= __('Actions') ?>">•••</button>
                                     <div class="menu-pop" role="menu" tabindex="-1">
                                         <div class="menu-list">
-                                            <?= $this->Html->link(__('Open'), ['action'=>'view',$g->id], ['class'=>'menu-item','role'=>'menuitem']) ?>
+                                            <?= $this->Html->link(
+                                                __('Open'),
+                                                ['action' => 'view', $g->id, '?' => ['back' => $indexAbsUrl, 'entry' => $entrySafe]],
+                                                ['class' => 'menu-item', 'role' => 'menuitem']
+                                            ) ?>
 
                                             <?php if (!empty($g->can_edit) && !$isArchivedEntity): ?>
                                                 <?= $this->Html->link(
                                                     __('Edit'),
-                                                    ['action' => 'edit', $g->id, '?' => ['modal' => 1]],
+                                                    ['action' => 'edit', $g->id, '?' => ['modal' => 1, 'entry' => $entrySafe]],
                                                     [
                                                         'class' => 'menu-item js-goal-edit',
                                                         'role'  => 'menuitem',
-                                                        'data-edit-url' => $this->Url->build(['action' => 'edit', $g->id, '?' => ['modal' => 1]])
+                                                        'data-edit-url' => $this->Url->build(['action' => 'edit', $g->id, '?' => ['modal' => 1, 'entry' => $entrySafe]])
                                                     ]
                                                 ) ?>
                                             <?php endif; ?>
@@ -261,8 +285,16 @@ $canEditStatus   = in_array(strtolower((string)$role), ['supportworker','admin']
                                             <?php if (!$isArchivedEntity && in_array($role, ['supportworker','admin'], true)): ?>
                                                 <?= $this->Html->link(
                                                     __('Add Activity'),
-                                                    ['controller'=>'Activities','action'=>'add','?'=>['goal_id'=>$g->id]],
-                                                    ['class'=>'menu-item','role'=>'menuitem']
+                                                    [
+                                                        'controller' => 'Activities',
+                                                        'action'     => 'add',
+                                                        '?'          => [
+                                                            'goal_id' => $g->id,
+                                                            'back'    => $indexAbsUrl,
+                                                            'entry'   => $entrySafe,
+                                                        ]
+                                                    ],
+                                                    ['class' => 'menu-item', 'role' => 'menuitem']
                                                 ) ?>
                                             <?php endif; ?>
 

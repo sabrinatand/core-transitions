@@ -145,6 +145,40 @@ $encodeHash = static function (?string $u): string {
     return str_contains($u, '#') ? str_replace('#', '%23', $u) : $u;
 };
 
+
+// --- NDIS Goals index detectors (keep URLs clean when returning to index/archived)
+$goalsIndexWithBase = $this->Url->build(['controller' => 'NdisGoals', 'action' => 'index'], ['fullBase' => false]);
+$goalsArchivedWithBase = $this->Url->build(['controller' => 'NdisGoals', 'action' => 'archived'], ['fullBase' => false]);
+
+$goalsIndexNoBase = $toPathNoBase($goalsIndexWithBase);
+$goalsArchivedNoBase = $toPathNoBase($goalsArchivedWithBase);
+
+$pointsToGoalsIndex = static function (string $u) use ($goalsIndexNoBase, $goalsArchivedNoBase): bool {
+    $pathNoQ = preg_replace('~[#?].*$~', '', (string)$u);
+    $pathNoQ = rtrim($pathNoQ, '/');
+    return $pathNoQ === rtrim($goalsIndexNoBase, '/') || $pathNoQ === rtrim($goalsArchivedNoBase, '/');
+};
+
+// Remove a single query parameter from a URL while preserving any #fragment.
+$__stripParam = static function (string $url, string $param): string {
+    $hashPos = strpos($url, '#');
+    $frag = ($hashPos !== false) ? substr($url, $hashPos) : '';
+    $head = ($hashPos !== false) ? substr($url, 0, $hashPos) : $url;
+
+    $parts = parse_url($head) ?: [];
+    $path = (string)($parts['path'] ?? '');
+    $qs = [];
+
+    if (!empty($parts['query'])) {
+        parse_str($parts['query'], $qs);
+        unset($qs[$param]);
+    }
+
+    $query = http_build_query($qs);
+    return $path . ($query ? ('?' . $query) : '') . $frag;
+};
+
+
 $pvHash = $extractPvHash($entry);
 
 $entryPathSafe = $encodeHash($entryPath);
@@ -160,18 +194,20 @@ $stripQueryInFragment = static function (string $u): string {
 
 $backSafe = $stripQueryInFragment($backSafe);
 
-if ($entry !== '' && strpos($backSafe, 'entry=') === false) {
+if ($entry !== '') {
     if ($pointsToParticipants($backSafe)) {
         // Prefer PV hash from entry; else derive from THIS goal’s participant
         if (strpos($backSafe, '#') === false) {
             $pid  = (int)($ndisGoal->participant_id ?? ($ndisGoal->participant?->id ?? 0));
             $hash = $pvHash !== '' ? $pvHash : ($pid ? ('#pv/' . $pid . '/goals') : '');
-            if ($hash !== '') {
-                $backSafe .= $hash;
-            }
+            if ($hash !== '') $backSafe .= $hash;
         }
-        // do NOT append ?entry when targeting /participants
-    } else {
+        // never append ?entry for /participants
+    } elseif ($pointsToGoalsIndex($backSafe)) {
+        // keep the Goals index/archived URL clean — strip any pre-existing entry
+        $backSafe = $__stripParam($backSafe, 'entry');
+    } elseif (strpos($backSafe, 'entry=') === false) {
+        // propagate origin everywhere else
         $backSafe = $__appendQueryBeforeFragment($backSafe, 'entry=' . rawurlencode($entry));
     }
 }
