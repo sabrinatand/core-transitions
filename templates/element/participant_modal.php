@@ -268,7 +268,10 @@ echo $this->Html->css('support');
                     } else {
                         $acts = [];
                     }
-
+                    // QC FIX 18: oldest at top, latest at bottom
+                    if (!empty($acts)) {
+                        $acts = array_values(array_reverse($acts, false));
+                    }
                     $actTotal = count($acts);
                     $actDone  = 0;
                     foreach ($acts as $__a) {
