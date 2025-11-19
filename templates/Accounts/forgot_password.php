@@ -1,3 +1,4 @@
+
 <?php
 /**
  * templates/Accounts/forgot_password.php
@@ -74,8 +75,10 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
         <?php
         // Honeypot (simple bot trap)
         echo $this->Form->hidden('website', ['value' => '']);
-        // SecurityComponent: unlock reCAPTCHA field
+
+        // SecurityComponent: unlock fields that aren't in the form token
         $this->Form->unlockField('g-recaptcha-response');
+        $this->Form->unlockField('website');
         ?>
 
         <?= $this->Recaptcha->display([
@@ -83,17 +86,22 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
             'size'  => Configure::read('Recaptcha.size') ?? 'normal',
         ]) ?>
 
-        <?= $this->Form->button(__('Reset password'), ['class' => 'btn btn-primary btn-md btn-auto']) ?>
+        <?= $this->Form->button(__('Reset password'), [
+            'class' => 'btn btn-primary btn-login-full'
+        ]) ?>
 
         <?= $this->Form->end() ?>
 
-        <div class="panel-back">
+        <div class="login-footer-row">
             <?= $this->Html->link(
                 '<span class="ico" aria-hidden="true">←</span><span> Back to log in</span>',
                 ['controller' => 'Accounts', 'action' => 'login'],
-                ['escape' => false, 'class' => 'back-link']
+                [
+                    'escape' => false,
+                    'class'  => 'link link-sm back-link'
+                ]
             ) ?>
         </div>
-
     </section>
 </div>
+

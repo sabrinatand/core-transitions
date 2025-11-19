@@ -1,3 +1,4 @@
+
 <?php
 /**
  * templates/Accounts/login.php
@@ -25,19 +26,19 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
     <section class="login-panel" role="form" aria-labelledby="login-heading">
         <h2 id="login-heading" class="panel-title">LOGIN</h2>
 
-    <?= $this->Html->script(
-        'https://www.google.com/recaptcha/api.js?hl=' . h($lang),
-        ['async' => true, 'defer' => true],
-    ) ?>
+        <?= $this->Html->script(
+            'https://www.google.com/recaptcha/api.js?hl=' . h($lang),
+            ['async' => true, 'defer' => true],
+        ) ?>
 
-<?= $this->Form->create($loginEntity ?? null, [
-    'class' => 'login-form',
-    'templates' => [
-        'inputContainer' => '{{content}}',
-        'inputContainerError' => '{{content}}{{error}}',
-        'input' => '<input type="{{type}}" name="{{name}}"{{attrs}} class="form-input">'
-    ]
-]) ?>
+        <?= $this->Form->create($loginEntity ?? null, [
+            'class' => 'login-form',
+            'templates' => [
+                'inputContainer' => '{{content}}',
+                'inputContainerError' => '{{content}}{{error}}',
+                'input' => '<input type="{{type}}" name="{{name}}"{{attrs}} class="form-input">'
+            ]
+        ]) ?>
 
 
         <div class="field">
@@ -62,7 +63,7 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
                 <span class="field__icon">
                   <?= $this->Html->image('/img/lock.png', ['alt' => '', 'aria-hidden' => 'true']) ?>
                 </span>
-                    <span>Password*</span>
+                <span>Password*</span>
             </label>
             <?= $this->Form->control('password', [
                 'type' => 'password',
@@ -74,17 +75,6 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
             ]) ?>
         </div>
 
-        <div class="row-between">
-            <?= $this->Html->link('Forgot Password?', '/forgot-password', ['class' => 'link']) ?>
-        </div>
-
-
-
-    <?php
-
-    $this->Form->unlockField('g-recaptcha-response');
-    ?>
-
         <div class="captcha-row">
             <?= $this->Recaptcha->display([
                 'theme' => Configure::read('Recaptcha.theme') ?? 'light',
@@ -92,8 +82,18 @@ $lang = (string)(Configure::read('Recaptcha.lang') ?? 'en');
             ]) ?>
         </div>
 
+        <?= $this->Form->button(__('Log in'), [
+            'class' => 'btn btn-primary btn-login-full'
+        ]) ?>
 
-        <?= $this->Form->button(__('Log in'), ['class' => 'btn btn-primary']) ?>
-    <?= $this->Form->end() ?>
+        <div class="login-footer-row">
+            <?= $this->Html->link('Forgot your password?', '/forgot-password', [
+                'class' => 'link link-sm'
+            ]) ?>
+        </div>
+
+        <?= $this->Form->end() ?>
     </section>
 </div>
+
+

@@ -1,3 +1,4 @@
+
 <?php
 /**
  * @var \App\View\AppView $this
@@ -91,6 +92,17 @@ if (isset($roleCssMap[$role])) {
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
     <?= $this->fetch('meta') ?>
     <?= $this->fetch('css') ?>
+    <style>
+        /* Default: shrink everything a bit (like 85% zoom) */
+        body {
+            zoom: 0.85;
+        }
+
+        /* But keep auth screens (login, forgot password, etc.) at normal size */
+        body.is-auth {
+            zoom: 1;
+        }
+    </style>
     <?= $this->Html->script('ui-confirm.js', ['block' => true]) ?>
 </head>
 <body class="<?= $isLogin ? 'is-auth no-chrome' : '' ?>">
@@ -348,3 +360,4 @@ if (isset($roleCssMap[$role])) {
 <?= $this->fetch('script') ?>
 </body>
 </html>
+

@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap');
 
 :root {
@@ -211,7 +212,7 @@ nav.sidebar .sidebar__brand-img{
 
     body.sidebar-expanded .sidebar{width:var(--sidebar-w);left:0}
     body.sidebar-expanded .main-content{ margin-left: var(--sidebar-w, 260px);}
-        body.sidebar-expanded .sidebar__brand,
+    body.sidebar-expanded .sidebar__brand,
     body.sidebar-expanded .sidebar__text{display:inline;}
 }
 
@@ -242,11 +243,11 @@ nav.sidebar .sidebar__brand-img{
     .sidebar-open .sidebar__launcher{
         color: var(--sidebar-bg)!important;
     }
-        .sidebar__launcher:hover,
-        .sidebar__launcher:active,
-        .sidebar__launcher:focus{
-            background: transparent;
-        }
+    .sidebar__launcher:hover,
+    .sidebar__launcher:active,
+    .sidebar__launcher:focus{
+        background: transparent;
+    }
     body.sidebar-open{ overflow:hidden; }
     body.sidebar-open .sidebar__scrim{ display:block; }
     body.sidebar-open .main-content{ pointer-events:none; }
@@ -274,7 +275,7 @@ nav.sidebar .sidebar__brand-img{
     grid-template-columns: minmax(320px, 50%) 1fr;
     align-items: stretch;
     background: none;
-
+    padding: 0;
 }
 .login-hero{
     position: relative;
@@ -285,6 +286,7 @@ nav.sidebar .sidebar__brand-img{
     flex-direction:column;
     justify-content:center;
 }
+
 
 .login-panel{
     /* center the card in the right column */
@@ -306,7 +308,9 @@ nav.sidebar .sidebar__brand-img{
 }
 
 
-.login-form{ width:min(560px, 100%); }
+.login-form{ max-width: 380px;
+    margin: 0 auto;
+    width:min(560px, 100%); }
 
 .login-hero__brand{
     position: absolute;
@@ -341,7 +345,7 @@ nav.sidebar .sidebar__brand-img{
     }
     .panel-title{
         text-align: left;
-        font-size: 22px;
+        font-size: 20px;
         margin: 4px 0 12px;
     }
     .login-form{ width:100%; gap:12px; }
@@ -417,15 +421,14 @@ body.is-auth .main-content{
 /* If your <main> has main-content--flush, keep this as a safety net */
 .main-content--flush { padding: 0 !important; }
 
-/* Make the hero truly touch the left edge */
-.login-shell{ padding: 0 !important; }
+
 
 .hero-title{
     color: #e9d6b3;
     font-family:"Poppins", system-ui, sans-serif;
-    font-weight:700; font-size:40px; margin:0 0 8px;
+    font-weight:700; font-size:36px; margin:0 0 8px;
 }
-.hero-sub{font: 400 20px/1.5 "Inter", system-ui, sans-serif; margin:0}
+.hero-sub{font: 400 16px/1.5 "Inter", system-ui, sans-serif; margin:0}
 .hero-bg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.08;}
 
 .login-panel .login-form button[type="submit"]{
@@ -437,27 +440,62 @@ body.is-auth .main-content{
 .captcha-row{ display:flex; justify-content:flex-start; }
 .captcha-row .g-recaptcha{ margin:8px 0 0 0 !important; display:inline-block; }
 
-.panel-title{ text-align: center; margin-bottom: 4px; }
+.panel-title{ text-align: center; margin-bottom: 8px; font-size:24px; }
 .row-between{
     margin-top: 4px;
     display: flex;
-    justify-content: flex-end;  /* push "Forgot Password?" to the right edge */
+    justify-content: flex-end;
+}
+/* Forgot password link on login page */
+body.is-auth .row-between .link {
+    font-size: 1.25rem;
+    font-weight: 500;      /* optional – lighter */
 }
 
 .field{display:flex; flex-direction:column; gap:8px}
 .field__label{
     display:flex; align-items:center; gap:10px;
-    color:var(--brand); font:600 16px/1 "Poppins", system-ui, sans-serif;
+    color:var(--brand); font:600 15px/1 "Poppins", system-ui, sans-serif;
 }
-.field__icon img{width:20px; height:20px; display:block}
+.field__icon img{width:16px; height:16px; display:block}
 
 .input, .form-input{
-    width:100%;
+    width: 100%;
+    font-size: 1.1rem;
     border:2px solid var(--brand);
     background:#fff; color:var(--text);
     border-radius:14px; padding:14px 16px;
-    font:500 16px/1.2 "Inter", system-ui, sans-serif;
 }
+body.is-auth .login-panel .panel-title,
+body.is-auth .login-panel .panel-sub,
+body.is-auth .login-panel .login-form,
+body.is-auth .login-panel .login-footer-row {
+    max-width: 380px;       /* same as form width */
+    margin-left: auto;
+    margin-right: auto;
+}
+body.is-auth .btn.btn-primary.btn-login-full {
+    display: block;
+    width: 100%;
+    padding: 10px 16px;
+    font-size: 1.1rem;
+    border-radius: 9px;
+}
+body.is-auth .login-footer-row {
+    margin-top: 8px;
+    text-align: left;
+}
+
+body.is-auth .login-footer-row .link.link-sm {
+    font-size: 1.2rem;
+    font-weight: 500;
+}
+body.is-auth .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
 .input::placeholder, .form-input::placeholder{ color:#A3927D }
 .input:focus, .form-input:focus{ outline:3px solid var(--focus); outline-offset:2px }
 
@@ -888,3 +926,4 @@ body.is-auth .main-content{
     .breadcrumbs--topbar .breadcrumbs__link{ font-size: 1rem; }
     .breadcrumbs--topbar .breadcrumbs__current{ font-size: 1.06rem; }
 }
+

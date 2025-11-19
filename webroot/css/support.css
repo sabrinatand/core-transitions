@@ -217,7 +217,7 @@
     position: relative; top: 2px;}
 #newAccountBtn {
     position: relative; top: -5px;
-  }
+}
 #newActivityBtn {
     position: relative; top: -13px;
 }
@@ -226,8 +226,8 @@
 }
 
 #newBtn {
-      position: relative; top: -13px;
-  }
+    position: relative; top: -13px;
+}
 
 .filter-popover.open{ display: block; }
 .filter-pop-grid{
@@ -267,10 +267,20 @@
 .goals-title{margin:0;color:var(--brand,#5B4424);font-weight:800}
 
 /* Grid: single long row per goal */
-.goals-grid{display:grid;grid-template-columns:1fr;gap:16px;max-width:min(1100px,96vw);margin:0 auto}
+.goals-grid{
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0;
+    padding-right: 0;
+    display:grid;grid-template-columns:1fr;gap:16px;max-width:min(1100px,96vw);}
 
 /* Card */
-.goal-card{background:#fff;border:1px solid #eee6d9;border-radius:16px;box-shadow:0 1px 0 rgba(0,0,0,.03);transition:box-shadow .18s ease, transform .08s ease, border-color .18s ease}
+.goal-card{
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+    box-sizing: border-box;
+    background:#fff;border:1px solid #eee6d9;border-radius:16px;box-shadow:0 1px 0 rgba(0,0,0,.03);transition:box-shadow .18s ease, transform .08s ease, border-color .18s ease}
 .goal-card:hover{box-shadow:0 10px 26px rgba(0,0,0,.07);transform:translateY(-1px);border-color:#e6e0d6}
 
 /* Layout inside card */
@@ -535,6 +545,126 @@
     .menu-btn {
         font-size: 16px;
     }
+}
+/* NDIS Goals List For Goals */
+.goal-acts-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin-bottom:8px;
+}
+.goal-acts-head .sub-title{
+    margin:0;
+    font-weight:600;
+    font-size:2rem;
+    line-height:1.3;
+    color:#111827;
+}
+
+.goal-acts-ul{
+    list-style:none;
+    padding:0;
+    margin:0;
+}
+
+.goal-acts-li{
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    border: 1px solid #eee6d9;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    background: #fff;
+}
+.goal-acts-ul > .goal-acts-li:first-child{
+    border-top:none;
+}
+.goal-acts-li .marker{
+    width:16px;
+    text-align:center;
+    color:#9CA3AF;
+    line-height:1.6;
+}
+.goal-acts-li .mid{
+    flex:1 1 auto;
+    min-width:0;
+}
+.goal-acts-li .right{
+    flex: 0 0 auto;
+    max-width: 40%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    text-align: right;
+}
+.goal-acts-li .status-pill{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:6px 16px;
+    border-radius:9999px;
+    font-size:1.1rem;
+    font-weight:600;
+    line-height:1.2;
+}
+.act-title{
+    margin:0 0 2px;
+    font-size:1.7rem;
+    line-height:1.3;
+    font-weight:600;
+    color: #4b6398;
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+.milestone-icon{
+    font-size:1.3rem;
+    color:#f59e0b;
+    display:inline-block;
+    line-height:1;
+}
+.chip-milestone{
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FCD34D;
+}
+
+
+.act-title a{
+    color:inherit;
+    text-decoration:none;
+}
+.act-title a:hover{
+    text-decoration:underline;
+}
+
+.act-sub{
+    font-size:1.1rem;
+}
+.chips{
+    margin-top:6px;
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+}
+.avatar{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:22px;
+    height:22px;
+    border-radius:999px;
+    background:#E5E7EB;
+    margin-right:6px;
+    font-size:.8rem;
+}
+.wrap-ellipsis-lg{
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
 }
 
 
@@ -1267,6 +1397,77 @@ body.modal-open{
 .pill.status.st-done{background:#218f37}
 .pill.status.st-cancelled{background:#9b1c1c}
 .pill.status.st-on-hold{background:#777}
+
+.act-long-wrap {
+    margin-top: 8px;
+}
+
+.act-long-ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.act-long-ul .goal-acts-li {
+    border: 1px solid #eee6d9;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    background: #fff;
+}
+.act-long-ul .goal-acts-li .ac-right-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.act-long-ul .goal-acts-li .avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: #E5E7EB;
+    font-size: .85rem;
+    margin-right: 0;
+}
+
+.act-long-ul .goal-acts-li + .goal-acts-li {
+    border-top: 1px solid #eee6d9;
+}
+.act-long-ul .goal-acts-li .ac-right-actions .btn {
+    margin-top: 0;
+}
+
+.act-long-ul .goal-acts-li .ac-right-actions .small {
+    font-size: .85rem;
+}
+
+.act-meta-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: .95rem;
+    color: #6B7280;
+}
+
+.act-card.row-link { /* you can keep or delete; no longer used in this view */
+    transition: box-shadow .15s ease, transform .05s ease;
+    cursor: pointer;
+}
+@media (max-width: 640px) {
+    .act-long-ul .goal-acts-li {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .act-long-ul .goal-acts-li .right {
+        align-items: flex-start;
+        text-align: left;
+        max-width: 100%;
+    }
+}
+
 /* ===== ASSIGN SUPPORT WORKERS — BRAND NEW CLASSSET ===== */
 
 /* Base */
@@ -1494,3 +1695,4 @@ body.modal-open{
 @media (prefers-reduced-motion: reduce){
     *{ transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+

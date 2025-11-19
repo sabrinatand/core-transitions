@@ -1,3 +1,4 @@
+
 <?php
 /**
  * @var \App\View\AppView $this
@@ -24,6 +25,11 @@ $role = strtolower((string)($identity?->get('role') ?? ''));
 $isParticipant   = $role === 'participant';
 $isSupportWorker = $role === 'supportworker';
 $isAdmin         = $role === 'admin';
+$isGuardian      = $role === 'guardian';
+$userId          = (int)($identity?->get('id') ?? 0);
+
+// Only support workers and admins can see "Add Shift Note"
+$canAddShiftNote = ($isSupportWorker || $isAdmin);
 
 $viewMode  = (string)($this->request->getQuery('view') ?? 'cards');
 $showTable = $viewMode === 'table';
@@ -38,6 +44,18 @@ $prettyStatus = function (?string $s): string {
         default       => (string)$s,
     };
 };
+
+$chipForStatus = static function (?string $s): string {
+    return match (strtolower((string)$s)) {
+        'scheduled'   => 'chip chip-grey',
+        'in_progress' => 'chip chip-blue',
+        'done'        => 'chip chip-green',
+        'cancelled'   => 'chip chip-red',
+        'on_hold'     => 'chip chip-grey',
+        default       => 'chip chip-grey',
+    };
+};
+
 $statusClass = fn(?string $s): string =>
     'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
 
@@ -81,7 +99,7 @@ $csrfToken = (string)($this->request->getAttribute('csrfToken') ?? '');
 $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape' => false]), '/') . '/';
 ?>
 <head>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
 </head>
 
 <section class="adb-shell container gp-shell">
@@ -94,159 +112,159 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         </h1>
     </div>
 
-        <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-            <?= $this->Form->create(null, [
-                'type' => 'get',
-                'url'  => ['action' => 'index'],
-                'class' => 'search-form',
-                'role' => 'search',
-                'id' => 'act-search-form',
-                'autocomplete' => 'off'
-            ]) ?>
-            <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
-            <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
-            <?= $this->Form->hidden('participant_id', ['value' => $this->request->getQuery('participant_id')]) ?>
-            <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
-            <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
-            <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
-            <?= $this->Form->hidden('status',         ['value' => $this->request->getQuery('status')]) ?>
+    <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <?= $this->Form->create(null, [
+            'type' => 'get',
+            'url'  => ['action' => 'index'],
+            'class' => 'search-form',
+            'role' => 'search',
+            'id' => 'act-search-form',
+            'autocomplete' => 'off'
+        ]) ?>
+        <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
+        <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
+        <?= $this->Form->hidden('participant_id', ['value' => $this->request->getQuery('participant_id')]) ?>
+        <?= $this->Form->hidden('goal_id',        ['value' => $this->request->getQuery('goal_id')]) ?>
+        <?= $this->Form->hidden('from',           ['value' => $this->request->getQuery('from')]) ?>
+        <?= $this->Form->hidden('to',             ['value' => $this->request->getQuery('to')]) ?>
+        <?= $this->Form->hidden('status',         ['value' => $this->request->getQuery('status')]) ?>
 
-            <div class="search">
-                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
-                <input
-                    class="search-input"
-                    type="search"
-                    name="q"
-                    id="actSearchInput"
-                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                    placeholder="<?= __('Search by title') ?>"
-                    aria-label="<?= __('Search activities by title') ?>"
-                    autocomplete="off"
-                    style="min-width:260px;"
-                    maxlength="60"
-                    pattern="^[^<>]*$"
-                    title="<?= h(__('Angle brackets are not allowed.')) ?>"
-                />
-            </div>
-            <?= $this->Form->end() ?>
-
-            <div class="filters-wrap">
-                <button
-                    id="plFiltersBtn"
-                    class="btn-icon-filter"
-                    type="button"
-                    aria-label="<?= h(__('Filters')) ?>"
-                    title="<?= h(__('Filters')) ?>"
-                >
-                    <img
-                        src="<?= $this->Url->image('icons/sort.png') ?>"
-                        alt=""
-                        width="18"
-                        height="18"
-                    />
-                </button>
-
-                <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
-                    <?= $this->Form->create(null, [
-                        'type' => 'get',
-                        'url'  => ['action' => 'index'],
-                        'class' => 'filter-form',
-                        'id' => 'act-filter-form',
-                        'autocomplete' => 'off'
-                    ]) ?>
-                    <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
-                    <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
-                    <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
-
-                    <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
-                        <?php if (!empty($participantOptions)): ?>
-                            <div class="form-group">
-                                <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
-                                <?php
-                                $currentPid = (int)(
-                                    $this->request->getQuery('participant_id')
-                                    ?? ($currentPidForced ?? 0)
-                                    ?? ($participant->id ?? 0)
-                                );
-                                ?>
-                                <select id="fp_participant_id" name="participant_id" class="form-select"
-                                    <?= $isParticipant ? 'disabled aria-disabled="true"' : '' ?>>
-                                    <?php if (!$isParticipant): ?>
-                                        <option value=""><?= __('All participants') ?></option>
-                                    <?php endif; ?>
-                                    <?php foreach ($participantOptions as $p): ?>
-                                        <?php
-                                        $pid  = (int)$p->id;
-                                        $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid);
-                                        ?>
-                                        <option value="<?= $pid ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
-                                            <?= h($name) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <?php if ($isParticipant): ?>
-                                    <input type="hidden" name="participant_id" value="<?= (int)$currentPid ?>">
-                                <?php endif; ?>
-                            </div>
-                        <?php endif; ?>
-
-                        <div class="form-group">
-                            <label class="rf-label" for="fp_goal_id"><?= __('Goal') ?></label>
-                            <select id="fp_goal_id" name="goal_id" class="form-select" disabled>
-                                <option value=""><?= __('All goals') ?></option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="rf-label" for="fp_status"><?= __('Status') ?></label>
-                            <select id="fp_status" name="status" class="form-select">
-                                <?php $curStatus = (string)($this->request->getQuery('status') ?? ''); ?>
-                                <option value=""><?= __('All statuses') ?></option>
-                                <option value="scheduled"   <?= $curStatus==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
-                                <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
-                                <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
-                                <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
-                                <option value="on_hold"     <?= $curStatus==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="rf-label" for="fp_from"><?= __('From') ?></label>
-                            <input id="fp_from" type="date" name="from"
-                                   value="<?= h(isset($from) && preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$from) ? substr((string)$from, 0, 10) : '') ?>"
-                                   class="form-input"
-                                   max="9999-12-31"
-                                   placeholder="dd/mm/yyyy">
-                        </div>
-                        <div class="form-group">
-                            <label class="rf-label" for="fp_to"><?= __('To') ?></label>
-                            <input id="fp_to" type="date" name="to"
-                                   value="<?= h(isset($to) && preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$to) ? substr((string)$to, 0, 10) : '') ?>"
-                                   class="form-input"
-                                   max="9999-12-31"
-                                   placeholder="dd/mm/yyyy">
-                        </div>
-                    </div>
-
-                    <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
-                        <button class="btn rf-btn primary" type="submit" id="actFilterApply"><?= __('Apply') ?></button>
-                        <button class="btn rf-btn" type="button" id="actFilterClear"><?= __('Clear') ?></button>
-                    </div>
-                    <?= $this->Form->end() ?>
-                </div>
-            </div>
-
-            <?php if ($isAdmin || $isSupportWorker): ?>
-                <a
-                    href="<?= $this->Url->build(['action' => 'add']) ?>"
-                    class="btn rf-btn primary js-open-activity-add"
-                    id="newAccountBtn"
-                    data-view="<?= h($viewMode) ?>"
-                    data-participant="<?= (int)($this->request->getQuery('participant_id') ?? 0) ?>"
-                    data-goal="<?= (int)($this->request->getQuery('goal_id') ?? 0) ?>"
-                    aria-haspopup="dialog"
-                ><?= __('+ New Activity') ?></a>
-            <?php endif; ?>
+        <div class="search">
+            <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+            <input
+                class="search-input"
+                type="search"
+                name="q"
+                id="actSearchInput"
+                value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                placeholder="<?= __('Search by title') ?>"
+                aria-label="<?= __('Search activities by title') ?>"
+                autocomplete="off"
+                style="min-width:260px;"
+                maxlength="60"
+                pattern="^[^<>]*$"
+                title="<?= h(__('Angle brackets are not allowed.')) ?>"
+            />
         </div>
+        <?= $this->Form->end() ?>
+
+        <div class="filters-wrap">
+            <button
+                id="plFiltersBtn"
+                class="btn-icon-filter"
+                type="button"
+                aria-label="<?= h(__('Filters')) ?>"
+                title="<?= h(__('Filters')) ?>"
+            >
+                <img
+                    src="<?= $this->Url->image('icons/sort.png') ?>"
+                    alt=""
+                    width="18"
+                    height="18"
+                />
+            </button>
+
+            <div id="filterPopover" class="filter-popover" aria-hidden="true" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:280px;z-index:20;">
+                <?= $this->Form->create(null, [
+                    'type' => 'get',
+                    'url'  => ['action' => 'index'],
+                    'class' => 'filter-form',
+                    'id' => 'act-filter-form',
+                    'autocomplete' => 'off'
+                ]) ?>
+                <?= $this->Form->hidden('state', ['value' => $stateToken ?? '']) ?>
+                <?= $this->Form->hidden('view', ['value' => $viewMode]) ?>
+                <?= $this->Form->hidden('q',    ['value' => $this->request->getQuery('q')]) ?>
+
+                <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
+                    <?php if (!empty($participantOptions)): ?>
+                        <div class="form-group">
+                            <label class="rf-label" for="fp_participant_id"><?= __('Participant') ?></label>
+                            <?php
+                            $currentPid = (int)(
+                                $this->request->getQuery('participant_id')
+                                ?? ($currentPidForced ?? 0)
+                                ?? ($participant->id ?? 0)
+                            );
+                            ?>
+                            <select id="fp_participant_id" name="participant_id" class="form-select"
+                                <?= $isParticipant ? 'disabled aria-disabled="true"' : '' ?>>
+                                <?php if (!$isParticipant): ?>
+                                    <option value=""><?= __('All participants') ?></option>
+                                <?php endif; ?>
+                                <?php foreach ($participantOptions as $p): ?>
+                                    <?php
+                                    $pid  = (int)$p->id;
+                                    $name = trim(($p->first_name ?? '').' '.($p->last_name ?? '')) ?: ('#'.$pid);
+                                    ?>
+                                    <option value="<?= $pid ?>" <?= $pid === $currentPid ? 'selected' : '' ?>>
+                                        <?= h($name) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <?php if ($isParticipant): ?>
+                                <input type="hidden" name="participant_id" value="<?= (int)$currentPid ?>">
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="form-group">
+                        <label class="rf-label" for="fp_goal_id"><?= __('Goal') ?></label>
+                        <select id="fp_goal_id" name="goal_id" class="form-select" disabled>
+                            <option value=""><?= __('All goals') ?></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="rf-label" for="fp_status"><?= __('Status') ?></label>
+                        <select id="fp_status" name="status" class="form-select">
+                            <?php $curStatus = (string)($this->request->getQuery('status') ?? ''); ?>
+                            <option value=""><?= __('All statuses') ?></option>
+                            <option value="scheduled"   <?= $curStatus==='scheduled'   ? 'selected' : '' ?>><?= __('Scheduled') ?></option>
+                            <option value="in_progress" <?= $curStatus==='in_progress' ? 'selected' : '' ?>><?= __('In Progress') ?></option>
+                            <option value="done"        <?= $curStatus==='done'        ? 'selected' : '' ?>><?= __('Completed') ?></option>
+                            <option value="cancelled"   <?= $curStatus==='cancelled'   ? 'selected' : '' ?>><?= __('Cancelled') ?></option>
+                            <option value="on_hold"     <?= $curStatus==='on_hold'     ? 'selected' : '' ?>><?= __('On Hold') ?></option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="rf-label" for="fp_from"><?= __('From') ?></label>
+                        <input id="fp_from" type="date" name="from"
+                               value="<?= h(isset($from) && preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$from) ? substr((string)$from, 0, 10) : '') ?>"
+                               class="form-input"
+                               max="9999-12-31"
+                               placeholder="dd/mm/yyyy">
+                    </div>
+                    <div class="form-group">
+                        <label class="rf-label" for="fp_to"><?= __('To') ?></label>
+                        <input id="fp_to" type="date" name="to"
+                               value="<?= h(isset($to) && preg_match('/^\d{4}-\d{2}-\d{2}/', (string)$to) ? substr((string)$to, 0, 10) : '') ?>"
+                               class="form-input"
+                               max="9999-12-31"
+                               placeholder="dd/mm/yyyy">
+                    </div>
+                </div>
+
+                <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+                    <button class="btn rf-btn primary" type="submit" id="actFilterApply"><?= __('Apply') ?></button>
+                    <button class="btn rf-btn" type="button" id="actFilterClear"><?= __('Clear') ?></button>
+                </div>
+                <?= $this->Form->end() ?>
+            </div>
+        </div>
+
+        <?php if ($isAdmin || $isSupportWorker): ?>
+            <a
+                href="<?= $this->Url->build(['action' => 'add']) ?>"
+                class="btn rf-btn primary js-open-activity-add"
+                id="newAccountBtn"
+                data-view="<?= h($viewMode) ?>"
+                data-participant="<?= (int)($this->request->getQuery('participant_id') ?? 0) ?>"
+                data-goal="<?= (int)($this->request->getQuery('goal_id') ?? 0) ?>"
+                aria-haspopup="dialog"
+            ><?= __('+ New Activity') ?></a>
+        <?php endif; ?>
+    </div>
     </header>
 
     <script>
@@ -256,7 +274,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 var openAdd = url.searchParams.get('open_add');
 
                 if (openAdd === '1') {
-                    // Remove the flag from the URL so we don't reopen endlessly after save
                     url.searchParams.delete('open_add');
                     var sp   = url.searchParams.toString();
                     var newUrl = url.pathname + (sp ? ('?' + sp) : '') + url.hash;
@@ -264,17 +281,14 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         window.history.replaceState(null, '', newUrl);
                     }
 
-                    // Trigger the existing "+ New Activity" behaviour
                     var btn = document.querySelector('.js-open-activity-add');
                     if (btn) {
-                        // small delay to ensure listeners are bound
                         setTimeout(function () {
                             btn.click();
                         }, 20);
                     }
                 }
             } catch (e) {
-                // swallow – not critical
             }
         })();
     </script>
@@ -303,6 +317,14 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
                         $firstLetter = strtoupper(mb_substr($a->title ?: 'A', 0, 1));
                         $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
+
+                        $statusNow = (string)($a->status ?? '');
+                        $canCompleteActivity = false;
+                        if ($isAdmin && !in_array($statusNow, ['done', 'cancelled'], true)) {
+                            $canCompleteActivity = true;
+                        } elseif ($isSupportWorker && $userId && (int)$a->account_id === $userId && !in_array($statusNow, ['done', 'cancelled'], true)) {
+                            $canCompleteActivity = true;
+                        }
                         ?>
                         <tr class="row-link" data-href="<?= $viewUrl ?>" role="link" tabindex="0">
                             <td>
@@ -341,7 +363,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                     <?php else: ?>
                                         <span class="muted">—</span>
                                     <?php endif; ?>
-                                    <!-- Table view: status dropdown removed -->
                                 </div>
                             </td>
 
@@ -360,7 +381,18 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                                             ) ?>
                                         <?php endif; ?>
 
-                                        <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                        <?php if ($canCompleteActivity): ?>
+                                            <button
+                                                type="button"
+                                                class="menu-item"
+                                                role="menuitem"
+                                                data-role="complete-activity"
+                                                data-activity-id="<?= (int)$a->id ?>">
+                                                <?= __('Mark as completed') ?>
+                                            </button>
+                                        <?php endif; ?>
+
+                                        <?php if ($canAddShiftNote && $a->status === 'done' && empty($a->progress_update)): ?>
                                             <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
                                                role="menuitem"
                                                class="menu-item js-open-shiftnote-add"
@@ -416,85 +448,127 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                         <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
                     </div>
                 <?php else: ?>
-                    <?php foreach ($activities as $a): ?>
-                        <?php
-                        $activityCode = $makeActivityCode($a);
-                        $pName = $a->participant ? trim(($a->participant->first_name ?? '').' '.($a->participant->last_name ?? '')) : '';
-                        $sName = $a->support_worker ? trim(($a->support_worker->first_name ?? '').' '.($a->support_worker->last_name ?? '')) : '';
-                        $desc  = $shortPlain($a->description ?? '');
-                        $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
-                        ?>
-                        <article class="card act-card row-link"
-                                 data-href="<?= $viewUrl ?>"
-                                 role="link" tabindex="0"
-                                 aria-label="<?= h(__('View activity: {0}', $a->title ?? $activityCode)) ?>"
-                                 style="padding:12px;">
-                            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-                                <h3 class="act-card__title" style="margin:0;font-weight:700;">
-                                    <?= h($a->title ?? $activityCode) ?>
-                                    <?php if ($a->is_milestone): ?>
-                                        <span class="chip chip-blue" style="margin-left:6px;"><?= __('Milestone') ?></span>
+                    <ul class="goal-acts-ul act-long-ul">
+                        <?php foreach ($activities as $a): ?>
+                            <?php
+                            $activityCode = $makeActivityCode($a);
+                            $title   = trim((string)($a->title ?? '')) ?: $activityCode;
+
+                            $pName = $a->participant
+                                ? trim(($a->participant->first_name ?? '') . ' ' . ($a->participant->last_name ?? ''))
+                                : '';
+                            $sName = $a->support_worker
+                                ? trim(($a->support_worker->first_name ?? '') . ' ' . ($a->support_worker->last_name ?? ''))
+                                : '';
+
+                            $dateLabel = $fmtDate($a->activity_date);
+                            $start  = $a->start_time ?: '';
+                            $finish = $a->finish_time ?: '';
+
+                            $statusKey = strtolower((string)($a->status ?? ''));
+                            $chips = [];
+
+                            if ($statusKey !== '') {
+                                $chips[] = sprintf(
+                                    '<span class="status-pill %s">%s</span>',
+                                    h($chipForStatus($a->status)),
+                                    h($prettyStatus($a->status))
+                                );
+                            }
+
+                            if (!empty($a->is_milestone)) {
+                                $chips[] = '<span class="status-pill chip chip-milestone">'
+                                    . h(__('Milestone'))
+                                    . '</span>';
+                            }
+
+                            $viewUrl = $this->Url->build(['action' => 'view', $a->id]);
+                            ?>
+                            <li class="goal-acts-li act-row row-link"
+                                data-activity-id="<?= (int)$a->id ?>"
+                                data-status="<?= h($statusKey) ?>"
+                                data-href="<?= h($viewUrl) ?>"
+                                tabindex="0"
+                                aria-label="<?= h(__('View activity: {0}', $title)) ?>"
+                            >
+
+                                <div class="mid">
+                                    <h5 class="act-title">
+                                        <?php if (!empty($a->is_milestone)): ?>
+                                            <span
+                                                class="milestone-icon"
+                                                aria-label="<?= h(__('Milestone')) ?>"
+                                                title="<?= h(__('Milestone')) ?>"
+                                            >★</span>
+                                        <?php endif; ?>
+                                        <?= h($title) ?>
+                                    </h5>
+
+                                    <div class="act-sub muted">
+                                        <?php if ($dateLabel && $dateLabel !== '—'): ?>
+                                            <?= h($dateLabel) ?>
+                                        <?php endif; ?>
+                                        <?php if ($start || $finish): ?>
+                                            • <?= h(($start ?: '—') . ' – ' . ($finish ?: '—')) ?>
+                                        <?php endif; ?>
+                                    </div>
+
+                                    <div class="act-meta-inline">
+                                        <span><?= __('Participant: {0}', h($pName ?: '—')) ?></span>
+                                        <span>• <?= __('Support worker: {0}', h($sName ?: '—')) ?></span>
+                                        <span>• <?= __('Activity Code: {0}', h($activityCode)) ?></span>
+                                    </div>
+
+                                    <?php if ($chips): ?>
+                                        <div class="chips">
+                                            <?= implode('', $chips) ?>
+                                        </div>
                                     <?php endif; ?>
-                                </h3>
-                                <?php if (!empty($a->status)): ?>
-                                    <span class="pill status <?= $statusClass($a->status) ?>">
-                                        <?= $prettyStatus($a->status) ?>
-                                    </span>
-                                <?php endif; ?>
-                            </div>
+                                </div>
 
-                            <?php if ($desc !== ''): ?>
-                                <p class="act-card__desc" style="margin:.35rem 0 .5rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
-                                    <?= h($desc) ?>
-                                </p>
-                            <?php endif; ?>
+                                <div class="right" title="<?= h($pName) ?>">
+                                    <?php if ($pName): ?>
+                                        <div class="ac-right-top">
+                <span class="avatar" aria-hidden="true">
+                    <?= h(mb_strtoupper(mb_substr($pName, 0, 1))) ?>
+                </span>
+                                            <span class="assignees wrap-ellipsis-lg"><?= h($pName) ?></span>
+                                        </div>
+                                    <?php endif; ?>
 
-                            <dl class="act-card__meta" style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:.95rem;">
-                                <dt class="muted"><?= __('Date') ?></dt>
-                                <dd><?= h($a->activity_date) ?: '—' ?></dd>
+                                    <div class="ac-right-actions">
+                                        <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
+                                            <a href="<?= $this->Url->build([
+                                                'controller' => 'ProgressUpdates',
+                                                'action'     => 'add',
+                                                '?'          => [
+                                                    'activity_id' => $a->id,
+                                                    'modal'       => 1,
+                                                    'back'        => $this->request->getRequestTarget()
+                                                ]
+                                            ]) ?>"
+                                               class="btn rf-btn primary js-open-shiftnote-add"
+                                               data-activity-id="<?= (int)$a->id ?>"
+                                               aria-haspopup="dialog">
+                                                <?= __('Add Shift Note') ?>
+                                            </a>
+                                        <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
+                                            <?= $this->Html->link(
+                                                __('View Shift Note'),
+                                                ['controller' => 'ProgressUpdates', 'action' => 'view', $a->progress_update->id],
+                                                ['class' => 'btn rf-btn gray']
+                                            ) ?>
+                                        <?php else: ?>
+                                            <span class="muted small">
+                    <?= __('Shift note available after completion.') ?>
+                </span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </li>
 
-                                <dt class="muted"><?= __('Start') ?></dt>
-                                <dd><?= h($a->start_time) ?: '—' ?></dd>
-
-                                <dt class="muted"><?= __('Finish') ?></dt>
-                                <dd><?= h($a->finish_time) ?: '—' ?></dd>
-
-                                <dt class="muted"><?= __('Participant') ?></dt>
-                                <dd><?= h($pName) ?: '—' ?></dd>
-
-                                <dt class="muted"><?= __('Support worker') ?></dt>
-                                <dd><?= h($sName) ?: '—' ?></dd>
-                            </dl>
-
-                            <div class="muted" style="margin-top:.5rem;font-size:.9rem;">
-                                <?= __('Activity Code: {0}', h($activityCode)) ?>
-                            </div>
-
-                            <!-- Cards view: status dropdown removed -->
-                            <?php if ($a->status === 'done' && empty($a->progress_update)): ?>
-                                <a href="<?= $this->Url->build(['controller'=>'ProgressUpdates','action'=>'add','?' => ['activity_id' => $a->id, 'modal'=>1, 'back'=>$this->request->getRequestTarget()]]) ?>"
-                                   class="btn rf-btn primary js-open-shiftnote-add"
-                                   data-activity-id="<?= (int)$a->id ?>"
-                                   aria-haspopup="dialog"
-                                   style="margin-top:.5rem;">
-                                    <?= __('Add Shift Note') ?>
-                                </a>
-                            <?php elseif ($a->status === 'done' && !empty($a->progress_update)): ?>
-                                <?= $this->Html->link(__('View Shift Note'), [
-                                    'controller' => 'ProgressUpdates',
-                                    'action' => 'view',
-                                    $a->progress_update->id
-                                ], [
-                                    'class' => 'btn rf-btn gray',
-                                    'style' => 'margin-top:.5rem;'
-                                ]) ?>
-                            <?php else: ?>
-                                <span class="muted" style="font-size:.85rem;margin-top:.5rem;display:inline-block;">
-                                    <?= __('Shift note available after completion.') ?>
-                                </span>
-                            <?php endif; ?>
-                        </article>
-                    <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </ul>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
@@ -667,7 +741,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePopover(); });
 
-        // ------------------ Dependent Goal Filter ------------------
         const d = window.__ACT_FILTER_DATA__ || {};
         const goalsByParticipant = d.goalsByParticipant || {};
         const curPid = Number(d.currentPid || 0);
@@ -734,7 +807,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
                 else { selGid.disabled = true; selGid.value = ''; }
             }
         })();
-        // ------------------ END Dependent Goal Filter -------------------
 
         filterForm?.addEventListener('submit', (e) => {
             e.preventDefault();
@@ -901,7 +973,6 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             }
         });
 
-        // status-dropdown handlers 保留但在页面上没有该元素时不会触发，避免影响其它功能
         function attachStatusHandlers(ctx){
             (ctx || document).querySelectorAll('.status-dropdown').forEach(function(sel){
                 if (sel.dataset.bound === '1') return;
@@ -918,6 +989,162 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
             });
         });
         observer.observe(document.body, { childList: true, subtree: true });
+
+        function showConfirm(message, onOk, opts) {
+            opts = opts || {};
+            if (!appModal || !appMsg || !appOk) {
+                if (window.confirm(message)) {
+                    if (typeof onOk === 'function') onOk();
+                }
+                return;
+            }
+
+            const titleEl = document.getElementById('appConfirmTitle');
+            const okBtn   = appOk;
+
+            if (titleEl) {
+                if (!titleEl.dataset.baseTitle) {
+                    titleEl.dataset.baseTitle = titleEl.textContent || '';
+                }
+                titleEl.textContent = opts.title || titleEl.dataset.baseTitle;
+            }
+            if (okBtn) {
+                if (!okBtn.dataset.baseLabel) {
+                    okBtn.dataset.baseLabel = okBtn.textContent || '';
+                }
+                okBtn.textContent = opts.okLabel || okBtn.dataset.baseLabel;
+            }
+
+            appMsg.textContent = message;
+
+            function okHandler() {
+                okBtn.removeEventListener('click', okHandler);
+                if (typeof onOk === 'function') onOk();
+            }
+
+            okBtn.addEventListener('click', okHandler);
+
+            if (window.ModalStack && typeof window.ModalStack.show === 'function') {
+                window.ModalStack.show(appModal);
+            } else if (window.ModalStack && typeof window.ModalStack.open === 'function') {
+                window.ModalStack.open(appModal);
+            } else {
+                appModal.style.display = 'flex';
+            }
+        }
+
+        function postCompleteActivity(id) {
+            if (!id) return;
+            const body = new URLSearchParams();
+            body.append('status', 'done');
+
+            fetch(updateBase + encodeURIComponent(id), {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-Token': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body
+            }).then(() => {
+                window.location.reload();
+            }).catch(() => {
+                window.location.reload();
+            });
+        }
+
+        function showActivityCompleteConfirm(message) {
+            return new Promise((resolve) => {
+                let finished = false;
+                function done(result) {
+                    if (finished) return;
+                    finished = true;
+                    try {
+                        if (window.ModalStack && typeof window.ModalStack.closeTop === 'function') {
+                            window.ModalStack.closeTop();
+                        } else if (overlay) {
+                            overlay.style.display = 'none';
+                            if (overlay.dataset.removeOnClose === 'true') {
+                                overlay.remove();
+                            }
+                        }
+                    } catch (_) {}
+                    resolve(result);
+                }
+
+                const overlay = document.createElement('div');
+                overlay.className = 'modal-overlay';
+                overlay.id = 'activityCompleteConfirm';
+                overlay.setAttribute('data-remove-on-close', 'true');
+
+                overlay.innerHTML = `
+                    <div class="modal-content" role="dialog" aria-modal="true">
+                        <div class="modal-header">
+                            <h2 class="modal-title"><?= h(__('Confirm completion')) ?></h2>
+                            <button type="button" class="modal-close" aria-label="<?= h(__('Close')) ?>">×</button>
+                        </div>
+                        <div class="modal-body" style="padding: 18px 20px 10px;">
+                            <p>${message}</p>
+                        </div>
+                        <div class="modal-footer" style="padding: 10px 18px 16px; display:flex; justify-content:flex-end; gap:10px;">
+                            <button type="button" class="btn rf-btn" data-role="cancel">
+                                <?= h(__('Cancel')) ?>
+                            </button>
+                            <button type="button" class="btn rf-btn primary" data-role="ok">
+                                <?= h(__('Complete')) ?>
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                document.body.appendChild(overlay);
+
+                const okBtn     = overlay.querySelector('[data-role="ok"]');
+                const cancelBtn = overlay.querySelector('[data-role="cancel"]');
+                const closeBtn  = overlay.querySelector('.modal-close');
+
+                okBtn?.addEventListener('click',   () => done(true));
+                cancelBtn?.addEventListener('click', () => done(false));
+                closeBtn?.addEventListener('click',  () => done(false));
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) done(false);
+                });
+
+                if (window.ModalStack && typeof window.ModalStack.show === 'function') {
+                    window.ModalStack.show(overlay);
+                } else {
+                    overlay.style.display = 'flex';
+                }
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-role="complete-activity"]');
+            if (!btn) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            const id = btn.getAttribute('data-activity-id');
+            if (!id) return;
+
+            let label = '';
+            const row = btn.closest('tr');
+            const card = btn.closest('.act-card');
+            if (row) {
+                const titleEl = row.querySelector('.txt-strong');
+                if (titleEl) label = titleEl.textContent.trim();
+            } else if (card) {
+                const titleEl = card.querySelector('.act-card__title');
+                if (titleEl) label = titleEl.textContent.trim();
+            }
+            if (!label) label = 'activity #' + id;
+
+            const msg = '<?= addslashes(__('Mark this activity as completed?')) ?>' + '\n' + label;
+
+            showActivityCompleteConfirm(msg).then((ok) => {
+                if (!ok) return;
+                postCompleteActivity(id);
+            });
+        });
     })();
 </script>
 
@@ -1096,3 +1323,4 @@ $updateUrlBase = rtrim($this->Url->build('/activities/update-status/', ['escape'
         min-height:42px;
     }
 </style>
+

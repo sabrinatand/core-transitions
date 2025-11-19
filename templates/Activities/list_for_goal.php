@@ -1,3 +1,4 @@
+
 <?php
 /**
  * templates/Activities/list_for_goal.php
@@ -204,118 +205,7 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
     </ul>
 <?php endif; ?>
 <style>
-    .goal-acts-head{
-        display:flex;
-        align-items:center;
-        justify-content:space-between;
-        gap:8px;
-        margin-bottom:8px;
-    }
-    .goal-acts-head .sub-title{
-        margin:0;
-        font-weight:600;
-        font-size:2rem;
-        line-height:1.3;
-        color:#111827;
-    }
 
-    .goal-acts-ul{
-        list-style:none;
-        padding:0;
-        margin:0;
-    }
-
-    .goal-acts-li{
-        display:flex;
-        gap:10px;
-        align-items:flex-start;
-        padding:8px 0;
-        border-top:1px solid #dddddd;
-    }
-    .goal-acts-ul > .goal-acts-li:first-child{
-        border-top:none;
-    }
-    .goal-acts-li .marker{
-        width:16px;
-        text-align:center;
-        color:#9CA3AF;
-        line-height:1.6;
-    }
-    .goal-acts-li .mid{
-        flex:1 1 auto;
-        min-width:0;
-    }
-    .goal-acts-li .right{
-        flex:0 0 auto;
-        max-width:46%;
-        text-align:right;
-    }
-    .goal-acts-li .status-pill{
-        display:inline-flex;
-        align-items:center;
-        justify-content:center;
-        padding:6px 16px;
-        border-radius:9999px;
-        font-size:1.1rem;
-        font-weight:600;
-        line-height:1.2;
-    }
-    .act-title{
-        margin:0 0 2px;
-        font-size:1.7rem;
-        line-height:1.3;
-        font-weight:600;
-        color: #4b6398;
-        display:flex;
-        align-items:center;
-        gap:6px;
-    }
-    .milestone-icon{
-        font-size:1.3rem;
-        color:#f59e0b;
-        display:inline-block;
-        line-height:1;
-    }
-    .chip-milestone{
-        background: #FEF3C7;
-        color: #92400E;
-        border: 1px solid #FCD34D;
-    }
-
-
-    .act-title a{
-        color:inherit;
-        text-decoration:none;
-    }
-    .act-title a:hover{
-        text-decoration:underline;
-    }
-
-    .act-sub{
-        font-size:1.1rem;
-    }
-    .chips{
-        margin-top:6px;
-        display:flex;
-        gap:6px;
-        flex-wrap:wrap;
-    }
-    .avatar{
-        display:inline-flex;
-        align-items:center;
-        justify-content:center;
-        width:22px;
-        height:22px;
-        border-radius:999px;
-        background:#E5E7EB;
-        margin-right:6px;
-        font-size:.8rem;
-    }
-    .wrap-ellipsis-lg{
-        white-space:nowrap;
-        overflow:hidden;
-        text-overflow:ellipsis;
-    }
 </style>
 
 
@@ -407,3 +297,4 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
         }, true);
     })();
 </script>
+
