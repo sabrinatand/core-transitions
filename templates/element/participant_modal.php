@@ -476,8 +476,16 @@ echo $this->Html->css('support');
 
                                         <div class="act-row__main">
                                             <a class="act-row__title js-activity-view" href="<?= $this->Url->build(['controller'=>'Activities','action'=>'view',$a->id]) ?>">
+                                                <?php if (!empty($a->is_milestone)): ?>
+                                                    <span class="milestone-icon"
+                                                          aria-label="<?= h(__('Milestone')) ?>"
+                                                          title="<?= h(__('Milestone')) ?>">
+                                                        ★
+                                                    </span>
+                                                <?php endif; ?>
                                                 <?= h($a->title ?: ('ACT-'.$a->id)) ?>
                                             </a>
+
                                             <div class="act-row__meta">
                                                 <span class="meta-badge">
                                                     <?= $a->activity_date ? h($a->activity_date->i18nFormat('dd MMM yyyy')) : '—' ?>
@@ -692,7 +700,8 @@ echo $this->Html->css('support');
     .goal-card__meta-left{ grid-column:1/2; grid-row:2/3; }
     .goal-card__meta-right{ grid-column:2/3; grid-row:2/3; display:flex; justify-content:flex-end; margin-top:8px; }
     @media (max-width:560px){ .goal-card__meta-right{ justify-content:flex-start; margin-top:6px; } }
-    .goal-card__title{ margin:0;font:800 22px/1.25 "Poppins",system-ui;color:#2B2BB2 }
+    .goal-card__title{ margin:0;font:800 22px/1.25 "Poppins",system-ui;color: #353232
+    }
     .goal-card__title-link{ color:inherit;text-decoration:none }
     .goal-card__title-link:focus-visible{ outline:3px solid #cdb898;outline-offset:3px;border-radius:10px }
     .goal-card__view{ display:inline-flex; align-items:center; justify-content:center; width:36px;height:36px;border-radius:10px;text-decoration:none;color:#6B5E52;background:#F6F2EA }
