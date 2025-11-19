@@ -396,24 +396,10 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     <?php endif; ?>
                 </p>
                 <p><strong><?= __('Participant: ') ?></strong>
-                    <?php if ($activity->participant): ?>
-                        <?= $this->Html->link(
-                            h($pName ?: ('#'.$activity->participant->id)),
-                            ['controller' => 'Accounts', 'action' => 'view', $activity->participant->id]
-                        ) ?>
-                    <?php else: ?>
-                        <?= __('—') ?>
-                    <?php endif; ?>
+                    <?= $activity->participant ? h($pName ?: ('#'.$activity->participant->id)) : __('—') ?>
                 </p>
                 <p><strong><?= __('Support Worker: ') ?></strong>
-                    <?php if ($activity->support_worker): ?>
-                        <?= $this->Html->link(
-                            h($sName ?: ('#'.$activity->support_worker->id)),
-                            ['controller' => 'Accounts', 'action' => 'view', $activity->support_worker->id]
-                        ) ?>
-                    <?php else: ?>
-                        <?= __('—') ?>
-                    <?php endif; ?>
+                    <?= $activity->support_worker ? h($sName ?: ('#'.$activity->support_worker->id)) : __('—') ?>
                 </p>
             </div>
         </div>

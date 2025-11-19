@@ -351,16 +351,15 @@ if ($entry !== '') {
             <h4 class="pul-subtitle"><?= __('Goal Overview') ?></h4>
 
             <div class="pul-info">
+                <?php
+                $pName = $ndisGoal->hasValue('participant')
+                    ? trim(($ndisGoal->participant->first_name ?? '') . ' ' . ($ndisGoal->participant->last_name ?? ''))
+                    : null;
+                ?>
                 <p><strong><?= __('Participant: ') ?></strong>
-                    <?php if ($ndisGoal->hasValue('participant')): ?>
-                        <?= $this->Html->link(
-                            h(trim(($ndisGoal->participant->first_name ?? '') . ' ' . ($ndisGoal->participant->last_name ?? ''))),
-                            ['controller'=>'Participants','action'=>'view',$ndisGoal->participant->id]
-                        ) ?>
-                    <?php else: ?>
-                        <?= __('Not Available') ?>
-                    <?php endif; ?>
+                    <?= $pName !== '' ? h($pName) : __('Not Available') ?>
                 </p>
+
 
                 <p><strong><?= __('Status: ') ?></strong>
                     <span class="<?= $chipForStatus($ndisGoal->status) ?>">
