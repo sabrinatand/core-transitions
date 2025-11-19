@@ -85,15 +85,17 @@ $getProp = function($obj, string $path, $fallback = null) {
 
 ?>
 <section class="gdb-shell container">
+    <div class="page-heading">
+        <h1 class="page-heading__title">Guardian Dashboard</h1>
+    </div>
+
     <header class="gdb-header">
-        <?php $this->start('page_heading'); ?>
-        <h1 class="topbar__title">Guardian Dashboard<span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-        <?php $this->end(); ?>
         <div class="gdb-greeting">
             <h2>Hi, <?= h($greetName) ?>!</h2>
             <p class="muted">Here’s what’s happening today.</p>
         </div>
     </header>
+
 
     <!-- News & Events -->
 
