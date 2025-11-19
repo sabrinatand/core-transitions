@@ -299,11 +299,22 @@ if ($entry !== '') {
                     ) ?>
 
                     <?php
-// Prefer the immediate parent if available, else the journey origin.
-// ($backSafe and $entry are already computed above as PATHS; build absolute + encode '#' so it survives query)
-                    $redirTarget = $backSafe !== '' ? $backSafe : $entry;
-                    $redirAbs    = $this->Url->build($redirTarget, ['fullBase' => true]); // e.g. http://localhost/.../activities/view/123#pv/...
-                    $redirParam  = str_replace('#', '%23', $redirAbs);                    // keep fragment inside ?redirect=
+                    // Prefer the immediate parent if available, else the journey origin.
+                    // If that target is an Activities "view/:id" page, redirect to Activities index instead
+                    $activitiesIndexAbs = $this->Url->build(['controller' => 'Activities', 'action' => 'index'], ['fullBase' => true]);
+                    $maybeTarget        = $backSafe !== '' ? $backSafe : $entry;
+
+                    // Use the already-defined $toPathNoBase helper above to normalise, then strip query/fragment
+                    $maybePathNoBase = $toPathNoBase($maybeTarget);
+                    $maybePathNoBase = preg_replace('~[#?].*$~', '', $maybePathNoBase);
+                    $pointsToActivitiesView = (bool)preg_match('~^/activities/view/\d+$~i', rtrim($maybePathNoBase, '/'));
+
+                    $redirAbs   = $pointsToActivitiesView
+                        ? $activitiesIndexAbs
+                        : $this->Url->build($maybeTarget, ['fullBase' => true]);
+
+                    $redirParam = str_replace('#', '%23', $redirAbs); // keep fragment inside ?redirect=
+
                     ?>
                     <?= $this->Html->link(
                         __('Delete'),

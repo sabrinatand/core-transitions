@@ -704,12 +704,27 @@ class NdisGoalsController extends AppController
             }
         }
 
-        // Same-origin guard (avoid accidental open-redirects).
+        // Same-origin guard (avoid accidental open-redirects) + avoid dead Activities view targets.
         if ($normalized !== '') {
             $app = parse_url(\Cake\Routing\Router::fullBaseUrl());
             $tgt = parse_url($normalized);
             $sameOrigin = !isset($tgt['host']) || strcasecmp($tgt['host'] ?? '', $app['host'] ?? '') === 0;
+
             if ($sameOrigin) {
+                // Strip app base from path for reliable matching
+                $base = (string)($this->request->getAttribute('base') ?? '');
+                $path = (string)($tgt['path'] ?? '/');
+                if ($base !== '' && str_starts_with($path, rtrim($base, '/') . '/')) {
+                    $path = substr($path, strlen(rtrim($base, '/')));
+                    if ($path === '' || $path[0] !== '/') $path = '/' . ltrim($path, '/');
+                }
+                $path = rtrim($path, '/');
+
+                // If redirect target is an Activities view page, go to Activities index instead
+                if (preg_match('~^/activities/view/\d+$~i', $path)) {
+                    return $this->redirect(['controller' => 'Activities', 'action' => 'index']);
+                }
+
                 return $this->redirect($normalized);
             }
         }
