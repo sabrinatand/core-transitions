@@ -431,21 +431,32 @@ $getProp = function($obj, string $path, $fallback = null) {
                     }
                     $pid = (int)($p->id ?? 0);
                     ?>
-                        <?php
-                        $pfn   = (string)($p->first_name ?? '');
-                        $pln   = (string)($p->last_name ?? '');
-                        $pname = trim("$pfn $pln");
-                        $pGoals = (array)($p->ndis_goals ?? []);
+                            <?php
+                            $pfn   = (string)($p->first_name ?? '');
+                            $pln   = (string)($p->last_name ?? '');
+                            $pname = trim("$pfn $pln");
+                            $pGoals = (array)($p->ndis_goals ?? []);
 
-                        $activeGoals = [];
-                        foreach ($pGoals as $g) {
-                            $gs = (string)($g->status ?? '');
-                            if (in_array($gs, $activeStatuses, true)) {
-                                $activeGoals[] = $g;
+                            // Build displayable goals:
+                            // - include active statuses (planned / in_progress / on_hold)
+                            // - ALSO include completed/done/complete IF a “show on dashboard” flag is set on the goal
+                            $displayGoals = [];
+                            foreach ($pGoals as $g) {
+                                $gs = strtolower((string)($g->status ?? ''));
+                                $showFlag = (int)($g->show_on_participant_dashboard
+                                    ?? $g->show_on_dashboard
+                                    ?? $g->show_on_guardian_dashboard
+                                    ?? 0);
+
+                                if (in_array($gs, $activeStatuses, true)) {
+                                    $displayGoals[] = $g;
+                                    continue;
+                                }
+                                if (($gs === 'completed' || $gs === 'done' || $gs === 'complete') && $showFlag) {
+                                    $displayGoals[] = $g;
+                                }
                             }
-                        }
-                        $pid = (int)($p->id ?? 0);
-
+                            $pid = (int)($p->id ?? 0);
                         // Optional meta line: gender + age if you have them on the entity
                         $gender   = (string)($p->gender ?? '');
                         $ageYears = $p->age_years ?? null; // e.g. computed in query; otherwise this will just be null
@@ -486,47 +497,50 @@ $getProp = function($obj, string $path, $fallback = null) {
                                     </div>
                                 </div>
 
-                                <?php if (empty($activeGoals)): ?>
+                                <?php if (empty($displayGoals)): ?>
                                     <p class="muted" style="margin-top:8px;">
-                                        <?= __('No active goals available for this participant.') ?>
+                                        <?= __('No goals to display for this participant.') ?>
                                     </p>
                                 <?php else: ?>
-                                    <?php foreach ($activeGoals as $idx => $g): ?>
+                                    <?php foreach ($displayGoals as $idx => $g): ?>
                                         <?php
-                                        // --- NEW: progress based on activities, same as NDIS Goal view ---
-                                        $activities = $g->activities;
+                                        // --- PROGRESS (robust) ---
+                                        // Prefer controller-supplied counters when present; fall back to activities list.
+                                        $ta = (int)($g->total_activities ?? 0);
+                                        $ca = (int)($g->completed_activities ?? 0);
 
-                                        if ($activities instanceof \Traversable) {
-                                            $activities = iterator_to_array($activities);
-                                        } elseif (!is_array($activities)) {
-                                            $activities = (array)$activities;
-                                        }
-
-                                        $totalActivities     = count($activities);
-                                        $completedActivities = 0;
-
-// ✅ include 'complete' as a finished status
-                                        $doneStatuses = ['done', 'completed', 'complete'];
-
-                                        foreach ($activities as $a) {
-                                            $st = strtolower(trim((string)($a->status ?? '')));
-                                            if (in_array($st, $doneStatuses, true)) {
-                                                $completedActivities++;
+                                        if ($ta > 0) {
+                                            $totalActivities     = $ta;
+                                            $completedActivities = max(0, min($ca, $ta));
+                                        } else {
+                                            $activities = $g->activities;
+                                            if ($activities instanceof \Traversable) {
+                                                $activities = iterator_to_array($activities);
+                                            } elseif (!is_array($activities)) {
+                                                $activities = (array)$activities;
+                                            }
+                                            $totalActivities     = count($activities);
+                                            $completedActivities = 0;
+                                            $doneStatuses = ['done','completed','complete'];
+                                            foreach ($activities as $a) {
+                                                $st = strtolower(trim((string)($a->status ?? '')));
+                                                if (in_array($st, $doneStatuses, true)) {
+                                                    $completedActivities++;
+                                                }
                                             }
                                         }
-                                        echo '<!-- goal ', (int)$g->id,
-                                        ' total=', $totalActivities,
-                                        ' completed=', $completedActivities, ' -->';
 
-                                        $pp = $totalActivities > 0
-                                            ? (int)round($completedActivities * 100 / $totalActivities)
-                                            : 0;
+                                        // Use precomputed progress_pct if provided; otherwise derive from counts.
+                                        $pp = (int)($g->progress_pct ?? (
+                                        $totalActivities > 0 ? round($completedActivities * 100 / $totalActivities) : 0
+                                        ));
 
-// If goal itself is marked completed, force 100%
-                                        if (strtolower((string)($g->status ?? '')) === 'completed') {
+                                        // If goal itself is marked completed, force 100%.
+                                        if (in_array(strtolower((string)($g->status ?? '')),
+                                            ['completed','complete','done'], true)) {
                                             $pp = 100;
                                         }
-
+                                        $pp = max(0, min(100, $pp)); // clamp
 
                                         $gt      = (string)($g->title ?? '(Untitled)');
                                         $gs      = (string)($g->status ?? '');
