@@ -57,14 +57,13 @@ $this->Form->setTemplates([
 
         <!-- Slug -->
         <?= $this->Form->control('slug', [
-            'label'       => __('Slug *'),
-            'required'    => true,
+            'label'       => __('Slug (optional)'),
             'maxlength'   => 80,
-            'pattern'     => '[a-z0-9\-]+',
             'class'       => 'rf-input',
-            'placeholder' => __('e.g. spring-program-launch'),
+            'placeholder' => __('e.g. Spring Program Launch'),
         ]) ?>
         <small class="char-hint" data-for="slug"></small>
+
 
         <!-- Type -->
         <?= $this->Form->control('kind', [
@@ -202,11 +201,9 @@ $this->Form->setTemplates([
             slug: {
                 required: true,
                 max: 80,
-                pattern: /^[a-z0-9-]+$/,
                 messages: {
                     required: "<?= h(__('Slug is required.')) ?>",
                     max: "<?= h(__('Slug must be 80 characters or fewer.')) ?>",
-                    pattern: "<?= h(__('Only a–z, 0–9, and hyphens are allowed.')) ?>"
                 }
             },
             kind: {
