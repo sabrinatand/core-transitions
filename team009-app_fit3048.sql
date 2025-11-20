@@ -2,10 +2,10 @@
 -- version 5.2.1
 -- https://www.phpmyadmin.net/
 --
--- Host: 127.0.0.1
--- Generation Time: Nov 20, 2025 at 12:23 PM
--- Server version: 10.4.32-MariaDB
--- PHP Version: 8.1.25
+-- 主机： 127.0.0.1
+-- 生成日期： 2025-11-20 13:51:40
+-- 服务器版本： 10.4.32-MariaDB
+-- PHP 版本： 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -18,21 +18,21 @@ SET time_zone = "+00:00";
 /*!40101 SET NAMES utf8mb4 */;
 
 --
--- Database: `team009-app_fit3048`
+-- 数据库： `team009-app_fit3048`
 --
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `accounts`
+-- 表的结构 `accounts`
 --
 
 CREATE TABLE `accounts` (
   `id` bigint(20) UNSIGNED NOT NULL,
   `email` varchar(180) NOT NULL,
   `password` varchar(255) NOT NULL,
-  `first_name` varchar(100) NOT NULL,
-  `last_name` varchar(100) NOT NULL,
+  `first_name` varchar(100) DEFAULT NULL,
+  `last_name` varchar(100) DEFAULT NULL,
   `reset_token` char(64) CHARACTER SET ascii COLLATE ascii_general_ci DEFAULT NULL,
   `reset_token_expiry` datetime DEFAULT NULL,
   `role` enum('participant','supportworker','guardian','admin') NOT NULL,
@@ -46,37 +46,39 @@ CREATE TABLE `accounts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `accounts`
+-- 转存表中的数据 `accounts`
 --
 
 INSERT INTO `accounts` (`id`, `email`, `password`, `first_name`, `last_name`, `reset_token`, `reset_token_expiry`, `role`, `is_super_admin`, `is_active`, `created`, `modified`, `date_of_birth`, `diagnosis`, `notes`) VALUES
-(9, 'zhangluhann@gmail.com', '$2y$10$kumupJbLsD.stU7fPR9QEOTNyr4oLEko1kcU6X4SdWW7dRWBmvPBi', '', '', '97a743cb591c3ed18ac3fbeca5ec51f5acaccbfa407ea16a3c1c807efde986cd', '2025-08-13 15:35:29', 'admin', 0, 1, '2025-08-10 17:23:06', '2025-08-13 15:20:29', NULL, NULL, NULL),
-(11, 'zluh0001@student.monash.edu', '$2y$10$R2w5pA1C32idn1h2zFo0COKpCxSAJvs4e8L7UdIJDeU0FPBgKjLgq', '', '', NULL, NULL, 'admin', 1, 1, '2025-08-10 17:32:29', '2025-08-11 03:33:11', NULL, NULL, NULL),
-(12, 'leoy01101@gmail.com', '$2y$12$cLeWbE.BbkjjGK2j2kgPTeUCmdgjFDIde3P3hnOguUJBJxjokNJsC', '', '', '6a7f60a63ac1cbb5bfc3db128bf8fd777a130778604ba2e425efb79a795b3a9a', '2025-08-21 11:53:45', 'admin', 0, 1, '2025-08-13 12:15:13', '2025-08-21 11:38:45', NULL, NULL, NULL),
-(13, 'leoy0110@gmail.com', '$2y$12$K8Lx3KLqsKneaIeiFIBAIuUP6nZken7rKeDw49tkuBgFDt31lLQQC', '', '', NULL, NULL, 'admin', 0, 1, '2025-08-13 13:16:07', '2025-08-13 13:16:07', NULL, NULL, NULL),
+(9, 'zhangluhann@gmail.com', '$2y$10$vXOnGVe.EuQt8G0y.Scx.eQYPebfdiL/VtcgO8uEZY9vdVI1IhkjC', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-10 17:23:06', '2025-11-20 00:18:22', NULL, NULL, NULL),
+(11, 'zluh0001@student.monash.edu', '$2y$10$R2w5pA1C32idn1h2zFo0COKpCxSAJvs4e8L7UdIJDeU0FPBgKjLgq', NULL, NULL, NULL, NULL, 'admin', 1, 1, '2025-08-10 17:32:29', '2025-08-11 03:33:11', NULL, NULL, NULL),
+(12, 'leoy01101@gmail.com', '$2y$12$cLeWbE.BbkjjGK2j2kgPTeUCmdgjFDIde3P3hnOguUJBJxjokNJsC', NULL, NULL, '6a7f60a63ac1cbb5bfc3db128bf8fd777a130778604ba2e425efb79a795b3a9a', '2025-08-21 11:53:45', 'admin', 0, 1, '2025-08-13 12:15:13', '2025-08-21 11:38:45', NULL, NULL, NULL),
+(13, 'leoy0110@gmail.com', '$2y$12$K8Lx3KLqsKneaIeiFIBAIuUP6nZken7rKeDw49tkuBgFDt31lLQQC', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-13 13:16:07', '2025-08-13 13:16:07', NULL, NULL, NULL),
 (20, 'zhangluhannp@gmail.com', '$2y$10$g4v5YseUop80W19kLRvECeRauLQyvfxDZjWllPnsRkRo93NC/ml7q', 'Lulu', 'Zhang', NULL, NULL, 'participant', 0, 1, '2025-08-16 16:20:11', '2025-09-11 11:27:38', '2004-02-08', 'henan', 'zhong'),
 (21, 'zhangluhanns@gmail.com', '$2y$10$Yuda4mWWe0kaGDA9a3R8RebhWeIKCxvHB0YI/c6xn5Zx9lyNT3P6O', 'Lululu', 'Han', NULL, NULL, 'supportworker', 0, 1, '2025-08-16 16:20:44', '2025-09-15 19:44:15', NULL, '', ''),
-(22, 'zhangluhanng@gmail.com', '$2y$10$dB7Z5XAEWABEKFgMewQc4eITkN0h6nfXqTHmty4TW2SqF9uYIFT72', '', '', NULL, NULL, 'guardian', 0, 1, '2025-08-16 16:21:48', '2025-08-16 16:21:48', NULL, NULL, NULL),
+(22, 'zhangluhanng@gmail.com', '$2y$10$dB7Z5XAEWABEKFgMewQc4eITkN0h6nfXqTHmty4TW2SqF9uYIFT72', NULL, NULL, NULL, NULL, 'guardian', 0, 1, '2025-08-16 16:21:48', '2025-08-16 16:21:48', NULL, NULL, NULL),
 (24, 'zhangluhannp2@gmail.com', '$2y$10$kIPvU0i0I2mOMyVTqpbbzuKINZZbzyONJCc6eW7vWBn/TbkJIul5K', 'Luhan', 'Zhang', NULL, NULL, 'participant', 0, 1, '2025-08-17 04:09:17', '2025-09-11 01:05:07', '2004-08-20', 'Tiangou', 'Wow'),
-(26, 'guar@guar.com', '$2y$12$IsWKk7Ksax39oUlZIs/nYeNeb/PFXioVe9WPkjDOuUwIa05RcNo72', '', '', NULL, NULL, 'guardian', 0, 1, '2025-08-19 03:22:19', '2025-08-19 03:22:19', NULL, NULL, NULL),
-(27, 'martinvok14@gmail.com', '$2y$10$gXUBo87II7.LivOSlMWcu.7vrknHPV.Kms31YVKdGJ.5saGm33k3e', '', '', NULL, NULL, 'admin', 0, 1, '2025-08-31 17:09:50', '2025-08-31 17:09:50', NULL, NULL, NULL),
+(26, 'guar@guar.com', '$2y$12$IsWKk7Ksax39oUlZIs/nYeNeb/PFXioVe9WPkjDOuUwIa05RcNo72', NULL, NULL, NULL, NULL, 'guardian', 0, 1, '2025-08-19 03:22:19', '2025-08-19 03:22:19', NULL, NULL, NULL),
+(27, 'martinvok14@gmail.com', '$2y$10$gXUBo87II7.LivOSlMWcu.7vrknHPV.Kms31YVKdGJ.5saGm33k3e', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-31 17:09:50', '2025-08-31 17:09:50', NULL, NULL, NULL),
 (28, 'support@martin.com', '$2y$10$b19.t3du6L4iJ9HA1I0cDe8kmmRcb20MM6kaLMA1Z1yqU4RF4CFxC', 'Martin', 'M', NULL, NULL, 'supportworker', 0, 1, '2025-08-31 17:10:31', '2025-09-15 19:45:04', NULL, '', ''),
 (29, 'participant@martin.com', '$2y$10$.dt0OhoDUajh1zuaWIxsG.S.yaVQ/DOaBtMQ2OGPxcGtMRSK9tQCS', 'Martin', 'Par', NULL, NULL, 'participant', 0, 1, '2025-08-31 17:11:06', '2025-09-11 01:17:51', '2001-02-12', 'Mar', 'Tin'),
-(30, 'guardian@martin.com', '$2y$10$ju9DOtNDmsyGun4YNjWv6OPEIJVN74FEwAPRa23y/s9PTVSnUy0kW', '', '', NULL, NULL, 'guardian', 0, 1, '2025-08-31 17:11:30', '2025-08-31 17:12:15', NULL, NULL, NULL),
-(31, 'test@test2.com', '$2y$10$Mb5AcQGzfQ1hIYC3K8Ouee6ueDUWGtNNIjYQx7E1IjKsce1i8vaCu', '', '', NULL, NULL, 'admin', 0, 1, '2025-08-31 17:13:37', '2025-08-31 17:13:37', NULL, NULL, NULL),
+(30, 'guardian@martin.com', '$2y$10$ju9DOtNDmsyGun4YNjWv6OPEIJVN74FEwAPRa23y/s9PTVSnUy0kW', NULL, NULL, NULL, NULL, 'guardian', 0, 1, '2025-08-31 17:11:30', '2025-08-31 17:12:15', NULL, NULL, NULL),
+(31, 'test@test2.com', '$2y$10$Mb5AcQGzfQ1hIYC3K8Ouee6ueDUWGtNNIjYQx7E1IjKsce1i8vaCu', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-31 17:13:37', '2025-08-31 17:13:37', NULL, NULL, NULL),
 (32, 'jane.smith@example.com', '$2y$10$Jyl7CZ2u5cPmtoyYtOWcpODkWNuI3UJwPAhTATV4zJ8o/8jJOVoBK', 'Jane', 'smith', NULL, NULL, 'supportworker', 0, 1, '2025-09-08 02:35:02', '2025-09-08 02:35:23', NULL, NULL, NULL),
 (33, 'example14@gmail.com', '$2y$10$IKbZVwp7uF51oBKrWStTjOA5izAxanS7d4aK/SA6vX/HZIysM1y6W', 'Sadhkj', 'Ccccc', NULL, NULL, 'participant', 0, 1, '2025-09-08 02:37:20', '2025-09-11 11:28:05', '2001-01-01', '2001', '2001'),
 (34, 'peterparker@gmail.com', '$2y$12$ERQv4jds3IzLXYyrZRRw6uIuBG4RirYx2lPzAcAhc0Icc35Op7CX2', 'Peter', 'Parker', NULL, NULL, 'participant', 0, 1, '2025-09-10 23:40:31', '2025-09-10 23:40:31', '2003-01-10', 'Spider Man', 'red'),
 (35, 'leo@gmail.com', '$2y$12$brxCapY6CDDfHZp79e5WWO9whZyoNlauE1Fu0tw4yASPgvBl1KIN.', 'Licheng', 'Yang', NULL, NULL, 'participant', 0, 1, '2025-09-11 01:17:07', '2025-09-11 01:17:07', '2003-01-10', 'Leo', 'Yang'),
 (36, 'example9@gmail.com', '$2y$10$YAz3OzvjkQzcAbD/YXWvh.J6UFTMHJfrElW/KLj3mNs9vBDgzdP6q', 'hhhh', 'bbbb', NULL, NULL, 'participant', 0, 1, '2025-09-14 07:09:21', '2025-09-14 07:09:21', '2005-02-08', 'sahdkjashdka', 'sadkalsjhdlkadj'),
-(37, 'example16@gmail.com', '$2y$10$W33Uoxd//4uq5gKCOa4BUOmqSQoxwV9vi2GgnJlVh.gzFJtLZvabC', 'KKKK', 'NNNN', NULL, NULL, 'participant', 0, 1, '2025-09-14 07:14:21', '2025-09-14 07:14:21', '2002-02-15', 'asdjahsddjk', 'saduijakhsdkja'),
+(37, 'example16@gmail.com', '$2y$10$W33Uoxd//4uq5gKCOa4BUOmqSQoxwV9vi2GgnJlVh.gzFJtLZvabC', 'KKKK', 'NNNN', NULL, NULL, 'participant', 0, 0, '2025-09-14 07:14:21', '2025-11-20 23:49:56', '2002-02-15', 'asdjahsddjk', 'saduijakhsdkja'),
 (38, 'example7@gmail.com', '$2y$10$TANrEnDK36q4sABUUDH6..tynO3Meyw7S0ysf2FKPYX9l9kZGuYWO', 'Nathan', 'jims', NULL, NULL, 'supportworker', 0, 1, '2025-09-15 17:14:22', '2025-09-15 17:14:22', NULL, '', ''),
-(39, 'asdasdgasjhagdkajshgakjhdagsdkjahsgkj@asjkdhgaskjdhagdkjaasdasdaskshgdaskjhdgaskjhdagsdkjhasgdsa.com', '$2y$10$JouChpb2K7sM7HinlLMFDOhKsq4zGLZ695aZtzvQIXtFwY/9LYIIe', 'asdasdasds', 'asdasdasdasd', NULL, NULL, 'guardian', 0, 1, '2025-11-20 14:28:56', '2025-11-20 14:28:56', NULL, '', '');
+(39, 'example@gmail.com', '$2y$10$5Kaonz247HN5kThTix.6OOg8MNCF5yd4fk9MK8peUM2F58g5LqHhG', 'Nathan', 'Johnson', NULL, NULL, 'guardian', 0, 1, '2025-11-19 02:35:06', '2025-11-19 02:35:06', NULL, '', ''),
+(40, 'jane.smith1@example.com', '$2y$10$s60AtkoD8WIen9uLa3Vy.uCn/f34kywCtlTvWX9LgFJxG8Q9cJx0u', 'Nathan', 'Johnson', NULL, NULL, 'participant', 0, 1, '2025-11-20 16:05:52', '2025-11-20 16:05:52', '2025-11-01', 'dasda', 'asdasd'),
+(41, 'examplee@gmail.com', '$2y$10$Z8apvtLE5HSrUEWr3oP8Ze40dBimdZ.sktFaiUgesWViMHmSY5FmC', 'Bob', 'Gallagher', NULL, NULL, 'participant', 0, 1, '2025-11-20 23:49:52', '2025-11-20 23:49:52', '2004-06-20', 'sqqwdfqefqef', 'qwfqfe22qef');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `activities`
+-- 表的结构 `activities`
 --
 
 CREATE TABLE `activities` (
@@ -91,31 +93,29 @@ CREATE TABLE `activities` (
   `occurred_at` datetime DEFAULT NULL,
   `description` text DEFAULT NULL,
   `location` varchar(200) DEFAULT NULL,
-  `activity_date` date DEFAULT NULL,
+  `activity_date` date NOT NULL,
   `is_milestone` tinyint(1) UNSIGNED NOT NULL DEFAULT 0 COMMENT '1 = this Activity represents a milestone',
   `created` datetime NOT NULL DEFAULT current_timestamp(),
   `modified` datetime DEFAULT NULL ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `activities`
+-- 转存表中的数据 `activities`
 --
 
 INSERT INTO `activities` (`id`, `goal_id`, `participant_id`, `account_id`, `start_time`, `finish_time`, `title`, `status`, `occurred_at`, `description`, `location`, `activity_date`, `is_milestone`, `created`, `modified`) VALUES
-(75, 42, 20, 21, NULL, NULL, 'a', 'done', '2025-11-20 17:56:50', 'a', '', NULL, 0, '2025-11-20 17:51:25', '2025-11-20 17:56:50'),
-(76, 51, 29, 32, NULL, NULL, 'a', 'done', '2025-11-20 17:57:01', 'a', '', NULL, 0, '2025-11-20 17:56:59', '2025-11-20 17:57:01'),
-(77, 31, 34, 21, NULL, NULL, 'a', 'done', '2025-11-20 18:17:41', 'a', '', NULL, 0, '2025-11-20 18:17:37', '2025-11-20 18:17:41'),
-(78, 32, 34, 21, NULL, NULL, 'a', 'done', '2025-11-20 18:19:18', 'a', '', NULL, 0, '2025-11-20 18:19:15', '2025-11-20 18:19:18'),
-(79, 54, 20, 21, NULL, NULL, 'a', 'done', '2025-11-20 18:26:29', 'a', '', NULL, 0, '2025-11-20 18:26:27', '2025-11-20 18:26:29'),
-(80, 55, 34, 21, NULL, NULL, 'a', 'done', '2025-11-20 18:34:14', 'a', '', NULL, 0, '2025-11-20 18:34:12', '2025-11-20 18:34:14'),
-(81, 56, 36, 21, '18:39:00', '20:39:00', 'a', 'done', '2025-11-20 18:39:44', 'a', '', NULL, 0, '2025-11-20 18:39:40', '2025-11-20 18:39:44'),
-(82, 58, 29, 28, NULL, NULL, 'a', 'done', '2025-11-20 18:41:36', 'a', '', NULL, 0, '2025-11-20 18:41:32', '2025-11-20 18:41:36'),
-(83, 59, 33, 28, NULL, NULL, 'a', 'done', '2025-11-20 18:43:04', 'a', '', NULL, 0, '2025-11-20 18:43:02', '2025-11-20 18:43:04');
+(36, 35, 34, 21, '17:11:00', '21:11:00', 'a', 'done', NULL, 'sadaiuydsuiayduiaaaaa', 'adsaduahh', '2025-11-30', 0, '2025-09-21 15:11:05', '2025-11-19 14:23:03'),
+(37, 35, 34, 21, '00:14:00', '06:14:00', 'a2', 'done', NULL, 'shadjsagdjasjhdgbjha', 'adsaduah', '2025-11-20', 0, '2025-11-18 00:14:17', '2025-11-19 14:22:47'),
+(38, 41, 20, 21, '00:26:00', '05:26:00', 'testttt', 'done', NULL, 'hello', 'adsaduah', '2025-11-21', 0, '2025-11-18 00:26:48', '2025-11-19 09:00:57'),
+(39, 45, 20, 21, '02:23:00', '05:23:00', 'oioioioi', 'done', NULL, 'sadhuiahdua', 'adsaduah', '2025-11-07', 0, '2025-11-18 01:23:25', '2025-11-19 04:42:10'),
+(40, 48, 36, 21, '05:50:00', '05:52:00', 'jjjjjj', 'done', NULL, 'sadhnakjhdkjahdkajd', 'adsaduah', '2025-11-21', 0, '2025-11-19 05:46:47', '2025-11-19 09:00:48'),
+(41, 36, 34, 21, '14:31:00', '14:34:00', 'hhhh', 'scheduled', NULL, 'dsadjagdhjas', 'adsaduah', '2025-11-22', 0, '2025-11-19 14:31:28', '2025-11-19 14:31:28'),
+(42, 36, 34, 21, '14:34:00', '18:32:00', 'tytyty', 'done', '2025-11-20 23:48:38', 'dasdnhuiahdiusa', 'adsaduah', '2025-11-23', 0, '2025-11-19 14:32:11', '2025-11-20 23:48:38');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `content_blocks`
+-- 表的结构 `content_blocks`
 --
 
 CREATE TABLE `content_blocks` (
@@ -131,7 +131,7 @@ CREATE TABLE `content_blocks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `content_blocks`
+-- 转存表中的数据 `content_blocks`
 --
 
 INSERT INTO `content_blocks` (`id`, `parent`, `slug`, `label`, `description`, `type`, `value`, `previous_value`, `modified`) VALUES
@@ -143,7 +143,7 @@ INSERT INTO `content_blocks` (`id`, `parent`, `slug`, `label`, `description`, `t
 -- --------------------------------------------------------
 
 --
--- Table structure for table `content_blocks_phinxlog`
+-- 表的结构 `content_blocks_phinxlog`
 --
 
 CREATE TABLE `content_blocks_phinxlog` (
@@ -155,7 +155,7 @@ CREATE TABLE `content_blocks_phinxlog` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `content_blocks_phinxlog`
+-- 转存表中的数据 `content_blocks_phinxlog`
 --
 
 INSERT INTO `content_blocks_phinxlog` (`version`, `migration_name`, `start_time`, `end_time`, `breakpoint`) VALUES
@@ -164,7 +164,7 @@ INSERT INTO `content_blocks_phinxlog` (`version`, `migration_name`, `start_time`
 -- --------------------------------------------------------
 
 --
--- Table structure for table `guardians_participants`
+-- 表的结构 `guardians_participants`
 --
 
 CREATE TABLE `guardians_participants` (
@@ -176,7 +176,7 @@ CREATE TABLE `guardians_participants` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `guardians_participants`
+-- 转存表中的数据 `guardians_participants`
 --
 
 INSERT INTO `guardians_participants` (`id`, `account_id`, `participant_id`, `relationship`, `created`) VALUES
@@ -186,14 +186,12 @@ INSERT INTO `guardians_participants` (`id`, `account_id`, `participant_id`, `rel
 (11, 22, 36, 'sadkjjk', '2025-09-14 08:51:01'),
 (12, 22, 37, 'aaa', '2025-09-16 15:11:29'),
 (13, 22, 34, 'aaa', '2025-09-16 19:49:17'),
-(14, 22, 24, 'mom', '2025-09-17 02:34:33'),
-(15, 30, 20, 'Dad', '2025-11-20 15:28:47'),
-(16, 30, 29, 'Dad', '2025-11-20 15:28:51');
+(14, 22, 24, 'mom', '2025-09-17 02:34:33');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `ndis_goals`
+-- 表的结构 `ndis_goals`
 --
 
 CREATE TABLE `ndis_goals` (
@@ -213,27 +211,28 @@ CREATE TABLE `ndis_goals` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `ndis_goals`
+-- 转存表中的数据 `ndis_goals`
 --
 
 INSERT INTO `ndis_goals` (`id`, `participant_id`, `created_by_id`, `title`, `description`, `edit_log`, `status`, `difficulty`, `is_archived`, `target_date`, `created`, `modified`, `show_on_dashboard`) VALUES
-(31, 34, 21, 'Sadasuihduiajhdsiweweqe', 'asdmajikhdjsakhdka', NULL, 'completed', 'medium', 0, '2025-09-21', '2025-09-21 12:15:41', '2025-11-20 18:17:52', 0),
-(32, 34, 21, 'Sadhajhsdjahdksa', 'sadakopdjakljdklahfuisgfyugfyia', NULL, 'completed', 'medium', 0, '2025-09-28', '2025-09-21 12:26:12', '2025-11-20 18:25:32', 0),
-(42, 20, 21, 'G2H', 'sdaikhjsdjia', NULL, 'completed', 'medium', 0, '2025-09-22', '2025-09-22 00:54:53', '2025-11-20 18:10:37', 0),
-(43, 20, 21, 'G3', 'fdsjfioksjfd', NULL, 'completed', 'medium', 0, '2025-09-24', '2025-09-22 00:55:06', '2025-11-20 17:00:14', 0),
-(51, 29, 27, 'Asdasdas', ',mk', NULL, 'completed', 'easy', 0, NULL, '2025-11-20 09:33:18', '2025-11-20 17:57:18', 0),
-(53, 29, 27, 'Asdasds', 'asdasdas', NULL, 'completed', 'easy', 0, NULL, '2025-11-20 15:38:23', '2025-11-20 16:55:44', 1),
-(54, 20, 27, 'A', '', NULL, 'completed', 'easy', 0, NULL, '2025-11-20 18:26:20', '2025-11-20 18:26:31', 0),
-(55, 34, 27, 'A', '', NULL, 'completed', 'easy', 0, NULL, '2025-11-20 18:34:04', '2025-11-20 18:34:18', 0),
-(56, 36, 27, 'A', 'a', NULL, 'completed', 'easy', 0, NULL, '2025-11-20 18:39:33', '2025-11-20 18:39:46', 0),
-(57, 35, 27, 'A', 'a', NULL, 'planned', 'easy', 0, NULL, '2025-11-20 18:41:06', '2025-11-20 18:41:06', 0),
-(58, 29, 27, 'A', 'a', NULL, 'completed', 'easy', 0, NULL, '2025-11-20 18:41:22', '2025-11-20 18:41:41', 0),
-(59, 33, 27, 'A', 'a', NULL, 'completed', 'easy', 0, NULL, '2025-11-20 18:42:57', '2025-11-20 18:43:07', 0);
+(30, 34, 21, 'Sadasuihduiajhdsi', 'asdmajikhdjsakhdka', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:12:08', '2025-09-21 12:12:08', 0),
+(31, 34, 21, 'Sadasuihduiajhdsiweweqe', 'asdmajikhdjsakhdka', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:15:41', '2025-09-21 12:15:41', 0),
+(32, 34, 21, 'Sadhajhsdjahdksa', 'sadakopdjakljdklahfuisgfyugfyia', NULL, 'in_progress', 'medium', 0, '2025-09-28', '2025-09-21 12:26:12', '2025-09-21 12:26:12', 0),
+(35, 34, 21, 'Jdshfjhajkk', 'sadaiojdoiajd', NULL, 'completed', 'medium', 0, '2025-09-21', '2025-09-21 13:05:18', '2025-11-19 14:23:08', 1),
+(36, 34, 21, 'Tttt1', 'sadjiahgdihsagidgha', NULL, 'in_progress', 'medium', 0, '2025-09-21', '2025-09-21 13:06:24', '2025-09-21 14:36:52', 1),
+(41, 20, 21, 'G1', 'asdasiodjoa', NULL, 'in_progress', 'medium', 1, '2025-09-22', '2025-09-22 00:54:42', '2025-11-18 00:29:36', 1),
+(42, 20, 21, 'G2', 'sdaikhjsdjia', NULL, 'planned', 'medium', 0, '2025-09-22', '2025-09-22 00:54:53', '2025-11-19 11:43:57', 0),
+(43, 20, 21, 'G3', 'fdsjfioksjfd', NULL, 'in_progress', 'medium', 0, '2025-09-24', '2025-09-22 00:55:06', '2025-09-22 00:55:06', 0),
+(44, 20, 21, 'G4', 'dasdkkajdka', NULL, 'on_hold', 'medium', 0, '2025-09-22', '2025-09-22 00:55:22', '2025-09-22 00:55:22', 0),
+(45, 20, 21, 'G5', 'hsajhdjahksdjkalj', NULL, 'completed', 'hard', 0, '2025-09-30', '2025-09-22 00:55:40', '2025-11-19 03:33:03', 0),
+(46, 36, 21, 'T1', 'dsadoajdopp', NULL, 'planned', 'medium', 1, '2025-09-23', '2025-09-22 01:00:53', '2025-11-18 00:20:51', 0),
+(47, 35, 9, 'Hello', 'asdhakjhdjkashdjkashdkjsa', NULL, 'planned', 'easy', 0, '2025-11-20', '2025-11-18 00:22:37', '2025-11-18 00:22:37', 0),
+(48, 36, 9, 'Hello', 'asdjhagdjhagdjha', NULL, 'in_progress', 'medium', 0, '2025-11-22', '2025-11-19 05:46:19', '2025-11-19 09:00:48', 1);
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `news_events`
+-- 表的结构 `news_events`
 --
 
 CREATE TABLE `news_events` (
@@ -249,20 +248,18 @@ CREATE TABLE `news_events` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `news_events`
+-- 转存表中的数据 `news_events`
 --
 
 INSERT INTO `news_events` (`id`, `title`, `slug`, `body`, `image_path`, `image_alt`, `kind`, `created`, `modified`) VALUES
 (1, 'News 1', 'news_1', 'Test News', 'news/1760780980-news_1.jpg', 'News 1', 'news', '2025-10-18 20:49:40', '2025-10-19 18:47:46'),
 (2, 'zxcdxzczxczx', 'zxcdxzczxczx', 'sadasdasd', 'news/1760869226-zxcdxzczxczx.png', '', 'news', '2025-10-18 22:42:21', '2025-10-19 21:20:26'),
-(4, 'dgsgdsfsdf', 'sddfdsfsdfsdf', 'sdfSDFSDFDSf', 'news/1760789663-sddfdsfsdfsdf.jpg', 'dgsgdsfsdf', 'news', '2025-10-18 23:14:23', '2025-10-19 18:47:46'),
-(5, 'as', 'as', 'a', NULL, '', 'news', '2025-11-20 19:09:58', '2025-11-20 19:09:58'),
-(6, '3', 'asdasdasasaad-asd-asdsaas', 'asdasda', NULL, 'a', 'news', '2025-11-20 19:18:02', '2025-11-20 19:18:02');
+(4, 'dgsgdsfsdf', 'sddfdsfsdfsdf', 'sdfSDFSDFDSf', 'news/1760789663-sddfdsfsdfsdf.jpg', 'dgsgdsfsdf', 'news', '2025-10-18 23:14:23', '2025-10-19 18:47:46');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `participant_support_workers`
+-- 表的结构 `participant_support_workers`
 --
 
 CREATE TABLE `participant_support_workers` (
@@ -276,7 +273,7 @@ CREATE TABLE `participant_support_workers` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `participant_support_workers`
+-- 转存表中的数据 `participant_support_workers`
 --
 
 INSERT INTO `participant_support_workers` (`id`, `participant_id`, `account_id`, `start_date`, `end_date`, `created`, `modified`) VALUES
@@ -284,16 +281,13 @@ INSERT INTO `participant_support_workers` (`id`, `participant_id`, `account_id`,
 (20, 29, 32, '2025-09-17', '2025-09-30', '2025-09-17 05:18:11', '2025-09-17 05:18:11'),
 (22, 34, 21, '2025-09-21', '2025-09-30', '2025-09-21 05:34:30', '2025-09-21 05:34:30'),
 (24, 20, 21, '2025-09-21', '2025-09-30', '2025-09-21 11:16:32', '2025-09-21 11:16:32'),
-(25, 36, 28, '2025-11-20', NULL, '2025-11-20 06:12:28', '2025-11-20 06:12:28'),
-(26, 29, 28, '2025-11-20', NULL, '2025-11-20 06:12:37', '2025-11-20 06:12:37'),
-(27, 20, 28, '2025-11-20', NULL, '2025-11-20 06:13:10', '2025-11-20 06:13:10'),
-(28, 37, 32, '2025-11-20', NULL, '2025-11-20 10:30:05', '2025-11-20 10:30:05'),
-(30, 36, 21, '2025-11-20', NULL, '2025-11-20 11:09:25', '2025-11-20 11:09:25');
+(25, 36, 21, '2025-11-19', '2025-11-23', '2025-11-19 05:44:53', '2025-11-19 05:44:53'),
+(26, 36, 32, '2025-11-08', '2025-11-29', '2025-11-20 23:50:15', '2025-11-20 23:50:15');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `phinxlog`
+-- 表的结构 `phinxlog`
 --
 
 CREATE TABLE `phinxlog` (
@@ -307,24 +301,7 @@ CREATE TABLE `phinxlog` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `photos`
---
-
-CREATE TABLE `photos` (
-  `id` bigint(20) UNSIGNED NOT NULL,
-  `participant_id` bigint(20) UNSIGNED NOT NULL,
-  `file_path` varchar(255) NOT NULL,
-  `caption` varchar(255) DEFAULT NULL,
-  `uploaded_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `is_visible` tinyint(1) NOT NULL DEFAULT 1,
-  `created` datetime NOT NULL DEFAULT current_timestamp(),
-  `modified` datetime DEFAULT NULL ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `progress_updates`
+-- 表的结构 `progress_updates`
 --
 
 CREATE TABLE `progress_updates` (
@@ -346,7 +323,7 @@ CREATE TABLE `progress_updates` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Dumping data for table `progress_updates`
+-- 转存表中的数据 `progress_updates`
 --
 
 INSERT INTO `progress_updates` (`id`, `participant_id`, `account_id`, `start_time`, `finish_time`, `title`, `support_provided`, `overall_wellbeing`, `progress_toward_goals`, `concerns`, `action_taken`, `next_steps`, `created`, `modified`, `activity_id`) VALUES
@@ -354,11 +331,11 @@ INSERT INTO `progress_updates` (`id`, `participant_id`, `account_id`, `start_tim
 (14, 34, 21, '00:14:00', '06:14:00', 'hello hello hello', 'hello hello hello', 'hello hello hello', 'hello hello hello', 'hello hello hello', 'hello hello hello', 'hello hello hello', '2025-11-18 01:16:55', '2025-11-18 01:16:55', 37);
 
 --
--- Indexes for dumped tables
+-- 转储表的索引
 --
 
 --
--- Indexes for table `accounts`
+-- 表的索引 `accounts`
 --
 ALTER TABLE `accounts`
   ADD PRIMARY KEY (`id`),
@@ -366,7 +343,7 @@ ALTER TABLE `accounts`
   ADD KEY `idx_accounts_reset_token` (`reset_token`);
 
 --
--- Indexes for table `activities`
+-- 表的索引 `activities`
 --
 ALTER TABLE `activities`
   ADD PRIMARY KEY (`id`),
@@ -376,19 +353,19 @@ ALTER TABLE `activities`
   ADD KEY `fk_act_account` (`account_id`);
 
 --
--- Indexes for table `content_blocks`
+-- 表的索引 `content_blocks`
 --
 ALTER TABLE `content_blocks`
   ADD PRIMARY KEY (`id`);
 
 --
--- Indexes for table `content_blocks_phinxlog`
+-- 表的索引 `content_blocks_phinxlog`
 --
 ALTER TABLE `content_blocks_phinxlog`
   ADD PRIMARY KEY (`version`);
 
 --
--- Indexes for table `guardians_participants`
+-- 表的索引 `guardians_participants`
 --
 ALTER TABLE `guardians_participants`
   ADD PRIMARY KEY (`id`),
@@ -396,7 +373,7 @@ ALTER TABLE `guardians_participants`
   ADD KEY `fk_gp_account` (`account_id`);
 
 --
--- Indexes for table `ndis_goals`
+-- 表的索引 `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
   ADD PRIMARY KEY (`id`),
@@ -404,14 +381,14 @@ ALTER TABLE `ndis_goals`
   ADD KEY `idx_goals_pid_archived` (`participant_id`,`is_archived`);
 
 --
--- Indexes for table `news_events`
+-- 表的索引 `news_events`
 --
 ALTER TABLE `news_events`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `ux_news_events_slug` (`slug`);
 
 --
--- Indexes for table `participant_support_workers`
+-- 表的索引 `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
   ADD PRIMARY KEY (`id`),
@@ -419,20 +396,13 @@ ALTER TABLE `participant_support_workers`
   ADD KEY `fk_psw_account` (`account_id`);
 
 --
--- Indexes for table `phinxlog`
+-- 表的索引 `phinxlog`
 --
 ALTER TABLE `phinxlog`
   ADD PRIMARY KEY (`version`);
 
 --
--- Indexes for table `photos`
---
-ALTER TABLE `photos`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_photos_participant` (`participant_id`);
-
---
--- Indexes for table `progress_updates`
+-- 表的索引 `progress_updates`
 --
 ALTER TABLE `progress_updates`
   ADD PRIMARY KEY (`id`),
@@ -441,69 +411,63 @@ ALTER TABLE `progress_updates`
   ADD KEY `idx_activity_id` (`activity_id`);
 
 --
--- AUTO_INCREMENT for dumped tables
+-- 在导出的表使用AUTO_INCREMENT
 --
 
 --
--- AUTO_INCREMENT for table `accounts`
+-- 使用表AUTO_INCREMENT `accounts`
 --
 ALTER TABLE `accounts`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=40;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=42;
 
 --
--- AUTO_INCREMENT for table `activities`
+-- 使用表AUTO_INCREMENT `activities`
 --
 ALTER TABLE `activities`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=84;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=43;
 
 --
--- AUTO_INCREMENT for table `content_blocks`
+-- 使用表AUTO_INCREMENT `content_blocks`
 --
 ALTER TABLE `content_blocks`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
--- AUTO_INCREMENT for table `guardians_participants`
+-- 使用表AUTO_INCREMENT `guardians_participants`
 --
 ALTER TABLE `guardians_participants`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
 
 --
--- AUTO_INCREMENT for table `ndis_goals`
+-- 使用表AUTO_INCREMENT `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=60;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=49;
 
 --
--- AUTO_INCREMENT for table `news_events`
+-- 使用表AUTO_INCREMENT `news_events`
 --
 ALTER TABLE `news_events`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
--- AUTO_INCREMENT for table `participant_support_workers`
+-- 使用表AUTO_INCREMENT `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=31;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=27;
 
 --
--- AUTO_INCREMENT for table `photos`
---
-ALTER TABLE `photos`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
-
---
--- AUTO_INCREMENT for table `progress_updates`
+-- 使用表AUTO_INCREMENT `progress_updates`
 --
 ALTER TABLE `progress_updates`
   MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
 
 --
--- Constraints for dumped tables
+-- 限制导出的表
 --
 
 --
--- Constraints for table `activities`
+-- 限制表 `activities`
 --
 ALTER TABLE `activities`
   ADD CONSTRAINT `fk_act_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
@@ -511,33 +475,27 @@ ALTER TABLE `activities`
   ADD CONSTRAINT `fk_act_goal` FOREIGN KEY (`goal_id`) REFERENCES `ndis_goals` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- Constraints for table `guardians_participants`
+-- 限制表 `guardians_participants`
 --
 ALTER TABLE `guardians_participants`
   ADD CONSTRAINT `fk_gp_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_gp_account_participant` FOREIGN KEY (`participant_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- Constraints for table `ndis_goals`
+-- 限制表 `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
   ADD CONSTRAINT `fk_goals_account_participant` FOREIGN KEY (`participant_id`) REFERENCES `accounts` (`id`) ON UPDATE CASCADE;
 
 --
--- Constraints for table `participant_support_workers`
+-- 限制表 `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
   ADD CONSTRAINT `fk_psw_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_psw_account_participant` FOREIGN KEY (`participant_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
--- Constraints for table `photos`
---
-ALTER TABLE `photos`
-  ADD CONSTRAINT `fk_photos_account_participant` FOREIGN KEY (`participant_id`) REFERENCES `accounts` (`id`) ON UPDATE CASCADE;
-
---
--- Constraints for table `progress_updates`
+-- 限制表 `progress_updates`
 --
 ALTER TABLE `progress_updates`
   ADD CONSTRAINT `fk_pu_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
