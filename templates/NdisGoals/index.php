@@ -73,6 +73,7 @@ $entrySafe = $encodeHash($entryParam);
         'difficulty'     => $this->request->getQuery('difficulty'),
         'participant_id' => $this->request->getQuery('participant_id'),
     ];
+
     ?>
 
     <div class="acct-toolbar">
@@ -231,6 +232,14 @@ $entrySafe = $encodeHash($entryParam);
                         'entry' => $entrySafe,
                     ],
                 ], ['escape' => false]);
+                $viewUrl = $this->Url->build([
+                    'action' => 'view',
+                    $g->id,
+                    '?' => [
+                        'back'  => $indexAbsUrl,
+                        'entry' => $entrySafe,
+                    ],
+                ], ['escape' => false]);
 
                 $isArchivedEntity = $inArchived
                     || (string)($g->status ?? '') === 'archived'
@@ -245,8 +254,15 @@ $entrySafe = $encodeHash($entryParam);
                     && (string)$g->status !== 'completed'
                 );
                 ?>
-                <article class="goal-card" data-goal-id="<?= (int)$g->id ?>" data-activities-url="<?= h($actsUrl) ?>">
-                    <div class="goal-main">
+
+                <article
+                    class="goal-card row-link"
+                    data-goal-id="<?= (int)$g->id ?>"
+                    data-activities-url="<?= h($actsUrl) ?>"
+                    data-view-url="<?= h($viewUrl) ?>"
+                >
+
+                <div class="goal-main">
                         <div class="goal-head">
                             <h3 class="goal-title"><?= h($g->title) ?></h3>
                             <div class="head-right">
@@ -771,6 +787,38 @@ $entrySafe = $encodeHash($entryParam);
                 } catch(_) {}
             });
         }
+        // Click anywhere on the goal card to open the goal view
+        document.addEventListener('click', function (e) {
+            const card = e.target.closest('.goal-card.row-link');
+            if (!card) return;
+
+            // Ignore clicks on interactive elements / menus / expander
+            if (
+                e.target.closest('a, button, input, select, textarea, label, [role="button"]') ||
+                e.target.closest('.menu') ||
+                e.target.closest('.menu-pop') ||
+                e.target.closest('.card-foot .expander')
+            ) {
+                return;
+            }
+
+            const url = card.getAttribute('data-view-url');
+            if (!url) return;
+
+            // remember scroll + open state (reuse existing logic)
+            try {
+                const id = card.getAttribute('data-goal-id');
+                if (id) {
+                    const isOpen =
+                        card.querySelector('.expander')?.getAttribute('aria-expanded') === 'true';
+                    sessionStorage.setItem('ndisGoals.openGoalId', String(id));
+                    sessionStorage.setItem('ndisGoals.expanded', isOpen ? 'true' : 'false');
+                    sessionStorage.setItem('ndisGoals.scrollY', String(window.scrollY || 0));
+                }
+            } catch (_) {}
+
+            window.location.assign(url);
+        });
 
         function bindCards() {
             document.querySelectorAll('.goal-card').forEach(card => {
@@ -1786,7 +1834,12 @@ $entrySafe = $encodeHash($entryParam);
 </script>
 
 <style>
-    .details{display:none;padding:10px 12px 4px;border-top:1px dashed #eee;}
+    .details{
+        display:none;
+        padding:25px 30px 8px;
+        border-top:1px dashed #eee;
+        margin-top:8px;
+    }
     .details.open{display:block;}
     .goal-card.row-link { cursor:pointer; transition: box-shadow .15s ease, transform .05s ease; }
     .goal-card.row-link:hover { box-shadow: 0 6px 18px rgba(0,0,0,.06); }

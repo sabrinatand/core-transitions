@@ -55,8 +55,11 @@ $back = (string)($this->getRequest()->getQuery('back') ?? '');
 </div>
 
 <?php if (!$hasAny): ?>
-    <div class="muted"><?= __('No activities yet for this goal.') ?></div>
+    <div class="goal-acts-empty muted">
+        <?= __('No activities yet for this goal.') ?>
+    </div>
 <?php else: ?>
+
     <ul class="goal-acts-ul" data-goal-id="<?= (int)$goalId ?>">
         <?php foreach ($activities as $a): ?>
             <?php
