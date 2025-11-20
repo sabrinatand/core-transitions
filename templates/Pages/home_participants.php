@@ -235,11 +235,29 @@ $participantEntry = '/';
                         $step        = $N > 0 ? ($span / $N) : 0;
 
                         $labelFor = function (array $n, int $idx): string {
-                            $type = !empty($n['is_milestone']) ? __('Milestone') : __('Activity');
+                            // Try to get a human title from the node data
+                            $base = '';
+
+                            if (!empty($n['title'])) {
+                                $base = (string)$n['title'];
+                            } elseif (!empty($n['label'])) {
+                                $base = (string)$n['label'];
+                            } elseif (!empty($n['name'])) {
+                                $base = (string)$n['name'];
+                            } else {
+                                // Fallback if no explicit title in the node
+                                $type = !empty($n['is_milestone']) ? __('Milestone') : __('Activity');
+                                $base = sprintf('%s %d', $type, $idx + 1);
+                            }
+
+                            // Status part
                             $done = in_array(strtolower((string)($n['status'] ?? '')), ['done','completed'], true)
-                                ? __('Completed') : __('Not completed');
-                            return sprintf('%s %d – %s', $type, $idx+1, $done);
+                                ? __('Completed')
+                                : __('Not completed');
+
+                            return trim($base . ' – ' . $done);
                         };
+
                         ?>
                         <article id="g<?= (int)$g->id ?>" class="goal-card" role="tabpanel" aria-labelledby="tab-g<?= (int)$g->id ?>">
                             <header class="goal-header">
@@ -269,26 +287,50 @@ $participantEntry = '/';
                                         <!-- Nodes -->
                                         <?php foreach ($nodes as $idx => $n):
                                             $isMilestone = !empty($n['is_milestone']);
-                                            $done        = in_array(strtolower((string)($n['status'] ?? '')), ['done','completed'], true);
+                                            $statusRaw   = strtolower((string)($n['status'] ?? ''));
+                                            $done        = in_array($statusRaw, ['done','completed'], true);
                                             $x           = $leftPad + $idx * $step;
                                             $classes     = 'node' . ($isMilestone ? ' milestone' : ' activity') . ($done ? ' done' : '');
-                                            $titleTxt    = $labelFor($n, $idx);
-                                            ?>
-                                            <g class="<?= $classes ?>" transform="translate(<?= $x ?>, <?= $y ?>)" tabindex="0">
-                                                <title><?= h($titleTxt) ?></title>
 
-                                                <?php if ($isMilestone): ?>
-                                                    <circle r="18" class="pin-bg"/>
-                                                    <ellipse cx="0" cy="24" rx="18" ry="6" class="pin-shadow"/>
-                                                    <path d="M0,18 L-7,34 L7,34 Z" class="pin-tail"/>
-                                                    <circle r="12" class="pin-inner"/>
-                                                    <use href="#sym-check" class="check"/>
-                                                <?php else: ?>
-                                                    <circle r="12" class="dot"/>
-                                                    <use href="#sym-check" class="check"/>
-                                                <?php endif; ?>
+                                            // Title for tooltip
+                                            if (!empty($n['title'])) {
+                                                $nodeTitle = (string)$n['title'];
+                                            } elseif (!empty($n['label'])) {
+                                                $nodeTitle = (string)$n['label'];
+                                            } elseif (!empty($n['name'])) {
+                                                $nodeTitle = (string)$n['name'];
+                                            } else {
+                                                $nodeTitle = !empty($n['is_milestone'])
+                                                    ? sprintf('%s %d', __('Milestone'), $idx + 1)
+                                                    : sprintf('%s %d', __('Activity'), $idx + 1);
+                                            }
+
+                                            $statusText = $done ? __('Completed') : __('Not completed');
+                                            $ariaLabel  = $nodeTitle . ' – ' . $statusText;
+                                            ?>
+                                            <g transform="translate(<?= $x ?>, <?= $y ?>)">
+                                                <g class="<?= $classes ?>"
+                                                   tabindex="0"
+                                                   role="button"
+                                                   aria-label="<?= h($ariaLabel) ?>"
+                                                   data-title="<?= h($nodeTitle) ?>"
+                                                   data-status="<?= h($statusRaw) ?>">
+                                                    <?php if ($isMilestone): ?>
+                                                        <circle r="18" class="pin-bg"/>
+                                                        <ellipse cx="0" cy="24" rx="18" ry="6" class="pin-shadow"/>
+                                                        <path d="M0,18 L-7,34 L7,34 Z" class="pin-tail"/>
+                                                        <circle r="12" class="pin-inner"/>
+                                                        <use href="#sym-check" class="check"/>
+                                                    <?php else: ?>
+                                                        <circle r="12" class="dot"/>
+                                                        <use href="#sym-check" class="check"/>
+                                                    <?php endif; ?>
+                                                </g>
                                             </g>
                                         <?php endforeach; ?>
+
+
+
 
                                         <!-- End flag -->
                                         <image
@@ -642,6 +684,13 @@ $participantEntry = '/';
             </section>
 
     </div>
+    <div id="pdbTimelineTip" class="timeline-tip" hidden>
+        <div class="timeline-tip__title"></div>
+        <div class="timeline-tip__status-row">
+            <span class="timeline-tip__dot"></span>
+            <span class="timeline-tip__status"></span>
+        </div>
+    </div>
 </section>
 
 
@@ -714,7 +763,65 @@ $participantEntry = '/';
             window.addEventListener('resize', clamp);
         });
     });
+        document.addEventListener('DOMContentLoaded', function () {
+        const tip = document.getElementById('pdbTimelineTip');
+        if (!tip) return;
+
+        const titleEl  = tip.querySelector('.timeline-tip__title');
+        const statusEl = tip.querySelector('.timeline-tip__status');
+
+        function positionTip(evt) {
+        if (tip.hidden) return;
+        const offsetX = 10;
+        const offsetY = 16;
+        const x = evt.clientX + offsetX;
+        const y = evt.clientY + offsetY;
+        tip.style.left = x + 'px';
+        tip.style.top  = y + 'px';
+    }
+
+        function showTip(node, evt) {
+        const title  = node.getAttribute('data-title')  || '';
+        const status = (node.getAttribute('data-status') || '').toLowerCase();
+
+        const isDone = status === 'done' || status === 'completed';
+
+        if (!title && !status) return;
+
+        titleEl.textContent  = title;
+        statusEl.textContent = isDone ? 'Completed' : 'Not completed';
+
+        tip.classList.remove('timeline-tip--completed', 'timeline-tip--pending');
+        tip.classList.add(isDone ? 'timeline-tip--completed' : 'timeline-tip--pending');
+
+        tip.hidden = false;
+        positionTip(evt);
+    }
+
+        function hideTip() {
+        tip.hidden = true;
+    }
+
+        document.querySelectorAll('.timeline-svg .node').forEach(function (node) {
+        node.addEventListener('mouseenter', function (e) { showTip(node, e); });
+        node.addEventListener('mousemove', positionTip);
+        node.addEventListener('mouseleave', hideTip);
+
+        // keyboard focus support
+        node.addEventListener('focus', function () {
+        const rect = node.getBoundingClientRect();
+        const fakeEvt = {
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top
+    };
+        showTip(node, fakeEvt);
+    });
+        node.addEventListener('blur', hideTip);
+    });
+    });
+
 </script>
+
 
 
 <!-- Tiny modal -->
