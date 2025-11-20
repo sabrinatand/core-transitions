@@ -365,7 +365,69 @@ class PagesController extends AppController
                 ->limit(4)
                 ->all();
 
-            $this->set(compact('supportWorker', 'assignedParticipants', 'newsEvents'));
+            // ================== Upcoming activities for SW dashboard ==================
+            $Activities = $this->fetchTable('Activities');
+            $A       = $Activities->getAlias(); // 'Activities'
+            $today   = FrozenDate::today();
+            $nowTime = FrozenTime::now()->format('H:i:s');
+
+// scope: activities the SW owns OR for today's assigned participants
+            $assignedPids = (array)$pids;
+            $pidCond = !empty($assignedPids)
+                ? [$A . '.participant_id IN' => $assignedPids]
+                : ['1 = 0'];
+
+            $upcomingActivities = $Activities->find()
+                ->where([
+                    'OR' => [
+                        [$A . '.account_id' => $swId],
+                        $pidCond,
+                    ],
+                    $A . '.status !=' => 'on_hold',
+                    // only upcoming-ish states
+                    $A . '.status IN' => ['scheduled', 'in_progress'],
+                ])
+                ->where([
+                    'OR' => [
+                        // include undated activities (they'll sort last)
+                        [$A . '.activity_date IS' => null],
+
+                        // dated upcoming logic
+                        [$A . '.activity_date >' => $today],
+                        [
+                            $A . '.activity_date' => $today,
+                            $A . '.start_time >=' => $nowTime,
+                        ],
+                        [
+                            $A . '.activity_date' => $today,
+                            $A . '.start_time IS' => null,
+                        ],
+                    ],
+                ])
+                ->contain([
+                    'Participants' => fn($q) => $q->select(['id','first_name','last_name']),
+                    'NdisGoals'    => fn($q) => $q->select(['id','title']),
+                ])
+                ->orderBy([
+                    // dated first, undated last
+                    $A . '.activity_date IS NULL' => 'ASC',
+                    $A . '.activity_date'         => 'ASC',
+
+                    // time ordering stays the same
+                    $A . '.start_time IS NULL'    => 'ASC',
+                    $A . '.start_time'            => 'ASC',
+                    $A . '.created'               => 'ASC',
+                    $A . '.id'                    => 'ASC',
+                ])
+                ->limit(5)
+                ->all();
+
+            $this->set(compact(
+                'supportWorker',
+                'assignedParticipants',
+                'newsEvents',
+                'upcomingActivities'
+            ));
 
             return $this->render('home_support_workers');
         }
