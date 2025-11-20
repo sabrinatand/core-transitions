@@ -87,8 +87,8 @@ $hiName = $admin->first_name ?: $prettyFromEmail;
             <?= $this->Html->link(
                 '<span class="qa-icon qa-icon--green"><span class="material-symbols-outlined" aria-hidden="true">person_add</span></span>
      <span class="qa-text">Add Participant</span>',
-                ['controller'=>'Accounts','action'=>'add','?' => ['role'=>'participant']],
-                ['class'=>'qa-item','escape'=>false]
+                ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
+                ['class' => 'qa-item', 'escape' => false]
             ) ?>
 
             <?= $this->Html->link(
@@ -98,12 +98,7 @@ $hiName = $admin->first_name ?: $prettyFromEmail;
                 ['class'=>'qa-item','escape'=>false]
             ) ?>
 
-            <?= $this->Html->link(
-                '<span class="qa-icon qa-icon--indigo"><span class="material-symbols-outlined" aria-hidden="true">flag_2</span></span>
-     <span class="qa-text">Create Goal</span>',
-                ['controller'=>'NdisGoals','action'=>'add'],
-                ['class'=>'qa-item','escape'=>false]
-            ) ?>
+
 
             <?= $this->Html->link(
                 '<span class="qa-icon qa-icon--slate"><span class="material-symbols-outlined" aria-hidden="true">dashboard_customize</span></span>

@@ -100,143 +100,154 @@ $getProp = function($obj, string $path, $fallback = null) {
     <div class="gdb-main has-news">
 
     <!-- News & Events -->
+        <!-- News & Events -->
+        <!-- News & Events -->
+        <section class="gdb-news">
+            <!-- section heading (same style as other sections) -->
+            <div class="section-heading">
+                <h2 class="section-h2"><?= __('News & Events') ?></h2>
+            </div>
 
-    <section class="gdb-news card" style="margin-top:18px;">
-        <div class="news-header">
-            <h3><?= __('News & Events') ?></h3>
-            <?= $this->Html->link(
-                __('View all'),
-                ['controller' => 'NewsEvents', 'action' => 'index'],
-                ['class' => 'btn btn-sm outline']
-            ) ?>
-        </div>
+            <!-- card with internal header + View all button -->
+            <div class="card" style="margin-top:6px;">
+                <div class="news-header">
+                    <!-- visually-hidden label so layout is just the button -->
+                    <h3 class="sr-only"><?= __('News & Events') ?></h3>
 
-        <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
-            <p class="muted" style="margin-top:6px;"><?= __('No news yet.') ?></p>
-        <?php else: ?>
+                    <?= $this->Html->link(
+                        __('View all'),
+                        ['controller' => 'NewsEvents', 'action' => 'index'],
+                        ['class' => 'btn btn-sm outline']
+                    ) ?>
+                </div>
 
-            <?php
-            // Turn Traversable into array so we can chunk
-            $newsItems = is_array($newsEvents) ? $newsEvents : iterator_to_array($newsEvents);
-            // Each “slide” = 1 big + up to 2 small = 3 items
-            $slides = array_chunk($newsItems, 3);
-            ?>
+                <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
+                    <p class="muted" style="margin-top:6px;"><?= __('No news yet.') ?></p>
+                <?php else: ?>
 
-            <div class="news-strip-wrapper">
-                <div class="news-strip">
-                    <?php foreach ($slides as $slide): ?>
-                        <?php
-                        /** @var \App\Model\Entity\NewsEvent[] $slide */
-                        $feature = array_shift($slide); // first item in this slide
-                        $hrefF = $this->Url->build([
-                            'controller' => 'NewsEvents',
-                            'action'     => 'view',
-                            $feature->slug,
-                        ]);
-                        $srcF = $feature->image_path
-                            ? ltrim((string)$feature->image_path, '/')
-                            : 'placeholder.png';
-                        $altF = $feature->image_alt ?: $feature->title;
-                        $typeLabelF = ($feature->kind === 'event') ? __('Event') : __('News');
-                        $dateObjF = $feature->event_date ?? $feature->created ?? null;
-                        $dateStrF = $dateObjF ? $dateObjF->i18nFormat('d MMM y') : '';
+                    <?php
+                    $newsItems = is_array($newsEvents) ? $newsEvents : iterator_to_array($newsEvents);
+                    $slides    = array_chunk($newsItems, 3); // 1 big + up to 2 small
+                    ?>
+                    <div class="news-strip-wrapper">
+                        <div class="news-strip">
+                            <?php foreach ($slides as $slide): ?>
+                                <?php
+                                /** @var \App\Model\Entity\NewsEvent[] $slide */
+                                $feature = array_shift($slide);
 
-                        $summaryF = '';
-                        if (!empty($feature->summary)) {
-                            $summaryF = (string)$feature->summary;
-                        } elseif (!empty($feature->excerpt)) {
-                            $summaryF = (string)$feature->excerpt;
-                        } elseif (!empty($feature->body)) {
-                            $summaryF = \Cake\Utility\Text::truncate(
-                                strip_tags((string)$feature->body),
-                                110
-                            );
-                        }
-                        ?>
-                        <div class="news-slide">
-                            <!-- BIG FEATURE LEFT -->
-                            <article class="news-feature">
-                                <a href="<?= $hrefF ?>" class="news-feature__image-link">
-                                    <div class="news-feature__image-wrap">
-                                        <?= $this->Html->image($srcF, [
-                                            'alt'     => $altF,
-                                            'loading' => 'lazy',
-                                        ]) ?>
-                                        <span class="news-feature__badge"><?= h($typeLabelF) ?></span>
-                                    </div>
-                                </a>
-                                <div class="news-feature__body">
-                                    <div class="news-feature__meta">
-                                        <span>CORE Transitions</span>
-                                        <?php if ($dateStrF): ?>
-                                            <span>• <?= h($dateStrF) ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <h4 class="news-feature__title">
-                                        <a href="<?= $hrefF ?>"><?= h($feature->title) ?></a>
-                                    </h4>
-                                    <?php if ($summaryF !== ''): ?>
-                                        <p class="news-feature__summary"><?= h($summaryF) ?></p>
-                                    <?php endif; ?>
-                                    <a href="<?= $hrefF ?>" class="news-feature__link">
-                                        <?= __('Read news') ?> →
-                                    </a>
-                                </div>
-                            </article>
+                                $hrefF = $this->Url->build([
+                                    'controller' => 'NewsEvents',
+                                    'action'     => 'view',
+                                    $feature->slug,
+                                ]);
+                                $srcF = $feature->image_path
+                                    ? ltrim((string)$feature->image_path, '/')
+                                    : 'placeholder.png';
+                                $altF      = $feature->image_alt ?: $feature->title;
+                                $typeLabelF = ($feature->kind === 'event') ? __('Event') : __('News');
+                                $dateObjF  = $feature->event_date ?? $feature->created ?? null;
+                                $dateStrF  = $dateObjF ? $dateObjF->i18nFormat('d MMM y') : '';
 
-                            <!-- TWO SMALL STACKED ON THE RIGHT -->
-                            <div class="news-side">
-                                <?php foreach ($slide as $n): ?>
-                                    <?php
-                                    $href = $this->Url->build([
-                                        'controller' => 'NewsEvents',
-                                        'action'     => 'view',
-                                        $n->slug,
-                                    ]);
-                                    $src = $n->image_path
-                                        ? ltrim((string)$n->image_path, '/')
-                                        : 'placeholder-news.png';
-                                    $alt = $n->image_alt ?: $n->title;
-                                    $typeLabel = ($n->kind === 'event') ? __('Event') : __('News');
-                                    $dateObj = $n->event_date ?? $n->created ?? null;
-                                    $dateStr = $dateObj ? $dateObj->i18nFormat('d MMM y') : '';
-                                    ?>
-                                    <article class="news-mini">
-                                        <a href="<?= $href ?>" class="news-mini__link">
-                                            <div class="news-mini__img-wrap">
-                                                <?= $this->Html->image($src, [
-                                                    'alt'     => $alt,
+                                $summaryF = '';
+                                if (!empty($feature->summary)) {
+                                    $summaryF = (string)$feature->summary;
+                                } elseif (!empty($feature->excerpt)) {
+                                    $summaryF = (string)$feature->excerpt;
+                                } elseif (!empty($feature->body)) {
+                                    $summaryF = \Cake\Utility\Text::truncate(
+                                        strip_tags((string)$feature->body),
+                                        110
+                                    );
+                                }
+                                ?>
+                                <div class="news-slide">
+                                    <!-- BIG FEATURE LEFT -->
+                                    <article class="news-feature">
+                                        <a href="<?= $hrefF ?>" class="news-feature__image-link">
+                                            <div class="news-feature__image-wrap">
+                                                <?= $this->Html->image($srcF, [
+                                                    'alt'     => $altF,
                                                     'loading' => 'lazy',
                                                 ]) ?>
-                                                <span class="news-mini__tag"><?= h($typeLabel) ?></span>
-                                            </div>
-                                            <div class="news-mini__body">
-                                                <div class="news-mini__meta">
-                                                    <span>CORE Transitions</span>
-                                                    <?php if ($dateStr): ?>
-                                                        <span>• <?= h($dateStr) ?></span>
-                                                    <?php endif; ?>
-                                                </div>
-                                                <h5 class="news-mini__title"><?= h($n->title) ?></h5>
-                                                <span class="news-mini__read">
-                                                <?= __('Read news') ?> →
-                                            </span>
+                                                <span class="news-feature__badge"><?= h($typeLabelF) ?></span>
                                             </div>
                                         </a>
+                                        <div class="news-feature__body">
+                                            <div class="news-feature__meta">
+                                                <span>CORE Transitions</span>
+                                                <?php if ($dateStrF): ?>
+                                                    <span>• <?= h($dateStrF) ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <h4 class="news-feature__title">
+                                                <a href="<?= $hrefF ?>"><?= h($feature->title) ?></a>
+                                            </h4>
+                                            <?php if ($summaryF !== ''): ?>
+                                                <p class="news-feature__summary"><?= h($summaryF) ?></p>
+                                            <?php endif; ?>
+                                            <a href="<?= $hrefF ?>" class="news-feature__link">
+                                                <?= __('Read news') ?> →
+                                            </a>
+                                        </div>
                                     </article>
-                                <?php endforeach; ?>
-                            </div>
+
+                                    <!-- TWO SMALL STACKED ON THE RIGHT -->
+                                    <div class="news-side">
+                                        <?php foreach ($slide as $n): ?>
+                                            <?php
+                                            $href = $this->Url->build([
+                                                'controller' => 'NewsEvents',
+                                                'action'     => 'view',
+                                                $n->slug,
+                                            ]);
+                                            $src = $n->image_path
+                                                ? ltrim((string)$n->image_path, '/')
+                                                : 'placeholder-news.png';
+                                            $alt       = $n->image_alt ?: $n->title;
+                                            $typeLabel = ($n->kind === 'event') ? __('Event') : __('News');
+                                            $dateObj   = $n->event_date ?? $n->created ?? null;
+                                            $dateStr   = $dateObj ? $dateObj->i18nFormat('d MMM y') : '';
+                                            ?>
+                                            <article class="news-mini">
+                                                <a href="<?= $href ?>" class="news-mini__link">
+                                                    <div class="news-mini__img-wrap">
+                                                        <?= $this->Html->image($src, [
+                                                            'alt'     => $alt,
+                                                            'loading' => 'lazy',
+                                                        ]) ?>
+                                                        <span class="news-mini__tag"><?= h($typeLabel) ?></span>
+                                                    </div>
+                                                    <div class="news-mini__body">
+                                                        <div class="news-mini__meta">
+                                                            <span>CORE Transitions</span>
+                                                            <?php if ($dateStr): ?>
+                                                                <span>• <?= h($dateStr) ?></span>
+                                                            <?php endif; ?>
+                                                        </div>
+                                                        <h5 class="news-mini__title"><?= h($n->title) ?></h5>
+                                                        <span class="news-mini__read">
+                                                    <?= __('Read news') ?> →
+                                                </span>
+                                                    </div>
+                                                </a>
+                                            </article>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
                         </div>
-                    <?php endforeach; ?>
-                </div>
+                    </div>
+                <?php endif; ?>
             </div>
-        <?php endif; ?>
-    </section>
+        </section>
 
 
 
 
-    <!-- Recent Updates -->
+
+
+        <!-- Recent Updates -->
     <section class="gdb-updates">
         <div class="section-heading">
             <h2 class="section-h2"><?= __('Recent Updates') ?></h2>
@@ -1104,6 +1115,17 @@ $getProp = function($obj, string $path, $fallback = null) {
         bottom:0;
         background:#10b981;
         border-radius:999px
+    }
+    .sr-only{
+        position:absolute;
+        width:1px;
+        height:1px;
+        padding:0;
+        margin:-1px;
+        overflow:hidden;
+        clip:rect(0,0,0,0);
+        white-space:nowrap;
+        border:0;
     }
     .progress .percent{font-size:.9rem;color:#374151}
 

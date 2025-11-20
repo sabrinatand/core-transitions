@@ -331,7 +331,9 @@ class AccountsController extends AppController
                     foreach ($errs as $field => $val) {
                         if (is_array($val)) {
                             $child = $pretty($val);
-                            if ($child) $messages[] = is_string($field) ? "{$field}: {$child}" : $child;
+                            if ($child) {
+                                $messages[] = is_string($field) ? "{$field}: {$child}" : $child;
+                            }
                         } else {
                             $messages[] = (string)$val;
                         }
@@ -342,10 +344,17 @@ class AccountsController extends AppController
             } else {
                 $this->Flash->error(__('The account could not be saved. Please, try again.'));
             }
+        } else {
+            // GET: default values when coming from "Add Participant"
+            if ($fromParticipants) {
+                $account->role = 'participant';
+                $account->is_active = true;
+            }
         }
 
         $this->set(compact('account', 'fromParticipants'));
     }
+
 
     /** Edit account */
     public function edit($id = null)

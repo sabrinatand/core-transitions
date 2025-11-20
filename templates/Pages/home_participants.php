@@ -376,7 +376,7 @@ $participantEntry = '/';
                     <div class="section-title-wrap">
                         <h2 class="section-title"><?= __('News & Events') ?></h2>
                         <p class="section-sub">
-                            <?= __('Latest updates and events from CORE Transitions.') ?>
+                            <?= __('Latest updates and events.') ?>
                         </p>
                     </div>
                 </div>
@@ -384,7 +384,6 @@ $participantEntry = '/';
                 <!-- Card: Guardian-style header + slider -->
                 <section class="gdb-news card pdb-news">
                     <div class="news-header">
-                        <h3><?= __('News & Events') ?></h3>
                         <?= $this->Html->link(
                             __('View all'),
                             ['controller' => 'NewsEvents', 'action' => 'index'],
@@ -513,6 +512,7 @@ $participantEntry = '/';
                             </div>
                         </div>
                     <?php endif; ?>
+                </section> <!-- close .gdb-news -->
             </aside>
 
 
@@ -579,50 +579,78 @@ $participantEntry = '/';
 
                                 $goalTitle = $a->ndis_goal->title ?? $a->goal->title ?? '';
                                 ?>
-                                <article class="up-card">
-                                    <div class="up-top">
-                                        <div class="up-heading" style="flex:1 1 auto">
-                                            <h3 class="up-title"><?= h($title) ?></h3>
+                                <?php
+                                $viewUrl = $this->Url->build([
+                                    'controller' => 'Activities',
+                                    'action'     => 'view',
+                                    (int)($a->id ?? 0),
+                                ]);
+                                ?>
+                                <a href="<?= $viewUrl ?>" class="up-card-link">
+                                    <article class="up-card">
+                                        <div class="up-top">
+                                            <div class="up-heading" style="flex:1 1 auto">
+                                                <h3 class="up-title"><?= h($title) ?></h3>
 
-                                            <?php if (!empty($a->description)): ?>
-                                                <p class="up-desc"><?= nl2br(h((string)$a->description)) ?></p>
+                                                <?php if (!empty($a->description)): ?>
+                                                    <?php
+                                                    $plain = trim(strip_tags((string)$a->description));
+                                                    $short = \Cake\Utility\Text::truncate(
+                                                        $plain,
+                                                        140,
+                                                        [
+                                                            'ellipsis' => '…',
+                                                            'exact'    => false,
+                                                        ]
+                                                    );
+                                                    ?>
+                                                    <p class="up-desc"><?= h($short) ?></p>
+                                                <?php endif; ?>
+
+                                            </div>
+
+                                            <?php if (!empty($a->status)): ?>
+                                                <span class="pill <?= $activityStatusClass($a->status) ?>">
+                    <?= $activityStatus($a->status) ?>
+                </span>
                                             <?php endif; ?>
                                         </div>
 
-                                        <?php if (!empty($a->status)): ?>
-                                            <span class="pill <?= $activityStatusClass($a->status) ?>">
-                                            <?= $activityStatus($a->status) ?>
-                                        </span>
-                                        <?php endif; ?>
-                                    </div>
+                                        <div class="up-row">
+                                            <div class="up-left">
+                                                <?php if ($goalTitle !== '' || !empty($a->location)): ?>
+                                                    <div class="up-meta-line">
+                                                        <?php if ($goalTitle !== ''): ?>
+                                                            <span><?= __('Goal: {0}', h($goalTitle)) ?></span>
+                                                        <?php endif; ?>
 
-                                    <div class="up-row">
-                                        <div class="up-left">
-                                            <?php if ($goalTitle !== ''): ?>
-                                                <div class="up-meta"><strong><?= __('Goal:') ?></strong> <?= h($goalTitle) ?></div>
-                                            <?php endif; ?>
-                                            <?php if (!empty($a->location)): ?>
-                                                <div class="up-meta"><strong><?= __('Location:') ?></strong> <?= h((string)$a->location) ?></div>
-                                            <?php endif; ?>
+                                                        <?php if (!empty($a->location)): ?>
+                                                            <span><?= __('Location: {0}', h((string)$a->location)) ?></span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php endif; ?>
+                                            </div>
+
+
+                                            <div class="up-right">
+                                                <?php if ($dateStr !== ''): ?>
+                                                    <span class="chip chip--lg">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2M17 2v2M3 9h18M5 6h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+                        <?= h($dateStr) ?>
+                    </span>
+                                                <?php endif; ?>
+
+                                                <?php if ($timeStr !== ''): ?>
+                                                    <span class="chip chip--lg">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>
+                        <?= h($timeStr) ?>
+                    </span>
+                                                <?php endif; ?>
+                                            </div>
                                         </div>
+                                    </article>
+                                </a>
 
-                                        <div class="up-right">
-                                            <?php if ($dateStr !== ''): ?>
-                                                <span class="chip chip--lg">
-                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2M17 2v2M3 9h18M5 6h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
-                                                <?= h($dateStr) ?>
-                                            </span>
-                                            <?php endif; ?>
-
-                                            <?php if ($timeStr !== ''): ?>
-                                                <span class="chip chip--lg">
-                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>
-                                                <?= h($timeStr) ?>
-                                            </span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </div>
-                                </article>
 
                             <?php endforeach; ?>
                         </div>
@@ -630,11 +658,9 @@ $participantEntry = '/';
                 </section>
             </section>
 
-
-
-        </section>
     </div>
 </section>
+
 
 
         <!-- Tabs + Modal -->
@@ -765,5 +791,43 @@ $participantEntry = '/';
             margin-top:10px;
         }
     }
+        .up-card-link{
+            display:block;
+            text-decoration:none;
+            color:inherit;
+        }
+
+        .up-card-link .up-card{
+            transition: box-shadow .18s ease, transform .18s ease;
+        }
+
+        .up-card-link:hover .up-card{
+            box-shadow:0 10px 22px rgba(15,23,42,.12);
+            transform:translateY(-2px);
+        }
+        .up-meta-line{
+            margin-top: 4px;
+            font-size: 1rem;
+            color: #6b7280;      /* same grey vibe */
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        /* add the dot between items, like act-meta-inline */
+        .up-meta-line span + span::before{
+            content: "•";
+            margin: 0 6px;
+        }
+        html, body {
+            height: auto;
+            overflow-y: auto !important;
+        }
+
+        .pdb-shell {
+            min-height: 100vh;
+            overflow-y: auto;
+        }
+
 </style>
 
