@@ -149,54 +149,6 @@ $participantEntry = '/';
             </div>
         </aside>
 
-<!--        News & Events (under Support Team, same column) -->
-        <aside class="news-section">
-            <div class="section-head section-head--inline">
-                <div class="section-title-wrap">
-                    <h2 class="section-title"><?= __('News & Events') ?></h2>
-                    <p class="section-sub"><?= __('Latest updates') ?></p>
-                </div>
-                <?= $this->Html->link(
-                    __('View All'),
-                    ['controller' => 'NewsEvents', 'action' => 'index'],
-                    ['class' => 'link-viewall']
-                ) ?>
-            </div>
-
-            <div class="news-card card">
-                <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
-                    <span class="muted"><?= __('No news yet.') ?></span>
-                <?php else: ?>
-                    <ul class="news-list">
-                        <?php foreach ($newsEvents as $n):
-                            $href  = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $n->slug]);
-                            $thumb = $n->image_path ? '/' . ltrim((string)$n->image_path, '/') : $this->Url->image('placeholder-news.png');
-                            $alt   = $n->image_alt ?: $n->title;
-                            ?>
-                            <li class="news-item">
-                                <a href="<?= $href ?>" class="news-thumb">
-                                    <?= $this->Html->image(
-                                        ltrim((string)$n->image_path, '/'),    // e.g. "img/news/123.jpg"
-                                        ['alt' => $n->image_alt ?: $n->title, 'loading' => 'lazy']
-                                    ) ?>
-                                </a>
-                                <div class="news-info">
-                                    <a href="<?= $href ?>" class="news-title"><?= h($n->title) ?></a>
-                                    <div class="news-meta">
-                                        <?= $n->created?->i18nFormat('d MMM y') ?>
-                                        <?php if ($n->kind === 'event'): ?>
-                                            <span class="chip chip--sm">Event</span>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-            </div>
-        </aside>
-
-        <!-- Your Progress -->
         <section class="goals-section">
             <div class="section-head">
                 <h2 class="section-title"><?= __('Your Progress') ?></h2>
@@ -373,123 +325,245 @@ $participantEntry = '/';
         </section>
 
 
-        <!-- Upcoming -->
-        <section class="upcoming-section">
-            <div class="section-head section-head--inline">
-                <div class="section-title-wrap">
-                    <h2 class="section-title"><?= __('Upcoming Activities') ?></h2>
-                    <p class="section-sub"><?= __('Here are your next scheduled activities.') ?></p>
+        <!-- RIGHT COLUMN: Upcoming + News in one row -->
+        <section class="upcoming-news-row">
+
+            <!-- News & Events (Guardian-style feature + minis) -->
+            <aside class="news-section">
+                <div class="section-head section-head--inline">
+                    <div class="section-title-wrap">
+                        <h2 class="section-title"><?= __('News & Events') ?></h2>
+                        <p class="section-sub"><?= __('Latest updates') ?></p>
+                    </div>
+                    <?= $this->Html->link(
+                        __('View All'),
+                        ['controller' => 'NewsEvents', 'action' => 'index'],
+                        ['class' => 'link-viewall']
+                    ) ?>
                 </div>
 
+                <div class="card news-panel">
+                    <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
+                        <span class="muted"><?= __('No news yet.') ?></span>
+                    <?php else: ?>
+                        <?php
+                        // use first item as feature, next 2 as side cards
+                        $items = is_array($newsEvents) ? $newsEvents : iterator_to_array($newsEvents);
+                        $feature = array_shift($items);
+                        $sideItems = array_slice($items, 0, 2);
 
-                <?= $this->Html->link(
-                    __('View All'),
-                    ['controller' => 'Activities', 'action' => 'index'],
-                    ['class' => 'link-viewall']
-                ) ?>
-            </div>
+                        $hrefF = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $feature->slug]);
+                        $srcF  = $feature->image_path ? ltrim((string)$feature->image_path, '/') : 'placeholder-news.png';
+                        $altF  = $feature->image_alt ?: $feature->title;
+                        $typeLabelF = ($feature->kind === 'event') ? __('Event') : __('News');
+                        $dateObjF = $feature->event_date ?? $feature->created ?? null;
+                        $dateStrF = $dateObjF ? $dateObjF->i18nFormat('d MMM y') : '';
 
-            <section class="upcoming-panel">
-            <?php
-            $activities = $activities ?? [];
-            $activityStatus = function (?string $s): string {
-                return match ((string)$s) {
-                    'scheduled'   => __('Scheduled'),
-                    'in_progress' => __('In Progress'),
-                    'done'        => __('Completed'),
-                    'cancelled'   => __('Cancelled'),
-                    default       => (string)$s,
-                };
-            };
-            $activityStatusClass = fn (?string $s) => 'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
-            ?>
-
-            <?php if (empty($activities) || (is_countable($activities) ? count($activities) : $activities->count()) === 0): ?>
-                <section class="card soft"><strong><?= __('No upcoming activities.') ?></strong></section>
-            <?php else: ?>
-                <div class="upcoming-list">
-                    <?php foreach ($activities as $a):
-                        $title =
-                            ($a->title ?? null)
-                                ?: ($a->ndis_goal->title ?? null)
-                                ?: ($a->goal->title ?? null)
-                                    ?: __('Activity #{0}', (int)($a->id ?? 0));
-
-                        // date/time strings
-                        $dateStr = '';
-                        if (!empty($a->activity_date)) {
-                            if ($a->activity_date instanceof \Cake\I18n\FrozenDate || $a->activity_date instanceof \Cake\I18n\FrozenTime) {
-                                $dateStr = $a->activity_date->i18nFormat('d MMM y');
-                            } else {
-                                $dateStr = (string)$a->activity_date;
-                            }
+                        $summaryF = '';
+                        if (!empty($feature->summary)) {
+                            $summaryF = (string)$feature->summary;
+                        } elseif (!empty($feature->excerpt)) {
+                            $summaryF = (string)$feature->excerpt;
+                        } elseif (!empty($feature->body)) {
+                            $summaryF = \Cake\Utility\Text::truncate(
+                                strip_tags((string)$feature->body),
+                                110
+                            );
                         }
-                        $timeStr = '';
-                        if (!empty($a->start_time)) {
-                            if ($a->start_time instanceof \Cake\I18n\FrozenTime) {
-                                $timeStr = $a->start_time->i18nFormat('h:mm a');
-                            } else {
-                                $timeStr = (string)$a->start_time;
-                            }
-                        }
-
-                        $goalTitle = $a->ndis_goal->title ?? $a->goal->title ?? '';
                         ?>
-                        <article class="up-card">
-                            <div class="up-top">
-                                <div class="up-heading" style="flex:1 1 auto">
-                                    <h3 class="up-title"><?= h($title) ?></h3>
-
-                                    <?php if (!empty($a->description)): ?>
-                                        <p class="up-desc"><?= nl2br(h((string)$a->description)) ?></p>
+                        <div class="news-slide news-slide--single">
+                            <!-- big feature -->
+                            <article class="news-feature">
+                                <a href="<?= $hrefF ?>" class="news-feature__image-link">
+                                    <div class="news-feature__image-wrap">
+                                        <?= $this->Html->image($srcF, [
+                                            'alt'     => $altF,
+                                            'loading' => 'lazy',
+                                        ]) ?>
+                                        <span class="news-feature__badge"><?= h($typeLabelF) ?></span>
+                                    </div>
+                                </a>
+                                <div class="news-feature__body">
+                                    <div class="news-feature__meta">
+                                        <span>CORE Transitions</span>
+                                        <?php if ($dateStrF): ?>
+                                            <span>• <?= h($dateStrF) ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <h4 class="news-feature__title">
+                                        <a href="<?= $hrefF ?>"><?= h($feature->title) ?></a>
+                                    </h4>
+                                    <?php if ($summaryF !== ''): ?>
+                                        <p class="news-feature__summary"><?= h($summaryF) ?></p>
                                     <?php endif; ?>
+                                    <a href="<?= $hrefF ?>" class="news-feature__link">
+                                        <?= __('Read news') ?> →
+                                    </a>
                                 </div>
+                            </article>
 
-                                <?php if (!empty($a->status)): ?>
-                                    <span class="pill <?= $activityStatusClass($a->status) ?>">
-        <?= $activityStatus($a->status) ?>
-      </span>
-                                <?php endif; ?>
-                            </div>
-
-                            <div class="up-row">
-                                <div class="up-left">
-                                    <?php if ($goalTitle !== ''): ?>
-                                        <div class="up-meta"><strong><?= __('Goal:') ?></strong> <?= h($goalTitle) ?></div>
-                                    <?php endif; ?>
-                                    <?php if (!empty($a->location)): ?>
-                                        <div class="up-meta"><strong><?= __('Location:') ?></strong> <?= h((string)$a->location) ?></div>
-                                    <?php endif; ?>
+                            <!-- small cards on the right -->
+                            <?php if (!empty($sideItems)): ?>
+                                <div class="news-side">
+                                    <?php foreach ($sideItems as $n): ?>
+                                        <?php
+                                        $href = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $n->slug]);
+                                        $src  = $n->image_path ? ltrim((string)$n->image_path, '/') : 'placeholder-news.png';
+                                        $alt  = $n->image_alt ?: $n->title;
+                                        $typeLabel = ($n->kind === 'event') ? __('Event') : __('News');
+                                        $dateObj = $n->event_date ?? $n->created ?? null;
+                                        $dateStr = $dateObj ? $dateObj->i18nFormat('d MMM y') : '';
+                                        ?>
+                                        <article class="news-mini">
+                                            <a href="<?= $href ?>" class="news-mini__link">
+                                                <div class="news-mini__img-wrap">
+                                                    <?= $this->Html->image($src, [
+                                                        'alt'     => $alt,
+                                                        'loading' => 'lazy',
+                                                    ]) ?>
+                                                    <span class="news-mini__tag"><?= h($typeLabel) ?></span>
+                                                </div>
+                                                <div class="news-mini__body">
+                                                    <div class="news-mini__meta">
+                                                        <span>CORE Transitions</span>
+                                                        <?php if ($dateStr): ?>
+                                                            <span>• <?= h($dateStr) ?></span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                    <h5 class="news-mini__title"><?= h($n->title) ?></h5>
+                                                    <span class="news-mini__read">
+                                                    <?= __('Read news') ?> →
+                                                </span>
+                                                </div>
+                                            </a>
+                                        </article>
+                                    <?php endforeach; ?>
                                 </div>
-
-                                <div class="up-right">
-                                    <?php if ($dateStr !== ''): ?>
-                                        <span class="chip chip--lg">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2M17 2v2M3 9h18M5 6h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
-    <?= h($dateStr) ?>
-  </span>
-                                    <?php endif; ?>
-
-                                    <?php if ($timeStr !== ''): ?>
-                                        <span class="chip chip--lg">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>
-    <?= h($timeStr) ?>
-  </span>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </article>
-
-                    <?php endforeach; ?>
-
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
-            <?php endif; ?>
-        </section>
+            </aside>
+            <!-- Upcoming Activities (unchanged content, just moved) -->
+            <section class="upcoming-section">
+                <div class="section-head section-head--inline">
+                    <div class="section-title-wrap">
+                        <h2 class="section-title"><?= __('Upcoming Activities') ?></h2>
+                        <p class="section-sub"><?= __('Here are your next scheduled activities.') ?></p>
+                    </div>
 
+                    <?= $this->Html->link(
+                        __('View All'),
+                        ['controller' => 'Activities', 'action' => 'index'],
+                        ['class' => 'link-viewall']
+                    ) ?>
+                </div>
+
+                <section class="upcoming-panel">
+                    <?php
+                    $activities = $activities ?? [];
+                    $activityStatus = function (?string $s): string {
+                        return match ((string)$s) {
+                            'scheduled'   => __('Scheduled'),
+                            'in_progress' => __('In Progress'),
+                            'done'        => __('Completed'),
+                            'cancelled'   => __('Cancelled'),
+                            default       => (string)$s,
+                        };
+                    };
+                    $activityStatusClass = fn (?string $s) => 'st-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$s));
+                    ?>
+
+                    <?php if (empty($activities) || (is_countable($activities) ? count($activities) : $activities->count()) === 0): ?>
+                        <section class="card soft"><strong><?= __('No upcoming activities.') ?></strong></section>
+                    <?php else: ?>
+                        <div class="upcoming-list">
+                            <?php foreach ($activities as $a):
+                                $title =
+                                    ($a->title ?? null)
+                                        ?: ($a->ndis_goal->title ?? null)
+                                        ?: ($a->goal->title ?? null)
+                                            ?: __('Activity #{0}', (int)($a->id ?? 0));
+
+                                // date/time strings
+                                $dateStr = '';
+                                if (!empty($a->activity_date)) {
+                                    if ($a->activity_date instanceof \Cake\I18n\FrozenDate || $a->activity_date instanceof \Cake\I18n\FrozenTime) {
+                                        $dateStr = $a->activity_date->i18nFormat('d MMM y');
+                                    } else {
+                                        $dateStr = (string)$a->activity_date;
+                                    }
+                                }
+                                $timeStr = '';
+                                if (!empty($a->start_time)) {
+                                    if ($a->start_time instanceof \Cake\I18n\FrozenTime) {
+                                        $timeStr = $a->start_time->i18nFormat('h:mm a');
+                                    } else {
+                                        $timeStr = (string)$a->start_time;
+                                    }
+                                }
+
+                                $goalTitle = $a->ndis_goal->title ?? $a->goal->title ?? '';
+                                ?>
+                                <article class="up-card">
+                                    <div class="up-top">
+                                        <div class="up-heading" style="flex:1 1 auto">
+                                            <h3 class="up-title"><?= h($title) ?></h3>
+
+                                            <?php if (!empty($a->description)): ?>
+                                                <p class="up-desc"><?= nl2br(h((string)$a->description)) ?></p>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <?php if (!empty($a->status)): ?>
+                                            <span class="pill <?= $activityStatusClass($a->status) ?>">
+                                            <?= $activityStatus($a->status) ?>
+                                        </span>
+                                        <?php endif; ?>
+                                    </div>
+
+                                    <div class="up-row">
+                                        <div class="up-left">
+                                            <?php if ($goalTitle !== ''): ?>
+                                                <div class="up-meta"><strong><?= __('Goal:') ?></strong> <?= h($goalTitle) ?></div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($a->location)): ?>
+                                                <div class="up-meta"><strong><?= __('Location:') ?></strong> <?= h((string)$a->location) ?></div>
+                                            <?php endif; ?>
+                                        </div>
+
+                                        <div class="up-right">
+                                            <?php if ($dateStr !== ''): ?>
+                                                <span class="chip chip--lg">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2M17 2v2M3 9h18M5 6h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+                                                <?= h($dateStr) ?>
+                                            </span>
+                                            <?php endif; ?>
+
+                                            <?php if ($timeStr !== ''): ?>
+                                                <span class="chip chip--lg">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>
+                                                <?= h($timeStr) ?>
+                                            </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                </article>
+
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            </section>
+
+
+
+        </section>
     </div>
 </section>
 
-<!-- Tabs + Modal -->
+
+        <!-- Tabs + Modal -->
 <script>
     (function(){
         const tabs  = Array.from(document.querySelectorAll('.goal-tabs .tab'));
@@ -571,59 +645,218 @@ $participantEntry = '/';
     </div>
 </div>
 <style>
-    /*!* News & Events panel *!*/
-    /*.news-card.card { padding: 12px; }*/
-    /*.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }*/
-    /*.news-item { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; }*/
-    /*.news-thumb img { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; display:block; }*/
-    /*.news-info { min-width: 0; }*/
-    /*.news-title { display: inline-block; font-weight: 700; text-decoration: none; color: inherit; }*/
-    /*.news-title:hover { text-decoration: underline; }*/
-    /*.news-meta { color: #6b7280; font-size: .9rem; display:flex; gap:8px; align-items:center; }*/
-    /*.chip--sm { padding: 1px 6px; border-radius: 999px; background: #eef; font-size: .75rem; }*/
-
 
     .pdb-grid{
         display:grid;
-        grid-template-columns: 340px 1fr; /* left sidebar, right content */
+        grid-template-columns: 340px minmax(0, 1fr);
         gap:12px;
     }
 
-    /* Left column (stacked): profile → support team → news */
+    /* left column */
     .profile-card,
-    .support-section,
-    /*.news-section{*/
+    .support-section{
         grid-column: 1;
     }
 
-    /* Right column (stacked): goals → activities */
+    /* right column (goals + the row that holds upcoming + news) */
     .goals-section,
-    .upcoming-section{
+    .upcoming-news-row{
         grid-column: 2;
     }
 
-    /* Nice spacing between stacked cards */
-    .profile-card + .support-section,
-    /*.support-section + .news-section{*/
-    /*    margin-top: 12px;*/
-    }
-    .goals-section + .upcoming-section{
-        margin-top: 12px;
-    }
-    /* Only enables scrolling when the wrapper exists. No sizing or style overrides. */
-    .support-card .sw-viewport { overflow: auto; }
+    /* === Upcoming + News row (use FLEX, n*
 
-    /* Responsive: stack everything on small screens */
-    @media (max-width: 900px){
-        .pdb-grid{ grid-template-columns: 1fr; }
-        .profile-card,
-        .support-section,
-        /*.news-section,*/
-        .goals-section,
-        .upcoming-section{
-            grid-column: 1;
-            margin-top: 10px;
+        /* ===== News & Events header ===== */
+        .news-header{
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:10px;
+        }
+        .news-header h3{
+            margin:0;
+            font-size:1.15rem;
+            font-weight:700;
         }
 
+        /* Small card */
+        .news-mini{
+            background:#fff;
+            border-radius:18px;
+            overflow:hidden;
+            box-shadow:0 12px 26px rgba(15,23,42,.1);
+        }
+        .news-mini__link{
+            display:flex;
+            text-decoration:none;
+            color:inherit;
+        }
+        .news-mini__img-wrap{
+            position:relative;
+            width:120px;
+            flex-shrink:0;
+            overflow:hidden;
+            background:#020617;
+        }
+        .news-mini__img-wrap img{
+            width:100%;
+            height:100%;
+            min-height:90px;
+            object-fit:cover;
+            display:block;
+        }
+        .news-mini__tag{
+            position:absolute;
+            top:8px;
+            left:8px;
+            padding:3px 8px;
+            border-radius:999px;
+            background:rgba(15,23,42,.92);
+            color:#f9fafb;
+            font-size:.75rem;
+            font-weight:600;
+        }
+        .news-mini__body{
+            padding:8px 10px;
+            display:flex;
+            flex-direction:column;
+            justify-content:center;
+            gap:3px;
+        }
+        .news-mini__meta{
+            display:flex;
+            flex-wrap:wrap;
+            gap:4px;
+            font-size:.75rem;
+            color:#6b7280;
+        }
+        .news-mini__title{
+            margin:0;
+            font-size:.9rem;
+            font-weight:700;
+            color:#111827;
+        }
+        .news-mini__read{
+            margin-top:4px;
+            font-size:.8rem;
+            font-weight:500;
+            color:#2563eb;
+        }
+        .news-mini__read:hover{
+            text-decoration:underline;
+        }
+        /* ===== RIGHT COLUMN: TWO SMALL CARDS STACKED ===== */
+        .news-side{
+            display:flex;
+            flex-direction:column;
+            gap:12px;
+        }
+        @media (max-width:900px){
+            .news-side{
+                flex-direction:row;
+                overflow-x:auto;
+            }
+        }
+
+
+        /* ===== BIG FEATURE CARD (left) ===== */
+
+        .news-feature{
+            background:#fff;
+            border-radius:20px;
+            overflow:hidden;
+            box-shadow:0 18px 38px rgba(15,23,42,.12);
+            display:flex;
+            flex-direction:column;
+        }
+        .news-feature__image-link{ display:block; }
+        .news-feature__image-wrap{
+            position:relative;
+            overflow:hidden;
+            background:#020617;
+        }
+        .news-feature__image-wrap img{
+            width:100%;
+            height:240px;
+            object-fit:cover;
+            display:block;
+            transform:scale(1);
+            transition:transform .4s ease;
+        }
+        .news-feature__badge{
+            position:absolute;
+            top:12px;
+            left:12px;
+            padding:4px 10px;
+            border-radius:999px;
+            background:rgba(15,23,42,.92);
+            color:#f9fafb;
+            font-size:.8rem;
+            font-weight:600;
+        }
+        .news-feature__body{
+            padding:14px 18px 16px;
+        }
+        .news-feature__meta{
+            display:flex;
+            flex-wrap:wrap;
+            gap:6px;
+            align-items:center;
+            font-size:.8rem;
+            color:#6b7280;
+            margin-bottom:4px;
+        }
+        .news-feature__title{
+            margin:2px 0 4px;
+            font-size:1.2rem;
+            font-weight:700;
+            color:#111827;
+        }
+        .news-feature__title a{
+            color:inherit;
+            text-decoration:none;
+        }
+        .news-feature__title a:hover{
+            text-decoration:underline;
+        }
+        .news-feature__summary{
+            margin:0 0 8px;
+            font-size:.92rem;
+            color:#374151;
+        }
+        .news-feature__link{
+            font-size:.85rem;
+            font-weight:600;
+            color:#2563eb;
+            text-decoration:none;
+        }
+        .news-feature__link:hover{
+            text-decoration:underline;
+        }
+        .news-feature:hover .news-feature__image-wrap img{
+            transform:scale(1.05);
+        }
+
+        /* ===== Horizontal scrolling wrapper ===== */
+        .news-strip-wrapper{
+            margin-top:12px;
+            overflow-x:auto;
+            padding-bottom:6px;
+        }
+        .news-strip-wrapper::-webkit-scrollbar{
+            height:8px;
+        }
+        .news-strip-wrapper::-webkit-scrollbar-thumb{
+            background:rgba(148,163,184,.8);
+            border-radius:999px;
+        }
+        .news-strip-wrapper::-webkit-scrollbar-track{
+            background:transparent;
+        }
+        .news-strip{
+            display:flex;
+            gap:18px;
+            min-width:0;
+        }
 </style>
 
