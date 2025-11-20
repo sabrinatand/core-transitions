@@ -16,9 +16,20 @@
 
         <div class="confirm-actions">
             <!-- add id -->
-            <button type="button" class="btn pill btn-outline" id="appConfirmCancel"
-                    data-close-modal="appConfirmModal"><?= __('Cancel') ?></button>
-            <button type="button" class="btn pill btn-danger" id="appConfirmOk"><?= __('Delete') ?></button>
+            <button type="button"
+                    class="btn pill btn-outline"
+                    id="appConfirmCancel"
+                    data-close-modal="appConfirmModal">
+                <?= __('Cancel') ?>
+            </button>
+
+            <button type="button"
+                    class="btn pill btn-danger"
+                    id="appConfirmOk">
+                <?= __('Confirm') ?>
+            </button>
+
+
         </div>
     </div>
 </div>
@@ -59,19 +70,22 @@
     .confirm-actions{ display:flex; gap:16px; justify-content:center; margin-top:24px; } /* centered row */
     .pill{ border-radius: var(--btn-radius-pill); }
     /* --- Confirm modal buttons --- */
-    .confirm-skin .confirm-actions .btn{
-        display: inline-flex;          /* stop full-width block buttons */
-        align-items: center;
-        justify-content: center;
-        padding: 10px 26px;            /* pill size like your mockup */
+    .confirm-skin .confirm-actions .btn {
+        display: inline-flex !important;
+        width: auto !important;
+        min-width: 110px;
+        padding: 10px 26px;
         font-size: 14px;
         font-weight: 600;
         letter-spacing: 0.08em;
         text-transform: uppercase;
         border-radius: var(--btn-radius-pill);
-        width: auto;                   /* override any width:100% */
-        min-width: 110px;              /* so Confirm looks a bit wider */
+        /* NEW: kill the rf-btn fixed height/border */
+        height: auto !important;
+        border-width: 1px !important;
+        box-sizing: border-box;
     }
+
 
     /* Cancel – white pill with light border */
     .confirm-skin .btn-outline{
