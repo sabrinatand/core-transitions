@@ -348,6 +348,8 @@ echo $this->Html->css('support');
                         $goalStatus = 'in_progress';
                     }
 
+                    $goalIsCompleted = in_array($goalStatus, ['done','completed'], true);
+
                     $progressPct = $actTotal > 0 ? max(0, min(100, (int)round($actDone * 100 / $actTotal))) : 0;
 
                     $showOnDash = (bool)($g->show_on_dashboard ?? false);
@@ -440,15 +442,31 @@ echo $this->Html->css('support');
                             <h5 class="goal-card__subttl"><?= __('Activities') ?></h5>
                             <div class="goal-card__cta">
                                 <?php if ($roleKey !== 'guardian'): ?>
-                                    <?= $this->Html->link(
-                                        __('New Activity'),
-                                        ['controller'=>'Activities','action'=>'add','?' => [
-                                            'modal'=>1,'goal_id'=>$gid,'view'=>'cards','back'=>$this->request->getRequestTarget()
-                                        ]],
-                                        ['class'=>'btn rf-btn primary js-open-activity-add','data-view'=>'cards','data-participant'=>(int)$participant->id,'data-goal'=>(int)$gid,'aria-haspopup'=>'dialog']
-                                    ) ?>
+                                    <?php if (!empty($goalIsCompleted)): ?>
+                                        <button
+                                            type="button"
+                                            class="btn rf-btn is-disabled"
+                                            disabled
+                                            aria-disabled="true"
+                                            title="<?= h(__('Goal is completed')) ?>">
+                                            <?= __('New Activity') ?>
+                                        </button>
+                                    <?php else: ?>
+                                        <?= $this->Html->link(
+                                            __('New Activity'),
+                                            ['controller'=>'Activities','action'=>'add','?' => [
+                                                'modal'=>1,'goal_id'=>$gid,'view'=>'cards','back'=>$this->request->getRequestTarget()
+                                            ]],
+                                            [
+                                                'class' => 'btn rf-btn primary js-open-activity-add',
+                                                'data-view' => 'cards',
+                                                'data-participant' => (int)$participant->id,
+                                                'data-goal' => (int)$gid,
+                                                'aria-haspopup' => 'dialog'
+                                            ]
+                                        ) ?>
+                                    <?php endif; ?>
                                 <?php endif; ?>
-
                             </div>
                         </div>
 
@@ -456,6 +474,21 @@ echo $this->Html->css('support');
                             <div class="empty muted"><?= __('No activities yet for this goal.') ?></div>
                         <?php else: ?>
                             <ul class="act-list" aria-label="<?= h(__('Activities list')) ?>">
+
+                                <?php
+                                // Build a base-prefixed Participants index and a stable PV Goals hash
+                                $participantsIndex = rtrim(
+                                    $this->Url->build(['controller' => 'Participants', 'action' => 'index'], ['escape' => false]),
+                                    '/'
+                                );
+
+                                $pvId   = isset($participant->id) ? (int)$participant->id : 0;
+                                $anchor = $pvId ? "#pv/{$pvId}/goals" : '';
+
+                                // Prefer inbound ?back=..., otherwise force the goals tab for this participant
+                                $backNow = (string)($this->getRequest()->getQuery('back') ?: ($participantsIndex . $anchor));
+                                ?>
+
                                 <?php foreach ($acts as $a): ?>
                                     <?php
                                     if (!empty($_GET['debug_shift']) && $_GET['debug_shift'] == $a->id) {
@@ -465,8 +498,13 @@ echo $this->Html->css('support');
                                     $labelPretty = $prettyStatus($a->status ?? '');
 
                                     $completeUrl = $this->Url->build(
-                                        ['controller' => 'Activities', 'action' => 'complete', $a->id],
-                                        ['fullBase' => true, 'escape' => false]
+                                        [
+                                            'controller' => 'Activities',
+                                            'action'     => 'complete',
+                                            (int)$a->id,
+                                            '?'          => ['back' => $backNow] // now defined above the loop
+                                        ],
+                                        ['escape' => false]
                                     );
 
                                     $shift       = $extractShift($a);
@@ -486,17 +524,9 @@ echo $this->Html->css('support');
                                         console.log('activity <?= (int)$a->id ?> RAW', <?= json_encode($actDump, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>);
                                     </script>
                                 <?php
-                                $base = rtrim($this->Url->build('/', ['escape' => false]), '/');
 
-                                $participantsIndex = $this->Url->build(
-                                    ['controller' => 'Participants', 'action' => 'index'],
-                                    ['escape' => false]
-                                );
 
-                                $participantsIndex = preg_replace('#^' . preg_quote($base, '#') . '#', '', $participantsIndex);
-                                $participantsIndex = '/' . ltrim($participantsIndex, '/');
 
-                                $backNow = $participantsIndex . '#pv/' . (int)$participant->id . '/goals';
 
                                 $addShiftUrl = $this->Url->build([
                                     'controller' => 'Activities',
@@ -785,6 +815,15 @@ echo $this->Html->css('support');
     .meta-badge{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; border:1px solid #E6E0D6; background:#FFF }
     .meta-text{ opacity:.9 }
     .act-row__right{ display:flex; align-items:center; gap:8px }
+    /* Disabled/greyed CTA when goal is completed */
+    .btn[disabled],
+    .rf-btn[disabled],
+    .rf-btn.is-disabled {
+        opacity: .55;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+
 </style>
 <!-- Safety net v3: normalise /participants URL & fragment -->
 <script>
@@ -1205,6 +1244,13 @@ echo $this->Html->css('support');
             const form = new URLSearchParams();
             form.set('status', statusValue || 'done');
 
+            // Copy ?back=... from the URL into the POST body as well (some stacks ignore query on POST)
+            try {
+                const u = new URL(url, window.location.origin);
+                const backParam = u.searchParams.get('back');
+                if (backParam) form.set('back', backParam);
+            } catch (_) {}
+
             const res = await fetch(url, {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -1217,16 +1263,10 @@ echo $this->Html->css('support');
             });
 
             const ct = res.headers.get('content-type') || '';
-
             if (ct.includes('application/json')) {
-                const data = await res.json();
-                return data;
+                return await res.json();
             }
-
-            return {
-                success: res.ok,
-                redirect: res.redirected ? res.url : null
-            };
+            return { success: res.ok, redirect: res.redirected ? res.url : null };
         }
 
         document.addEventListener('click', async function(e){
