@@ -134,7 +134,7 @@ $toggleUrlPattern = $this->Url->build(
             <?php endif; ?>
         </div>
     </div>
-</section>
+
 
 <?php $qVal = trim((string)$this->request->getQuery('q')); ?>
 
@@ -198,6 +198,7 @@ $this->Paginator->options([
         <?= $this->Paginator->last(__('last') . ' >>') ?>
     </ul>
 </div>
+</section>
 
 <!-- Participant View Modal -->
 <div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
