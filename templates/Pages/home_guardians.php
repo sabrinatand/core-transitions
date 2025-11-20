@@ -96,14 +96,15 @@ $getProp = function($obj, string $path, $fallback = null) {
         </div>
     </header>
 
+    <div class="gdb-main has-news">
 
     <!-- News & Events -->
 
-    <section class="card gdb-news" style="margin-top:18px;">
-        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="margin:0;"><?= __('News & Events') ?></h3>
+    <section class="gdb-news card" style="margin-top:18px;">
+        <div class="news-header">
+            <h3><?= __('News & Events') ?></h3>
             <?= $this->Html->link(
-                __('View All'),
+                __('View all'),
                 ['controller' => 'NewsEvents', 'action' => 'index'],
                 ['class' => 'btn btn-sm outline']
             ) ?>
@@ -112,30 +113,127 @@ $getProp = function($obj, string $path, $fallback = null) {
         <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
             <p class="muted" style="margin-top:6px;"><?= __('No news yet.') ?></p>
         <?php else: ?>
-            <ul class="g-news-list">
-                <?php foreach ($newsEvents as $n):
-                    $href  = $this->Url->build(['controller'=>'NewsEvents','action'=>'view',$n->slug]);
-                    $src   = $n->image_path ? ltrim((string)$n->image_path, '/') : 'placeholder-news.png';
-                    $alt   = $n->image_alt ?: $n->title;
-                    ?>
-                    <li class="g-news-item">
-                        <a href="<?= $href ?>" class="g-news-thumb">
-                            <?= $this->Html->image($src, ['alt' => $alt, 'loading' => 'lazy']) ?>
-                        </a>
-                        <div class="g-news-info">
-                            <a href="<?= $href ?>" class="g-news-title"><?= h($n->title) ?></a>
-                            <div class="g-news-meta">
-                                <?= $n->created?->i18nFormat('d MMM y') ?>
-                                <?php if ($n->kind === 'event'): ?>
-                                    <span class="pill" style="margin-left:6px;"><?= __('Event') ?></span>
-                                <?php endif; ?>
+
+            <?php
+            // Turn Traversable into array so we can chunk
+            $newsItems = is_array($newsEvents) ? $newsEvents : iterator_to_array($newsEvents);
+            // Each “slide” = 1 big + up to 2 small = 3 items
+            $slides = array_chunk($newsItems, 3);
+            ?>
+
+            <div class="news-strip-wrapper">
+                <div class="news-strip">
+                    <?php foreach ($slides as $slide): ?>
+                        <?php
+                        /** @var \App\Model\Entity\NewsEvent[] $slide */
+                        $feature = array_shift($slide); // first item in this slide
+                        $hrefF = $this->Url->build([
+                            'controller' => 'NewsEvents',
+                            'action'     => 'view',
+                            $feature->slug,
+                        ]);
+                        $srcF = $feature->image_path
+                            ? ltrim((string)$feature->image_path, '/')
+                            : 'placeholder-news.png';
+                        $altF = $feature->image_alt ?: $feature->title;
+                        $typeLabelF = ($feature->kind === 'event') ? __('Event') : __('News');
+                        $dateObjF = $feature->event_date ?? $feature->created ?? null;
+                        $dateStrF = $dateObjF ? $dateObjF->i18nFormat('d MMM y') : '';
+
+                        $summaryF = '';
+                        if (!empty($feature->summary)) {
+                            $summaryF = (string)$feature->summary;
+                        } elseif (!empty($feature->excerpt)) {
+                            $summaryF = (string)$feature->excerpt;
+                        } elseif (!empty($feature->body)) {
+                            $summaryF = \Cake\Utility\Text::truncate(
+                                strip_tags((string)$feature->body),
+                                110
+                            );
+                        }
+                        ?>
+                        <div class="news-slide">
+                            <!-- BIG FEATURE LEFT -->
+                            <article class="news-feature">
+                                <a href="<?= $hrefF ?>" class="news-feature__image-link">
+                                    <div class="news-feature__image-wrap">
+                                        <?= $this->Html->image($srcF, [
+                                            'alt'     => $altF,
+                                            'loading' => 'lazy',
+                                        ]) ?>
+                                        <span class="news-feature__badge"><?= h($typeLabelF) ?></span>
+                                    </div>
+                                </a>
+                                <div class="news-feature__body">
+                                    <div class="news-feature__meta">
+                                        <span>CORE Transitions</span>
+                                        <?php if ($dateStrF): ?>
+                                            <span>• <?= h($dateStrF) ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <h4 class="news-feature__title">
+                                        <a href="<?= $hrefF ?>"><?= h($feature->title) ?></a>
+                                    </h4>
+                                    <?php if ($summaryF !== ''): ?>
+                                        <p class="news-feature__summary"><?= h($summaryF) ?></p>
+                                    <?php endif; ?>
+                                    <a href="<?= $hrefF ?>" class="news-feature__link">
+                                        <?= __('Read news') ?> →
+                                    </a>
+                                </div>
+                            </article>
+
+                            <!-- TWO SMALL STACKED ON THE RIGHT -->
+                            <div class="news-side">
+                                <?php foreach ($slide as $n): ?>
+                                    <?php
+                                    $href = $this->Url->build([
+                                        'controller' => 'NewsEvents',
+                                        'action'     => 'view',
+                                        $n->slug,
+                                    ]);
+                                    $src = $n->image_path
+                                        ? ltrim((string)$n->image_path, '/')
+                                        : 'placeholder-news.png';
+                                    $alt = $n->image_alt ?: $n->title;
+                                    $typeLabel = ($n->kind === 'event') ? __('Event') : __('News');
+                                    $dateObj = $n->event_date ?? $n->created ?? null;
+                                    $dateStr = $dateObj ? $dateObj->i18nFormat('d MMM y') : '';
+                                    ?>
+                                    <article class="news-mini">
+                                        <a href="<?= $href ?>" class="news-mini__link">
+                                            <div class="news-mini__img-wrap">
+                                                <?= $this->Html->image($src, [
+                                                    'alt'     => $alt,
+                                                    'loading' => 'lazy',
+                                                ]) ?>
+                                                <span class="news-mini__tag"><?= h($typeLabel) ?></span>
+                                            </div>
+                                            <div class="news-mini__body">
+                                                <div class="news-mini__meta">
+                                                    <span>CORE Transitions</span>
+                                                    <?php if ($dateStr): ?>
+                                                        <span>• <?= h($dateStr) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <h5 class="news-mini__title"><?= h($n->title) ?></h5>
+                                                <span class="news-mini__read">
+                                                <?= __('Read news') ?> →
+                                            </span>
+                                            </div>
+                                        </a>
+                                    </article>
+                                <?php endforeach; ?>
                             </div>
                         </div>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+                    <?php endforeach; ?>
+                </div>
+            </div>
         <?php endif; ?>
     </section>
+
+
+
 
     <!-- Recent Updates -->
     <section class="gdb-updates">
@@ -173,64 +271,101 @@ $getProp = function($obj, string $path, $fallback = null) {
 
                         $statusClass = 'pill pill--' . $slug;
                         $statusLabel = $label($rawStatus);
+
                         $pfirst  = (string)$getProp($a, 'participant.first_name', '');
                         $plast   = (string)$getProp($a, 'participant.last_name', '');
                         $pname   = trim("$pfirst $plast");
+
                         $goalTitle = (string)$getProp($a, 'ndis_goal.title', '');
                         $desc   = (string)$getProp($a, 'description', '');
-                        $pu       = $getProp($a, 'progress_update', null);
-                        $puTitle  = $pu ? (string)$getProp($pu, 'title', '') : '';
-                        $parts    = [];
-                        if ($pu) {
-                            $sp  = (string)$getProp($pu, 'support_provided', '');
-                            $ow  = (string)$getProp($pu, 'overall_wellbeing', '');
-                            $ptg = (string)$getProp($pu, 'progress_toward_goals', '');
-                            $cc  = (string)$getProp($pu, 'concerns', '');
-                            $at  = (string)$getProp($pu, 'action_taken', '');
-                            $ns  = (string)$getProp($pu, 'next_steps', '');
-                            if ($sp  !== '') $parts[] = 'Support Provided: '      . $sp;
-                            if ($ow  !== '') $parts[] = 'Overall Wellbeing: '     . $ow;
-                            if ($ptg !== '') $parts[] = 'Progress Toward Goals: ' . $ptg;
-                            if ($cc  !== '') $parts[] = 'Concerns: '              . $cc;
-                            if ($at  !== '') $parts[] = 'Action Taken: '          . $at;
-                            if ($ns  !== '') $parts[] = 'Next Steps: '            . $ns;
-                        }
-                        $notesHtml = $parts ? nl2br(h(implode("\n", $parts))) : '';
+
                         $finish = $getProp($a, 'finish_time', null);
                         $start  = $getProp($a, 'start_time', null);
                         $adate  = (string)$getProp($a, 'activity_date', '');
                         $whenStr = $finish ? $safeFormatDate($finish, 'M d, Y H:i')
                             : ($start ? $safeFormatDate($start, 'M d, Y H:i')
                                 : ($adate ? $safeFormatDate($adate.' 00:00:00', 'M d, Y') : ''));
+
+                        // Progress updates: support single or multiple
+                        $puRaw   = $getProp($a, 'progress_update', null);
+                        $puItems = [];
+                        if ($puRaw instanceof \Traversable || is_array($puRaw)) {
+                            foreach ($puRaw as $item) {
+                                if ($item) { $puItems[] = $item; }
+                            }
+                        } elseif ($puRaw) {
+                            $puItems[] = $puRaw;
+                        }
                         ?>
                         <li class="update-card">
+                            <!-- TOP ROW: participant + date + status -->
                             <header class="update-head">
-                                <div class="update-title">
-                                    <strong class="update-activity"><?= h($title) ?></strong>
-                                    <?php if ($goalTitle !== ''): ?>
-                                        <span class="dot">•</span>
-                                        <span class="update-goal"><?= h($goalTitle) ?></span>
+                                <div class="update-person">
+                                    <div class="update-participant">
+                                        <?= h($pname !== '' ? $pname : __('Unknown participant')) ?>
+                                    </div>
+                                    <?php if ($whenStr): ?>
+                                        <div class="update-date"><?= h($whenStr) ?></div>
                                     <?php endif; ?>
                                 </div>
                                 <span class="<?= h($statusClass) ?>"><?= h($statusLabel) ?></span>
-
                             </header>
 
-                            <div class="update-meta">
-                                <span><?= h($whenStr ?: '—') ?></span>
-                                <?php if ($pname !== ''): ?><span class="dot">•</span><span><?= h($pname) ?></span><?php endif; ?>
+                            <!-- Activity & goal subtitle -->
+                            <div class="update-sub">
+                                <strong class="update-activity"><?= h($title) ?></strong>
+                                <?php if ($goalTitle !== ''): ?>
+                                    <span class="dot">•</span>
+                                    <span class="update-goal"><?= h($goalTitle) ?></span>
+                                <?php endif; ?>
                             </div>
 
                             <?php if ($desc !== ''): ?>
                                 <p class="update-desc"><?= h($desc) ?></p>
                             <?php endif; ?>
 
-                            <?php if ($notesHtml !== ''): ?>
+                            <?php if (!empty($puItems)): ?>
                                 <div class="update-notes">
                                     <div class="update-notes__title">
-                                        <?= __('Shift Notes') ?><?php if ($puTitle !== ''): ?> — <?= h($puTitle) ?><?php endif; ?>
+                                        <?= __('Shift Notes') ?>
                                     </div>
-                                    <div class="update-notes__body"><?= $notesHtml ?></div>
+
+                                    <!-- scrollable shift-notes box -->
+                                    <div class="update-notes__list">
+                                        <?php foreach ($puItems as $pu): ?>
+                                            <?php
+                                            $puTitle  = (string)$getProp($pu, 'title', '');
+                                            $sp  = (string)$getProp($pu, 'support_provided', '');
+                                            $ow  = (string)$getProp($pu, 'overall_wellbeing', '');
+                                            $ptg = (string)$getProp($pu, 'progress_toward_goals', '');
+                                            $cc  = (string)$getProp($pu, 'concerns', '');
+                                            $at  = (string)$getProp($pu, 'action_taken', '');
+                                            $ns  = (string)$getProp($pu, 'next_steps', '');
+
+                                            $sections = [
+                                                __('Support Provided')      => $sp,
+                                                __('Overall Wellbeing')     => $ow,
+                                                __('Progress Toward Goals') => $ptg,
+                                                __('Concerns')              => $cc,
+                                                __('Action Taken')          => $at,
+                                                __('Next Steps')            => $ns,
+                                            ];
+                                            ?>
+                                            <div class="shift-note-group">
+                                                <?php if ($puTitle !== ''): ?>
+                                                    <div class="shift-note-group__title"><?= h($puTitle) ?></div>
+                                                <?php endif; ?>
+
+                                                <?php foreach ($sections as $labelText => $val): ?>
+                                                    <?php if (trim($val) === '') continue; ?>
+                                                    <div class="shift-note">
+                                                        <div class="shift-note__label"><?= h($labelText) ?></div>
+                                                        <div class="shift-note__body"><?= nl2br(h($val)) ?></div>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    </div>
                                 </div>
                             <?php endif; ?>
 
@@ -247,6 +382,7 @@ $getProp = function($obj, string $path, $fallback = null) {
                             </div>
                         </li>
                     <?php endforeach; ?>
+
                 </ul>
             <?php endif; ?>
         </div>
@@ -283,111 +419,154 @@ $getProp = function($obj, string $path, $fallback = null) {
                     }
                     $pid = (int)($p->id ?? 0);
                     ?>
-                    <article class="linked-person">
-                        <header class="linked-person__head">
-                            <div class="linked-person__title">
-                                <h4><?= h($pname !== '' ? $pname : ('#'.$pid)) ?></h4>
+                    <?php foreach ($participants as $p): ?>
+                        <?php
+                        $pfn   = (string)($p->first_name ?? '');
+                        $pln   = (string)($p->last_name ?? '');
+                        $pname = trim("$pfn $pln");
+                        $pGoals = (array)($p->ndis_goals ?? []);
 
-                                <a href="#"
-                                   class="btn btn-sm outline"
-                                   data-pv-open
-                                   data-pv-id="<?= $pid ?>"
-                                   data-pv-tab="overview"
-                                   data-pv-only="overview">
-                                    <?= __('Open profile') ?>
-                                </a>
+                        $activeGoals = [];
+                        foreach ($pGoals as $g) {
+                            $gs = (string)($g->status ?? '');
+                            if (in_array($gs, $activeStatuses, true)) {
+                                $activeGoals[] = $g;
+                            }
+                        }
+                        $pid = (int)($p->id ?? 0);
+
+                        // Optional meta line: gender + age if you have them on the entity
+                        $gender   = (string)($p->gender ?? '');
+                        $ageYears = $p->age_years ?? null; // e.g. computed in query; otherwise this will just be null
+                        $metaBits = [];
+                        if ($gender !== '')   { $metaBits[] = ucfirst($gender); }
+                        if ($ageYears)        { $metaBits[] = $ageYears . ' ' . __('years old'); }
+                        $metaLine = implode(' • ', $metaBits);
+
+                        // Avatar initial
+                        $avatarBase = $pfn !== '' ? $pfn : ($pname !== '' ? $pname : (string)$pid);
+                        $initial    = mb_strtoupper(mb_substr($avatarBase, 0, 1, 'UTF-8'), 'UTF-8');
+                        ?>
+                        <article class="linked-person linked-person--card">
+                            <div class="lp-avatar">
+                                <span><?= h($initial) ?></span>
                             </div>
 
-                            <a href="#"
-                               class="link-underline"
-                               data-pv-open
-                               data-pv-id="<?= $pid ?>"
-                               data-pv-tab="goals"
-                               data-pv-only="goals">
-                                <?= __('View All Goals') ?>
-                            </a>
-                        </header>
-
-                        <?php if (empty($activeGoals)): ?>
-                            <p class="muted" style="margin-top:6px;"><?= __('No active goals available for this participant.') ?></p>
-                        <?php else: ?>
-                            <div class="linked-goals-grid">
-                                <?php foreach ($activeGoals as $g): ?>
-                                    <?php
-                                    if (isset($g->progress_pct)) {
-                                        $pp = (int)max(0, min(100, (int)$g->progress_pct));
-                                    } else {
-                                        $tm = (int)($g->total_milestones ?? 0);
-                                        $cm = (int)($g->completed_milestones ?? 0);
-                                        $ta = (int)($g->total_activities ?? 0);
-                                        $ca = (int)($g->completed_activities ?? 0);
-                                        if ($tm > 0)       $pp = (int)round($cm * 100 / $tm);
-                                        elseif ($ta > 0)   $pp = (int)round($ca * 100 / $ta);
-                                        else               $pp = ((string)$g->status === 'completed') ? 100 : 0;
-                                    }
-                                    $tMil = (int)($g->total_milestones ?? 0);
-                                    $cMil = (int)($g->completed_milestones ?? 0);
-                                    $tAct = (int)($g->total_activities ?? 0);
-                                    $cAct = (int)($g->completed_activities ?? 0);
-                                    $gt   = (string)($g->title ?? '(Untitled)');
-                                    $gs   = (string)($g->status ?? '');
-                                    $desc = (string)($g->description ?? '');
-                                    $tdate = $g->target_date ?? null;
-                                    $tdateStr = $safeFormatDate($tdate);
-                                    ?>
-                                    <div class="goal-card card">
-                                        <header class="goal-card__head">
-                                            <h5 class="goal-card__title"><?= h($gt) ?></h5>
-                                            <span class="pill pill--<?= h(preg_replace('/[^a-z0-9]+/i','_', strtolower($gs ?: 'default'))) ?>">
-                                                <?= h($label($gs)) ?>
-                                            </span>
-                                        </header>
-
-                                        <?php if ($desc !== ''): ?>
-                                            <p class="goal-card__desc"><?= h($desc) ?></p>
+                            <div class="lp-main">
+                                <div class="lp-header-row">
+                                    <div class="lp-name-meta">
+                                        <h4 class="lp-name">
+                                            <?= h($pname !== '' ? $pname : ('#'.$pid)) ?>
+                                        </h4>
+                                        <?php if ($metaLine !== ''): ?>
+                                            <div class="lp-meta"><?= h($metaLine) ?></div>
                                         <?php endif; ?>
-
-                                        <div class="goal-card__progress" aria-label="<?= __('Progress') ?>">
-                                            <div class="goal-card__bar" role="progressbar"
-                                                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= max(0,min(100,$pp)) ?>">
-                                                <span style="width: <?= max(0,min(100,$pp)) ?>%"></span>
-                                            </div>
-                                            <div class="goal-card__pct"><?= max(0,min(100,$pp)) ?>%</div>
-                                        </div>
-
-                                        <ul class="goal-card__meta">
-                                            <?php if ($tMil > 0): ?>
-                                                <li><?= __('Milestones: {0}/{1}', $cMil, $tMil) ?></li>
-                                            <?php elseif ($tAct > 0): ?>
-                                                <li><?= __('Activities: {0}/{1}', $cAct, $tAct) ?></li>
-                                            <?php endif; ?>
-                                            <?php if ($tdateStr !== ''): ?>
-                                                <li><?= __('Target: {0}', $tdateStr) ?></li>
-                                            <?php endif; ?>
-                                        </ul>
-
-                                        <div class="goal-card__actions">
-                                            <?= $this->Html->link(
-                                                __('Open goal'),
-                                                [
-                                                    'controller' => 'NdisGoals',
-                                                    'action'     => 'view',
-                                                    (int)($g->id ?? 0),
-                                                    '?'          => ['back' => $dashboardOrigin],
-                                                ],
-                                                ['class' => 'link-underline']
-                                            ) ?>
-                                        </div>
                                     </div>
 
-                                <?php endforeach; ?>
+                                    <div class="lp-actions-top">
+                                        <a href="#"
+                                           class="btn btn-sm outline"
+                                           data-pv-open
+                                           data-pv-id="<?= $pid ?>"
+                                           data-pv-tab="overview"
+                                           data-pv-only="overview">
+                                            <?= __('Open profile') ?>
+                                        </a>
+                                    </div>
+                                </div>
+
+                                <?php if (empty($activeGoals)): ?>
+                                    <p class="muted" style="margin-top:8px;">
+                                        <?= __('No active goals available for this participant.') ?>
+                                    </p>
+                                <?php else: ?>
+                                    <?php foreach ($activeGoals as $idx => $g): ?>
+                                        <?php
+                                        // keep your existing progress logic
+                                        if (isset($g->progress_pct)) {
+                                            $pp = (int)max(0, min(100, (int)$g->progress_pct));
+                                        } else {
+                                            $tm = (int)($g->total_milestones ?? 0);
+                                            $cm = (int)($g->completed_milestones ?? 0);
+                                            $ta = (int)($g->total_activities ?? 0);
+                                            $ca = (int)($g->completed_activities ?? 0);
+                                            if ($tm > 0)       $pp = (int)round($cm * 100 / $tm);
+                                            elseif ($ta > 0)   $pp = (int)round($ca * 100 / $ta);
+                                            else               $pp = ((string)$g->status === 'completed') ? 100 : 0;
+                                        }
+                                        $gt      = (string)($g->title ?? '(Untitled)');
+                                        $gs      = (string)($g->status ?? '');
+                                        $desc    = (string)($g->description ?? '');
+                                        $tMil    = (int)($g->total_milestones ?? 0);
+                                        $cMil    = (int)($g->completed_milestones ?? 0);
+                                        $tAct    = (int)($g->total_activities ?? 0);
+                                        $cAct    = (int)($g->completed_activities ?? 0);
+                                        $tdate   = $g->target_date ?? null;
+                                        $tdateStr = $safeFormatDate($tdate);
+                                        ?>
+                                        <div class="lp-goal-block">
+                                            <div class="lp-goal-title">
+                                                <?= __('GOAL {0} – {1}', $idx + 1, $gt) ?>
+                                            </div>
+
+                                            <?php if ($desc !== ''): ?>
+                                                <div class="lp-goal-desc"><?= h($desc) ?></div>
+                                            <?php endif; ?>
+
+                                            <div class="lp-progress-label">
+                                                <?= __('Progress {0}%', max(0, min(100, $pp))) ?>
+                                            </div>
+                                            <div class="lp-progress-bar"
+                                                 role="progressbar"
+                                                 aria-valuemin="0"
+                                                 aria-valuemax="100"
+                                                 aria-valuenow="<?= max(0, min(100, $pp)) ?>">
+                                                <div class="lp-progress-fill" style="width: <?= max(0, min(100, $pp)) ?>%;"></div>
+                                            </div>
+
+                                            <div class="lp-goal-meta-row">
+                                                <?php if ($tMil > 0): ?>
+                                                    <span><?= __('Milestones: {0}/{1}', $cMil, $tMil) ?></span>
+                                                <?php elseif ($tAct > 0): ?>
+                                                    <span><?= __('Activities: {0}/{1}', $cAct, $tAct) ?></span>
+                                                <?php endif; ?>
+                                                <?php if ($tdateStr !== ''): ?>
+                                                    <span>• <?= __('Target: {0}', $tdateStr) ?></span>
+                                                <?php endif; ?>
+                                            </div>
+
+                                            <div class="lp-goal-link-row">
+                                                <?= $this->Html->link(
+                                                    __('Open goal'),
+                                                    [
+                                                        'controller' => 'NdisGoals',
+                                                        'action'     => 'view',
+                                                        (int)($g->id ?? 0),
+                                                        '?'          => ['back' => $dashboardOrigin],
+                                                    ],
+                                                    ['class' => 'link-underline lp-goal-link']
+                                                ) ?>
+                                                <a href="#"
+                                                   class="link-underline lp-goal-link-secondary"
+                                                   data-pv-open
+                                                   data-pv-id="<?= $pid ?>"
+                                                   data-pv-tab="goals"
+                                                   data-pv-only="goals">
+                                                    <?= __('View all goals') ?>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
                             </div>
-                        <?php endif; ?>
-                    </article>
+                        </article>
+                    <?php endforeach; ?>
+
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
     </section>
+    </div> <!-- end .gdb-main -->
 
 
 
@@ -409,7 +588,39 @@ $getProp = function($obj, string $path, $fallback = null) {
 </section>
 
 <style>
-    /* ====== Base / utilities ====== */
+    .gdb-shell{
+        display:flex;
+        flex-direction:column;
+        gap:16px;
+        align-items:stretch;
+    }
+    .gdb-main.has-news{
+        display:grid;
+        grid-template-columns: 500px minmax(0, 1fr);
+        gap:18px;
+        align-items:flex-start;
+    }
+
+    .gdb-main.has-news > .gdb-news{    grid-column:1; }
+    .gdb-main.has-news > .gdb-linked{
+        grid-column: 2;
+        order: 1;
+    }
+    .gdb-main.has-news > .gdb-updates{
+        grid-column: 2;
+        order: 2;
+    }
+
+    @media (max-width:980px){
+        .gdb-main.has-news{
+            grid-template-columns:1fr;
+        }
+        .gdb-main.has-news > *{
+            grid-column:1 !important;
+            order: initial;
+        }
+    }
+
     .gdb-title{margin:0}
     .gdb-greeting h2{margin:.25rem 0 0}
     .muted{color:#6b7280}
@@ -488,14 +699,126 @@ $getProp = function($obj, string $path, $fallback = null) {
     .card--flush{ padding:8px; }
 
     .updates-list{ list-style:none; padding:0; margin:0; display:grid; gap:12px; }
+    /* Recent updates – new top row layout */
     .update-card{
-        border:1px solid #eef2f7; border-radius:12px; padding:14px;
+        border:1px solid #eef2f7;
+        border-radius:12px;
+        padding:14px;
         background:#fff;
     }
-    .update-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-    .update-title{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-    .update-activity{ font-size:1.05rem; }
-    .update-goal{ color:#64748b; }
+
+    .update-head{
+        display:flex;
+        justify-content:space-between;
+        align-items:flex-start;
+        gap:10px;
+    }
+
+    .update-person{
+        display:flex;
+        flex-direction:column;
+        gap:2px;
+    }
+
+    .update-participant{
+        font-weight:700;
+        font-size:1rem;
+        color:#111827;
+    }
+
+    .update-date{
+        font-size:.85rem;
+        color:#6b7280;
+    }
+
+    .update-sub{
+        margin-top:.35rem;
+        font-size:.95rem;
+        display:flex;
+        flex-wrap:wrap;
+        gap:4px;
+        align-items:center;
+    }
+
+    .update-activity{
+        font-size:.95rem;
+    }
+
+    .update-goal{
+        color:#64748b;
+    }
+
+    .update-desc{
+        margin:.55rem 0 0;
+        font-size:.95rem;
+        color:#111827;
+    }
+
+    /* Shift notes container: single box with internal scroll */
+    .update-notes{
+        margin-top:.6rem;
+        background:#f8fafc;
+        border:1px solid #e5e7eb;
+        border-radius:10px;
+        padding:10px;
+    }
+
+    .update-notes__title{
+        font-weight:600;
+        font-size:.9rem;
+        color:#111827;
+    }
+
+    .update-notes__list{
+        margin-top:6px;
+        max-height:160px;      /* scroll inside this box */
+        overflow-y:auto;
+        display:flex;
+        flex-direction:column;
+        gap:8px;
+    }
+
+    /* one progress-update (if multiple they stack) */
+    .shift-note-group{
+        padding:4px 0;
+        border-top:1px dashed #e5e7eb;
+    }
+    .shift-note-group:first-child{
+        border-top:none;
+        padding-top:0;
+    }
+    .shift-note-group__title{
+        font-size:.88rem;
+        font-weight:600;
+        color:#4b5563;
+        margin-bottom:4px;
+    }
+
+    /* each field inside the group */
+    .shift-note{
+        background:#fff;
+        border-radius:8px;
+        border:1px solid #e5e7eb;
+        padding:7px 9px;
+    }
+
+    .shift-note__label{
+        font-size:.8rem;
+        font-weight:600;
+        color:#4b5563;
+        margin-bottom:2px;
+    }
+
+    .shift-note__body{
+        font-size:.9rem;
+        color:#111827;
+        word-break:break-word;
+    }
+
+    .update-actions{
+        margin-top:.6rem;
+    }
+
     .dot{ color:#cad2e1; }
 
     .linked-person{
@@ -531,13 +854,7 @@ $getProp = function($obj, string $path, $fallback = null) {
         .section-heading{ flex-direction:column; align-items:flex-start; gap:8px; }
     }
 
-    .updates-list .update-card{border:1px solid #eef2f7;border-radius:12px;padding:10px}
-    .update-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-    .update-title{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-    .update-sub{margin-top:.25rem;font-size:.9rem}
-    .update-desc{margin:.5rem 0 0}
-    .update-notes{margin-top:.5rem;background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:8px}
-    .update-actions{margin-top:.5rem}
+
 
     .progress{display:flex;align-items:center;gap:8px;margin-top:2px}
     .progress .bar{position:relative;flex:1;height:8px;background:#f1f5f9;border-radius:999px;overflow:hidden}
@@ -567,16 +884,376 @@ $getProp = function($obj, string $path, $fallback = null) {
         .gdb-shell > *{ grid-column:1 !important; }
     }
 
-    .g-news-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
-    .g-news-item{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center}
+    .news-slide{
+        flex:0 0 540px; /* width of each “page” in the strip */
+        display:grid;
+        grid-template-columns:minmax(0, 1.7fr) minmax(0, 1.1fr);
+        gap:14px;
+        align-items:stretch;
+    }
+    @media (max-width:900px){
+        .news-slide{
+            flex:0 0 100%;
+            grid-template-columns:1fr;
+        }
+    }
+    /* ===== News & Events header ===== */
+    .news-header{
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:10px;
+    }
+    .news-header h3{
+        margin:0;
+        font-size:1.15rem;
+        font-weight:700;
+    }
+
+    /* Small card */
+    .news-mini{
+        background:#fff;
+        border-radius:18px;
+        overflow:hidden;
+        box-shadow:0 12px 26px rgba(15,23,42,.1);
+    }
+    .news-mini__link{
+        display:flex;
+        text-decoration:none;
+        color:inherit;
+    }
+    .news-mini__img-wrap{
+        position:relative;
+        width:120px;
+        flex-shrink:0;
+        overflow:hidden;
+        background:#020617;
+    }
+    .news-mini__img-wrap img{
+        width:100%;
+        height:100%;
+        min-height:90px;
+        object-fit:cover;
+        display:block;
+    }
+    .news-mini__tag{
+        position:absolute;
+        top:8px;
+        left:8px;
+        padding:3px 8px;
+        border-radius:999px;
+        background:rgba(15,23,42,.92);
+        color:#f9fafb;
+        font-size:.75rem;
+        font-weight:600;
+    }
+    .news-mini__body{
+        padding:8px 10px;
+        display:flex;
+        flex-direction:column;
+        justify-content:center;
+        gap:3px;
+    }
+    .news-mini__meta{
+        display:flex;
+        flex-wrap:wrap;
+        gap:4px;
+        font-size:.75rem;
+        color:#6b7280;
+    }
+    .news-mini__title{
+        margin:0;
+        font-size:.9rem;
+        font-weight:700;
+        color:#111827;
+    }
+    .news-mini__read{
+        margin-top:4px;
+        font-size:.8rem;
+        font-weight:500;
+        color:#2563eb;
+    }
+    .news-mini__read:hover{
+        text-decoration:underline;
+    }
+    /* ===== RIGHT COLUMN: TWO SMALL CARDS STACKED ===== */
+    .news-side{
+        display:flex;
+        flex-direction:column;
+        gap:12px;
+    }
+    @media (max-width:900px){
+        .news-side{
+            flex-direction:row;
+            overflow-x:auto;
+        }
+    }
+
+
+    /* ===== BIG FEATURE CARD (left) ===== */
+
+    .news-feature{
+        background:#fff;
+        border-radius:20px;
+        overflow:hidden;
+        box-shadow:0 18px 38px rgba(15,23,42,.12);
+        display:flex;
+        flex-direction:column;
+    }
+    .news-feature__image-link{ display:block; }
+    .news-feature__image-wrap{
+        position:relative;
+        overflow:hidden;
+        background:#020617;
+    }
+    .news-feature__image-wrap img{
+        width:100%;
+        height:240px;
+        object-fit:cover;
+        display:block;
+        transform:scale(1);
+        transition:transform .4s ease;
+    }
+    .news-feature__badge{
+        position:absolute;
+        top:12px;
+        left:12px;
+        padding:4px 10px;
+        border-radius:999px;
+        background:rgba(15,23,42,.92);
+        color:#f9fafb;
+        font-size:.8rem;
+        font-weight:600;
+    }
+    .news-feature__body{
+        padding:14px 18px 16px;
+    }
+    .news-feature__meta{
+        display:flex;
+        flex-wrap:wrap;
+        gap:6px;
+        align-items:center;
+        font-size:.8rem;
+        color:#6b7280;
+        margin-bottom:4px;
+    }
+    .news-feature__title{
+        margin:2px 0 4px;
+        font-size:1.2rem;
+        font-weight:700;
+        color:#111827;
+    }
+    .news-feature__title a{
+        color:inherit;
+        text-decoration:none;
+    }
+    .news-feature__title a:hover{
+        text-decoration:underline;
+    }
+    .news-feature__summary{
+        margin:0 0 8px;
+        font-size:.92rem;
+        color:#374151;
+    }
+    .news-feature__link{
+        font-size:.85rem;
+        font-weight:600;
+        color:#2563eb;
+        text-decoration:none;
+    }
+    .news-feature__link:hover{
+        text-decoration:underline;
+    }
+    .news-feature:hover .news-feature__image-wrap img{
+        transform:scale(1.05);
+    }
+
+    /* ===== Horizontal scrolling wrapper ===== */
+    .news-strip-wrapper{
+        margin-top:12px;
+        overflow-x:auto;
+        padding-bottom:6px;
+    }
+    .news-strip-wrapper::-webkit-scrollbar{
+        height:8px;
+    }
+    .news-strip-wrapper::-webkit-scrollbar-thumb{
+        background:rgba(148,163,184,.8);
+        border-radius:999px;
+    }
+    .news-strip-wrapper::-webkit-scrollbar-track{
+        background:transparent;
+    }
+    .news-strip{
+        display:flex;
+        gap:18px;
+        min-width:0;
+    }
+
+    /* Linked participant card layout (Mia-style) */
+    .gdb-linked .card--flush{
+        background: transparent;
+        border: none;
+        padding: 0;
+    }
+
+    .linked-person--card{
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 16px 18px;
+        margin-bottom: 14px;
+        border-radius: 18px;
+        border: 1px solid #e5e7eb;
+        background: #fff;
+        box-shadow: 0 10px 24px rgba(15,23,42,.04);
+    }
+
+    .lp-avatar{
+        width: 54px;
+        height: 54px;
+        border-radius: 999px;
+        background: #f5e3c4;          /* warm beige like your mock */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 1.2rem;
+        color: #4a3b25;
+        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .lp-main{
+        flex: 1;
+        min-width: 0;
+    }
+
+    .lp-header-row{
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 6px;
+    }
+
+    .lp-name-meta{
+        min-width: 0;
+    }
+
+    .lp-name{
+        margin: 0;
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .lp-meta{
+        margin-top: 2px;
+        font-size: .9rem;
+        color: #6b7280;
+    }
+
+    .lp-actions-top .btn{
+        font-size: .85rem;
+    }
+
+    /* Goal block inside the card */
+    .lp-goal-block + .lp-goal-block{
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px dashed #e5e7eb;
+    }
+
+    .lp-goal-title{
+        margin-top: 6px;
+        font-weight: 700;
+        font-size: .96rem;
+        color: #111827;
+    }
+
+    .lp-goal-desc{
+        margin-top: 2px;
+        font-size: .9rem;
+        color: #9ca3af;
+    }
+
+    .lp-progress-label{
+        margin-top: 10px;
+        font-size: .9rem;
+        color: #374151;
+    }
+
+    /* Long rounded progress bar (outer beige, inner darker bar) */
+    .lp-progress-bar{
+        margin-top: 4px;
+        width: 100%;
+        height: 16px;
+        border-radius: 999px;
+        background: #d6c29a;          /* light beige */
+        overflow: hidden;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.04);
+    }
+
+    .lp-progress-fill{
+        height: 100%;
+        border-radius: 999px;
+        background: #7b684c;          /* darker brown/olive */
+    }
+
+    .lp-goal-meta-row{
+        margin-top: 6px;
+        font-size: .85rem;
+        color: #6b7280;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .lp-goal-link-row{
+        margin-top: 6px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .lp-goal-link,
+    .lp-goal-link-secondary{
+        font-size: .85rem;
+    }
+
+
+
+
+    /* hover */
+    .news-card:hover{
+        transform:translateY(-3px);
+        box-shadow:0 22px 45px rgba(15,23,42,.18);
+    }
+    .news-card:hover .news-card__img-wrap img{
+        transform:scale(1.05);
+    }
+
+    /* smaller widths: narrower cards so still ~3 visible */
+    @media (max-width:768px){
+        .news-card{
+            flex:0 0 240px;
+        }
+    }
+    @media (max-width:520px){
+        .news-card{
+            flex:0 0 210px;
+        }
+    }
+
+
+
+
     .g-news-thumb img{width:84px;height:64px;object-fit:cover;border-radius:8px;display:block}
-    .g-news-title{font-weight:700;text-decoration:none;color:inherit}
-    .g-news-title:hover{text-decoration:underline}
-    .g-news-meta{color:#6b7280;font-size:.9rem}
 
     .pill{
-        background: transparent !important;
-        color: inherit !important;
+        background: transparent;
+        color: inherit;
         border-radius: 999px;
         padding: 4px 10px;
         font-size: .85rem;

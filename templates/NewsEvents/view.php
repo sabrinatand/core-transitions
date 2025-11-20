@@ -50,75 +50,70 @@ $backUrl     = $this->request->referer(true) ?: $defaultBack;
         <?php endif; ?>
     </header>
 
-    <!-- Main card -->
-    <article class="accv-card news-card">
-        <div class="news-top">
-            <div class="news-main">
-                <!-- Title (no heading) -->
-                <div class="block">
-                    <h2 class="news-title"><?= h($item->title) ?></h2>
+    <!-- Main article -->
+    <article class="accv-card news-article-card">
+        <div class="news-hero">
+            <?php if (!empty($item->image_path)): ?>
+                <figure class="news-hero-media">
+                    <?= $this->Html->image(
+                        $item->image_path,
+                        [
+                            'alt'   => $item->image_alt ?: $item->title,
+                            'class' => 'news-hero-image'
+                        ]
+                    ) ?>
+                </figure>
+            <?php endif; ?>
+
+            <div class="news-hero-text">
+            <span class="news-tag <?= h($chipClass) ?>">
+                <?= h($kindLabel) ?>
+            </span>
+
+                <h1 class="news-hero-title">
+                    <?= h($item->title) ?>
+                </h1>
+
+                <div class="news-hero-meta muted">
+                    <?php if ($item->created): ?>
+                        <time datetime="<?= $item->created->i18nFormat('yyyy-MM-dd HH:mm') ?>">
+                            <?= $item->created->i18nFormat('dd MMM yyyy, h:mm a') ?>
+                        </time>
+                    <?php endif; ?>
+
+                    <?php if ($item->modified && $item->modified != $item->created): ?>
+                        <span class="dot-sep">•</span>
+                        <span><?= __('Updated {0}', $item->modified->i18nFormat('dd MMM yyyy')) ?></span>
+                    <?php endif; ?>
                 </div>
-
-                <!-- Slug -->
-                <?php if (!empty($item->slug)): ?>
-                    <div class="block">
-                        <div class="label"><?= __('Slug') ?></div>
-                        <div class="news-body">
-                            <?= h($item->slug) ?>
-                        </div>
-                    </div>
-                <?php endif; ?>
-
-                <!-- Content/body -->
-                <div class="block">
-                    <div class="label"><?= __('Content') ?></div>
-                    <div class="news-body">
-                        <?= $this->Text->autoParagraph(h($item->body)) ?>
-                    </div>
-                </div>
-
-                <!-- Image + description under it (if any) -->
-                <?php if (!empty($item->image_path)): ?>
-                    <div class="block">
-                        <div class="label"><?= __('Image') ?></div>
-                        <figure class="news-image-wrap">
-                            <?= $this->Html->image(
-                                $item->image_path,
-                                [
-                                    'alt'   => $item->image_alt ?: $item->title,
-                                    'class' => 'news-image'
-                                ]
-                            ) ?>
-                        </figure>
-                        <?php if (!empty($item->image_alt)): ?>
-                            <div class="news-image-desc muted">
-                                <?= h($item->image_alt) ?>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
-            </div>
-
-            <!-- Event/News pill (no heading) -->
-            <div class="news-kind-pill">
-                <span class="<?= h($chipClass) ?>"><?= h($kindLabel) ?></span>
             </div>
         </div>
 
+        <div class="news-article-body">
+            <?= $this->Text->autoParagraph(h($item->body)) ?>
+        </div>
+
         <?php if ($isAdmin): ?>
-            <hr class="accv-sep" />
+            <hr class="news-article-sep" />
             <div class="accv-meta">
+                <?php if (!empty($item->slug)): ?>
+                    <div class="meta-row">
+                        <span class="meta-label"><?= __('Slug') ?>:</span>
+                        <span class="meta-value"><?= h($item->slug) ?></span>
+                    </div>
+                <?php endif; ?>
+
                 <div class="meta-row">
                     <span class="meta-label"><?= __('Created') ?>:</span>
                     <span class="meta-value">
-                <?= $item->created?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
-            </span>
+                    <?= $item->created?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
+                </span>
                 </div>
                 <div class="meta-row">
                     <span class="meta-label"><?= __('Modified') ?>:</span>
                     <span class="meta-value">
-                <?= $item->modified?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
-            </span>
+                    <?= $item->modified?->i18nFormat('d/M/yy, h:mm a') ?? '—' ?>
+                </span>
                 </div>
             </div>
         <?php endif; ?>

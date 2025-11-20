@@ -99,7 +99,6 @@ $actionUrl = [
                                 'required' => true,
                                 'id'       => 'accountSelect',
                             ]) ?>
-                            <span class="rf-select-icon" aria-hidden="true">▾</span>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -122,7 +121,6 @@ $actionUrl = [
                                 'required' => true,
                                 'id'       => 'participantSelect',
                             ]) ?>
-                            <span class="rf-select-icon" aria-hidden="true">▾</span>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -148,7 +146,6 @@ $actionUrl = [
                                 'id'       => 'goalSelect',
                                 'disabled' => !$lockedPid && empty($activity->participant_id),
                             ]) ?>
-                            <span class="rf-select-icon" aria-hidden="true">▾</span>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -193,7 +190,6 @@ $actionUrl = [
                             'value'   => $activity->is_milestone ?? 0,
                             'class'   => 'rf-input',
                         ]) ?>
-                        <span class="rf-select-icon" aria-hidden="true">▾</span>
                     </div>
                 </div>
             </div>
@@ -943,6 +939,20 @@ $actionUrl = [
     #activityAddModal input[type="time"].time-input{
         width:100%; min-height:42px; padding:8px 12px; border:1px solid #e5e7eb; border-radius:10px; background:#fff; font-size:1rem; line-height:1.25;
     }
+    /* Remove custom dropdown icon inside Add Activity modal */
+    #activityAddModal .rf-select-wrapper .rf-select-icon {
+        display: none;
+    }
+
+    /* Hide the native browser arrow + reset padding */
+    #activityAddModal .rf-select-wrapper select.rf-input {
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        appearance: none;
+        background-image: none;
+        padding-right: 12px; /* was bigger to make space for the icon */
+    }
+
     #activityAddModal input[type="time"].time-input:hover{ border-color:#d1d5db; }
     #activityAddModal input[type="time"].time-input:focus{ outline:none; border-color:#7c3aed; box-shadow:0 0 0 3px rgba(124,58,237,.15); }
     #activityAddModal .rf-actions .rf-btn[disabled]{ opacity:.5; cursor:not-allowed; pointer-events:none; }
