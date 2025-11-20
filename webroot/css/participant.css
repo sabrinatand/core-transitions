@@ -378,10 +378,17 @@
     flex: 0 0 auto;
 }
 .up-meta strong{ font-weight:700; margin-right:6px; }
-.up-desc{margin:0;
-    color:var(--muted);
-    font-size:16px;}
+.up-desc{
+    margin-top: 4px;
+    font-size: .95rem;
+    color: #4b5563;
 
+    /* single-line truncation */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 60%; /* or set a specific width if you want */
+}
 
 .chip svg{
     width:18px; height:18px;

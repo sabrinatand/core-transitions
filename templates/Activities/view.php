@@ -605,12 +605,3 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
     #shiftNoteAddModal select.rf-input,
     #shiftNoteAddModal textarea.rf-textarea { min-height:42px; }
 </style>
-
-
-
-
-
-
-
-
-
