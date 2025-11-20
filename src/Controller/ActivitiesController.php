@@ -465,15 +465,9 @@ class ActivitiesController extends AppController
                 return $res->withStringBody(json_encode(['ok' => false, 'message' => 'Activity is already completed.']));
             }
 
-            $prev = $this->Activities->findPreviousFor($activity);
-            if ($prev && $prev->status !== ActivitiesTable::STATUS_DONE) {
-                return $res->withStringBody(json_encode([
-                    'ok' => false,
-                    'message' => 'Please complete the previous activity first.'
-                ]));
-            }
-
+            // Sequence rule removed: activities can now be completed in any order.
             return $res->withStringBody(json_encode(['ok' => true]));
+
         } catch (\Cake\Datasource\Exception\RecordNotFoundException $e) {
             return $res->withStatus(404)->withStringBody(json_encode(['ok' => false, 'message' => 'Not found']));
         } catch (\Throwable $e) {
@@ -508,16 +502,13 @@ class ActivitiesController extends AppController
                 return $this->redirect($this->referer(['action' => 'index'], true));
             }
 
-            $prev = $this->Activities->findPreviousFor($activity);
-            if ($prev && $prev->status !== ActivitiesTable::STATUS_DONE) {
-                $this->Flash->error('Please complete the previous activity first.');
-                if ($this->request->is('ajax')) {
-                    return $this->response->withType('application/json')->withStringBody(json_encode(['success' => false]));
-                }
-                return $this->redirect($this->referer(['action' => 'index'], true));
-            }
+            // Sequence rule removed: activities can now be completed in any order.
+            $activity = $this->Activities->patchEntity(
+                $activity,
+                ['status' => ActivitiesTable::STATUS_DONE],
+                ['accessibleFields' => ['status' => true]]
+            );
 
-            $activity = $this->Activities->patchEntity($activity, ['status' => ActivitiesTable::STATUS_DONE], ['accessibleFields' => ['status' => true]]);
             if ($this->Activities->save($activity)) {
                 $this->Flash->success('Activity has been marked as Completed.');
                 if ($this->request->is('ajax')) {
@@ -1191,22 +1182,64 @@ class ActivitiesController extends AppController
     {
         $this->request->allowMethod(['post', 'delete']);
 
-        $activity = $this->Activities->get($id);
+        // Only need id + participant_id for redirect building
+        $activity = $this->Activities->get($id, [
+            'fields' => ['id', 'participant_id']
+        ]);
         $this->Authorization->authorize($activity, 'delete');
 
-        if ($this->Activities->delete($activity)) {
-            $this->Flash->success(__('The activity has been deleted.'));
-        } else {
-            $this->Flash->error(__('The activity could not be deleted. Please, try again.'));
+        $ok = $this->Activities->delete($activity);
+        $ok
+            ? $this->Flash->success(__('The activity has been deleted.'))
+            : $this->Flash->error(__('The activity could not be deleted. Please, try again.'));
+
+        $req      = $this->request;
+        $base     = rtrim((string)($req->getAttribute('base') ?? ''), '/');  // e.g. /team009-app_fit3048
+        $redirRaw = (string)($req->getQuery('redirect')
+            ?? $req->getQuery('back')
+            ?? $this->referer(true)
+            ?? '');
+
+        // Build a safe “Participant modal” target like:
+        //   /<base>/participants#pv/<participant_id>/goals
+        $participantsIndex = \Cake\Routing\Router::url(['controller' => 'Participants', 'action' => 'index'], false);
+        $pvHash            = $activity->participant_id ? ('#pv/' . (int)$activity->participant_id . '/goals') : '';
+        $pvTarget          = $participantsIndex . $pvHash;
+
+        // Never bounce back to the (now deleted) activity, or to edit routes
+        $looksLikeActivity = function (string $u) {
+            return (bool)\preg_match('~/(activities/(view|edit|delete))/~i', $u);
+        };
+
+        // Normalise to absolute-with-base, keeping fragments (#pv/...)
+        $abs = function (?string $u) use ($base): string {
+            $u = (string)($u ?? '');
+            if ($u === '') return $u;
+            if (\preg_match('~^https?://~i', $u)) return $u; // already absolute
+            // Ensure a single leading slash
+            if ($u[0] !== '/') $u = '/' . $u;
+            // If it already begins with the app base, keep as-is
+            if ($base !== '' && \str_starts_with($u, $base . '/')) return $u;
+            // Otherwise prefix the app base (or return root if base is empty)
+            return ($base !== '' ? $base : '') . $u;
+        };
+
+        // Prefer caller-provided redirect when safe, else fall back to participant modal
+        $target = $redirRaw !== '' ? $redirRaw : $pvTarget;
+
+        if ($looksLikeActivity($target)) {
+            $target = $pvTarget;
         }
 
-        $redir = $this->request->getQuery('redirect')
-            ?? $this->request->getQuery('back')
-            ?? $this->referer(true)
-            ?? ['controller' => 'NdisGoals', 'action' => 'index'];
+        // If target is exactly this delete action (or blank), also fall back
+        $selfPath = \Cake\Routing\Router::url(['controller' => 'Activities', 'action' => 'delete', $id], false);
+        if ($target === '' || \stripos($target, $selfPath) !== false) {
+            $target = $pvTarget;
+        }
 
-        return $this->redirect($redir);
+        return $this->redirect($abs($target));
     }
+
 
     public function feed()
     {
