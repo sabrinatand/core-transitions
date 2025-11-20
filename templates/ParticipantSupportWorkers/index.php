@@ -416,7 +416,15 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
 
                                             <div class="asw-right">
                                                 <span class="asw-chip" title="raw: <?= h($startTitle) ?>"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
-                                                <span class="asw-chip" title="raw: <?= h($endTitle) ?>"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
+                                                <?php
+                                                // Friendly text + tooltip when no end date is set
+                                                $endText = $endDt ? $fmtDate($endDt) : __('Until unassigned');
+                                                $endTip  = $endDt ? ('raw: ' . (string)$endTitle) : __('No end date — remains until unassigned');
+                                                ?>
+                                                <span class="asw-chip" title="<?= h($endTip) ?>">
+                                                    <?= __('End:') ?> <?= h($endText) ?>
+                                                </span>
+
                                                 <button
                                                     class="btn rf-btn btn-remove js-psw-remove"
                                                     type="button"
