@@ -30,8 +30,8 @@ $this->Form->setTemplates([
      role="dialog"
      aria-modal="true"
      aria-labelledby="goalEditTitle">
-    <div class="modal-content modal-lg" style="max-width: 800px; width: 96%;">
-        <header class="modal-header center-title">
+    <div class="modal-content modal-lg" style="max-width:800px;width:96%;max-height:92vh;display:flex;flex-direction:column;">
+    <header class="modal-header center-title">
             <h2 class="modal-title" id="goalEditTitle"><?= __('Edit Goal') ?></h2>
             <button
                 type="button"
@@ -261,7 +261,12 @@ $this->Form->setTemplates([
 
                 /* Read-only participant label stays dark/legible */
                 #goalEditForm .rf-locked strong { color:#111827; }
+                /* Edit Goal modal: make the inner body scroll if it's taller than the viewport */
+                #goalEditModal .modal-content { max-height: 92vh; display:flex; flex-direction:column; }
+                #goalEditModal .modal-header  { flex: 0 0 auto; }
+                #goalEditModal .modal-body    { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
             </style>
+
 
             <!-- Robust, modal-safe character counters (same as add_form) -->
             <script>
@@ -582,6 +587,23 @@ $this->Form->setTemplates([
                         }
                     }
                 })();
+
+                window.initGoalEditForm = function(root){
+                    const modal = root && root.querySelector ? root : document;
+                    const mc = modal.querySelector('#goalEditModal .modal-content');
+                    const mb = modal.querySelector('#goalEditModal .modal-body');
+                    if (mc) {
+                        mc.style.maxHeight = '92vh';
+                        mc.style.display = 'flex';
+                        mc.style.flexDirection = 'column';
+                    }
+                    if (mb) {
+                        mb.style.flex = '1 1 auto';
+                        mb.style.minHeight = '0';
+                        mb.style.overflow = 'auto';
+                        mb.style.webkitOverflowScrolling = 'touch';
+                    }
+                };
             </script>
 
             <?php if ($isModal): ?>
