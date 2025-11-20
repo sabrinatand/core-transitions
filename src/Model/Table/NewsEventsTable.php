@@ -36,16 +36,17 @@ class NewsEventsTable extends Table
                 'message' => __('Angle brackets are not allowed.'),
             ]);
 
-        // Slug
+        // Slug (required; users can type caps/spaces, controller normalises before validate)
         $validator
             ->scalar('slug')
-            ->maxLength('slug', 80, __('Slug must be 80 characters or fewer.'))
-            ->requirePresence('slug', 'create')
+            ->requirePresence('slug', 'create', __('Slug is required.'))
             ->notEmptyString('slug', __('Slug is required.'))
-            ->add('slug', 'validFormat', [
-                'rule'    => ['custom', '/^[a-z0-9\-]+$/'],
-                'message' => __('Only a–z, 0–9, and hyphens are allowed.'),
+            ->maxLength('slug', 80, __('Slug must be 80 characters or fewer.'))
+            ->add('slug', 'format', [
+                'rule' => ['custom', '/^[a-z0-9\-]+$/'],
+                'message' => __('Slug may only contain lowercase letters, numbers, and hyphens after normalisation.'),
             ]);
+
 
         // Kind
         $validator

@@ -143,11 +143,15 @@ class ActivitiesTable extends Table
 
         $validator
             ->date('activity_date', ['ymd', 'dmy'], __('Activity date must be a valid date.'))
-            ->requirePresence('activity_date', 'create')
-            ->notEmptyDate('activity_date', __('Activity date is required.'))
+            ->allowEmptyDate('activity_date')
             ->add('activity_date', 'todayOrLaterAU', [
-                // Scheme C: only enforce "today or later" when creating a new record
+                // Only enforce "today or later" when a value is provided on create
                 'rule' => function ($value, $context) {
+                    if ($value === null || $value === '' || $value === []) {
+                        // Optional field – skip this rule when empty
+                        return true;
+                    }
+
                     if (!($context['newRecord'] ?? false)) {
                         // Editing: allow past dates
                         return true;
@@ -195,6 +199,11 @@ class ActivitiesTable extends Table
             ])
             ->add('activity_date', 'notTooFar', [
                 'rule' => function ($value) {
+                    if ($value === null || $value === '' || $value === []) {
+                        // Optional field – skip when empty
+                        return true;
+                    }
+
                     $tz    = new \DateTimeZone('Australia/Melbourne');
                     $today = FrozenDate::today($tz);
                     $limit = $today->addYears(100);
@@ -228,13 +237,11 @@ class ActivitiesTable extends Table
 
         $validator
             ->time('start_time')
-            ->requirePresence('start_time', 'create')
-            ->notEmptyTime('start_time', __('Start time is required.'));
+            ->allowEmptyTime('start_time');
 
         $validator
             ->time('finish_time')
-            ->requirePresence('finish_time', 'create')
-            ->notEmptyTime('finish_time', __('Finish time is required.'));
+            ->allowEmptyTime('finish_time');
 
         $validator->add('finish_time', 'afterOrEqualStart', [
             'rule' => function ($finish, $context) {
@@ -319,6 +326,15 @@ class ActivitiesTable extends Table
             if ($entity->isDirty($f) && $entity->get($f) !== null) {
                 $entity->set($f, preg_replace('/\s+/u', ' ', trim((string)$entity->get($f))));
             }
+        }
+
+        // When an activity is marked as done, record the actual completion time if not already set.
+        if (
+            $entity->isDirty('status')
+            && (string)$entity->get('status') === self::STATUS_DONE
+            && !$entity->get('occurred_at')
+        ) {
+            $entity->set('occurred_at', FrozenTime::now($this->tz()));
         }
     }
 

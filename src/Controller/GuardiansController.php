@@ -161,28 +161,6 @@ class GuardiansController extends AppController
         }
         $participantOptions = array_values($participantsMap);
 
-        $participants = [];
-        $participantIds = array_keys($participantsMap);
-
-        if (!empty($participantIds)) {
-            $participants = $Participants->find()
-                ->where(['Participants.id IN' => $participantIds])
-                ->contain([
-                    'NdisGoals' => function ($q) {
-                        return $q
-                            ->contain([
-                                'Activities' => function ($q2) {
-                                    // we only need minimal fields for progress
-                                    return $q2->select(['id', 'goal_id', 'status']);
-                                }
-                            ]);
-                    },
-                ])
-                ->orderAsc('Participants.first_name')
-                ->all();
-        }
-
-
         // Selected participant (via ?participant_id=)
         $selectedParticipantId = (int)($this->request->getQuery('participant_id') ?? 0);
         if (!$selectedParticipantId && $participantOptions) {
@@ -237,7 +215,6 @@ class GuardiansController extends AppController
 
         $this->set(compact(
             'guardian',
-            'participants',
             'participantOptions',
             'selectedParticipantId',
             'selectedParticipant',

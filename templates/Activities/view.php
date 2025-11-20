@@ -277,12 +277,19 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
             <?php endif; ?>
 
             <?php if ($can('delete')): ?>
+                <?php
+                // Build a clean absolute redirect once (works whether $explicitBack is empty, root-relative, or absolute)
+                $___basePath   = rtrim($this->Url->build('/', ['escape' => false]), '/');                                 // e.g. /team009-app_fit3048
+                $___raw        = $explicitBack !== '' ? $explicitBack : $goalsIndexAbs;                                   // may be abs or root-rel
+                $___noOrigin   = preg_replace('~^https?://[^/]+~i', '', (string)$___raw);                                 // strip scheme+host if any
+                $___pathOnly   = preg_replace('#^' . preg_quote($___basePath, '#') . '#', '', $___noOrigin);              // drop base if already there
+                $___pathOnly   = '/' . ltrim($___pathOnly, '/');                                                          // ensure single leading /
+                $___redirectAbs= preg_match('~^https?://~i', (string)$___raw) ? (string)$___raw                           // keep absolute as-is
+                    : $this->Url->build($___pathOnly, ['fullBase' => true, 'escape' => false]);             // make absolute once
+                ?>
                 <?= $this->Html->link(
                     __('Delete'),
-                    ['action' => 'delete', $activity->id, '?' => [
-                        // prefer explicit back if present, else goals index
-                        'redirect' => $explicitBack !== '' ? $explicitBack : $goalsIndexAbs,
-                    ]],
+                    ['action' => 'delete', $activity->id, '?' => ['redirect' => $___redirectAbs]],
                     [
                         'class'              => 'btn rf-btn danger',
                         'data-confirm'       => true,
@@ -297,6 +304,7 @@ $fmtDateTime = function ($v) use ($AU_TZ): string {
                     ]
                 ) ?>
             <?php endif; ?>
+
         </div>
     </header>
 

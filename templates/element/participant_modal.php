@@ -268,10 +268,69 @@ echo $this->Html->css('support');
                     } else {
                         $acts = [];
                     }
-                    // QC FIX 18: oldest at top, latest at bottom
+
+                    // NEW: sort activities ("nodes") without relying on required date/time
                     if (!empty($acts)) {
-                        $acts = array_values(array_reverse($acts, false));
+                        // helper: convert any date/time-ish value to a timestamp, or fallback
+                        $asTs = function ($value, ?int $fallback = null): ?int {
+                            if ($value === null || $value === '') {
+                                return $fallback;
+                            }
+                            $str = (string)$value; // works for FrozenDate/FrozenTime as well
+                            $t   = strtotime($str);
+                            return $t !== false ? $t : $fallback;
+                        };
+
+                        usort($acts, function ($a, $b) use ($isCompleted, $asTs) {
+                            $aDone = $isCompleted($a->status ?? null);
+                            $bDone = $isCompleted($b->status ?? null);
+
+                            // 1) Incomplete activities first, completed afterwards
+                            if ($aDone && !$bDone) {
+                                return 1;
+                            }
+                            if (!$aDone && $bDone) {
+                                return -1;
+                            }
+
+                            // 2) Both NOT completed: order by activity_date (if present), then id
+                            if (!$aDone && !$bDone) {
+                                $aDateTs = $asTs($a->activity_date ?? null, null);
+                                $bDateTs = $asTs($b->activity_date ?? null, null);
+
+                                // At least one has a date → dated before undated
+                                if ($aDateTs !== null || $bDateTs !== null) {
+                                    if ($aDateTs === null) {
+                                        return 1; // a has no date → after b
+                                    }
+                                    if ($bDateTs === null) {
+                                        return -1; // b has no date → after a
+                                    }
+                                    if ($aDateTs < $bDateTs) {
+                                        return -1;
+                                    }
+                                    if ($aDateTs > $bDateTs) {
+                                        return 1;
+                                    }
+                                }
+
+                                // Same date or both undated → stable fallback on id
+                                return ((int)($a->id ?? 0)) <=> ((int)($b->id ?? 0));
+                            }
+
+                            // 3) Both completed: order by completion time (approx. modified → created), then id
+                            $aTs = $asTs($a->modified ?? $a->created ?? null, 0);
+                            $bTs = $asTs($b->modified ?? $b->created ?? null, 0);
+
+                            if ($aTs !== $bTs) {
+                                // older completion first; flip signs if you ever want "latest completed at top"
+                                return $aTs <=> $bTs;
+                            }
+
+                            return ((int)($a->id ?? 0)) <=> ((int)($b->id ?? 0));
+                        });
                     }
+
                     $actTotal = count($acts);
                     $actDone  = 0;
                     foreach ($acts as $__a) {
@@ -288,6 +347,8 @@ echo $this->Html->css('support');
                     if (!in_array($goalStatus, ['done','completed','cancelled'], true) && $anyDone) {
                         $goalStatus = 'in_progress';
                     }
+
+                    $goalIsCompleted = in_array($goalStatus, ['done','completed'], true);
 
                     $progressPct = $actTotal > 0 ? max(0, min(100, (int)round($actDone * 100 / $actTotal))) : 0;
 
@@ -381,15 +442,31 @@ echo $this->Html->css('support');
                             <h5 class="goal-card__subttl"><?= __('Activities') ?></h5>
                             <div class="goal-card__cta">
                                 <?php if ($roleKey !== 'guardian'): ?>
-                                    <?= $this->Html->link(
-                                        __('New Activity'),
-                                        ['controller'=>'Activities','action'=>'add','?' => [
-                                            'modal'=>1,'goal_id'=>$gid,'view'=>'cards','back'=>$this->request->getRequestTarget()
-                                        ]],
-                                        ['class'=>'btn rf-btn primary js-open-activity-add','data-view'=>'cards','data-participant'=>(int)$participant->id,'data-goal'=>(int)$gid,'aria-haspopup'=>'dialog']
-                                    ) ?>
+                                    <?php if (!empty($goalIsCompleted)): ?>
+                                        <button
+                                            type="button"
+                                            class="btn rf-btn is-disabled"
+                                            disabled
+                                            aria-disabled="true"
+                                            title="<?= h(__('Goal is completed')) ?>">
+                                            <?= __('New Activity') ?>
+                                        </button>
+                                    <?php else: ?>
+                                        <?= $this->Html->link(
+                                            __('New Activity'),
+                                            ['controller'=>'Activities','action'=>'add','?' => [
+                                                'modal'=>1,'goal_id'=>$gid,'view'=>'cards','back'=>$this->request->getRequestTarget()
+                                            ]],
+                                            [
+                                                'class' => 'btn rf-btn primary js-open-activity-add',
+                                                'data-view' => 'cards',
+                                                'data-participant' => (int)$participant->id,
+                                                'data-goal' => (int)$gid,
+                                                'aria-haspopup' => 'dialog'
+                                            ]
+                                        ) ?>
+                                    <?php endif; ?>
                                 <?php endif; ?>
-
                             </div>
                         </div>
 
@@ -397,6 +474,21 @@ echo $this->Html->css('support');
                             <div class="empty muted"><?= __('No activities yet for this goal.') ?></div>
                         <?php else: ?>
                             <ul class="act-list" aria-label="<?= h(__('Activities list')) ?>">
+
+                                <?php
+                                // Build a base-prefixed Participants index and a stable PV Goals hash
+                                $participantsIndex = rtrim(
+                                    $this->Url->build(['controller' => 'Participants', 'action' => 'index'], ['escape' => false]),
+                                    '/'
+                                );
+
+                                $pvId   = isset($participant->id) ? (int)$participant->id : 0;
+                                $anchor = $pvId ? "#pv/{$pvId}/goals" : '';
+
+                                // Prefer inbound ?back=..., otherwise force the goals tab for this participant
+                                $backNow = (string)($this->getRequest()->getQuery('back') ?: ($participantsIndex . $anchor));
+                                ?>
+
                                 <?php foreach ($acts as $a): ?>
                                     <?php
                                     if (!empty($_GET['debug_shift']) && $_GET['debug_shift'] == $a->id) {
@@ -406,8 +498,13 @@ echo $this->Html->css('support');
                                     $labelPretty = $prettyStatus($a->status ?? '');
 
                                     $completeUrl = $this->Url->build(
-                                        ['controller' => 'Activities', 'action' => 'complete', $a->id],
-                                        ['fullBase' => true, 'escape' => false]
+                                        [
+                                            'controller' => 'Activities',
+                                            'action'     => 'complete',
+                                            (int)$a->id,
+                                            '?'          => ['back' => $backNow] // now defined above the loop
+                                        ],
+                                        ['escape' => false]
                                     );
 
                                     $shift       = $extractShift($a);
@@ -427,17 +524,9 @@ echo $this->Html->css('support');
                                         console.log('activity <?= (int)$a->id ?> RAW', <?= json_encode($actDump, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>);
                                     </script>
                                 <?php
-                                $base = rtrim($this->Url->build('/', ['escape' => false]), '/');
 
-                                $participantsIndex = $this->Url->build(
-                                    ['controller' => 'Participants', 'action' => 'index'],
-                                    ['escape' => false]
-                                );
 
-                                $participantsIndex = preg_replace('#^' . preg_quote($base, '#') . '#', '', $participantsIndex);
-                                $participantsIndex = '/' . ltrim($participantsIndex, '/');
 
-                                $backNow = $participantsIndex . '#pv/' . (int)$participant->id . '/goals';
 
                                 $addShiftUrl = $this->Url->build([
                                     'controller' => 'Activities',
@@ -726,12 +815,36 @@ echo $this->Html->css('support');
     .meta-badge{ display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; border:1px solid #E6E0D6; background:#FFF }
     .meta-text{ opacity:.9 }
     .act-row__right{ display:flex; align-items:center; gap:8px }
+    /* Disabled/greyed CTA when goal is completed */
+    .btn[disabled],
+    .rf-btn[disabled],
+    .rf-btn.is-disabled {
+        opacity: .55;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+
 </style>
 <!-- Safety net v3: normalise /participants URL & fragment -->
 <script>
     (function(){
+        // App base once (no trailing slash), e.g. "/team009-app_fit3048"
+        var BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
         var path = location.pathname;
+
+        // Only run on the Participants index (any base prefix OK)
         if (!/\/participants\/?$/.test(path)) return;
+
+        // 1) If the base accidentally appears twice at the start, collapse it to one.
+        //    Example: "/base/base/participants" -> "/base/participants"
+        (function deDupeBase(){
+            var twice = BASE + BASE + '/';
+            if (path.indexOf(twice) === 0) {
+                var fixedPath = path.replace(BASE + BASE, BASE);
+                history.replaceState(null, '', fixedPath + location.search + location.hash);
+                path = fixedPath; // continue with cleaned path
+            }
+        })();
 
         var u = new URL(location.href);
 
@@ -816,56 +929,58 @@ echo $this->Html->css('support');
     window.handleAppRedirect = function (redirect) {
         if (!redirect) return;
 
-        var APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+        // Always work with the app's BASE *PATH* (no protocol/host).
+        const APP_BASE_RAW  = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>;
+        const APP_BASE_PATH = (() => {
+            try { return new URL(APP_BASE_RAW, window.location.origin).pathname.replace(/\/+$/, ''); }
+            catch (_) { return (APP_BASE_RAW || '').replace(/\/+$/, ''); }
+        })();
 
         function go(target) {
-            var currentNoOrigin = location.pathname + location.search + location.hash;
-            var targetNoOrigin  = target.replace(location.origin, '');
-
-            if (targetNoOrigin === currentNoOrigin) {
-                setTimeout(function () {
-                    location.reload();
-                }, 30);
+            const current = location.pathname + location.search + location.hash;
+            const targetNoOrigin = target.replace(location.origin, '');
+            if (targetNoOrigin === current) {
+                setTimeout(() => location.reload(), 30);
             } else {
                 window.location.href = target;
             }
         }
 
-        var a = document.createElement('a');
-        a.href = redirect;
+        // If redirect is /participants/view/<id>?tab=..., convert to PV hash.
+        try {
+            const a = new URL(redirect, location.origin);
+            const m = a.pathname.match(/\/participants\/view\/(\d+)/);
+            if (m) {
+                const pid = m[1];
+                const tab = (new URLSearchParams(a.search).get('tab') || 'overview').toLowerCase();
+                const target = APP_BASE_PATH + '/participants#pv/' + pid + '/' + tab;
 
-        var path   = a.pathname || '';
-        var search = a.search   || '';
+                const onParticipantsIndex =
+                    location.pathname.replace(/\/+$/, '') === (APP_BASE_PATH + '/participants');
 
-        var m = path.match(/\/participants\/view\/(\d+)/);
-        if (m) {
-            var participantId = m[1];
-
-            var params = new URLSearchParams(search);
-            var tab    = (params.get('tab') || 'overview').toLowerCase();
-
-            var target = APP_BASE + '/participants#pv/' + participantId + '/' + tab;
-
-            var onParticipantsIndex =
-                location.pathname.replace(/\/+$/, '') === (APP_BASE + '/participants').replace(/\/+$/, '');
-
-            go(target);
-
-            if (onParticipantsIndex) {
-                setTimeout(function () {
-                    window.location.reload();
-                }, 30);
+                go(target);
+                if (onParticipantsIndex) setTimeout(() => location.reload(), 30);
+                return;
             }
-            return;
-        }
+        } catch (_) { /* fall through */ }
 
-        if (/^https?:\/\//i.test(redirect)) {
-            go(redirect);
-        } else if (redirect.startsWith('/')) {
-            go(APP_BASE + redirect);
-        } else {
-            go(APP_BASE + '/' + redirect.replace(/^\/+/, ''));
-        }
+        // Ensure the base path is added at most once.
+        const withBaseOnce = (p) => {
+            if (!p) return APP_BASE_PATH + '/';
+            if (/^https?:\/\//i.test(p)) return p;           // absolute URL -> leave as-is
+            if (!p.startsWith('/')) p = '/' + p.replace(/^\/+/, '');
+
+            // Collapse "/base/base/..." → "/base/..."
+            const twice = APP_BASE_PATH + APP_BASE_PATH + '/';
+            while (p.startsWith(twice)) {
+                p = p.replace(APP_BASE_PATH + APP_BASE_PATH, APP_BASE_PATH);
+            }
+
+            if (p.startsWith(APP_BASE_PATH + '/')) return p; // already base-prefixed
+            return APP_BASE_PATH + p;                        // prefix once
+        };
+
+        go(withBaseOnce(redirect));
     };
 </script>
 
@@ -1052,6 +1167,10 @@ echo $this->Html->css('support');
         const GOAL_UPDATE_BASE = <?= json_encode($goalUpdateBase, JSON_UNESCAPED_SLASHES) ?>;
 
         const APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+        const APP_BASE_PATH = (() => {
+            try { return new URL(APP_BASE, location.origin).pathname.replace(/\/+$/, ''); }
+            catch (_) { return (APP_BASE || '').replace(/\/+$/, ''); }
+        })();
 
         window.openPVById = async function (participantId, tab) {
             if (!participantId) return;
@@ -1125,6 +1244,13 @@ echo $this->Html->css('support');
             const form = new URLSearchParams();
             form.set('status', statusValue || 'done');
 
+            // Copy ?back=... from the URL into the POST body as well (some stacks ignore query on POST)
+            try {
+                const u = new URL(url, window.location.origin);
+                const backParam = u.searchParams.get('back');
+                if (backParam) form.set('back', backParam);
+            } catch (_) {}
+
             const res = await fetch(url, {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -1137,16 +1263,10 @@ echo $this->Html->css('support');
             });
 
             const ct = res.headers.get('content-type') || '';
-
             if (ct.includes('application/json')) {
-                const data = await res.json();
-                return data;
+                return await res.json();
             }
-
-            return {
-                success: res.ok,
-                redirect: res.redirected ? res.url : null
-            };
+            return { success: res.ok, redirect: res.redirected ? res.url : null };
         }
 
         document.addEventListener('click', async function(e){
@@ -1204,7 +1324,7 @@ echo $this->Html->css('support');
 
                         if (!target) {
 
-                            target = APP_BASE + '/participants';
+                            target = APP_BASE_PATH + '/participants';
                         }
 
                         if (target.indexOf('#') !== -1) {

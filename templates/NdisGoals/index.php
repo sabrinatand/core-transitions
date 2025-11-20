@@ -299,19 +299,34 @@ $entrySafe = $encodeHash($entryParam);
                                             <?php endif; ?>
 
                                             <?php if (!$isArchivedEntity && in_array($role, ['supportworker','admin'], true)): ?>
-                                                <?= $this->Html->link(
-                                                    __('Add Activity'),
-                                                    [
-                                                        'controller' => 'Activities',
-                                                        'action'     => 'add',
-                                                        '?'          => [
-                                                            'goal_id' => $g->id,
-                                                            'back'    => $indexAbsUrl,
-                                                            'entry'   => $entrySafe,
+                                                <?php if ($statusKey === 'completed'): ?>
+                                                    <span
+                                                        class="menu-item menu-item-disabled"
+                                                        role="menuitem"
+                                                        aria-disabled="true"
+                                                        title="<?= h(__('You cannot add activities to a completed goal.')) ?>"
+                                                    >
+                                                        <?= __('Add Activity') ?>
+                                                    </span>
+                                                <?php else: ?>
+                                                    <?= $this->Html->link(
+                                                        __('Add Activity'),
+                                                        [
+                                                            'controller' => 'Activities',
+                                                            'action'     => 'add',
+                                                            '?'          => [
+                                                                'goal_id' => $g->id,
+                                                                'back'    => $indexAbsUrl,
+                                                                'entry'   => $entrySafe,
+                                                            ]
+                                                        ],
+                                                        [
+                                                            'class' => 'menu-item',
+                                                            'role'  => 'menuitem',
+                                                            'title' => __('Add a new activity for this goal'),
                                                         ]
-                                                    ],
-                                                    ['class' => 'menu-item', 'role' => 'menuitem']
-                                                ) ?>
+                                                    ) ?>
+                                                <?php endif; ?>
                                             <?php endif; ?>
 
                                             <?php if ($role === 'admin' && !$isArchivedEntity): ?>
@@ -1862,6 +1877,11 @@ $entrySafe = $encodeHash($entryParam);
 
     .menu-pop.open{display:block}
     .menu-list{display:flex;flex-direction:column;padding:6px}
+    .menu-item-disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
 
     .modal-overlay{
         position: fixed; inset: 0; display: none; z-index: 5000;

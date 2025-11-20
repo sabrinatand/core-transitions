@@ -292,13 +292,30 @@ class NewsEventsController extends AppController
         }
 
         // slug: either user-provided or derived from title
-        if (!empty($data['slug'])) {
-            $clean = strtolower((string)$data['slug']);
-            $clean = str_replace(' ', '-', $clean);
-            $clean = preg_replace('/[^a-z0-9\-]/', '', $clean);
-            $clean = preg_replace('/-+/', '-', $clean);
-            $data['slug'] = trim($clean, '-');
-        } elseif (!empty($data['title'])) {
+        if (isset($data['slug'])) {
+            $raw = (string)$data['slug'];
+
+            if ($raw === '') {
+                // user left it blank → we’ll generate from title below
+                unset($data['slug']);
+            } else {
+                // be forgiving: allow caps, spaces, underscores, punctuation
+                $clean = strtolower($raw);
+                $clean = str_replace([' ', '_'], '-', $clean);          // spaces/underscores → hyphens
+                $clean = preg_replace('/[^a-z0-9\-]/', '', $clean);     // strip everything else
+                $clean = preg_replace('/-+/', '-', $clean);             // collapse --- → -
+                $clean = trim((string)$clean, '-');                     // trim leading/trailing -
+
+                // if everything got stripped out (e.g. "!!!"), fall back to title
+                if ($clean === '' && !empty($data['title'])) {
+                    $clean = Text::slug(strtolower($data['title']));
+                }
+
+                $data['slug'] = $clean;
+            }
+        }
+
+        if (!isset($data['slug']) && !empty($data['title'])) {
             $data['slug'] = Text::slug(strtolower($data['title']));
         }
 

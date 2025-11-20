@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- 主机： 127.0.0.1
--- 生成日期： 2025-11-17 15:30:57
+-- 生成日期： 2025-11-20 13:51:40
 -- 服务器版本： 10.4.32-MariaDB
 -- PHP 版本： 8.2.12
 
@@ -50,7 +50,7 @@ CREATE TABLE `accounts` (
 --
 
 INSERT INTO `accounts` (`id`, `email`, `password`, `first_name`, `last_name`, `reset_token`, `reset_token_expiry`, `role`, `is_super_admin`, `is_active`, `created`, `modified`, `date_of_birth`, `diagnosis`, `notes`) VALUES
-(9, 'zhangluhann@gmail.com', '$2y$10$kumupJbLsD.stU7fPR9QEOTNyr4oLEko1kcU6X4SdWW7dRWBmvPBi', NULL, NULL, '97a743cb591c3ed18ac3fbeca5ec51f5acaccbfa407ea16a3c1c807efde986cd', '2025-08-13 15:35:29', 'admin', 0, 1, '2025-08-10 17:23:06', '2025-08-13 15:20:29', NULL, NULL, NULL),
+(9, 'zhangluhann@gmail.com', '$2y$10$vXOnGVe.EuQt8G0y.Scx.eQYPebfdiL/VtcgO8uEZY9vdVI1IhkjC', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-10 17:23:06', '2025-11-20 00:18:22', NULL, NULL, NULL),
 (11, 'zluh0001@student.monash.edu', '$2y$10$R2w5pA1C32idn1h2zFo0COKpCxSAJvs4e8L7UdIJDeU0FPBgKjLgq', NULL, NULL, NULL, NULL, 'admin', 1, 1, '2025-08-10 17:32:29', '2025-08-11 03:33:11', NULL, NULL, NULL),
 (12, 'leoy01101@gmail.com', '$2y$12$cLeWbE.BbkjjGK2j2kgPTeUCmdgjFDIde3P3hnOguUJBJxjokNJsC', NULL, NULL, '6a7f60a63ac1cbb5bfc3db128bf8fd777a130778604ba2e425efb79a795b3a9a', '2025-08-21 11:53:45', 'admin', 0, 1, '2025-08-13 12:15:13', '2025-08-21 11:38:45', NULL, NULL, NULL),
 (13, 'leoy0110@gmail.com', '$2y$12$K8Lx3KLqsKneaIeiFIBAIuUP6nZken7rKeDw49tkuBgFDt31lLQQC', NULL, NULL, NULL, NULL, 'admin', 0, 1, '2025-08-13 13:16:07', '2025-08-13 13:16:07', NULL, NULL, NULL),
@@ -69,8 +69,11 @@ INSERT INTO `accounts` (`id`, `email`, `password`, `first_name`, `last_name`, `r
 (34, 'peterparker@gmail.com', '$2y$12$ERQv4jds3IzLXYyrZRRw6uIuBG4RirYx2lPzAcAhc0Icc35Op7CX2', 'Peter', 'Parker', NULL, NULL, 'participant', 0, 1, '2025-09-10 23:40:31', '2025-09-10 23:40:31', '2003-01-10', 'Spider Man', 'red'),
 (35, 'leo@gmail.com', '$2y$12$brxCapY6CDDfHZp79e5WWO9whZyoNlauE1Fu0tw4yASPgvBl1KIN.', 'Licheng', 'Yang', NULL, NULL, 'participant', 0, 1, '2025-09-11 01:17:07', '2025-09-11 01:17:07', '2003-01-10', 'Leo', 'Yang'),
 (36, 'example9@gmail.com', '$2y$10$YAz3OzvjkQzcAbD/YXWvh.J6UFTMHJfrElW/KLj3mNs9vBDgzdP6q', 'hhhh', 'bbbb', NULL, NULL, 'participant', 0, 1, '2025-09-14 07:09:21', '2025-09-14 07:09:21', '2005-02-08', 'sahdkjashdka', 'sadkalsjhdlkadj'),
-(37, 'example16@gmail.com', '$2y$10$W33Uoxd//4uq5gKCOa4BUOmqSQoxwV9vi2GgnJlVh.gzFJtLZvabC', 'KKKK', 'NNNN', NULL, NULL, 'participant', 0, 1, '2025-09-14 07:14:21', '2025-09-14 07:14:21', '2002-02-15', 'asdjahsddjk', 'saduijakhsdkja'),
-(38, 'example7@gmail.com', '$2y$10$TANrEnDK36q4sABUUDH6..tynO3Meyw7S0ysf2FKPYX9l9kZGuYWO', 'Nathan', 'jims', NULL, NULL, 'supportworker', 0, 1, '2025-09-15 17:14:22', '2025-09-15 17:14:22', NULL, '', '');
+(37, 'example16@gmail.com', '$2y$10$W33Uoxd//4uq5gKCOa4BUOmqSQoxwV9vi2GgnJlVh.gzFJtLZvabC', 'KKKK', 'NNNN', NULL, NULL, 'participant', 0, 0, '2025-09-14 07:14:21', '2025-11-20 23:49:56', '2002-02-15', 'asdjahsddjk', 'saduijakhsdkja'),
+(38, 'example7@gmail.com', '$2y$10$TANrEnDK36q4sABUUDH6..tynO3Meyw7S0ysf2FKPYX9l9kZGuYWO', 'Nathan', 'jims', NULL, NULL, 'supportworker', 0, 1, '2025-09-15 17:14:22', '2025-09-15 17:14:22', NULL, '', ''),
+(39, 'example@gmail.com', '$2y$10$5Kaonz247HN5kThTix.6OOg8MNCF5yd4fk9MK8peUM2F58g5LqHhG', 'Nathan', 'Johnson', NULL, NULL, 'guardian', 0, 1, '2025-11-19 02:35:06', '2025-11-19 02:35:06', NULL, '', ''),
+(40, 'jane.smith1@example.com', '$2y$10$s60AtkoD8WIen9uLa3Vy.uCn/f34kywCtlTvWX9LgFJxG8Q9cJx0u', 'Nathan', 'Johnson', NULL, NULL, 'participant', 0, 1, '2025-11-20 16:05:52', '2025-11-20 16:05:52', '2025-11-01', 'dasda', 'asdasd'),
+(41, 'examplee@gmail.com', '$2y$10$Z8apvtLE5HSrUEWr3oP8Ze40dBimdZ.sktFaiUgesWViMHmSY5FmC', 'Bob', 'Gallagher', NULL, NULL, 'participant', 0, 1, '2025-11-20 23:49:52', '2025-11-20 23:49:52', '2004-06-20', 'sqqwdfqefqef', 'qwfqfe22qef');
 
 -- --------------------------------------------------------
 
@@ -101,10 +104,13 @@ CREATE TABLE `activities` (
 --
 
 INSERT INTO `activities` (`id`, `goal_id`, `participant_id`, `account_id`, `start_time`, `finish_time`, `title`, `status`, `occurred_at`, `description`, `location`, `activity_date`, `is_milestone`, `created`, `modified`) VALUES
-(36, 35, 34, 21, '17:11:00', '21:11:00', 'a', 'done', NULL, 'sadaiuydsuiayduiaa', 'adsaduah', '2025-11-30', 0, '2025-09-21 15:11:05', '2025-11-18 00:51:04'),
-(37, 35, 34, 21, '00:14:00', '06:14:00', 'a2', 'done', NULL, 'shadjsagdjasjhdgbjha', 'adsaduah', '2025-11-20', 0, '2025-11-18 00:14:17', '2025-11-18 01:15:53'),
-(38, 41, 20, 21, '00:26:00', '05:26:00', 'testttt', 'on_hold', NULL, 'hello', 'adsaduah', '2025-11-21', 0, '2025-11-18 00:26:48', '2025-11-17 13:29:36'),
-(39, 45, 20, 21, '02:23:00', '05:23:00', 'oioioioi', 'done', NULL, 'sadhuiahdua', 'adsaduah', '2025-11-22', 0, '2025-11-18 01:23:25', '2025-11-18 01:23:46');
+(36, 35, 34, 21, '17:11:00', '21:11:00', 'a', 'done', NULL, 'sadaiuydsuiayduiaaaaa', 'adsaduahh', '2025-11-30', 0, '2025-09-21 15:11:05', '2025-11-19 14:23:03'),
+(37, 35, 34, 21, '00:14:00', '06:14:00', 'a2', 'done', NULL, 'shadjsagdjasjhdgbjha', 'adsaduah', '2025-11-20', 0, '2025-11-18 00:14:17', '2025-11-19 14:22:47'),
+(38, 41, 20, 21, '00:26:00', '05:26:00', 'testttt', 'done', NULL, 'hello', 'adsaduah', '2025-11-21', 0, '2025-11-18 00:26:48', '2025-11-19 09:00:57'),
+(39, 45, 20, 21, '02:23:00', '05:23:00', 'oioioioi', 'done', NULL, 'sadhuiahdua', 'adsaduah', '2025-11-07', 0, '2025-11-18 01:23:25', '2025-11-19 04:42:10'),
+(40, 48, 36, 21, '05:50:00', '05:52:00', 'jjjjjj', 'done', NULL, 'sadhnakjhdkjahdkajd', 'adsaduah', '2025-11-21', 0, '2025-11-19 05:46:47', '2025-11-19 09:00:48'),
+(41, 36, 34, 21, '14:31:00', '14:34:00', 'hhhh', 'scheduled', NULL, 'dsadjagdhjas', 'adsaduah', '2025-11-22', 0, '2025-11-19 14:31:28', '2025-11-19 14:31:28'),
+(42, 36, 34, 21, '14:34:00', '18:32:00', 'tytyty', 'done', '2025-11-20 23:48:38', 'dasdnhuiahdiusa', 'adsaduah', '2025-11-23', 0, '2025-11-19 14:32:11', '2025-11-20 23:48:38');
 
 -- --------------------------------------------------------
 
@@ -212,15 +218,16 @@ INSERT INTO `ndis_goals` (`id`, `participant_id`, `created_by_id`, `title`, `des
 (30, 34, 21, 'Sadasuihduiajhdsi', 'asdmajikhdjsakhdka', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:12:08', '2025-09-21 12:12:08', 0),
 (31, 34, 21, 'Sadasuihduiajhdsiweweqe', 'asdmajikhdjsakhdka', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 12:15:41', '2025-09-21 12:15:41', 0),
 (32, 34, 21, 'Sadhajhsdjahdksa', 'sadakopdjakljdklahfuisgfyugfyia', NULL, 'in_progress', 'medium', 0, '2025-09-28', '2025-09-21 12:26:12', '2025-09-21 12:26:12', 0),
-(35, 34, 21, 'Jdshfjhajkk', 'sadaiojdoiajd', NULL, 'planned', 'medium', 0, '2025-09-21', '2025-09-21 13:05:18', '2025-11-18 00:26:07', 1),
+(35, 34, 21, 'Jdshfjhajkk', 'sadaiojdoiajd', NULL, 'completed', 'medium', 0, '2025-09-21', '2025-09-21 13:05:18', '2025-11-19 14:23:08', 1),
 (36, 34, 21, 'Tttt1', 'sadjiahgdihsagidgha', NULL, 'in_progress', 'medium', 0, '2025-09-21', '2025-09-21 13:06:24', '2025-09-21 14:36:52', 1),
 (41, 20, 21, 'G1', 'asdasiodjoa', NULL, 'in_progress', 'medium', 1, '2025-09-22', '2025-09-22 00:54:42', '2025-11-18 00:29:36', 1),
-(42, 20, 21, 'G2', 'sdaikhjsdjia', NULL, 'planned', 'medium', 0, '2025-09-22', '2025-09-22 00:54:53', '2025-09-22 00:54:53', 0),
+(42, 20, 21, 'G2', 'sdaikhjsdjia', NULL, 'planned', 'medium', 0, '2025-09-22', '2025-09-22 00:54:53', '2025-11-19 11:43:57', 0),
 (43, 20, 21, 'G3', 'fdsjfioksjfd', NULL, 'in_progress', 'medium', 0, '2025-09-24', '2025-09-22 00:55:06', '2025-09-22 00:55:06', 0),
 (44, 20, 21, 'G4', 'dasdkkajdka', NULL, 'on_hold', 'medium', 0, '2025-09-22', '2025-09-22 00:55:22', '2025-09-22 00:55:22', 0),
-(45, 20, 21, 'G5', 'hsajhdjahksdjkalj', NULL, 'planned', 'hard', 0, '2025-09-30', '2025-09-22 00:55:40', '2025-09-22 00:55:40', 0),
+(45, 20, 21, 'G5', 'hsajhdjahksdjkalj', NULL, 'completed', 'hard', 0, '2025-09-30', '2025-09-22 00:55:40', '2025-11-19 03:33:03', 0),
 (46, 36, 21, 'T1', 'dsadoajdopp', NULL, 'planned', 'medium', 1, '2025-09-23', '2025-09-22 01:00:53', '2025-11-18 00:20:51', 0),
-(47, 35, 9, 'Hello', 'asdhakjhdjkashdjkashdkjsa', NULL, 'planned', 'easy', 0, '2025-11-20', '2025-11-18 00:22:37', '2025-11-18 00:22:37', 0);
+(47, 35, 9, 'Hello', 'asdhakjhdjkashdjkashdkjsa', NULL, 'planned', 'easy', 0, '2025-11-20', '2025-11-18 00:22:37', '2025-11-18 00:22:37', 0),
+(48, 36, 9, 'Hello', 'asdjhagdjhagdjha', NULL, 'in_progress', 'medium', 0, '2025-11-22', '2025-11-19 05:46:19', '2025-11-19 09:00:48', 1);
 
 -- --------------------------------------------------------
 
@@ -273,8 +280,9 @@ INSERT INTO `participant_support_workers` (`id`, `participant_id`, `account_id`,
 (19, 33, 28, '2025-09-17', '2025-09-30', '2025-09-17 05:15:44', '2025-09-17 05:15:44'),
 (20, 29, 32, '2025-09-17', '2025-09-30', '2025-09-17 05:18:11', '2025-09-17 05:18:11'),
 (22, 34, 21, '2025-09-21', '2025-09-30', '2025-09-21 05:34:30', '2025-09-21 05:34:30'),
-(23, 36, 21, '2025-09-21', '2025-09-30', '2025-09-21 05:36:57', '2025-09-21 05:36:57'),
-(24, 20, 21, '2025-09-21', '2025-09-30', '2025-09-21 11:16:32', '2025-09-21 11:16:32');
+(24, 20, 21, '2025-09-21', '2025-09-30', '2025-09-21 11:16:32', '2025-09-21 11:16:32'),
+(25, 36, 21, '2025-11-19', '2025-11-23', '2025-11-19 05:44:53', '2025-11-19 05:44:53'),
+(26, 36, 32, '2025-11-08', '2025-11-29', '2025-11-20 23:50:15', '2025-11-20 23:50:15');
 
 -- --------------------------------------------------------
 
@@ -289,23 +297,6 @@ CREATE TABLE `phinxlog` (
   `end_time` timestamp NULL DEFAULT NULL,
   `breakpoint` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- 表的结构 `photos`
---
-
-CREATE TABLE `photos` (
-  `id` bigint(20) UNSIGNED NOT NULL,
-  `participant_id` bigint(20) UNSIGNED NOT NULL,
-  `file_path` varchar(255) NOT NULL,
-  `caption` varchar(255) DEFAULT NULL,
-  `uploaded_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `is_visible` tinyint(1) NOT NULL DEFAULT 1,
-  `created` datetime NOT NULL DEFAULT current_timestamp(),
-  `modified` datetime DEFAULT NULL ON UPDATE current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
 
@@ -411,13 +402,6 @@ ALTER TABLE `phinxlog`
   ADD PRIMARY KEY (`version`);
 
 --
--- 表的索引 `photos`
---
-ALTER TABLE `photos`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `idx_photos_participant` (`participant_id`);
-
---
 -- 表的索引 `progress_updates`
 --
 ALTER TABLE `progress_updates`
@@ -434,13 +418,13 @@ ALTER TABLE `progress_updates`
 -- 使用表AUTO_INCREMENT `accounts`
 --
 ALTER TABLE `accounts`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=39;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=42;
 
 --
 -- 使用表AUTO_INCREMENT `activities`
 --
 ALTER TABLE `activities`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=40;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=43;
 
 --
 -- 使用表AUTO_INCREMENT `content_blocks`
@@ -458,7 +442,7 @@ ALTER TABLE `guardians_participants`
 -- 使用表AUTO_INCREMENT `ndis_goals`
 --
 ALTER TABLE `ndis_goals`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=48;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=49;
 
 --
 -- 使用表AUTO_INCREMENT `news_events`
@@ -470,13 +454,7 @@ ALTER TABLE `news_events`
 -- 使用表AUTO_INCREMENT `participant_support_workers`
 --
 ALTER TABLE `participant_support_workers`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=25;
-
---
--- 使用表AUTO_INCREMENT `photos`
---
-ALTER TABLE `photos`
-  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=27;
 
 --
 -- 使用表AUTO_INCREMENT `progress_updates`
@@ -515,12 +493,6 @@ ALTER TABLE `ndis_goals`
 ALTER TABLE `participant_support_workers`
   ADD CONSTRAINT `fk_psw_account` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_psw_account_participant` FOREIGN KEY (`participant_id`) REFERENCES `accounts` (`id`) ON DELETE CASCADE ON UPDATE CASCADE;
-
---
--- 限制表 `photos`
---
-ALTER TABLE `photos`
-  ADD CONSTRAINT `fk_photos_account_participant` FOREIGN KEY (`participant_id`) REFERENCES `accounts` (`id`) ON UPDATE CASCADE;
 
 --
 -- 限制表 `progress_updates`

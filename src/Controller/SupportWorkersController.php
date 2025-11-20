@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use Cake\I18n\FrozenTime;
+use Cake\Datasource\Exception\RecordNotFoundException;
 
 /**
  * SupportWorkers Controller
@@ -76,7 +76,7 @@ class SupportWorkersController extends AppController
         }
         $accounts = $this->SupportWorkers->Accounts->find(
             type: 'list',
-            options: ['limit' => 200],
+            options: ['limit' => 200]
         )->all();
 
         $this->set(compact('supportWorker', 'accounts'));
@@ -103,7 +103,7 @@ class SupportWorkersController extends AppController
         }
         $accounts = $this->SupportWorkers->Accounts->find(
             type: 'list',
-            options: ['limit' => 200],
+            options: ['limit' => 200]
         )->all();
 
         $this->set(compact('supportWorker', 'accounts'));
@@ -136,17 +136,11 @@ class SupportWorkersController extends AppController
     {
         $identity = $this->request->getAttribute('identity');
 
-        if (!$identity) {
-            // if you have a login route, you can redirect there
-            return $this->redirect(['controller' => 'Accounts', 'action' => 'login']);
-        }
-
-        // The logged-in support worker's Account row
         $supportWorker = $this->fetchTable('Accounts')->find()
             ->select(['id','first_name','last_name','email'])
             ->where([
                 'Accounts.id'   => $identity->get('id'),
-                'Accounts.role' => 'supportworker',
+                'Accounts.role' => 'supportworker'
             ])
             ->first();
 
@@ -156,60 +150,34 @@ class SupportWorkersController extends AppController
                 'assignedParticipants' => [],
                 'todaysShifts'         => 0,
                 'pendingApprovals'     => 0,
-                'upcomingActivities'   => [],
-                'newsEvents'           => [],
             ]);
-
             return;
         }
 
-        // ---- Assigned participants (your existing query) ----
+        debug($supportWorker->id);
+        if (isset($supportWorker->account_id)) {
+            debug($supportWorker->account_id);
+        }
+
+        $test = $this->fetchTable('ParticipantSupportWorkers')->find()
+            ->where(['account_id' => $supportWorker->id])
+            ->all();
+        debug($test->toArray());
+
         $assignedParticipants = $this->fetchTable('Accounts')->find()
             ->select(['Accounts.id','Accounts.first_name','Accounts.last_name','Accounts.email'])
             ->matching('ParticipantSupportWorkers', function ($q) use ($supportWorker) {
                 return $q->where(['ParticipantSupportWorkers.account_id' => $supportWorker->id]);
             })
             ->where(['Accounts.role' => 'participant'])
-            ->orderAsc('Accounts.first_name')
-            ->orderAsc('Accounts.last_name')
+            ->orderByAsc('Accounts.first_name')
+            ->orderByAsc('Accounts.last_name')
             ->all();
 
         $todaysShifts     = 0;
         $pendingApprovals = 0;
 
-        // ---- Upcoming activities (OLD → NEW by start_time) ----
-        $today = FrozenTime::today();
-
-        // ---- Upcoming activities (OLD → NEW by start_time) ----
-        $today          = FrozenTime::today();
-        $activitiesTable = $this->fetchTable('Activities');
-
-        $upcomingActivities = $activitiesTable->find()
-            ->matching('Participants.ParticipantSupportWorkers', function ($q) use ($supportWorker) {
-                return $q->where([
-                    'ParticipantSupportWorkers.account_id' => $supportWorker->id,
-                ]);
-            })
-            ->where([
-                'Activities.start_time >=' => $today,
-            ])
-            ->orderAsc('Activities.start_time')
-            ->distinct(['Activities.id'])
-            ->limit(5)
-            ->all();
-        // ---- Optional: News & Events for the dashboard ----
-        $newsEvents = $this->fetchTable('NewsEvents')->find()
-            ->orderDesc('created')
-            ->limit(6)
-            ->all();
-
-        $this->set(compact(
-            'supportWorker',
-            'assignedParticipants',
-            'todaysShifts',
-            'pendingApprovals',
-            'upcomingActivities',
-            'newsEvents',
-        ));
+        $this->set(compact('supportWorker','assignedParticipants','todaysShifts','pendingApprovals'));
     }
+
 }

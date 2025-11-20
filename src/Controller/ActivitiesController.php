@@ -487,6 +487,29 @@ class ActivitiesController extends AppController
         $this->Authorization->skipAuthorization();
         $this->request->allowMethod(['post']);
         $this->autoRender = false;
+        // Prefer an explicit back/redirect (can include #fragment) because Referer drops hash
+        $rawBack = (string)($this->request->getData('back')
+            ?? $this->request->getQuery('back')
+            ?? $this->request->getQuery('redirect')
+            ?? '');
+
+        // Keep your existing sanitizer and also trim base to avoid double /team009-app_fit3048/
+        $back = $this->sanitizeBackUrl($rawBack);
+        if ($back) {
+            $base = (string)($this->request->getAttribute('base') ?? '');
+            if ($base !== '' && str_starts_with($back, $base)) {
+                $back = substr($back, strlen($base));
+                if ($back === '' || $back[0] !== '/') {
+                    $back = '/' . ltrim($back, '/');
+                }
+            }
+        }
+
+        $fallbackReferer = $this->referer(['action' => 'index'], true);
+        $redirectTarget  = $back ?: $fallbackReferer;
+
+        // Helper for JSON redirect value (absolute URL)
+        $absRedirect = Router::url($redirectTarget, true);
 
         try {
             $activity = $this->Activities->get((int)$id, ['contain' => ['Participants', 'ProgressUpdates']]);
@@ -497,52 +520,57 @@ class ActivitiesController extends AppController
                         ->withStringBody(json_encode(['success' => false, 'message' => 'Forbidden']));
                 }
                 $this->Flash->error(__('You are not authorized to complete this activity.'));
-                return $this->redirect($this->referer(['action' => 'index'], true));
+                return $this->redirect($redirectTarget);
             }
 
             if ($activity->status === ActivitiesTable::STATUS_DONE) {
                 $this->Flash->success('Activity is already completed.');
                 if ($this->request->is('ajax')) {
-                    return $this->response->withType('application/json')->withStringBody(json_encode(['success' => true]));
+                    return $this->response->withType('application/json')
+                        ->withStringBody(json_encode(['success' => true, 'redirect' => $absRedirect]));
                 }
-                return $this->redirect($this->referer(['action' => 'index'], true));
+                return $this->redirect($redirectTarget);
             }
 
             $prev = $this->Activities->findPreviousFor($activity);
             if ($prev && $prev->status !== ActivitiesTable::STATUS_DONE) {
                 $this->Flash->error('Please complete the previous activity first.');
                 if ($this->request->is('ajax')) {
-                    return $this->response->withType('application/json')->withStringBody(json_encode(['success' => false]));
+                    return $this->response->withType('application/json')
+                        ->withStringBody(json_encode(['success' => false, 'redirect' => $absRedirect]));
                 }
-                return $this->redirect($this->referer(['action' => 'index'], true));
+                return $this->redirect($redirectTarget);
             }
 
             $activity = $this->Activities->patchEntity($activity, ['status' => ActivitiesTable::STATUS_DONE], ['accessibleFields' => ['status' => true]]);
             if ($this->Activities->save($activity)) {
                 $this->Flash->success('Activity has been marked as Completed.');
                 if ($this->request->is('ajax')) {
-                    return $this->response->withType('application/json')->withStringBody(json_encode(['success' => true]));
+                    return $this->response->withType('application/json')
+                        ->withStringBody(json_encode(['success' => true, 'redirect' => $absRedirect]));
                 }
-                return $this->redirect($this->referer(['action' => 'index'], true));
+                return $this->redirect($redirectTarget);
             }
 
             $this->Flash->error('Failed to complete activity.');
+            $this->Flash->error('Failed to complete activity.');
             if ($this->request->is('ajax')) {
-                return $this->response->withType('application/json')->withStringBody(json_encode(['success' => false]));
+                return $this->response->withType('application/json')
+                    ->withStringBody(json_encode(['success' => false, 'redirect' => $absRedirect]));
             }
-            return $this->redirect($this->referer(['action' => 'index'], true));
+            return $this->redirect($redirectTarget);
         } catch (\Cake\Datasource\Exception\RecordNotFoundException $e) {
             if ($this->request->is('ajax')) {
                 return $this->response->withStatus(404)->withType('application/json')->withStringBody(json_encode(['success' => false]));
             }
             $this->Flash->error('Activity not found.');
-            return $this->redirect(['action' => 'index']);
+            return $this->redirect($redirectTarget ?: ['action' => 'index']);
         } catch (\Throwable $e) {
             if ($this->request->is('ajax')) {
                 return $this->response->withStatus(500)->withType('application/json')->withStringBody(json_encode(['success' => false]));
             }
             $this->Flash->error('Unexpected error.');
-            return $this->redirect(['action' => 'index']);
+            return $this->redirect($redirectTarget ?: ['action' => 'index']);
         }
     }
 

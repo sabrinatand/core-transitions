@@ -211,36 +211,33 @@ $actionUrl = [
 
             <section class="rf-schedule-grid" style="display:grid;grid-template-columns:minmax(220px,1fr) minmax(160px,.8fr) minmax(160px,.8fr);gap:16px 20px;align-items:end;margin-top:12px;">
                 <div>
-                    <?= $this->Form->label('activity_date', __('Activity date*')) ?>
+                    <?= $this->Form->label('activity_date', __('Activity date')) ?>
                     <?= $this->Form->control('activity_date', [
-                        'type'     => 'date',
-                        'label'    => false,
-                        'required' => true,
-                        'class'    => 'rf-input',
-                        'min'      => (new \Cake\I18n\FrozenDate('today', new \DateTimeZone('Australia/Melbourne')))->format('Y-m-d'),
-                        'max'      => $maxDate ?? '9999-12-31',
+                        'type'   => 'date',
+                        'label'  => false,
+                        'class'  => 'rf-input',
+                        'min'    => (new \Cake\I18n\FrozenDate('today', new \DateTimeZone('Australia/Melbourne')))->format('Y-m-d'),
+                        'max'    => $maxDate ?? '9999-12-31',
                     ]) ?>
                 </div>
                 <div>
-                    <?= $this->Form->label('start_time', __('Start Time*')) ?>
+                    <?= $this->Form->label('start_time', __('Start Time')) ?>
                     <?= $this->Form->control('start_time', [
                         'type'      => 'time',
                         'label'     => false,
                         'class'     => 'time-input',
                         'step'      => 60,
                         'inputmode' => 'numeric',
-                        'required'  => true,
                     ]) ?>
                 </div>
                 <div>
-                    <?= $this->Form->label('finish_time', __('Finish Time*')) ?>
+                    <?= $this->Form->label('finish_time', __('Finish Time')) ?>
                     <?= $this->Form->control('finish_time', [
                         'type'      => 'time',
                         'label'     => false,
                         'class'     => 'time-input',
                         'step'      => 60,
                         'inputmode' => 'numeric',
-                        'required'  => true,
                     ]) ?>
                 </div>
 
@@ -408,60 +405,74 @@ $actionUrl = [
                 var r6 = V.noAngle(name, el, label); if (r6) return r6;
                 var r7 = V.lengthMax(name, el, label, 60); if (r7) return r7;
             } else if (name === 'activity_date') {
-                var r8 = V.required(name, el, label); if (r8) return r8;
                 var v = (el.value || '').trim();
+                if (!v) return null; // optional now
+
                 var minAttr = el.getAttribute('min') || '';
                 var maxAttr = el.getAttribute('max') || '';
-                if (v && !V.isYmd(v)) return label + ' must be a valid date.';
-                if (V.isYmd(v) && V.isYmd(minAttr) && V.cmpYmd(v, minAttr) < 0) return label + ' must be today or later.';
-                if (V.isYmd(v) && V.isYmd(maxAttr) && V.cmpYmd(v, maxAttr) > 0) return label + ' is too far in the future.';
+
+                if (!V.isYmd(v)) return label + ' must be a valid date.';
+                if (V.isYmd(minAttr) && V.cmpYmd(v, minAttr) < 0) return label + ' must be today or later.';
+                if (V.isYmd(maxAttr) && V.cmpYmd(v, maxAttr) > 0) return label + ' is too far in the future.';
             }
             return null;
         }
 
-        // ------ time pair ------
+        // ------ time pair (optional schedule) ------
         var touched = { start_time:false, finish_time:false };
-        function getStartErrorMsg(s){ return (s.value || '').trim() ? null : 'Start Time is required.'; }
-        function getFinishErrorMsg(s, f){
-            var fv = (f.value || '').trim();
-            if (!fv) return 'Finish time is required.';
-            var sm = V.toMinutesHHMM(s.value), fm = V.toMinutesHHMM(f.value);
-            if (sm != null && fm != null && fm <= sm) return 'Finish time must be after start time.';
+
+        function getStartErrorMsg(s, f) {
+            // Times are optional; we only enforce ordering when both are set.
             return null;
         }
+
+        function getFinishErrorMsg(s, f) {
+            var sv = (s.value || '').trim();
+            var fv = (f.value || '').trim();
+
+            // Both empty -> no error
+            if (!sv && !fv) return null;
+
+            // If only one is set, we allow it (fields are optional)
+            if (!sv || !fv) return null;
+
+            var sm = V.toMinutesHHMM(s.value), fm = V.toMinutesHHMM(f.value);
+            if (sm != null && fm != null && fm <= sm) {
+                return 'Finish time must be after start time.';
+            }
+            return null;
+        }
+
         function validateTimes(trigger){
             var s = form.querySelector('[name="start_time"]');
             var f = form.querySelector('[name="finish_time"]');
             if (!s || !f) return;
+
+            clearFieldError(s);
+            clearFieldError(f);
+
+            var sMsg = null;
+            var fMsg = null;
+
             if (trigger === 'submit') {
-                clearFieldError(s); clearFieldError(f);
-                var sMsg = getStartErrorMsg(s);
-                var fMsg = getFinishErrorMsg(s, f);
-                if (sMsg) addFieldError(s, sMsg);
-                if (fMsg) addFieldError(f, fMsg);
-                return;
-            }
-            if (trigger === 'start') {
-                clearFieldError(s);
-                var sMsg2 = getStartErrorMsg(s);
-                if (sMsg2) addFieldError(s, sMsg2);
+                sMsg = getStartErrorMsg(s, f);
+                fMsg = getFinishErrorMsg(s, f);
+            } else if (trigger === 'start') {
+                touched.start_time = true;
+                sMsg = getStartErrorMsg(s, f);
                 if (touched.finish_time) {
-                    clearFieldError(f);
-                    var fMsg2 = getFinishErrorMsg(s, f);
-                    if (fMsg2) addFieldError(f, fMsg2);
+                    fMsg = getFinishErrorMsg(s, f);
                 }
-                return;
-            }
-            if (trigger === 'finish') {
-                clearFieldError(f);
-                var fMsg3 = getFinishErrorMsg(s, f);
-                if (fMsg3) addFieldError(f, fMsg3);
+            } else if (trigger === 'finish') {
+                touched.finish_time = true;
+                fMsg = getFinishErrorMsg(s, f);
                 if (touched.start_time) {
-                    clearFieldError(s);
-                    var sMsg3 = getStartErrorMsg(s);
-                    if (sMsg3) addFieldError(s, sMsg3);
+                    sMsg = getStartErrorMsg(s, f);
                 }
             }
+
+            if (sMsg) addFieldError(s, sMsg);
+            if (fMsg) addFieldError(f, fMsg);
         }
 
         // strip seconds

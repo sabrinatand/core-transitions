@@ -196,20 +196,37 @@ $participantEntry = '/';
                             }
                         }
 
-                        // Build nodes for the timeline ONLY if we have any activities/milestones
+                        // Build nodes for the timeline based ONLY on counts.
+                        // Example: 3/7 completed activities → 3 "done" nodes on the left, 4 "scheduled" nodes on the right.
                         $nodes = [];
                         if ($hasAnyActivity) {
-                            $nodes = (array)($g->timeline_nodes ?? []);
-                            if (!$nodes) {
-                                // Fallback: synthesize nodes from counts
-                                $tot   = max(5, $rawActTotal, $totalMil);
-                                $doneN = (int)($g->completed_activities ?? $g->completed_milestones ?? 0);
-                                for ($k = 0; $k < $tot; $k++) {
-                                    $nodes[] = [
-                                        'is_milestone' => 0,
-                                        'status'       => $k < $doneN ? 'done' : 'scheduled',
-                                    ];
-                                }
+                            // Prefer activity counts; if there are no activities but there are milestones,
+                            // fall back to milestone counts.
+                            $tot   = (int)$rawActTotal;
+                            $doneN = (int)$rawActDone;
+
+                            if ($tot === 0 && $totalMil > 0) {
+                                $tot   = (int)$totalMil;
+                                $doneN = (int)$doneMil;
+                            }
+
+                            // Clamp in case counts get out of sync.
+                            if ($tot < 0) {
+                                $tot = 0;
+                            }
+                            if ($doneN < 0) {
+                                $doneN = 0;
+                            }
+                            if ($doneN > $tot) {
+                                $doneN = $tot;
+                            }
+
+                            // First $doneN nodes are completed (left side), the rest are not completed (right side).
+                            for ($k = 0; $k < $tot; $k++) {
+                                $nodes[] = [
+                                    'is_milestone' => 0, // treat as simple activity dots on the participant view
+                                    'status'       => $k < $doneN ? 'done' : 'scheduled',
+                                ];
                             }
                         }
 
