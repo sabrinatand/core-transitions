@@ -268,10 +268,69 @@ echo $this->Html->css('support');
                     } else {
                         $acts = [];
                     }
-                    // QC FIX 18: oldest at top, latest at bottom
+
+                    // NEW: sort activities ("nodes") without relying on required date/time
                     if (!empty($acts)) {
-                        $acts = array_values(array_reverse($acts, false));
+                        // helper: convert any date/time-ish value to a timestamp, or fallback
+                        $asTs = function ($value, ?int $fallback = null): ?int {
+                            if ($value === null || $value === '') {
+                                return $fallback;
+                            }
+                            $str = (string)$value; // works for FrozenDate/FrozenTime as well
+                            $t   = strtotime($str);
+                            return $t !== false ? $t : $fallback;
+                        };
+
+                        usort($acts, function ($a, $b) use ($isCompleted, $asTs) {
+                            $aDone = $isCompleted($a->status ?? null);
+                            $bDone = $isCompleted($b->status ?? null);
+
+                            // 1) Incomplete activities first, completed afterwards
+                            if ($aDone && !$bDone) {
+                                return 1;
+                            }
+                            if (!$aDone && $bDone) {
+                                return -1;
+                            }
+
+                            // 2) Both NOT completed: order by activity_date (if present), then id
+                            if (!$aDone && !$bDone) {
+                                $aDateTs = $asTs($a->activity_date ?? null, null);
+                                $bDateTs = $asTs($b->activity_date ?? null, null);
+
+                                // At least one has a date → dated before undated
+                                if ($aDateTs !== null || $bDateTs !== null) {
+                                    if ($aDateTs === null) {
+                                        return 1; // a has no date → after b
+                                    }
+                                    if ($bDateTs === null) {
+                                        return -1; // b has no date → after a
+                                    }
+                                    if ($aDateTs < $bDateTs) {
+                                        return -1;
+                                    }
+                                    if ($aDateTs > $bDateTs) {
+                                        return 1;
+                                    }
+                                }
+
+                                // Same date or both undated → stable fallback on id
+                                return ((int)($a->id ?? 0)) <=> ((int)($b->id ?? 0));
+                            }
+
+                            // 3) Both completed: order by completion time (approx. modified → created), then id
+                            $aTs = $asTs($a->modified ?? $a->created ?? null, 0);
+                            $bTs = $asTs($b->modified ?? $b->created ?? null, 0);
+
+                            if ($aTs !== $bTs) {
+                                // older completion first; flip signs if you ever want "latest completed at top"
+                                return $aTs <=> $bTs;
+                            }
+
+                            return ((int)($a->id ?? 0)) <=> ((int)($b->id ?? 0));
+                        });
                     }
+
                     $actTotal = count($acts);
                     $actDone  = 0;
                     foreach ($acts as $__a) {
@@ -730,8 +789,23 @@ echo $this->Html->css('support');
 <!-- Safety net v3: normalise /participants URL & fragment -->
 <script>
     (function(){
+        // App base once (no trailing slash), e.g. "/team009-app_fit3048"
+        var BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
         var path = location.pathname;
+
+        // Only run on the Participants index (any base prefix OK)
         if (!/\/participants\/?$/.test(path)) return;
+
+        // 1) If the base accidentally appears twice at the start, collapse it to one.
+        //    Example: "/base/base/participants" -> "/base/participants"
+        (function deDupeBase(){
+            var twice = BASE + BASE + '/';
+            if (path.indexOf(twice) === 0) {
+                var fixedPath = path.replace(BASE + BASE, BASE);
+                history.replaceState(null, '', fixedPath + location.search + location.hash);
+                path = fixedPath; // continue with cleaned path
+            }
+        })();
 
         var u = new URL(location.href);
 
@@ -816,56 +890,58 @@ echo $this->Html->css('support');
     window.handleAppRedirect = function (redirect) {
         if (!redirect) return;
 
-        var APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+        // Always work with the app's BASE *PATH* (no protocol/host).
+        const APP_BASE_RAW  = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>;
+        const APP_BASE_PATH = (() => {
+            try { return new URL(APP_BASE_RAW, window.location.origin).pathname.replace(/\/+$/, ''); }
+            catch (_) { return (APP_BASE_RAW || '').replace(/\/+$/, ''); }
+        })();
 
         function go(target) {
-            var currentNoOrigin = location.pathname + location.search + location.hash;
-            var targetNoOrigin  = target.replace(location.origin, '');
-
-            if (targetNoOrigin === currentNoOrigin) {
-                setTimeout(function () {
-                    location.reload();
-                }, 30);
+            const current = location.pathname + location.search + location.hash;
+            const targetNoOrigin = target.replace(location.origin, '');
+            if (targetNoOrigin === current) {
+                setTimeout(() => location.reload(), 30);
             } else {
                 window.location.href = target;
             }
         }
 
-        var a = document.createElement('a');
-        a.href = redirect;
+        // If redirect is /participants/view/<id>?tab=..., convert to PV hash.
+        try {
+            const a = new URL(redirect, location.origin);
+            const m = a.pathname.match(/\/participants\/view\/(\d+)/);
+            if (m) {
+                const pid = m[1];
+                const tab = (new URLSearchParams(a.search).get('tab') || 'overview').toLowerCase();
+                const target = APP_BASE_PATH + '/participants#pv/' + pid + '/' + tab;
 
-        var path   = a.pathname || '';
-        var search = a.search   || '';
+                const onParticipantsIndex =
+                    location.pathname.replace(/\/+$/, '') === (APP_BASE_PATH + '/participants');
 
-        var m = path.match(/\/participants\/view\/(\d+)/);
-        if (m) {
-            var participantId = m[1];
-
-            var params = new URLSearchParams(search);
-            var tab    = (params.get('tab') || 'overview').toLowerCase();
-
-            var target = APP_BASE + '/participants#pv/' + participantId + '/' + tab;
-
-            var onParticipantsIndex =
-                location.pathname.replace(/\/+$/, '') === (APP_BASE + '/participants').replace(/\/+$/, '');
-
-            go(target);
-
-            if (onParticipantsIndex) {
-                setTimeout(function () {
-                    window.location.reload();
-                }, 30);
+                go(target);
+                if (onParticipantsIndex) setTimeout(() => location.reload(), 30);
+                return;
             }
-            return;
-        }
+        } catch (_) { /* fall through */ }
 
-        if (/^https?:\/\//i.test(redirect)) {
-            go(redirect);
-        } else if (redirect.startsWith('/')) {
-            go(APP_BASE + redirect);
-        } else {
-            go(APP_BASE + '/' + redirect.replace(/^\/+/, ''));
-        }
+        // Ensure the base path is added at most once.
+        const withBaseOnce = (p) => {
+            if (!p) return APP_BASE_PATH + '/';
+            if (/^https?:\/\//i.test(p)) return p;           // absolute URL -> leave as-is
+            if (!p.startsWith('/')) p = '/' + p.replace(/^\/+/, '');
+
+            // Collapse "/base/base/..." → "/base/..."
+            const twice = APP_BASE_PATH + APP_BASE_PATH + '/';
+            while (p.startsWith(twice)) {
+                p = p.replace(APP_BASE_PATH + APP_BASE_PATH, APP_BASE_PATH);
+            }
+
+            if (p.startsWith(APP_BASE_PATH + '/')) return p; // already base-prefixed
+            return APP_BASE_PATH + p;                        // prefix once
+        };
+
+        go(withBaseOnce(redirect));
     };
 </script>
 
@@ -1052,6 +1128,10 @@ echo $this->Html->css('support');
         const GOAL_UPDATE_BASE = <?= json_encode($goalUpdateBase, JSON_UNESCAPED_SLASHES) ?>;
 
         const APP_BASE = <?= json_encode($this->Url->build('/', ['escape' => false])) ?>.replace(/\/+$/, '');
+        const APP_BASE_PATH = (() => {
+            try { return new URL(APP_BASE, location.origin).pathname.replace(/\/+$/, ''); }
+            catch (_) { return (APP_BASE || '').replace(/\/+$/, ''); }
+        })();
 
         window.openPVById = async function (participantId, tab) {
             if (!participantId) return;
@@ -1204,7 +1284,7 @@ echo $this->Html->css('support');
 
                         if (!target) {
 
-                            target = APP_BASE + '/participants';
+                            target = APP_BASE_PATH + '/participants';
                         }
 
                         if (target.indexOf('#') !== -1) {
