@@ -795,11 +795,22 @@ echo $this->Html->css('support');
     .goal-card__title-link:focus-visible{ outline:3px solid #cdb898;outline-offset:3px;border-radius:10px }
     .goal-card__view{ display:inline-flex; align-items:center; justify-content:center; width:36px;height:36px;border-radius:10px;text-decoration:none;color:#6B5E52;background:#F6F2EA }
     .goal-card__view:hover{ background:#EFE6D7 }
-    .goal-card__progress{ margin-top:10px }
+    /* progress: bar on top, count underneath (left-aligned) */
+    .goal-card__progress{
+        margin-top:10px;
+        display:block;          /* overrides any flex row from other sheets */
+    }
     .pvm-bar{ height:12px; border-radius:999px; background:#f2ede6; border:1px solid #e6e0d6; overflow:hidden; }
     .pvm-bar>span{ display:block; height:100%; background:#6b5125; }
     .goal-card__progress .pvm-bar{ height:14px }
-    .goal-card__progress-label{ margin-top:6px; font-weight:700; color:#6B5E52; font-size:1.4rem; }
+    .goal-card__progress-label{
+        margin-top:6px;
+        font-weight:700;
+        color:#6B5E52;
+        font-size:1.4rem;
+        text-align:left;        /* guard against global center/right rules */
+        display:block;          /* ensures it sits on its own line */
+    }
 
     .goal-card__subhead{ margin-top:14px; display:flex; align-items:center; justify-content:space-between; gap:10px; border-top:1px solid #bcb3a9; padding-top:10px; }
     .goal-card__subttl{ margin:0; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#6B5E52; font-size:1.6rem; }

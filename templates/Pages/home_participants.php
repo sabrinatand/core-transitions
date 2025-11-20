@@ -676,17 +676,15 @@ $participantEntry = '/';
 
                                             <div class="up-right">
                                                 <?php if ($dateStr !== ''): ?>
-                                                    <span class="chip chip--lg">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2M17 2v2M3 9h18M5 6h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
-                        <?= h($dateStr) ?>
-                    </span>
+                                                    <span class="chip chip--lg"> ... <?= h($dateStr) ?> ...</span>
                                                 <?php endif; ?>
 
                                                 <?php if ($timeStr !== ''): ?>
-                                                    <span class="chip chip--lg">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/></svg>
-                        <?= h($timeStr) ?>
-                    </span>
+                                                    <span class="chip chip--lg"> ... <?= h($timeStr) ?> ...</span>
+                                                <?php endif; ?>
+
+                                                <?php if ($dateStr === '' && $timeStr === ''): ?>
+                                                    <span class="muted"><?= __('No date set') ?></span>
                                                 <?php endif; ?>
                                             </div>
                                         </div>
