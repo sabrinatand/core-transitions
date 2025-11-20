@@ -352,12 +352,6 @@ html, body {
     gap: 12px;
     align-items: center;
 }
-.swd-item .avatar {
-    width: clamp(36px, 4vw, 52px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: #E9D8BF;
-}
 .swd-item .name {
     font: 600 clamp(14px, 1rem + .2vw, 18px);
 }
