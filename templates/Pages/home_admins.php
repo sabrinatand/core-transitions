@@ -87,8 +87,8 @@ $hiName = $admin->first_name ?: $prettyFromEmail;
             <?= $this->Html->link(
                 '<span class="qa-icon qa-icon--green"><span class="material-symbols-outlined" aria-hidden="true">person_add</span></span>
      <span class="qa-text">Add Participant</span>',
-                ['controller'=>'Accounts','action'=>'add','?' => ['role'=>'participant']],
-                ['class'=>'qa-item','escape'=>false]
+                ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
+                ['class' => 'qa-item', 'escape' => false]
             ) ?>
 
             <?= $this->Html->link(
