@@ -47,6 +47,19 @@ $goalLabel = (isset($goals[$activity->goal_id]))
 // Ensure FP won’t complain when SW/admin logic swaps these
 $this->Form->unlockField('goal_id');
 $this->Form->unlockField('account_id');
+
+// Build action URL with ?modal=1 and optional back URL (like Add Activity)
+$actionUrl = [
+    'controller' => 'Activities',
+    'action'     => 'edit',
+    $activity->id,
+    '?' => array_filter([
+        'modal' => 1,
+        'back'  => $backUrl,
+    ], static function ($v) {
+        return $v !== null && $v !== '';
+    }),
+];
 ?>
 <div id="activityEditModal" class="modal-overlay" style="display:none;">
     <div class="modal-content" style="width: 980px !important; max-width: 96vw;">
@@ -69,7 +82,7 @@ $this->Form->unlockField('account_id');
             </div>
 
             <?= $this->Form->create($activity, [
-                'url'        => ['controller' => 'Activities', 'action' => 'edit', $activity->id, '?' => ['modal' => 1]],
+                'url'        => $actionUrl,
                 'class'      => 'rf-form',
                 'id'         => 'activityEditForm',
                 'novalidate' => true,
@@ -202,25 +215,22 @@ $this->Form->unlockField('account_id');
                     <small class="char-hint" data-for="description"></small>
                 </div>
             </div>
-
-            <section
-                class="rf-schedule-grid"
-                style="display:grid;grid-template-columns:minmax(220px,1fr) minmax(160px,.8fr) minmax(160px,.8fr);gap:16px 20px;align-items:end;margin-top:12px;"
-            >
+            <section class="rf-schedule-grid"
+                     style="display:grid;grid-template-columns:minmax(220px,1fr) minmax(160px,.8fr) minmax(160px,.8fr);gap:16px 20px;align-items:end;margin-top:12px;">
                 <div>
-                    <?= $this->Form->label('activity_date', __('Activity date*')) ?>
+                    <?= $this->Form->label('activity_date', __('Activity date')) ?>
                     <?= $this->Form->control('activity_date', [
-                        'type'     => 'date',
-                        'id'       => 'activity_date_modal',
-                        'label'    => false,
-                        'required' => true,
-                        'class'    => 'rf-input',
-                        'max'      => $maxDate ?? '9999-12-31',
+                        'type'  => 'date',
+                        'id'    => 'activity_date_modal',
+                        'label' => false,
+                        // optional on edit – user can clear it if needed
+                        'class' => 'rf-input',
+                        'max'   => $maxDate ?? '9999-12-31',
                     ]) ?>
                 </div>
 
                 <div>
-                    <?= $this->Form->label('start_time', __('Start Time*')) ?>
+                    <?= $this->Form->label('start_time', __('Start Time')) ?>
                     <?= $this->Form->control('start_time', [
                         'type'       => 'time',
                         'label'      => false,
@@ -228,12 +238,12 @@ $this->Form->unlockField('account_id');
                         'step'       => 60,
                         'inputmode'  => 'numeric',
                         'value'      => $activity->start_time ? $activity->start_time->format('H:i') : null,
-                        'required'   => true,
+                        // optional – we enforce ordering in JS if both times are set
                     ]) ?>
                 </div>
 
                 <div>
-                    <?= $this->Form->label('finish_time', __('Finish Time*')) ?>
+                    <?= $this->Form->label('finish_time', __('Finish Time')) ?>
                     <?= $this->Form->control('finish_time', [
                         'type'       => 'time',
                         'label'      => false,
@@ -241,7 +251,7 @@ $this->Form->unlockField('account_id');
                         'step'       => 60,
                         'inputmode'  => 'numeric',
                         'value'      => $activity->finish_time ? $activity->finish_time->format('H:i') : null,
-                        'required'   => true,
+                        // optional – we enforce ordering in JS if both times are set
                     ]) ?>
                 </div>
 
@@ -266,6 +276,7 @@ $this->Form->unlockField('account_id');
                 </div>
             </section>
 
+
             <div class="rf-actions">
                 <button type="button" class="btn rf-btn" data-close-modal="activityEditModal"><?= __('Cancel') ?></button>
                 <button type="submit" class="btn rf-btn primary"><?= __('Save changes') ?></button>
@@ -278,9 +289,10 @@ $this->Form->unlockField('account_id');
 
 <script>
     (function () {
-        const modal   = document.getElementById('activityEditModal');
-        const form    = document.getElementById('activityEditForm');
-        const topMsg  = document.getElementById('activityEditTopMsg');
+        const modal     = document.getElementById('activityEditModal');
+        const form      = document.getElementById('activityEditForm');
+        const topMsg    = document.getElementById('activityEditTopMsg');
+        const submitBtn = modal?.querySelector('.rf-actions button[type="submit"]') || null;
 
         function showSummary(msg, kind = 'error') {
             if (!topMsg) return;
@@ -384,33 +396,34 @@ $this->Form->unlockField('account_id');
                     break;
                 }
                 case 'description': {
-                    const r1 = V.required(name, el, label); if (r1) return r1;
+                    const r1 = V.required(name, el, label);      if (r1) return r1;
                     const r3 = V.lengthMax(name, el, label, 400); if (r3) return r3;
                     break;
                 }
                 case 'activity_date': {
-                    const r1 = V.required(name, el, label); if (r1) return r1;
                     const v = (el.value || '').trim();
+                    // Optional on edit – only validate when user supplies a value.
+                    if (!v) return null;
+
                     const minAttr = el.getAttribute('min') || '';
                     const maxAttr = el.getAttribute('max') || '';
-                    if (v && !V.isYmd(v)) return `${label} must be a valid date.`;
-                    if (V.isYmd(v) && V.isYmd(minAttr) && V.cmpYmd(v, minAttr) < 0) return `${label} must be today or later.`;
-                    if (V.isYmd(v) && V.isYmd(maxAttr) && V.cmpYmd(v, maxAttr) > 0) return `${label} is too far in the future.`;
+
+                    if (!V.isYmd(v)) return `${label} must be a valid date.`;
+                    if (V.isYmd(minAttr) && V.cmpYmd(v, minAttr) < 0) {
+                        return `${label} must be today or later.`;
+                    }
+                    if (V.isYmd(maxAttr) && V.cmpYmd(v, maxAttr) > 0) {
+                        return `${label} is too far in the future.`;
+                    }
                     break;
                 }
                 case 'start_time': {
-                    const r1 = V.required(name, el, label); if (r1) return r1;
-                    break;
+                    // Optional – pairing + ordering handled in validateTimesPair()
+                    return null;
                 }
                 case 'finish_time': {
-                    const r1 = V.required(name, el, label); if (r1) return r1;
-                    const finishMin = V.toMinutesHHMM(el.value);
-                    const startEl = form.querySelector('[name="start_time"]');
-                    const startMin = V.toMinutesHHMM(startEl?.value || '');
-                    if (startMin != null && finishMin != null && finishMin <= startMin) {
-                        return 'Finish time must be after start time.';
-                    }
-                    break;
+                    // Optional – pairing + ordering handled in validateTimesPair()
+                    return null;
                 }
                 default: break;
             }
@@ -421,13 +434,22 @@ $this->Form->unlockField('account_id');
             const s = form.querySelector('[name="start_time"]');
             const f = form.querySelector('[name="finish_time"]');
             if (!s || !f) return;
-            clearFieldError(s); clearFieldError(f);
+
+            clearFieldError(s);
+            clearFieldError(f);
+
             const sVal = (s.value || '').trim();
             const fVal = (f.value || '').trim();
-            if (!sVal) addFieldError(s, 'Start Time is required.');
-            if (!fVal) addFieldError(f, 'Finish time is required.');
+
+            // Both empty → allowed (schedule is optional)
+            if (!sVal && !fVal) {
+                return;
+            }
+
             const sm = V.toMinutesHHMM(sVal);
             const fm = V.toMinutesHHMM(fVal);
+
+            // If both provided and parsable, enforce ordering
             if (sm != null && fm != null && fm <= sm) {
                 addFieldError(f, 'Finish time must be after start time.');
             }
@@ -508,59 +530,153 @@ $this->Form->unlockField('account_id');
             clampYearTo4(ad);
         })();
 
-        // AJAX submit
+        // AJAX submit – mirror Add Activity behaviour, but for updates
         form?.addEventListener('submit', async (e) => {
             e.preventDefault();
             hideSummary();
             if (!validateAll()) return;
 
             clearFieldErrors();
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-disabled', 'true');
+            }
+
+            const csrfToken =
+                document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
+
+            // Helper: read ?back= from the form action
+            const parseBackFromAction = (actionUrl) => {
+                try {
+                    const u = new URL(actionUrl, window.location.origin);
+                    const v = u.searchParams.get('back');
+                    return v ? decodeURIComponent(v) : null;
+                } catch {
+                    return null;
+                }
+            };
+
+            // Helper: compute where to go after save
+            const computeReturnUrl = (serverData) => {
+                if (serverData && serverData.redirect) return serverData.redirect;
+                const fromForm = parseBackFromAction(form.action);
+                if (fromForm) return fromForm;
+                return window.location.href;
+            };
+
+            // Helper: infer which page we’re on (participants / activities / ndis goals / other)
+            const guessContextFromLocation = () => {
+                const p = window.location.pathname.replace(/\/+$/, '');
+                if (p.startsWith('/participants')) return 'participants';
+                if (p.startsWith('/activities')) return 'activities';
+                if (
+                    p.startsWith('/ndis-goals') ||
+                    p.startsWith('/ndisgoal') ||
+                    p.startsWith('/ndis_goals')
+                ) return 'ndisgoals';
+                return 'other';
+            };
+
+            // Fire a cancellable global event so outer pages can intercept navigation
+            const fireActivityUpdated = (detailObj) => {
+                const detail = detailObj || {};
+                if (!detail.redirect) detail.redirect = computeReturnUrl(detailObj || null);
+                if (!detail.context) detail.context = guessContextFromLocation();
+
+                const ev = new CustomEvent('activity:updated', {
+                    detail,
+                    cancelable: true,
+                });
+                // true → nobody cancelled → we should navigate
+                return document.dispatchEvent(ev);
+            };
+
+            const closeModal = () => {
+                const MS = window.ModalStack || {};
+                if (typeof MS.close === 'function') MS.close(modal);
+                else if (modal) modal.style.display = 'none';
+            };
+
             try {
-                const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
                 const res = await fetch(form.action, {
                     method: 'POST',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json',
-                        'X-CSRF-Token': csrfToken
+                        'Accept': 'application/json, text/html;q=0.9',
+                        'X-CSRF-Token': csrfToken,
                     },
                     body: new FormData(form),
-                    credentials: 'same-origin'
+                    credentials: 'same-origin',
                 });
 
                 const text = await res.text();
+                const ct = (res.headers.get('content-type') || '').toLowerCase();
 
+                // 1) Validation errors
                 if (res.status === 422) {
                     let data = {};
                     try { data = JSON.parse(text); } catch {}
                     applyServerErrors(data.errors || null);
                     showSummary(data.message || 'The activity could not be saved. Please, try again.');
-                    return; // keep modal open
-                }
-
-                if (res.ok) {
-                    let data = {};
-                    try { data = JSON.parse(text); } catch {}
-                    if (data && data.success) {
-                        const MS = window.ModalStack || {};
-                        if (typeof MS.close === 'function') MS.close(modal);
-                        else if (modal) modal.style.display = 'none';
-                        window.location.assign(data.redirect || window.location.href);
-                        return;
-                    }
-                    showSummary('Save response was not understood. Please try again.');
                     return;
                 }
 
-                try {
-                    const data = JSON.parse(text);
+                // 2) JSON response (success or error)
+                if (ct.includes('application/json')) {
+                    let data = {};
+                    try { data = JSON.parse(text); } catch {}
+
+                    if (data && (data.success || data.updated || data.redirect)) {
+                        const shouldNavigate = fireActivityUpdated({
+                            activity_id: data.id || data.activity_id || null,
+                            redirect: data.redirect || null,
+                            message: data.message || null,
+                        });
+
+                        closeModal();
+
+                        if (shouldNavigate) {
+                            window.location.assign(computeReturnUrl(data));
+                        }
+                        return;
+                    }
+
+                    // JSON but not clear success → treat as error payload
                     applyServerErrors(data.errors || null);
                     showSummary(data.message || 'The activity could not be saved. Please, try again.');
-                } catch {
-                    showSummary('The activity could not be saved. Please, try again.');
+                    return;
                 }
+
+                // 3) HTML / redirect-style success
+                if (res.redirected || res.ok) {
+                    const target = res.url || computeReturnUrl(null);
+
+                    const shouldNavigate2 = fireActivityUpdated({ redirect: target });
+                    closeModal();
+
+                    if (shouldNavigate2) {
+                        window.location.assign(target);
+                    }
+                    return;
+                }
+
+                // 4) Server error → fall back to full-page reload
+                if (res.status >= 500) {
+                    closeModal();
+                    window.location.assign(computeReturnUrl(null));
+                    return;
+                }
+
+                // 5) Catch-all
+                showSummary('The activity could not be saved. Please, try again.');
             } catch {
                 showSummary('Network error. Please try again.');
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.setAttribute('aria-disabled', 'false');
+                }
             }
         });
     })();
@@ -665,5 +781,21 @@ $this->Form->unlockField('account_id');
     @media (max-width:640px){ #activityEditModal .rf-schedule-grid{ grid-template-columns:1fr; } }
     #activityEditModal .rf-actions .rf-btn[disabled]{ opacity:.5; cursor:not-allowed; pointer-events:none; }
 </style>
+
+<style>
+    /* Match Add Activity modal: hide custom + native select arrows */
+    #activityEditModal .rf-select-wrapper .rf-select-icon {
+        display: none;
+    }
+
+    #activityEditModal .rf-select-wrapper select.rf-input {
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        appearance: none;
+        background-image: none;
+        padding-right: 12px;
+    }
+</style>
+
 
 
