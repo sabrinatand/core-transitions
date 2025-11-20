@@ -29,176 +29,175 @@ $toggleUrlPattern = $this->Url->build(
         <h1 class="page-heading__title">
             <?= __('Participants') ?>
             <span class="muted" style="font-size:1.1rem;" data-accounts-counter>
-        <?= $this->Paginator->counter(__('({{count}} total)')) ?>
-      </span>
+                <?= $this->Paginator->counter(__('({{count}} total)')) ?>
+            </span>
         </h1>
     </div>
 
-        <div class="acct-toolbar" style="margin-bottom:14px;">
-            <nav class="tabs-nav" aria-hidden="true"></nav>
+    <div class="acct-toolbar" style="margin-bottom:14px;">
+        <nav class="tabs-nav" aria-hidden="true"></nav>
 
-            <div class="pl-toolbar tools-right">
-                <?= $this->Form->create(null, [
-                    'type' => 'get',
-                    'class' => 'search-form pl-search',
-                    'role' => 'search',
-                    'id' => 'pl-search-form',
-                    'autocomplete' => 'off'
-                ]) ?>
-                <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter', 'all')]) ?>
-                <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort', '')]) ?>
+        <div class="pl-toolbar tools-right">
+            <?= $this->Form->create(null, [
+                'type' => 'get',
+                'class' => 'search-form pl-search',
+                'role' => 'search',
+                'id' => 'pl-search-form',
+                'autocomplete' => 'off'
+            ]) ?>
+            <?= $this->Form->hidden('goal_filter', ['value' => $this->request->getQuery('goal_filter', 'all')]) ?>
+            <?= $this->Form->hidden('sort',        ['value' => $this->request->getQuery('sort', '')]) ?>
 
-                <div class="search">
-                    <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
-                    <input
-                        class="search-input"
-                        type="search"
-                        name="q"
-                        id="plSearchInput"
-                        value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                        placeholder="<?= __('Search by name') ?>"
-                        aria-label="<?= __('Search participants by name') ?>"
-                        autocomplete="off"
-                    />
-                </div>
-                <?= $this->Form->end() ?>
-
-                <div class="filters-wrap">
-                    <button
-                        id="plFiltersBtn"
-                        class="btn-icon-filter"
-                        type="button"
-                        aria-label="<?= h(__('Filters')) ?>"
-                        title="<?= h(__('Filters')) ?>"
-                    >
-                        <img
-                            src="<?= $this->Url->image('icons/sort.png') ?>"
-                            alt=""
-                            width="18"
-                            height="18"
-                        />
-                    </button>
-
-                    <div id="plFilterPopover" class="filter-popover" aria-hidden="true">
-                        <?= $this->Form->create(null, [
-                            'type' => 'get',
-                            'class' => 'filter-form',
-                            'id' => 'pl-filter-form',
-                            'autocomplete' => 'off'
-                        ]) ?>
-                        <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
-
-                        <div class="filter-pop-grid">
-                            <div class="form-group">
-                                <?= $this->Form->control('goal_filter', [
-                                    'label'   => __('Status'),
-                                    'options' => [
-                                        'all'       => __('All'),
-                                        'has-goals' => __('With goals'),
-                                        'no-goals'  => __('Without goals'),
-                                    ],
-                                    'default' => $this->request->getQuery('goal_filter', 'all'),
-                                    'class'   => 'form-select'
-                                ]) ?>
-                            </div>
-                            <div class="form-group">
-                                <?= $this->Form->control('sort', [
-                                    'label'   => __('Sort By'),
-                                    'options' => [
-                                        ''          => __('Default'),
-                                        'name_asc'  => __('Name A-Z'),
-                                        'name_desc' => __('Name Z-A'),
-                                        'newest'    => __('Newest'),
-                                        'oldest'    => __('Oldest'),
-                                    ],
-                                    'default' => $this->request->getQuery('sort', ''),
-                                    'class'   => 'form-select'
-                                ]) ?>
-                            </div>
-                        </div>
-
-                        <div class="filter-pop-actions">
-                            <button class="btn rf-btn" type="button" id="plFilterClear"><?= __('Clear') ?></button>
-                            <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit', 'id'=>'plFilterApply']) ?>
-                        </div>
-                        <?= $this->Form->end() ?>
-                    </div>
-                </div>
-
-                <?php if ($role === 'admin'): ?>
-                    <?= $this->Html->link(
-                        __('+ New participant'),
-                        ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
-                        ['class' => 'btn rf-btn primary', 'id' => 'newAccountBtn']
-                    ) ?>
-                <?php endif; ?>
+            <div class="search">
+                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+                <input
+                    class="search-input"
+                    type="search"
+                    name="q"
+                    id="plSearchInput"
+                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                    placeholder="<?= __('Search by name') ?>"
+                    aria-label="<?= __('Search participants by name') ?>"
+                    autocomplete="off"
+                />
             </div>
-        </div>
-    </header>
+            <?= $this->Form->end() ?>
 
-    <?php $qVal = trim((string)$this->request->getQuery('q')); ?>
+            <div class="filters-wrap">
+                <button
+                    id="plFiltersBtn"
+                    class="btn-icon-filter"
+                    type="button"
+                    aria-label="<?= h(__('Filters')) ?>"
+                    title="<?= h(__('Filters')) ?>"
+                >
+                    <img
+                        src="<?= $this->Url->image('icons/sort.png') ?>"
+                        alt=""
+                        width="18"
+                        height="18"
+                    />
+                </button>
 
-    <ul class="pl-list" id="plList">
-        <?php if (count($participants) === 0): ?>
-            <li class="pl-empty-page">
-                <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>')">
-                    <div class="empty-illustration" aria-hidden="true"></div>
-                    <h3 class="empty-title">
-                        <?= $qVal !== '' ? __('No matching search results :(') : __('No participants yet.') ?>
-                    </h3>
-                    <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
-                </div>
-            </li>
-        <?php else: ?>
-            <?php foreach ($participants as $p): ?>
-                <?php
-                $name   = $fullName($p);
-                $goalsN = isset($p->ndis_goals) ? count($p->ndis_goals) : (int)($p->goals_count ?? 0);
-                $tag    = $goalsN > 0 ? 'has-goals' : 'no-goals';
-                $email  = $p->hasValue('account') ? ($p->account->email ?? '—') : ($p->email ?? '—');
-                $firstInitial = strtoupper(mb_substr($p->first_name ?: ($name ?: 'P'), 0, 1));
-                ?>
-                <li class="pl-item card" data-name="<?= h(mb_strtolower($name)) ?>" data-tag="<?= h($tag) ?>">
-                    <a
-                        class="pl-link js-open-pv"
-                        href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>"
-                        data-pv-url="<?= $this->Url->build(['action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
-                        data-name="<?= h($name ?: __('Participant')) ?>"
-                    >
-                        <div class="pl-avatar" aria-hidden="true"><?= $firstInitial ?></div>
-                        <div class="pl-main">
-                            <div class="pl-name"><?= h($name ?: __('(No name)')) ?></div>
-                            <div class="pl-sub muted"><?= h($email) ?></div>
-                            <div class="pl-chips">
-                                <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
-                                <?php if (!empty($p->date_of_birth)): ?>
-                                    <span class="chip chip-grey">
-                                        <?= __('Dob: {0}', $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy')) ?>
-                                    </span>
-                                <?php endif; ?>
-                            </div>
+                <div id="plFilterPopover" class="filter-popover" aria-hidden="true">
+                    <?= $this->Form->create(null, [
+                        'type' => 'get',
+                        'class' => 'filter-form',
+                        'id' => 'pl-filter-form',
+                        'autocomplete' => 'off'
+                    ]) ?>
+                    <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
+
+                    <div class="filter-pop-grid">
+                        <div class="form-group">
+                            <?= $this->Form->control('goal_filter', [
+                                'label'   => __('Status'),
+                                'options' => [
+                                    'all'       => __('All'),
+                                    'has-goals' => __('With goals'),
+                                    'no-goals'  => __('Without goals'),
+                                ],
+                                'default' => $this->request->getQuery('goal_filter', 'all'),
+                                'class'   => 'form-select'
+                            ]) ?>
                         </div>
-                    </a>
-                </li>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </ul>
+                        <div class="form-group">
+                            <?= $this->Form->control('sort', [
+                                'label'   => __('Sort By'),
+                                'options' => [
+                                    ''          => __('Default'),
+                                    'name_asc'  => __('Name A-Z'),
+                                    'name_desc' => __('Name Z-A'),
+                                    'newest'    => __('Newest'),
+                                    'oldest'    => __('Oldest'),
+                                ],
+                                'default' => $this->request->getQuery('sort', ''),
+                                'class'   => 'form-select'
+                            ]) ?>
+                        </div>
+                    </div>
 
-    <?php
-    $this->Paginator->options([
-        'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
-    ]);
-    ?>
-    <div class="paginator" style="margin-top:12px;">
-        <ul class="pagination">
-            <?= $this->Paginator->first('<< ' . __('first')) ?>
-            <?= $this->Paginator->prev('< ' . __('previous')) ?>
-            <?= $this->Paginator->numbers() ?>
-            <?= $this->Paginator->next(__('next') . ' >') ?>
-            <?= $this->Paginator->last(__('last') . ' >>') ?>
-        </ul>
+                    <div class="filter-pop-actions">
+                        <button class="btn rf-btn" type="button" id="plFilterClear"><?= __('Clear') ?></button>
+                        <?= $this->Form->button(__('Apply'), ['class' => 'btn rf-btn primary', 'type' => 'submit', 'id'=>'plFilterApply']) ?>
+                    </div>
+                    <?= $this->Form->end() ?>
+                </div>
+            </div>
+
+            <?php if ($role === 'admin'): ?>
+                <?= $this->Html->link(
+                    __('+ New participant'),
+                    ['controller' => 'Accounts', 'action' => 'add', '?' => ['from' => 'participants']],
+                    ['class' => 'btn rf-btn primary', 'id' => 'newAccountBtn']
+                ) ?>
+            <?php endif; ?>
+        </div>
     </div>
 </section>
+
+<?php $qVal = trim((string)$this->request->getQuery('q')); ?>
+
+<ul class="pl-list" id="plList">
+    <?php if (count($participants) === 0): ?>
+        <li class="pl-empty-page">
+            <div class="pl-empty" style="--empty-img: url('<?= $this->Url->image('empty-search.png') ?>')">
+                <div class="empty-illustration" aria-hidden="true"></div>
+                <h3 class="empty-title">
+                    <?= $qVal !== '' ? __('No matching search results :(') : __('No participants yet.') ?>
+                </h3>
+                <img src="<?= $this->Url->image('empty-search.png') ?>" alt="" class="empty-img-fallback">
+            </div>
+        </li>
+    <?php else: ?>
+        <?php foreach ($participants as $p): ?>
+            <?php
+            $name   = $fullName($p);
+            $goalsN = isset($p->ndis_goals) ? count($p->ndis_goals) : (int)($p->goals_count ?? 0);
+            $tag    = $goalsN > 0 ? 'has-goals' : 'no-goals';
+            $email  = $p->hasValue('account') ? ($p->account->email ?? '—') : ($p->email ?? '—');
+            $firstInitial = strtoupper(mb_substr($p->first_name ?: ($name ?: 'P'), 0, 1));
+            ?>
+            <li class="pl-item card" data-name="<?= h(mb_strtolower($name)) ?>" data-tag="<?= h($tag) ?>">
+                <a
+                    class="pl-link js-open-pv"
+                    href="<?= $this->Url->build(['action' => 'view', $p->id]) ?>"
+                    data-pv-url="<?= $this->Url->build(['action' => 'view', $p->id, '?' => ['modal' => 1]]) ?>"
+                    data-name="<?= h($name ?: __('Participant')) ?>"
+                >
+                    <div class="pl-avatar" aria-hidden="true"><?= $firstInitial ?></div>
+                    <div class="pl-main">
+                        <div class="pl-name"><?= h($name ?: __('(No name)')) ?></div>
+                        <div class="pl-sub muted"><?= h($email) ?></div>
+                        <div class="pl-chips">
+                            <span class="chip"><?= __('Goals: {0}', $goalsN) ?></span>
+                            <?php if (!empty($p->date_of_birth)): ?>
+                                <span class="chip chip-grey">
+                                    <?= __('Dob: {0}', $this->Time->i18nFormat($p->date_of_birth, 'dd/MM/yyyy')) ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </a>
+            </li>
+        <?php endforeach; ?>
+    <?php endif; ?>
+</ul>
+
+<?php
+$this->Paginator->options([
+    'url' => ['action' => 'index', '?' => $this->request->getQueryParams()],
+]);
+?>
+<div class="paginator" style="margin-top:12px;">
+    <ul class="pagination">
+        <?= $this->Paginator->first('<< ' . __('first')) ?>
+        <?= $this->Paginator->prev('< ' . __('previous')) ?>
+        <?= $this->Paginator->numbers() ?>
+        <?= $this->Paginator->next(__('next') . ' >') ?>
+        <?= $this->Paginator->last(__('last') . ' >>') ?>
+    </ul>
+</div>
 
 <!-- Participant View Modal -->
 <div id="pvModal" class="modal-overlay" data-onclose="closePVModalViaHistory" style="display:none;">
@@ -228,12 +227,27 @@ $toggleUrlPattern = $this->Url->build(
     #pvModal[style*="display: none"],
     #pvModal[hidden] { pointer-events: none !important; }
 
-    .rf-error-summary{ margin:12px 0 0; padding:10px 12px; border:1px solid #ef4444; background:#fef2f2; border-radius:10px; display:flex; align-items:center; gap:8px; font-size:.95rem; }
-    .rf-error-summary .icon{ font-weight:700; line-height:1; }
-    .rf-error{ margin-top:6px; color:#b91c1c; font-size:.9rem; }
+    .rf-error-summary{
+        margin:12px 0 0;
+        padding:10px 12px;
+        border:1px solid #ef4444;
+        background:#fef2f2;
+        border-radius:10px;
+        display:flex;
+        align-items:center;
+        gap:8px;
+        font-size:.95rem;
+    }
+    .rf-error-summary .icon{
+        font-weight:700;
+        line-height:1;
+    }
+    .rf-error{
+        margin-top:6px;
+        color:#b91c1c;
+        font-size:.9rem;
+    }
 </style>
-
-
 
 <script>
     (() => {

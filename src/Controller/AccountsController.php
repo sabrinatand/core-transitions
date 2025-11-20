@@ -234,15 +234,15 @@ class AccountsController extends AppController
             return;
         }
 
-//        try {
-//            $recaptchaOk = $this->Recaptcha->verify();
-//        } catch (\Throwable $e) {
-//            $recaptchaOk = false;
-//        }
-//        if (!$recaptchaOk) {
-//            $this->Flash->error(__('Please verify that you are not a robot.'));
-//            return;
-//        }
+        try {
+            $recaptchaOk = $this->Recaptcha->verify();
+        } catch (\Throwable $e) {
+            $recaptchaOk = false;
+        }
+        if (!$recaptchaOk) {
+            $this->Flash->error(__('Please verify that you are not a robot.'));
+            return;
+        }
 
         $result = $this->Authentication->getResult();
         if ($result && $result->isValid()) {
