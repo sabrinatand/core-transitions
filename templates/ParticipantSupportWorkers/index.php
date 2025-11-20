@@ -620,6 +620,63 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
 </style>
 
 <script>
+    (function(){
+        const OPEN_KEY = 'asw.openPid';
+        const EXP_KEY  = 'asw.expanded';
+        const SCROLL   = 'asw.scrollY';
+
+        function remember(pid, expanded=true){
+            if(!pid) return;
+            sessionStorage.setItem(OPEN_KEY, String(pid));
+            sessionStorage.setItem(EXP_KEY,  expanded ? 'true' : 'false');
+            sessionStorage.setItem(SCROLL,   String(window.scrollY || 0));
+        }
+
+        function rememberBy(el, expanded=true){
+            const card = el && el.closest ? el.closest('.asw-card') : null;
+            remember(card?.dataset?.participantId || '', expanded);
+        }
+
+        function setOpenState(card, expanded){
+            if(!card) return;
+            const details = card.querySelector('.task-card-details');
+            const toggle  = card.querySelector('.task-card-toggle');
+            if(!details) return;
+
+            if(expanded){
+                details.removeAttribute('hidden');
+                card.classList.add('is-open');
+                card.setAttribute('aria-expanded','true');
+                toggle?.setAttribute('aria-expanded','true');
+            }else{
+                details.setAttribute('hidden','hidden');
+                card.classList.remove('is-open');
+                card.setAttribute('aria-expanded','false');
+                toggle?.setAttribute('aria-expanded','false');
+            }
+        }
+
+        function restore(){
+            const pid = sessionStorage.getItem(OPEN_KEY);
+            if(!pid) return;
+            const sel = `.asw-card[data-participant-id="${(window.CSS&&CSS.escape)?CSS.escape(pid):pid}"]`;
+            const card = document.querySelector(sel);
+            if(!card) return;
+
+            const expanded = sessionStorage.getItem(EXP_KEY) === 'true';
+            setOpenState(card, expanded);
+
+            const y = parseInt(sessionStorage.getItem(SCROLL) || '0', 10);
+            if(!Number.isNaN(y)) setTimeout(()=>window.scrollTo(0,y), 0);
+        }
+
+        // expose helpers
+        window.ASWState = { remember, rememberBy, restore, setOpenState };
+    })();
+</script>
+
+
+<script>
     /* ===== Keep your existing hooks for modal + removal ===== */
     (function(){
         const CSRF = <?= json_encode($csrf ?? '') ?> || (document.querySelector('meta[name="csrfToken"]')?.content || '');
@@ -634,6 +691,9 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-psw-add.psv-connect-btn');
             if(!btn) return;
+
+            // remember this card as open after reload
+            try { window.ASWState?.rememberBy(btn, true); } catch(_){}
 
             const pid   = btn.dataset.participantId;
             const pname = btn.dataset.participantName || '';
@@ -667,6 +727,8 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
 
             const linkId = btn.dataset.linkId;
             if (!linkId) return;
+            // keep this participant open after refresh
+            try { window.ASWState?.rememberBy(btn, true); } catch(_){}
 
             try {
                 const res = await fetch(<?= json_encode($this->Url->build(['controller' => 'ParticipantSupportWorkers','action' => 'unlink'])) ?>, {
@@ -729,6 +791,12 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                 card.setAttribute('aria-expanded', 'true');
                 if (toggle) toggle.setAttribute('aria-expanded', 'true');
             }
+
+            // persist current state
+            try {
+                var pid = card.dataset?.participantId || '';
+                if (pid) window.ASWState?.remember(pid, !isOpen);
+            } catch(_){}
         }
 
         document.addEventListener('click', function (e) {
@@ -837,6 +905,9 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                     if (newPager && curPager) curPager.replaceWith(newPager);
 
                     history.replaceState(null, '', cleanUrl);
+
+                    // reopen the card we were on before the refresh
+                    try { window.ASWState?.restore(); } catch(_){}
                 })
                 .catch(err => {
                     if (err.name !== 'AbortError') searchForm.submit();
@@ -898,4 +969,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
             queueSearch(0);
         });
     })();
+    window.addEventListener('pageshow', () => { try{ window.ASWState?.restore(); }catch(_){ } });
+    document.addEventListener('DOMContentLoaded', () => { try{ window.ASWState?.restore(); }catch(_){ } });
 </script>
