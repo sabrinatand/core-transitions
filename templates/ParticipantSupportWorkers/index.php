@@ -45,18 +45,54 @@ $toDate = static function ($v): ?DateTimeImmutable {
     if ($v === null) {
         return null;
     }
+
+    // handle timestamps or numeric strings (rare, but cheap to support)
+    if (is_int($v) || (is_string($v) && ctype_digit($v))) {
+        try {
+            return (new DateTimeImmutable('@' . (string)$v))
+                ->setTimezone(new DateTimeZone(date_default_timezone_get()));
+        } catch (Throwable $e) {
+            /* fall through */
+        }
+    }
+
     $s = trim((string)$v);
     if ($s === '' || $s === '0000-00-00' || $s === '0000-00-00 00:00:00') {
         return null;
     }
+
+    // Try common formats first (your data shows 21/9/25 etc.)
+    $formats = [
+        'Y-m-d',
+        'Y-m-d H:i:s',
+        'd/m/Y',
+        'd/m/y',   // <-- 21/9/25 -> 2025-09-21
+        'j/n/Y',
+        'j/n/y',
+        'n/j/Y',
+        'n/j/y',
+        'd-m-Y',
+        'd-m-y',
+    ];
+    foreach ($formats as $f) {
+        $dt = DateTimeImmutable::createFromFormat($f, $s);
+        if ($dt !== false) {
+            return $dt;
+        }
+    }
+
+    // Last chance: let PHP try to parse it heuristically
     try {
         return new DateTimeImmutable($s);
     } catch (Throwable $e) {
         return null;
     }
 };
+
 $fmtDate = static fn(?DateTimeImmutable $d): string => $d ? $d->format('d/m/Y') : '—';
 $fmtDT   = static fn(?DateTimeImmutable $d): string => $d ? $d->format('d/m/Y, h:i a') : '—';
+$DEV = (isset($_GET['debug']) && $_GET['debug'] === 'psw'); // visit ?debug=psw to see dumps
+
 
 $status = (string)($this->request->getQuery('status') ?? 'all'); // all | has-sw | no-sw
 $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_asc | name_desc | newest | oldest
@@ -226,18 +262,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                     $statusLabel = $hasLinks ? __('Assigned') : __('Needs assignment');
                     $statusClass = $hasLinks ? 'chip chip-green' : 'chip chip-grey';
 
-                    // first assignment id for Manage link
-                    $firstLinkId = null;
-                    if ($hasLinks && is_iterable($links)) {
-                        foreach ($links as $L) {
-                            $J   = $getVal($L, ['_joinData']);
-                            $lid = (int)($getVal($L, ['link_id']) ?? $getVal($J, ['id']) ?? 0);
-                            if ($lid) {
-                                $firstLinkId = $lid;
-                                break;
-                            }
-                        }
-                    }
+
                     ?>
                     <article
                         class="asw-card task-card"
@@ -276,15 +301,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                         ? __('Assign another support worker')
                                         : __('Assign support worker') ?>
                                 </button>
-
-                                <?php if ($hasLinks && $firstLinkId) : ?>
-                                    <?= $this->Html->link(
-                                        __('Manage'),
-                                        ['controller' => 'ParticipantSupportWorkers', 'action' => 'view', $firstLinkId],
-                                        ['class' => 'btn rf-btn small']
-                                    ) ?>
-                                <?php endif; ?>
-
                                 <button
                                     class="task-card-toggle"
                                     type="button"
@@ -311,19 +327,61 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                         $display   = trim($firstName . ' ' . $lastName) ?: ($email ?: '#' . $accountId);
                                         $linkId    = (int)($getVal($L, ['link_id']) ?? 0);
 
-                                        $J = $getVal($L, ['_joinData']);
+                                        // Robust read: direct fields → _joinData → common SQL aliases
+                                        $J = $getVal($L, ['_joinData']) ?? null;
 
-                                        $startRaw    = $getVal($J, ['start_date','startDate'])    ?? $getVal($L, ['start_date','startDate']);
-                                        $endRaw      = $getVal($J, ['end_date','endDate'])        ?? $getVal($L, ['end_date','endDate']);
-                                        $createdRaw  = $getVal($J, ['created','created_at'])      ?? $getVal($L, ['created','created_at']);
-                                        $modifiedRaw = $getVal($J, ['modified','modified_at','updated','updated_at'])
-                                            ?? $getVal($L, ['modified','modified_at','updated','updated_at']);
+                                        $aliases = [
+                                            'id'         => ['ParticipantSupportWorkers__id', 'psw_id', 'assignment_id', 'link_id'],
+                                            'start_date' => ['ParticipantSupportWorkers__start_date', 'psw_start_date', 'start', 'startAt', 'start_at'],
+                                            'end_date'   => ['ParticipantSupportWorkers__end_date', 'psw_end_date', 'end', 'endAt', 'end_at'],
+                                            'created'    => ['ParticipantSupportWorkers__created', 'psw_created'],
+                                            'modified'   => ['ParticipantSupportWorkers__modified', 'psw_modified', 'updated', 'updated_at'],
+                                        ];
 
+                                        $firstHit = static function ($src, array $keys, $fallback = null) use ($getVal) {
+                                            foreach ($keys as $k) {
+                                                $v = $getVal($src, [$k]);
+                                                if ($v !== null) {
+                                                    return $v;
+                                                }
+                                            }
+                                            return $fallback;
+                                        };
 
-                                        $startDt   = $toDate($startRaw);
-                                        $endDt     = $toDate($endRaw);
-                                        $createdDt = $toDate($createdRaw);
+                                        // link id (prefer direct, then _joinData, then aliases)
+                                        if (empty($linkId)) {
+                                            $linkId = (int)(
+                                                $firstHit($L, ['link_id', ...$aliases['id']]) ??
+                                                $firstHit($J, ['id']) ??
+                                                0
+                                            );
+                                        }
+
+                                        // dates: direct → joinData → aliases
+                                        $startRaw = $firstHit($L, ['start_date', 'startDate'])
+                                            ?? $firstHit($J, ['start_date', 'startDate'])
+                                            ?? $firstHit($L, $aliases['start_date']);
+
+                                        $endRaw   = $firstHit($L, ['end_date', 'endDate'])
+                                            ?? $firstHit($J, ['end_date', 'endDate'])
+                                            ?? $firstHit($L, $aliases['end_date']);
+
+                                        $createdRaw = $firstHit($L, ['created', 'created_at'])
+                                            ?? $firstHit($J, ['created', 'created_at'])
+                                            ?? $firstHit($L, $aliases['created']);
+
+                                        $modifiedRaw = $firstHit($L, ['modified', 'modified_at', 'updated', 'updated_at'])
+                                            ?? $firstHit($J, ['modified', 'modified_at', 'updated', 'updated_at'])
+                                            ?? $firstHit($L, $aliases['modified']);
+
+                                        $startDt    = $toDate($startRaw);
+                                        $endDt      = $toDate($endRaw);
+                                        $createdDt  = $toDate($createdRaw);
                                         $modifiedDt = $toDate($modifiedRaw);
+
+                                        // raw hover text
+                                        $startTitle = $startRaw !== null ? (string)$startRaw : '∅';
+                                        $endTitle   = $endRaw   !== null ? (string)$endRaw   : '∅';
 
                                         $accountUrl = $this->Url->build([
                                             'controller' => 'Accounts',
@@ -335,6 +393,17 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                             ]),
                                         ]);
                                         ?>
+
+                                        <?php if ($DEV): ?>
+                                            <details style="margin:.5rem 0;">
+                                                <summary><strong>DEV:</strong> Dump for <?= h($display) ?> (link_id <?= h((string)$linkId) ?>)</summary>
+                                                <pre style="white-space:pre-wrap;font-size:.9rem;"><?php
+                                                    $dumpEntity = (is_object($L) && method_exists($L, 'toArray')) ? $L->toArray() : (array)$L;
+                                                    $dumpJoin   = (is_object($J) && method_exists($J, 'toArray')) ? $J->toArray() : (array)$J;
+                                                    echo h(print_r(['entity' => $dumpEntity, '_joinData' => $dumpJoin], true));
+                                                    ?></pre>
+                                            </details>
+                                        <?php endif; ?>
                                         <li class="asw-item sw-item" data-link-id="<?= $linkId ?>" data-swid="<?= $accountId ?>">
                                             <div class="asw-left">
                                                 <a class="asw-person" href="<?= $accountUrl ?>">
@@ -346,8 +415,15 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                                             </div>
 
                                             <div class="asw-right">
-                                                <span class="asw-chip"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
-                                                <span class="asw-chip"><?= __('End:') ?> <?= h($fmtDate($endDt)) ?></span>
+                                                <span class="asw-chip" title="raw: <?= h($startTitle) ?>"><?= __('Start:') ?> <?= h($fmtDate($startDt)) ?></span>
+                                                <?php
+                                                // Friendly text + tooltip when no end date is set
+                                                $endText = $endDt ? $fmtDate($endDt) : __('Until unassigned');
+                                                $endTip  = $endDt ? ('raw: ' . (string)$endTitle) : __('No end date — remains until unassigned');
+                                                ?>
+                                                <span class="asw-chip" title="<?= h($endTip) ?>">
+                                                    <?= __('End:') ?> <?= h($endText) ?>
+                                                </span>
 
                                                 <button
                                                     class="btn rf-btn btn-remove js-psw-remove"
@@ -492,65 +568,121 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         padding-top: 10px;
     }
     .asw-list {
-        .asw-list {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-        }
-        .asw-list-empty {
-            font-size: 0.95rem;
-            color: #6b7280;
-        }
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    .asw-list-empty {
+        font-size: 0.95rem;
+        color: #6b7280;
+    }
 
-        .asw-person-name {
-            font-size: 1rem;
-            font-weight: 500;
-        }
-        .asw-person-email {
-            font-size: 0.95rem;
-        }
+    .asw-person-name {
+        font-size: 1rem;
+        font-weight: 500;
+    }
+    .asw-person-email {
+        font-size: 0.95rem;
+    }
 
-        .asw-chip {
-            display: inline-flex;
-            align-items: center;
-            font-size: 0.95rem;
-        }
+    .asw-chip {
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.95rem;
+    }
 
-        .asw-link,
-        .asw-link--danger {
-            font-size: 0.95rem;
-        }
+    .asw-link,
+    .asw-link--danger {
+        font-size: 0.95rem;
+    }
 
-        .asw-empty {
-            margin-top: 30px;
-            text-align: center;
-        }
-        .asw-empty-text {
-            color: #6b7280;
-            font-size: 1rem;
-        }
-        .asw-right .btn.btn-remove {
-            border-radius: 999px;
-            border: 1px solid #b91c1c;
-            background: transparent;
-            color: #b91c1c;
-            height: 20px;
-            padding: 4px 10px;
-            font-size: 1rem;
-            line-height: 1;
-            font-weight: 500;
-            letter-spacing: 0.03em;
-            box-sizing: border-box;
-        }
+    .asw-empty {
+        margin-top: 30px;
+        text-align: center;
+    }
+    .asw-empty-text {
+        color: #6b7280;
+        font-size: 1rem;
+    }
+    .asw-right .btn.btn-remove {
+        border-radius: 999px;
+        border: 1px solid #b91c1c;
+        background: transparent;
+        color: #b91c1c;
+        height: 20px;
+        padding: 4px 10px;
+        font-size: 1rem;
+        line-height: 1;
+        font-weight: 500;
+        letter-spacing: 0.03em;
+        box-sizing: border-box;
+    }
 
-        .asw-right .btn.btn-remove:hover {
-            background: #fee2e2;
-            border-color: #b91c1c;
-            color: #7f1d1d;
-        }
+    .asw-right .btn.btn-remove:hover {
+        background: #fee2e2;
+        border-color: #b91c1c;
+        color: #7f1d1d;
+    }
 
 
 </style>
+
+<script>
+    (function(){
+        const OPEN_KEY = 'asw.openPid';
+        const EXP_KEY  = 'asw.expanded';
+        const SCROLL   = 'asw.scrollY';
+
+        function remember(pid, expanded=true){
+            if(!pid) return;
+            sessionStorage.setItem(OPEN_KEY, String(pid));
+            sessionStorage.setItem(EXP_KEY,  expanded ? 'true' : 'false');
+            sessionStorage.setItem(SCROLL,   String(window.scrollY || 0));
+        }
+
+        function rememberBy(el, expanded=true){
+            const card = el && el.closest ? el.closest('.asw-card') : null;
+            remember(card?.dataset?.participantId || '', expanded);
+        }
+
+        function setOpenState(card, expanded){
+            if(!card) return;
+            const details = card.querySelector('.task-card-details');
+            const toggle  = card.querySelector('.task-card-toggle');
+            if(!details) return;
+
+            if(expanded){
+                details.removeAttribute('hidden');
+                card.classList.add('is-open');
+                card.setAttribute('aria-expanded','true');
+                toggle?.setAttribute('aria-expanded','true');
+            }else{
+                details.setAttribute('hidden','hidden');
+                card.classList.remove('is-open');
+                card.setAttribute('aria-expanded','false');
+                toggle?.setAttribute('aria-expanded','false');
+            }
+        }
+
+        function restore(){
+            const pid = sessionStorage.getItem(OPEN_KEY);
+            if(!pid) return;
+            const sel = `.asw-card[data-participant-id="${(window.CSS&&CSS.escape)?CSS.escape(pid):pid}"]`;
+            const card = document.querySelector(sel);
+            if(!card) return;
+
+            const expanded = sessionStorage.getItem(EXP_KEY) === 'true';
+            setOpenState(card, expanded);
+
+            const y = parseInt(sessionStorage.getItem(SCROLL) || '0', 10);
+            if(!Number.isNaN(y)) setTimeout(()=>window.scrollTo(0,y), 0);
+        }
+
+        // expose helpers
+        window.ASWState = { remember, rememberBy, restore, setOpenState };
+    })();
+</script>
+
 
 <script>
     /* ===== Keep your existing hooks for modal + removal ===== */
@@ -567,6 +699,9 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         document.addEventListener('click', e=>{
             const btn = e.target.closest('.js-open-psw-add.psv-connect-btn');
             if(!btn) return;
+
+            // remember this card as open after reload
+            try { window.ASWState?.rememberBy(btn, true); } catch(_){}
 
             const pid   = btn.dataset.participantId;
             const pname = btn.dataset.participantName || '';
@@ -600,6 +735,8 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
 
             const linkId = btn.dataset.linkId;
             if (!linkId) return;
+            // keep this participant open after refresh
+            try { window.ASWState?.rememberBy(btn, true); } catch(_){}
 
             try {
                 const res = await fetch(<?= json_encode($this->Url->build(['controller' => 'ParticipantSupportWorkers','action' => 'unlink'])) ?>, {
@@ -662,6 +799,12 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                 card.setAttribute('aria-expanded', 'true');
                 if (toggle) toggle.setAttribute('aria-expanded', 'true');
             }
+
+            // persist current state
+            try {
+                var pid = card.dataset?.participantId || '';
+                if (pid) window.ASWState?.remember(pid, !isOpen);
+            } catch(_){}
         }
 
         document.addEventListener('click', function (e) {
@@ -770,6 +913,9 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
                     if (newPager && curPager) curPager.replaceWith(newPager);
 
                     history.replaceState(null, '', cleanUrl);
+
+                    // reopen the card we were on before the refresh
+                    try { window.ASWState?.restore(); } catch(_){}
                 })
                 .catch(err => {
                     if (err.name !== 'AbortError') searchForm.submit();
@@ -831,4 +977,6 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
             queueSearch(0);
         });
     })();
+    window.addEventListener('pageshow', () => { try{ window.ASWState?.restore(); }catch(_){ } });
+    document.addEventListener('DOMContentLoaded', () => { try{ window.ASWState?.restore(); }catch(_){ } });
 </script>

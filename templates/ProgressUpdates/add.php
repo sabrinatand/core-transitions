@@ -177,7 +177,6 @@ if ($locked && $activity) {
                     'spellcheck'  => 'true',
                     'required'    => true,
                     'data-min'    => 15,
-                    'data-words'  => 3,
                 ]) ?>
                 <small class="char-hint" data-for="support_provided"></small>
                 <small class="rf-error" data-error-for="support_provided" style="display:none;"></small>
@@ -195,7 +194,6 @@ if ($locked && $activity) {
                     'spellcheck'  => 'true',
                     'required'    => true,
                     'data-min'    => 15,
-                    'data-words'  => 3,
                 ]) ?>
                 <small class="char-hint" data-for="overall_wellbeing"></small>
                 <small class="rf-error" data-error-for="overall_wellbeing" style="display:none;"></small>
@@ -213,7 +211,6 @@ if ($locked && $activity) {
                     'spellcheck'  => 'true',
                     'required'    => true,
                     'data-min'    => 15,
-                    'data-words'  => 3,
                 ]) ?>
                 <small class="char-hint" data-for="progress_toward_goals"></small>
                 <small class="rf-error" data-error-for="progress_toward_goals" style="display:none;"></small>
@@ -231,7 +228,6 @@ if ($locked && $activity) {
                     'spellcheck'  => 'true',
                     'required'    => true,
                     'data-min'    => 15,
-                    'data-words'  => 3,
                 ]) ?>
                 <small class="char-hint" data-for="concerns"></small>
                 <small class="rf-error" data-error-for="concerns" style="display:none;"></small>
@@ -249,7 +245,6 @@ if ($locked && $activity) {
                     'spellcheck'  => 'true',
                     'required'    => true,
                     'data-min'    => 15,
-                    'data-words'  => 3,
                 ]) ?>
                 <small class="char-hint" data-for="action_taken"></small>
                 <small class="rf-error" data-error-for="action_taken" style="display:none;"></small>
@@ -267,7 +262,6 @@ if ($locked && $activity) {
                     'spellcheck'  => 'true',
                     'required'    => true,
                     'data-min'    => 15,
-                    'data-words'  => 3,
                 ]) ?>
                 <small class="char-hint" data-for="next_steps"></small>
                 <small class="rf-error" data-error-for="next_steps" style="display:none;"></small>
@@ -357,7 +351,6 @@ if ($locked && $activity) {
                     const T_angle        = <?= json_encode(__('Angle brackets are not allowed.')) ?>;
                     const T_required     = <?= json_encode(__('This field is required.')) ?>;
                     const T_minChars     = <?= json_encode(__('Please enter at least {0} characters.')) ?>;
-                    const T_minWords     = <?= json_encode(__('Please include at least {0} words.')) ?>;
                     const T_timeOrder    = <?= json_encode(__('Finish time must be later than or equal to start time.')) ?>;
 
                     const touched = new Set();
@@ -432,7 +425,6 @@ if ($locked && $activity) {
                     function checkText(el){
                         const v        = el.value || '';
                         const minChars = parseInt(el.dataset.min || '0', 10) || 0;
-                        const minWords = parseInt(el.dataset.words || '0', 10) || 0;
 
                         if (v === '') return { valid:false, message:T_required };
                         if (v.trim() === '') return { valid:false, message:T_onlySpaces };
@@ -441,9 +433,6 @@ if ($locked && $activity) {
                         if (hasControl(v))return { valid:false, message:T_invalidChars };
                         if (minChars > 0 && v.trim().length < minChars) {
                             return { valid:false, message: T_minChars.replace('{0}', String(minChars)) };
-                        }
-                        if (minWords > 0 && wordCount(v) < minWords) {
-                            return { valid:false, message: T_minWords.replace('{0}', String(minWords)) };
                         }
                         return { valid:true, message:'' };
                     }

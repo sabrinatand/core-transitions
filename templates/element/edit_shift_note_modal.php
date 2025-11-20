@@ -127,7 +127,7 @@ $locked = (bool)$activity;
                     'spellcheck' => 'true',
                     'required'   => true,
                     'data-min'   => 15,
-                    'data-words' => 3,
+                    'data-words' => 0,
                 ]) ?>
                 <small class="char-hint" data-for="support_provided"></small>
                 <small class="rf-error" data-error-for="support_provided" style="display:none;"></small>
@@ -144,7 +144,7 @@ $locked = (bool)$activity;
                     'spellcheck' => 'true',
                     'required'   => true,
                     'data-min'   => 15,
-                    'data-words' => 3,
+                    'data-words' => 0,
                 ]) ?>
                 <small class="char-hint" data-for="overall_wellbeing"></small>
                 <small class="rf-error" data-error-for="overall_wellbeing" style="display:none;"></small>
@@ -161,7 +161,7 @@ $locked = (bool)$activity;
                     'spellcheck' => 'true',
                     'required'   => true,
                     'data-min'   => 15,
-                    'data-words' => 3,
+                    'data-words' => 0,
                 ]) ?>
                 <small class="char-hint" data-for="progress_toward_goals"></small>
                 <small class="rf-error" data-error-for="progress_toward_goals" style="display:none;"></small>
@@ -178,7 +178,7 @@ $locked = (bool)$activity;
                     'spellcheck' => 'true',
                     'required'   => true,
                     'data-min'   => 15,
-                    'data-words' => 3,
+                    'data-words' => 0,
                 ]) ?>
                 <small class="char-hint" data-for="concerns"></small>
                 <small class="rf-error" data-error-for="concerns" style="display:none;"></small>
@@ -195,7 +195,7 @@ $locked = (bool)$activity;
                     'spellcheck' => 'true',
                     'required'   => true,
                     'data-min'   => 15,
-                    'data-words' => 3,
+                    'data-words' => 0,
                 ]) ?>
                 <small class="char-hint" data-for="action_taken"></small>
                 <small class="rf-error" data-error-for="action_taken" style="display:none;"></small>
@@ -212,7 +212,7 @@ $locked = (bool)$activity;
                     'spellcheck' => 'true',
                     'required'   => true,
                     'data-min'   => 15,
-                    'data-words' => 3,
+                    'data-words' => 0,
                 ]) ?>
                 <small class="char-hint" data-for="next_steps"></small>
                 <small class="rf-error" data-error-for="next_steps" style="display:none;"></small>
