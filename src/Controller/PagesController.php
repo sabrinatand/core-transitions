@@ -230,7 +230,7 @@ class PagesController extends AppController
                 }
             }
 
-            // Upcoming activities — 也要隐藏 on_hold
+            // Upcoming activities
             $A       = $Activities->getAlias(); // 'Activities'
             $today   = FrozenDate::today();
             $nowTime = FrozenTime::now()->format('H:i:s');
@@ -265,7 +265,7 @@ class PagesController extends AppController
                 ->limit(5)
                 ->all();
 
-            // Support team（保持不变）
+            // Support team
             $PSW = $this->fetchTable('ParticipantSupportWorkers');
 
             $swIdRows = $PSW->find()
@@ -497,27 +497,6 @@ class PagesController extends AppController
                 $goalProgress = ['pct' => $pct, 'done' => $done, 'total' => $total, 'basis' => $basis];
             }
 
-            $photoAlbum = [];
-            $q = trim((string)($this->request->getQuery('q') ?? ''));
-            if ($selectedParticipant) {
-                $Photos = $this->fetchTable('Photos');
-                $photoQ = $Photos->find()
-                    ->select(['id', 'participant_id', 'caption', 'created'])
-                    ->where([
-                        'participant_id' => $selectedParticipant->id,
-                        'is_visible'     => 1,
-                    ])
-                    ->orderByDesc('created');
-
-                if ($q !== '') {
-                    $photoQ->where(['caption LIKE' => '%' . $q . '%']);
-                }
-                $photoAlbum = $photoQ->all();
-                foreach ($photoAlbum as $ph) {
-                    $ph->set('uploaded_at', $ph->created ?? null);
-                }
-            }
-
             $recentUpdates = [];
             $hasNextUpdates = false;
             if (!empty($guardianPids)) {
@@ -582,8 +561,6 @@ class PagesController extends AppController
                 'selectedParticipantId',
                 'primaryGoal',
                 'goalProgress',
-                'photoAlbum',
-                'q',
                 'recentUpdates',
                 'hasNextUpdates',
                 'newsEvents'
