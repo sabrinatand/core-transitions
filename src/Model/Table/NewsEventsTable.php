@@ -36,16 +36,11 @@ class NewsEventsTable extends Table
                 'message' => __('Angle brackets are not allowed.'),
             ]);
 
-        // Slug
+        // Slug (optional, auto-generated from title if left blank)
         $validator
             ->scalar('slug')
             ->maxLength('slug', 80, __('Slug must be 80 characters or fewer.'))
-            ->requirePresence('slug', 'create')
-            ->notEmptyString('slug', __('Slug is required.'))
-            ->add('slug', 'validFormat', [
-                'rule'    => ['custom', '/^[a-z0-9\-]+$/'],
-                'message' => __('Only a–z, 0–9, and hyphens are allowed.'),
-            ]);
+            ->allowEmptyString('slug');
 
         // Kind
         $validator
