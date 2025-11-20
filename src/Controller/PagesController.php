@@ -239,9 +239,16 @@ class PagesController extends AppController
                 ->where([
                     $A . '.participant_id' => $participant->id,
                     $A . '.status !='      => 'on_hold',
+
+                    //only show truly "upcoming" states
+                    $A . '.status IN'      => ['scheduled', 'in_progress'],
                 ])
                 ->where([
                     'OR' => [
+                        // include undated activities, but keep them after dated ones via ordering
+                        [$A . '.activity_date IS' => null],
+
+                        // existing upcoming logic
                         [$A . '.activity_date >' => $today],
                         [
                             $A . '.activity_date' => $today,
@@ -257,10 +264,16 @@ class PagesController extends AppController
                     'NdisGoals' => fn($q) => $q->select(['id', 'title']),
                 ])
                 ->orderBy([
-                    $A . '.activity_date'      => 'ASC',
-                    $A . '.start_time IS NULL' => 'ASC',
-                    $A . '.start_time'         => 'ASC',
-                    $A . '.created'            => 'ASC',
+                    // force dated first (NULLs last)
+                    $A . '.activity_date IS NULL' => 'ASC',
+                    $A . '.activity_date'         => 'ASC',
+
+                    // keep your time + stability ordering
+                    $A . '.start_time IS NULL'    => 'ASC',
+                    $A . '.start_time'            => 'ASC',
+                    $A . '.created'               => 'ASC',
+                    $A . '.id'                    => 'ASC', // tiny tie-breaker
+
                 ])
                 ->limit(5)
                 ->all();
