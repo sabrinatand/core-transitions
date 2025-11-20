@@ -251,18 +251,16 @@ $getProp = function($obj, string $path, $fallback = null) {
     <section class="gdb-updates">
         <div class="section-heading">
             <h2 class="section-h2"><?= __('Recent Updates') ?></h2>
-            <a class="link-underline"
-               href="<?= $this->Url->build(['controller' => 'Pages', 'action' => 'recentUpdates']) ?>">
-                <?= __('Show All Updates') ?>
-            </a>
+
         </div>
 
-        <div class="card card--flush">
+        <div class="card card--flush gdb-updates-card">
             <?php if (empty($previewUpdates)): ?>
                 <div class="empty-state">
                     <p class="muted"><?= __('No recent updates available.') ?></p>
                 </div>
             <?php else: ?>
+            <div class="updates-scroll">
                 <ul class="updates-list">
                     <?php foreach ($previewUpdates as $a): ?>
                         <?php
@@ -394,30 +392,32 @@ $getProp = function($obj, string $path, $fallback = null) {
                             </div>
                         </li>
                     <?php endforeach; ?>
-
                 </ul>
+            </div>
             <?php endif; ?>
         </div>
     </section>
 
 
     <!-- Linked participants + active goals -->
-    <section class="gdb-linked">
-        <div class="section-heading">
-            <h2 class="section-h2"><?= __('Your Linked Participants') ?></h2>
-        </div>
+        <section class="gdb-linked">
+            <div class="section-heading">
+                <h2 class="section-h2"><?= __('Your Linked Participants') ?></h2>
+            </div>
 
-        <div class="card card--flush">
-            <?php
-            $hasParticipants = (is_array($participants) && count($participants) > 0)
-                || (is_object($participants) && method_exists($participants, 'count') && $participants->count() > 0);
-            ?>
-            <?php if (!$hasParticipants): ?>
-                <div class="empty-state">
-                    <p class="muted"><?= __('No linked participants were found for your account.') ?></p>
-                </div>
-            <?php else: ?>
-                <?php foreach ($participants as $p): ?>
+            <div class="card card--flush gdb-linked-card">
+                <?php
+                $hasParticipants = (is_array($participants) && count($participants) > 0)
+                    || (is_object($participants) && method_exists($participants, 'count') && $participants->count() > 0);
+                ?>
+                <?php if (!$hasParticipants): ?>
+                    <div class="empty-state">
+                        <p class="muted"><?= __('No linked participants were found for your account.') ?></p>
+                    </div>
+                <?php else: ?>
+                    <!-- 🔽 scrollable area -->
+                    <div class="gdb-linked-scroll">
+                        <?php foreach ($participants as $p): ?>
                     <?php
                     $pfn = (string)($p->first_name ?? '');
                     $pln = (string)($p->last_name ?? '');
@@ -431,22 +431,32 @@ $getProp = function($obj, string $path, $fallback = null) {
                     }
                     $pid = (int)($p->id ?? 0);
                     ?>
-                    <?php foreach ($participants as $p): ?>
-                        <?php
-                        $pfn   = (string)($p->first_name ?? '');
-                        $pln   = (string)($p->last_name ?? '');
-                        $pname = trim("$pfn $pln");
-                        $pGoals = (array)($p->ndis_goals ?? []);
+                            <?php
+                            $pfn   = (string)($p->first_name ?? '');
+                            $pln   = (string)($p->last_name ?? '');
+                            $pname = trim("$pfn $pln");
+                            $pGoals = (array)($p->ndis_goals ?? []);
 
-                        $activeGoals = [];
-                        foreach ($pGoals as $g) {
-                            $gs = (string)($g->status ?? '');
-                            if (in_array($gs, $activeStatuses, true)) {
-                                $activeGoals[] = $g;
+                            // Build displayable goals:
+                            // - include active statuses (planned / in_progress / on_hold)
+                            // - ALSO include completed/done/complete IF a “show on dashboard” flag is set on the goal
+                            $displayGoals = [];
+                            foreach ($pGoals as $g) {
+                                $gs = strtolower((string)($g->status ?? ''));
+                                $showFlag = (int)($g->show_on_participant_dashboard
+                                    ?? $g->show_on_dashboard
+                                    ?? $g->show_on_guardian_dashboard
+                                    ?? 0);
+
+                                if (in_array($gs, $activeStatuses, true)) {
+                                    $displayGoals[] = $g;
+                                    continue;
+                                }
+                                if (($gs === 'completed' || $gs === 'done' || $gs === 'complete') && $showFlag) {
+                                    $displayGoals[] = $g;
+                                }
                             }
-                        }
-                        $pid = (int)($p->id ?? 0);
-
+                            $pid = (int)($p->id ?? 0);
                         // Optional meta line: gender + age if you have them on the entity
                         $gender   = (string)($p->gender ?? '');
                         $ageYears = $p->age_years ?? null; // e.g. computed in query; otherwise this will just be null
@@ -487,32 +497,54 @@ $getProp = function($obj, string $path, $fallback = null) {
                                     </div>
                                 </div>
 
-                                <?php if (empty($activeGoals)): ?>
+                                <?php if (empty($displayGoals)): ?>
                                     <p class="muted" style="margin-top:8px;">
-                                        <?= __('No active goals available for this participant.') ?>
+                                        <?= __('No goals to display for this participant.') ?>
                                     </p>
                                 <?php else: ?>
-                                    <?php foreach ($activeGoals as $idx => $g): ?>
+                                    <?php foreach ($displayGoals as $idx => $g): ?>
                                         <?php
-                                        // keep your existing progress logic
-                                        if (isset($g->progress_pct)) {
-                                            $pp = (int)max(0, min(100, (int)$g->progress_pct));
+                                        // --- PROGRESS (robust) ---
+                                        // Prefer controller-supplied counters when present; fall back to activities list.
+                                        $ta = (int)($g->total_activities ?? 0);
+                                        $ca = (int)($g->completed_activities ?? 0);
+
+                                        if ($ta > 0) {
+                                            $totalActivities     = $ta;
+                                            $completedActivities = max(0, min($ca, $ta));
                                         } else {
-                                            $tm = (int)($g->total_milestones ?? 0);
-                                            $cm = (int)($g->completed_milestones ?? 0);
-                                            $ta = (int)($g->total_activities ?? 0);
-                                            $ca = (int)($g->completed_activities ?? 0);
-                                            if ($tm > 0)       $pp = (int)round($cm * 100 / $tm);
-                                            elseif ($ta > 0)   $pp = (int)round($ca * 100 / $ta);
-                                            else               $pp = ((string)$g->status === 'completed') ? 100 : 0;
+                                            $activities = $g->activities;
+                                            if ($activities instanceof \Traversable) {
+                                                $activities = iterator_to_array($activities);
+                                            } elseif (!is_array($activities)) {
+                                                $activities = (array)$activities;
+                                            }
+                                            $totalActivities     = count($activities);
+                                            $completedActivities = 0;
+                                            $doneStatuses = ['done','completed','complete'];
+                                            foreach ($activities as $a) {
+                                                $st = strtolower(trim((string)($a->status ?? '')));
+                                                if (in_array($st, $doneStatuses, true)) {
+                                                    $completedActivities++;
+                                                }
+                                            }
                                         }
+
+                                        // Use precomputed progress_pct if provided; otherwise derive from counts.
+                                        $pp = (int)($g->progress_pct ?? (
+                                        $totalActivities > 0 ? round($completedActivities * 100 / $totalActivities) : 0
+                                        ));
+
+                                        // If goal itself is marked completed, force 100%.
+                                        if (in_array(strtolower((string)($g->status ?? '')),
+                                            ['completed','complete','done'], true)) {
+                                            $pp = 100;
+                                        }
+                                        $pp = max(0, min(100, $pp)); // clamp
+
                                         $gt      = (string)($g->title ?? '(Untitled)');
                                         $gs      = (string)($g->status ?? '');
                                         $desc    = (string)($g->description ?? '');
-                                        $tMil    = (int)($g->total_milestones ?? 0);
-                                        $cMil    = (int)($g->completed_milestones ?? 0);
-                                        $tAct    = (int)($g->total_activities ?? 0);
-                                        $cAct    = (int)($g->completed_activities ?? 0);
                                         $tdate   = $g->target_date ?? null;
                                         $tdateStr = $safeFormatDate($tdate);
                                         ?>
@@ -537,10 +569,8 @@ $getProp = function($obj, string $path, $fallback = null) {
                                             </div>
 
                                             <div class="lp-goal-meta-row">
-                                                <?php if ($tMil > 0): ?>
-                                                    <span><?= __('Milestones: {0}/{1}', $cMil, $tMil) ?></span>
-                                                <?php elseif ($tAct > 0): ?>
-                                                    <span><?= __('Activities: {0}/{1}', $cAct, $tAct) ?></span>
+                                                <?php if ($totalActivities > 0): ?>
+                                                    <span><?= __('Activities: {0}/{1}', $completedActivities, $totalActivities) ?></span>
                                                 <?php endif; ?>
                                                 <?php if ($tdateStr !== ''): ?>
                                                     <span>• <?= __('Target: {0}', $tdateStr) ?></span>
@@ -569,16 +599,15 @@ $getProp = function($obj, string $path, $fallback = null) {
                                             </div>
                                         </div>
                                     <?php endforeach; ?>
+
                                 <?php endif; ?>
                             </div>
                         </article>
-                    <?php endforeach; ?>
-
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
-    </section>
-    </div> <!-- end .gdb-main -->
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </section>
 
 
 
@@ -801,7 +830,23 @@ $getProp = function($obj, string $path, $fallback = null) {
 
 <style>
 
-    /* === ORIGINAL BLOCK (kept as-is) === */
+    :root {
+        --gdb-panel-height: 360px;
+    }
+
+    .gdb-linked-card {
+        max-height: var(--gdb-panel-height);
+        display: flex;
+        flex-direction: column;
+    }
+
+    .gdb-linked-card .gdb-linked-scroll {
+        margin-top: 4px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+
+
 
     .gdb-shell{
         display:flex;
@@ -822,10 +867,9 @@ $getProp = function($obj, string $path, $fallback = null) {
         order: 1;
     }
     .gdb-main.has-news > .gdb-updates{
-        grid-column: 2;
-        order: 2;
+        grid-column: 1 / -1;   /* span from left to right – both columns */
+        order: 2;              /* come after the top row */
     }
-
     @media (max-width:980px){
         .gdb-main.has-news{
             grid-template-columns:1fr;
@@ -836,10 +880,48 @@ $getProp = function($obj, string $path, $fallback = null) {
         }
     }
 
+    .gdb-updates .update-participant {
+        font-size: 1.6rem;
+        font-weight: 700;
+    }
+    .gdb-updates .update-date {
+        font-size: 0.95rem;
+    }
+    .gdb-updates .update-activity {
+        font-size: 1.05rem;
+        font-weight: 600;
+    }
+    .gdb-updates .update-goal {
+        font-size: 0.95rem;
+    }
+
+    .gdb-updates .update-desc {
+        font-size: 1.15rem;
+        line-height: 1.5;
+    }
+    .gdb-updates .update-notes__title {
+        font-size: 1.1rem;
+        font-weight: 600;
+    }
+
+    .gdb-updates .shift-note__label {
+        font-size: 1rem;
+    }
+
+    .gdb-updates .shift-note__body {
+        font-size: 1.25rem;
+        line-height: 1.45;
+    }
+
+    /* "View Activity" button text */
+    .gdb-updates .update-actions .btn {
+        font-size: 0.95rem;
+    }
     .gdb-title{margin:0}
     .gdb-greeting h2{margin:.25rem 0 0}
     .muted{color:#6b7280}
     .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+
 
     /* Buttons (compact) */
     .btn{
@@ -926,8 +1008,30 @@ $getProp = function($obj, string $path, $fallback = null) {
         outline-offset:2px;
     }
     .card--flush{ padding:8px; }
+    /* Card itself: fixed height, everything inside can scroll */
+    .gdb-updates-card {
+        max-height: 360px;          /* tweak this value if you want taller/shorter */
+        display: flex;
+        flex-direction: column;
+    }
 
-    .updates-list{ list-style:none; padding:0; margin:0; display:grid; gap:12px; }
+    /* Scroll area inside the card (only the list scrolls, heading stays fixed) */
+    .gdb-updates-card .updates-scroll {
+        margin-top: 4px;
+        overflow-y: auto;
+        padding-right: 4px;         /* small gutter so scrollbar doesn't hug text */
+    }
+
+    /* Make the updates list a single column, top-to-bottom */
+    .updates-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;     /* 1 column only */
+        gap: 12px;
+    }
+
     /* Recent updates – new top row layout */
     .update-card{
         border:1px solid #eef2f7;
@@ -1134,6 +1238,7 @@ $getProp = function($obj, string $path, $fallback = null) {
         grid-template-columns: 1fr;
         gap:16px;
         align-items:start;
+        padding-bottom: 56px;
     }
     .gdb-shell > .gdb-header{ grid-column: 1 / -1; }
 

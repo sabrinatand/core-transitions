@@ -134,19 +134,22 @@ $fmtDateOrdinal = function ($v, string $fallback = '—') {
         <div class="accv-avatar" aria-hidden="true"><?= h($initial) ?></div>
 
         <div class="accv-header">
-            <h2 class="accv-name">
-                <?= h($displayName) ?>
+            <div class="accv-title-row">
+                <h2 class="accv-name">
+                    <?= h($displayName) ?>
+                </h2>
                 <span class="status-dot <?= $account->is_active ? 'on' : 'off' ?>"
                       title="<?= $account->is_active ? h(__('Active')) : h(__('Inactive')) ?>"></span>
-            </h2>
-            <div class="accv-sub">
-    <span
-        class="<?= h($roleChipClass) ?>"
-        style="<?= $isSuper ? 'background:#fccaca;color:#5e1d1d;border:none;' : '' ?>"
-    ><?= h($isSuper ? __('Super Admin') : ($roleLabels[$account->role] ?? $account->role)) ?></span>
             </div>
 
+            <div class="accv-sub">
+        <span
+            class="<?= h($roleChipClass) ?>"
+            style="<?= $isSuper ? 'background:#fccaca;color:#5e1d1d;border:none;' : '' ?>"
+        ><?= h($isSuper ? __('Super Admin') : ($roleLabels[$account->role] ?? $account->role)) ?></span>
+            </div>
         </div>
+
 
         <div class="accv-body">
             <div class="field-grid">

@@ -240,6 +240,81 @@
     width:100%;
     height:120px; }
 .timeline-svg image { pointer-events: none; }
+/* Custom tooltip card for goal timeline */
+.timeline-tip{
+    position: fixed;
+    z-index: 9999;
+    padding: 8px 10px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 10px 22px rgba(15,23,42,0.16);
+    font-size: 12px;
+    line-height: 1.4;
+    color: #111827;
+    min-width: 160px;
+    pointer-events: none;
+}
+
+.timeline-tip__title{
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.timeline-tip__status-row{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #6b7280;
+}
+
+.timeline-tip__dot{
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #9ca3af; /* default */
+}
+
+/* Colour status dot */
+.timeline-tip--completed .timeline-tip__dot{
+    background: #22c55e;  /* green */
+}
+.timeline-tip--pending .timeline-tip__dot{
+    background: #f59e0b;  /* amber */
+}
+
+/* Optional tiny arrow under the tooltip */
+.timeline-tip::after{
+    content: "";
+    position: absolute;
+    left: 16px;
+    top: 100%;
+    border-width: 6px 6px 0 6px;
+    border-style: solid;
+    border-color: #e5e7eb transparent transparent transparent;
+}
+.timeline-tip::before{
+    content: "";
+    position: absolute;
+    left: 17px;
+    top: 100%;
+    border-width: 5px 5px 0 5px;
+    border-style: solid;
+    border-color: #ffffff transparent transparent transparent;
+}
+
+/* Node hover = slight lift only */
+.timeline-svg .node{
+    transform-origin: center;
+    transform-box: fill-box;
+    transition: transform 0.18s ease;
+    cursor: pointer;
+}
+.timeline-svg .node:hover,
+.timeline-svg .node:focus-visible{
+    transform: translateY(-4px);
+}
 
 
 .goal-footer{

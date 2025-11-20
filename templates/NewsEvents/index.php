@@ -15,9 +15,7 @@ $keep = [
     'q'       => $this->request->getQuery('q'),
     'sort_by' => $this->request->getQuery('sort_by', 'newest'),
 ];
-$bodyPlain = trim(strip_tags($it->body ?? ''));
-$limitChars = 90; // tweak this if needed
-$needsReadMore = mb_strwidth($bodyPlain) > $limitChars;
+$limitChars = 90;
 ?>
 
 <section class="adb-shell container gp-shell">
@@ -35,10 +33,12 @@ $needsReadMore = mb_strwidth($bodyPlain) > $limitChars;
     </div>
 
     <!-- Toolbar (tabs + search + filters + new) -->
-    <div class="tools-right" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-
-        <!-- Tabs (left side) -->
-        <nav class="tabs-nav" role="tablist" aria-label="<?= h(__('Post type filters')) ?>" style="margin-right:auto;">
+    <!-- Toolbar (tabs under heading, same as Accounts) -->
+    <div class="acct-toolbar">
+        <!-- Tabs (left) -->
+        <nav class="tabs-nav"
+             role="tablist"
+             aria-label="<?= h(__('Post type filters')) ?>">
             <?php foreach ($tabs as $key => $label) :
                 $isActive = ($kind === $key);
                 echo $this->Html->link(
@@ -53,104 +53,108 @@ $needsReadMore = mb_strwidth($bodyPlain) > $limitChars;
             endforeach; ?>
         </nav>
 
-        <!-- Search -->
-        <?= $this->Form->create(null, [
-            'type' => 'get',
-            'url'  => ['action' => 'index'],
-            'class' => 'search-form',
-            'role'  => 'search',
-            'id'    => 'news-search-form',
-            'autocomplete' => 'off',
-        ]) ?>
-        <?= $this->Form->hidden('kind', ['value' => $kind]) ?>
-        <?= $this->Form->hidden('sort_by', ['value' => $this->request->getQuery('sort_by', 'newest')]) ?>
+        <!-- Right side: search + filters + new -->
+        <div class="tools-right">
+            <!-- Search -->
+            <?= $this->Form->create(null, [
+                'type' => 'get',
+                'url'  => ['action' => 'index'],
+                'class' => 'search-form',
+                'role'  => 'search',
+                'id'    => 'news-search-form',
+                'autocomplete' => 'off',
+            ]) ?>
+            <?= $this->Form->hidden('kind', ['value' => $kind]) ?>
+            <?= $this->Form->hidden('sort_by', ['value' => $this->request->getQuery('sort_by', 'newest')]) ?>
 
-        <div class="search">
-            <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
-            <input
-                class="search-input"
-                type="search"
-                name="q"
-                value="<?= h($this->request->getQuery('q') ?? '') ?>"
-                placeholder="<?= __('Search by title or content') ?>"
-                aria-label="<?= __('Search posts') ?>"
-                autocomplete="off"
-                style="min-width:260px;"
-                maxlength="80"
-            />
-        </div>
-        <?= $this->Form->end() ?>
-
-        <!-- Filters popover (styled like Activities) -->
-        <div class="filters-wrap" style="position:relative;">
-            <button
-                id="newsFiltersBtn"
-                class="btn-icon-filter"
-                type="button"
-                aria-label="<?= h(__('Filters')) ?>"
-                title="<?= h(__('Filters')) ?>"
-            >
-                <img
-                    src="<?= $this->Url->image('icons/sort.png') ?>"
-                    alt=""
-                    width="18"
-                    height="18"
+            <div class="search">
+                <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
+                <input
+                    class="search-input"
+                    type="search"
+                    name="q"
+                    value="<?= h($this->request->getQuery('q') ?? '') ?>"
+                    placeholder="<?= __('Search by title or content') ?>"
+                    aria-label="<?= __('Search posts') ?>"
+                    autocomplete="off"
+                    style="min-width:260px;"
+                    maxlength="80"
                 />
-            </button>
-
-            <div
-                id="newsFilterPopover"
-                class="filter-popover"
-                aria-hidden="true"
-                style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:260px;z-index:20;"
-            >
-                <?= $this->Form->create(null, [
-                    'type' => 'get',
-                    'url'  => ['action' => 'index'],
-                    'class' => 'filter-form',
-                    'id'    => 'news-filter-form',
-                    'autocomplete' => 'off',
-                ]) ?>
-                <?= $this->Form->hidden('kind', ['value' => $kind]) ?>
-                <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
-
-                <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
-                    <div class="form-group">
-                        <?= $this->Form->control('sort_by', [
-                            'label'   => __('Sort By'),
-                            'options' => [
-                                'newest' => __('Newest'),
-                                'oldest' => __('Oldest'),
-                                'az'     => __('Title A–Z'),
-                                'za'     => __('Title Z–A'),
-                            ],
-                            'default' => $this->request->getQuery('sort_by', 'newest'),
-                            'class'   => 'form-select',
-                        ]) ?>
-                    </div>
-                </div>
-
-                <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
-                    <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
-                    <a
-                        href="<?= $this->Url->build(['action' => 'index', '?' => ['kind' => $kind]]) ?>"
-                        class="btn rf-btn"
-                        role="button"
-                    ><?= __('Clear') ?></a>
-                </div>
-                <?= $this->Form->end() ?>
             </div>
-        </div>
+            <?= $this->Form->end() ?>
 
-        <!-- New post (same position as + New Activity) -->
-        <?php if ($this->Identity->isLoggedIn() && $this->Identity->get('role') === 'admin') : ?>
-            <?= $this->Html->link(
-                __('+ New Post'),
-                ['action' => 'add'],
-                ['class' => 'btn rf-btn primary'],
-            ) ?>
-        <?php endif; ?>
+            <!-- Filters popover -->
+            <div class="filters-wrap" style="position:relative;">
+                <button
+                    id="newsFiltersBtn"
+                    class="btn-icon-filter"
+                    type="button"
+                    aria-label="<?= h(__('Filters')) ?>"
+                    title="<?= h(__('Filters')) ?>"
+                >
+                    <img
+                        src="<?= $this->Url->image('icons/sort.png') ?>"
+                        alt=""
+                        width="18"
+                        height="18"
+                    />
+                </button>
+
+                <div
+                    id="newsFilterPopover"
+                    class="filter-popover"
+                    aria-hidden="true"
+                    style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #eee6d9;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.08);padding:12px;min-width:260px;z-index:20;"
+                >
+                    <?= $this->Form->create(null, [
+                        'type' => 'get',
+                        'url'  => ['action' => 'index'],
+                        'class' => 'filter-form',
+                        'id'    => 'news-filter-form',
+                        'autocomplete' => 'off',
+                    ]) ?>
+                    <?= $this->Form->hidden('kind', ['value' => $kind]) ?>
+                    <?= $this->Form->hidden('q', ['value' => $this->request->getQuery('q')]) ?>
+
+                    <div class="filter-pop-grid" style="display:grid;grid-template-columns:1fr;gap:10px;">
+                        <div class="form-group">
+                            <?= $this->Form->control('sort_by', [
+                                'label'   => __('Sort By'),
+                                'options' => [
+                                    'newest' => __('Newest'),
+                                    'oldest' => __('Oldest'),
+                                    'az'     => __('Title A–Z'),
+                                    'za'     => __('Title Z–A'),
+                                ],
+                                'default' => $this->request->getQuery('sort_by', 'newest'),
+                                'class'   => 'form-select',
+                            ]) ?>
+                        </div>
+                    </div>
+
+                    <div class="filter-pop-actions" style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end;">
+                        <button class="btn rf-btn primary" type="submit"><?= __('Apply') ?></button>
+                        <a
+                            href="<?= $this->Url->build(['action' => 'index', '?' => ['kind' => $kind]]) ?>"
+                            class="btn rf-btn"
+                            role="button"
+                        ><?= __('Clear') ?></a>
+                    </div>
+                    <?= $this->Form->end() ?>
+                </div>
+            </div>
+
+            <!-- New post -->
+            <?php if ($this->Identity->isLoggedIn() && $this->Identity->get('role') === 'admin') : ?>
+                <?= $this->Html->link(
+                    __('+ New Post'),
+                    ['action' => 'add'],
+                    ['class' => 'btn rf-btn primary'],
+                ) ?>
+            <?php endif; ?>
+        </div>
     </div>
+
 
     <!-- Cards grid (similar spacing to Activities cards) -->
     <?php if (!$items->count()) : ?>
@@ -160,22 +164,32 @@ $needsReadMore = mb_strwidth($bodyPlain) > $limitChars;
     <?php else : ?>
         <div class="news-grid">
             <?php foreach ($items as $it) : ?>
+                <?php
+                // Image with placeholder fallback
+                $imgPath = !empty($it->image_path)
+                    ? ltrim((string)$it->image_path, '/')
+                    : 'placeholder.png';
+
+                $imgAlt = $it->image_alt ?: $it->title;
+
+                // Plain-text body + "read more" logic
+                $bodyPlain     = trim(strip_tags((string)($it->body ?? '')));
+                $needsReadMore = mb_strwidth($bodyPlain) > $limitChars;
+                ?>
                 <article class="card news-card">
-                    <?php if (!empty($it->image_path)) : ?>
-                        <a class="news-media" href="<?= $this->Url->build(['action' => 'view', $it->slug]) ?>">
-                            <?= $this->Html->image($it->image_path, [
-                                'alt'     => $it->image_alt ?: $it->title,
-                                'loading' => 'lazy',
-                            ]) ?>
-                        </a>
-                    <?php endif; ?>
+                    <a class="news-media" href="<?= $this->Url->build(['action' => 'view', $it->slug]) ?>">
+                        <?= $this->Html->image($imgPath, [
+                            'alt'     => $imgAlt,
+                            'loading' => 'lazy',
+                        ]) ?>
+                    </a>
 
                     <h3 class="news-title">
-    <span class="news-title-text">
-        <a href="<?= $this->Url->build(['action' => 'view',$it->slug]) ?>">
-                <?= h($it->title) ?>
-        </a>
-    </span>
+            <span class="news-title-text">
+                <a href="<?= $this->Url->build(['action' => 'view', $it->slug]) ?>">
+                    <?= h($it->title) ?>
+                </a>
+            </span>
                         <?php if ($it->kind === 'event') : ?>
                             <span class="chip chip-blue small"><?= __('Event') ?></span>
                         <?php else : ?>
@@ -183,15 +197,14 @@ $needsReadMore = mb_strwidth($bodyPlain) > $limitChars;
                         <?php endif; ?>
                     </h3>
 
-
                     <div class="news-meta muted">
                         <?= h($it->created?->i18nFormat('dd MMM yyyy')) ?>
                     </div>
 
                     <p class="news-excerpt">
-    <span class="news-excerpt-text">
-        <?= h($bodyPlain) ?>
-    </span>
+            <span class="news-excerpt-text">
+                <?= h($bodyPlain) ?>
+            </span>
 
                         <?php if ($needsReadMore): ?>
                             <a
@@ -203,14 +216,9 @@ $needsReadMore = mb_strwidth($bodyPlain) > $limitChars;
                         <?php endif; ?>
                     </p>
 
-
-                    <div>
-                        <a class="link" href="<?= $this->Url->build(['action' => 'view',$it->slug]) ?>">
-                            <?= h(__('Read more')) ?>
-                        </a>
-                    </div>
                 </article>
             <?php endforeach; ?>
+
         </div>
     <?php endif; ?>
 

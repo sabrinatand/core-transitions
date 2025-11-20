@@ -609,7 +609,7 @@ $sort   = (string)($this->request->getQuery('sort')   ?? '');    // '' | name_as
         border: 1px solid #b91c1c;
         background: transparent;
         color: #b91c1c;
-        height: 20px;
+        height: 10px;
         padding: 4px 10px;
         font-size: 1rem;
         line-height: 1;
