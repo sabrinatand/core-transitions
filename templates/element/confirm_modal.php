@@ -58,4 +58,37 @@
     .confirm-sub{ margin:0 auto; max-width:40ch; text-align:center; color:#6b7280; font-size:15px; line-height:1.5; }
     .confirm-actions{ display:flex; gap:16px; justify-content:center; margin-top:24px; } /* centered row */
     .pill{ border-radius: var(--btn-radius-pill); }
+    /* --- Confirm modal buttons --- */
+    .confirm-skin .confirm-actions .btn{
+        display: inline-flex;          /* stop full-width block buttons */
+        align-items: center;
+        justify-content: center;
+        padding: 10px 26px;            /* pill size like your mockup */
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        border-radius: var(--btn-radius-pill);
+        width: auto;                   /* override any width:100% */
+        min-width: 110px;              /* so Confirm looks a bit wider */
+    }
+
+    /* Cancel – white pill with light border */
+    .confirm-skin .btn-outline{
+        background: #ffffff;
+        color: #4b5563;
+        border: 1px solid #e5e7eb;
+    }
+
+    /* Confirm – brown pill */
+    .confirm-skin .btn-danger{
+        background: var(--btn-brown-bg);
+        color: var(--btn-brown-text);
+        border: 1px solid var(--btn-brown-ol);
+    }
+
+    .confirm-skin .btn-danger:hover{
+        filter: brightness(0.95);
+    }
+
 </style>
