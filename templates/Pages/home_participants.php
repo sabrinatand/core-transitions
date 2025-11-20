@@ -176,8 +176,16 @@ $participantEntry = '/';
                         $totalMil = (int)($g->total_milestones ?? 0);
                         $doneMil  = (int)($g->completed_milestones ?? 0);
 
-                        $actDone  = (int)($g->completed_activities ?? $doneMil);
-                        $actTotal = (int)($g->total_activities ?? ($totalMil > 0 ? $totalMil : max($doneMil, 5)));
+                        $rawActTotal = (int)($g->total_activities ?? 0);
+                        $rawActDone  = (int)($g->completed_activities ?? $doneMil);
+
+                        // "Real" activity / milestone presence
+                        $hasAnyActivity = ($rawActTotal > 0 || $totalMil > 0);
+
+                        // What we show in the footer
+                        $actDone  = $hasAnyActivity ? $rawActDone : 0;
+                        $actTotal = $hasAnyActivity ? ($rawActTotal > 0 ? $rawActTotal : $totalMil) : 0;
+                        $hasActivities = ($actDone > 0 || $actTotal > 0);
 
                         $safeTarget = '';
                         if (!empty($g->target_date)) {
@@ -188,16 +196,23 @@ $participantEntry = '/';
                             }
                         }
 
-                        // Build nodes for the timeline (prefer activities if present on $g)
-                        $nodes = (array)($g->timeline_nodes ?? []);
-                        if (!$nodes) {
-                            // Fallback: synthesize nodes from counts
-                            $tot   = max(5, (int)($g->total_activities ?? 0), (int)($g->total_milestones ?? 0));
-                            $doneN = (int)($g->completed_activities ?? $g->completed_milestones ?? 0);
-                            for ($k=0;$k<$tot;$k++){
-                                $nodes[] = ['is_milestone' => 0, 'status' => $k < $doneN ? 'done' : 'scheduled'];
+                        // Build nodes for the timeline ONLY if we have any activities/milestones
+                        $nodes = [];
+                        if ($hasAnyActivity) {
+                            $nodes = (array)($g->timeline_nodes ?? []);
+                            if (!$nodes) {
+                                // Fallback: synthesize nodes from counts
+                                $tot   = max(5, $rawActTotal, $totalMil);
+                                $doneN = (int)($g->completed_activities ?? $g->completed_milestones ?? 0);
+                                for ($k = 0; $k < $tot; $k++) {
+                                    $nodes[] = [
+                                        'is_milestone' => 0,
+                                        'status'       => $k < $doneN ? 'done' : 'scheduled',
+                                    ];
+                                }
                             }
                         }
+
 
                         // ---------- Timeline geometry ----------
                         $N           = max(1, count($nodes)); // number of interior nodes (not including end flag)
@@ -240,83 +255,91 @@ $participantEntry = '/';
                                 <?php endif; ?>
                             </header>
 
-                            <div class="timeline-wrap">
-                                <svg class="timeline-svg"
-                                     viewBox="0 0 <?= $vbW ?> <?= $vbH ?>"
-                                     preserveAspectRatio="xMidYMid meet"
-                                     role="img"
-                                     aria-label="<?= h(__('Activities timeline')) ?>"
-                                     focusable="false">
-                                    <!-- Rail -->
-                                    <line x1="<?= $leftPad ?>" y1="<?= $y ?>" x2="<?= $railEndX ?>" y2="<?= $y ?>" class="rail"/>
+                            <?php if ($hasAnyActivity): ?>
+                                <div class="timeline-wrap">
+                                    <svg class="timeline-svg"
+                                         viewBox="0 0 <?= $vbW ?> <?= $vbH ?>"
+                                         preserveAspectRatio="xMidYMid meet"
+                                         role="img"
+                                         aria-label="<?= h(__('Activities timeline')) ?>"
+                                         focusable="false">
+                                        <!-- Rail -->
+                                        <line x1="<?= $leftPad ?>" y1="<?= $y ?>" x2="<?= $railEndX ?>" y2="<?= $y ?>" class="rail"/>
 
-                                    <!-- Nodes -->
-                                    <?php foreach ($nodes as $idx => $n):
-                                        $isMilestone = !empty($n['is_milestone']);
-                                        $done        = in_array(strtolower((string)($n['status'] ?? '')), ['done','completed'], true);
-                                        $x           = $leftPad + $idx * $step;
-                                        $classes     = 'node' . ($isMilestone ? ' milestone' : ' activity') . ($done ? ' done' : '');
-                                        $titleTxt    = $labelFor($n, $idx);
-                                        ?>
-                                        <g class="<?= $classes ?>" transform="translate(<?= $x ?>, <?= $y ?>)" tabindex="0">
-                                            <title><?= h($titleTxt) ?></title>
+                                        <!-- Nodes -->
+                                        <?php foreach ($nodes as $idx => $n):
+                                            $isMilestone = !empty($n['is_milestone']);
+                                            $done        = in_array(strtolower((string)($n['status'] ?? '')), ['done','completed'], true);
+                                            $x           = $leftPad + $idx * $step;
+                                            $classes     = 'node' . ($isMilestone ? ' milestone' : ' activity') . ($done ? ' done' : '');
+                                            $titleTxt    = $labelFor($n, $idx);
+                                            ?>
+                                            <g class="<?= $classes ?>" transform="translate(<?= $x ?>, <?= $y ?>)" tabindex="0">
+                                                <title><?= h($titleTxt) ?></title>
 
-                                            <?php if ($isMilestone): ?>
-                                                <!-- milestone pin (scaled to match dots) -->
-                                                <circle r="18" class="pin-bg"/>
-                                                <ellipse cx="0" cy="24" rx="18" ry="6" class="pin-shadow"/>
-                                                <path d="M0,18 L-7,34 L7,34 Z" class="pin-tail"/>
-                                                <circle r="12" class="pin-inner"/>
-                                                <use href="#sym-check" class="check"/>
-                                            <?php else: ?>
-                                                <!-- activity dot -->
-                                                <circle r="12" class="dot"/>
-                                                <use href="#sym-check" class="check"/>
-                                            <?php endif; ?>
-                                        </g>
-                                    <?php endforeach; ?>
+                                                <?php if ($isMilestone): ?>
+                                                    <circle r="18" class="pin-bg"/>
+                                                    <ellipse cx="0" cy="24" rx="18" ry="6" class="pin-shadow"/>
+                                                    <path d="M0,18 L-7,34 L7,34 Z" class="pin-tail"/>
+                                                    <circle r="12" class="pin-inner"/>
+                                                    <use href="#sym-check" class="check"/>
+                                                <?php else: ?>
+                                                    <circle r="12" class="dot"/>
+                                                    <use href="#sym-check" class="check"/>
+                                                <?php endif; ?>
+                                            </g>
+                                        <?php endforeach; ?>
 
-                                    <!-- End flag (PNG) - always present -->
-                                    <image
-                                        href="<?= h($flagUrl) ?>"
-                                        x="<?= $railEndX - $poleInset ?>"
-                                        y="<?= $y - ($flagH/2) ?>"
-                                        width="<?= $flagW ?>"
-                                        height="<?= $flagH ?>"
-                                        preserveAspectRatio="xMidYMid meet"
-                                    />
+                                        <!-- End flag -->
+                                        <image
+                                            href="<?= h($flagUrl) ?>"
+                                            x="<?= $railEndX - $poleInset ?>"
+                                            y="<?= $y - ($flagH/2) ?>"
+                                            width="<?= $flagW ?>"
+                                            height="<?= $flagH ?>"
+                                            preserveAspectRatio="xMidYMid meet"
+                                        />
 
-                                    <!-- Definitions used by checks (kept here so nodes render) -->
-                                    <defs>
-                                        <symbol id="sym-check" viewBox="-14 -14 28 28">
-                                            <path d="M-7 0 L-1 6 L10 -7" class="n-check-stroke" />
-                                        </symbol>
-                                    </defs>
-                                </svg>
-                            </div>
-
-                            <div class="goal-footer">
-                                <div class="act-count">
-                                    <?= $actDone ?>/<?= $actTotal ?> <?= __('Activities Completed') ?>
+                                        <defs>
+                                            <symbol id="sym-check" viewBox="-14 -14 28 28">
+                                                <path d="M-7 0 L-1 6 L10 -7" class="n-check-stroke" />
+                                            </symbol>
+                                        </defs>
+                                    </svg>
                                 </div>
-                                <div class="goal-actions">
-                                    <?= $this->Html->link(
-                                        __('View Details'),
-                                        [
-                                            'controller' => 'NdisGoals',
-                                            'action'     => 'view',
-                                            $g->id,
-                                            '?' => [
-                                                'entry' => $participantEntry,
+                            <?php else: ?>
+                                <p class="muted no-activities-msg">
+                                    <?= __('No activities yet in this goal.') ?>
+                                </p>
+                            <?php endif; ?>
+
+
+                            <?php if ($hasActivities): ?>
+                                <div class="goal-footer">
+                                    <div class="act-count">
+                                        <?= $actDone ?>/<?= $actTotal ?> <?= __('Activities Completed') ?>
+                                    </div>
+                                    <div class="goal-actions">
+                                        <?= $this->Html->link(
+                                            __('View Details'),
+                                            [
+                                                'controller' => 'NdisGoals',
+                                                'action'     => 'view',
+                                                $g->id,
+                                                '?' => [
+                                                    'entry' => $participantEntry,
+                                                ],
                                             ],
-                                        ],
-                                        [
-                                            'class' => 'btn-sm',
-                                            'role'  => 'button',
-                                        ]
-                                    ) ?>
+                                            [
+                                                'class' => 'btn-sm',
+                                                'role'  => 'button',
+                                            ]
+                                        ) ?>
+                                    </div>
                                 </div>
-                            </div>
+                            <?php endif; ?>
+
+
                         </article>
                     <?php endforeach; ?>
 
@@ -325,125 +348,159 @@ $participantEntry = '/';
         </section>
 
 
-        <!-- RIGHT COLUMN: Upcoming + News in one row -->
-        <section class="upcoming-news-row">
 
             <!-- News & Events (Guardian-style feature + minis) -->
+            <!-- LEFT COLUMN: News & Events (Guardian style, heading outside card) -->
+            <!-- LEFT COLUMN: News & Events -->
             <aside class="news-section">
-                <div class="section-head section-head--inline">
+
+                <!-- Heading outside card (same style as Support Team) -->
+                <div class="section-head">
                     <div class="section-title-wrap">
                         <h2 class="section-title"><?= __('News & Events') ?></h2>
-                        <p class="section-sub"><?= __('Latest updates') ?></p>
+                        <p class="section-sub">
+                            <?= __('Latest updates and events from CORE Transitions.') ?>
+                        </p>
                     </div>
-                    <?= $this->Html->link(
-                        __('View All'),
-                        ['controller' => 'NewsEvents', 'action' => 'index'],
-                        ['class' => 'link-viewall']
-                    ) ?>
                 </div>
 
-                <div class="card news-panel">
+                <!-- Card: Guardian-style header + slider -->
+                <section class="gdb-news card pdb-news">
+                    <div class="news-header">
+                        <h3><?= __('News & Events') ?></h3>
+                        <?= $this->Html->link(
+                            __('View all'),
+                            ['controller' => 'NewsEvents', 'action' => 'index'],
+                            ['class' => 'btn btn-sm outline']
+                        ) ?>
+                    </div>
+
                     <?php if (empty($newsEvents) || !$newsEvents->count()): ?>
-                        <span class="muted"><?= __('No news yet.') ?></span>
+                        <p class="muted" style="margin-top:6px;"><?= __('No news yet.') ?></p>
                     <?php else: ?>
+
                         <?php
-                        // use first item as feature, next 2 as side cards
-                        $items = is_array($newsEvents) ? $newsEvents : iterator_to_array($newsEvents);
-                        $feature = array_shift($items);
-                        $sideItems = array_slice($items, 0, 2);
-
-                        $hrefF = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $feature->slug]);
-                        $srcF  = $feature->image_path ? ltrim((string)$feature->image_path, '/') : 'placeholder-news.png';
-                        $altF  = $feature->image_alt ?: $feature->title;
-                        $typeLabelF = ($feature->kind === 'event') ? __('Event') : __('News');
-                        $dateObjF = $feature->event_date ?? $feature->created ?? null;
-                        $dateStrF = $dateObjF ? $dateObjF->i18nFormat('d MMM y') : '';
-
-                        $summaryF = '';
-                        if (!empty($feature->summary)) {
-                            $summaryF = (string)$feature->summary;
-                        } elseif (!empty($feature->excerpt)) {
-                            $summaryF = (string)$feature->excerpt;
-                        } elseif (!empty($feature->body)) {
-                            $summaryF = \Cake\Utility\Text::truncate(
-                                strip_tags((string)$feature->body),
-                                110
-                            );
-                        }
+                        $newsItems = is_array($newsEvents) ? $newsEvents : iterator_to_array($newsEvents);
+                        $slides    = array_chunk($newsItems, 3); // 1 big + up to 2 small
                         ?>
-                        <div class="news-slide news-slide--single">
-                            <!-- big feature -->
-                            <article class="news-feature">
-                                <a href="<?= $hrefF ?>" class="news-feature__image-link">
-                                    <div class="news-feature__image-wrap">
-                                        <?= $this->Html->image($srcF, [
-                                            'alt'     => $altF,
-                                            'loading' => 'lazy',
-                                        ]) ?>
-                                        <span class="news-feature__badge"><?= h($typeLabelF) ?></span>
-                                    </div>
-                                </a>
-                                <div class="news-feature__body">
-                                    <div class="news-feature__meta">
-                                        <span>CORE Transitions</span>
-                                        <?php if ($dateStrF): ?>
-                                            <span>• <?= h($dateStrF) ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <h4 class="news-feature__title">
-                                        <a href="<?= $hrefF ?>"><?= h($feature->title) ?></a>
-                                    </h4>
-                                    <?php if ($summaryF !== ''): ?>
-                                        <p class="news-feature__summary"><?= h($summaryF) ?></p>
-                                    <?php endif; ?>
-                                    <a href="<?= $hrefF ?>" class="news-feature__link">
-                                        <?= __('Read news') ?> →
-                                    </a>
-                                </div>
-                            </article>
 
-                            <!-- small cards on the right -->
-                            <?php if (!empty($sideItems)): ?>
-                                <div class="news-side">
-                                    <?php foreach ($sideItems as $n): ?>
-                                        <?php
-                                        $href = $this->Url->build(['controller' => 'NewsEvents', 'action' => 'view', $n->slug]);
-                                        $src  = $n->image_path ? ltrim((string)$n->image_path, '/') : 'placeholder-news.png';
-                                        $alt  = $n->image_alt ?: $n->title;
-                                        $typeLabel = ($n->kind === 'event') ? __('Event') : __('News');
-                                        $dateObj = $n->event_date ?? $n->created ?? null;
-                                        $dateStr = $dateObj ? $dateObj->i18nFormat('d MMM y') : '';
-                                        ?>
-                                        <article class="news-mini">
-                                            <a href="<?= $href ?>" class="news-mini__link">
-                                                <div class="news-mini__img-wrap">
-                                                    <?= $this->Html->image($src, [
-                                                        'alt'     => $alt,
+                        <div class="news-strip-wrapper">
+                            <div class="news-strip">
+                                <?php foreach ($slides as $slide): ?>
+                                    <?php
+                                    /** @var \App\Model\Entity\NewsEvent[] $slide */
+                                    $feature = array_shift($slide);
+
+                                    $hrefF = $this->Url->build([
+                                        'controller' => 'NewsEvents',
+                                        'action'     => 'view',
+                                        $feature->slug,
+                                    ]);
+                                    $srcF = $feature->image_path
+                                        ? ltrim((string)$feature->image_path, '/')
+                                        : 'placeholder.png';
+                                    $altF = $feature->image_alt ?: $feature->title;
+                                    $typeLabelF = ($feature->kind === 'event') ? __('Event') : __('News');
+                                    $dateObjF   = $feature->event_date ?? $feature->created ?? null;
+                                    $dateStrF   = $dateObjF ? $dateObjF->i18nFormat('d MMM y') : '';
+
+                                    $summaryF = '';
+                                    if (!empty($feature->summary)) {
+                                        $summaryF = (string)$feature->summary;
+                                    } elseif (!empty($feature->excerpt)) {
+                                        $summaryF = (string)$feature->excerpt;
+                                    } elseif (!empty($feature->body)) {
+                                        $summaryF = \Cake\Utility\Text::truncate(
+                                            strip_tags((string)$feature->body),
+                                            110
+                                        );
+                                    }
+                                    ?>
+                                    <div class="news-slide">
+                                        <!-- BIG FEATURE -->
+                                        <article class="news-feature">
+                                            <a href="<?= $hrefF ?>" class="news-feature__image-link">
+                                                <div class="news-feature__image-wrap">
+                                                    <?= $this->Html->image($srcF, [
+                                                        'alt'     => $altF,
                                                         'loading' => 'lazy',
                                                     ]) ?>
-                                                    <span class="news-mini__tag"><?= h($typeLabel) ?></span>
-                                                </div>
-                                                <div class="news-mini__body">
-                                                    <div class="news-mini__meta">
-                                                        <span>CORE Transitions</span>
-                                                        <?php if ($dateStr): ?>
-                                                            <span>• <?= h($dateStr) ?></span>
-                                                        <?php endif; ?>
-                                                    </div>
-                                                    <h5 class="news-mini__title"><?= h($n->title) ?></h5>
-                                                    <span class="news-mini__read">
-                                                    <?= __('Read news') ?> →
-                                                </span>
+                                                    <span class="news-feature__badge"><?= h($typeLabelF) ?></span>
                                                 </div>
                                             </a>
+                                            <div class="news-feature__body">
+                                                <div class="news-feature__meta">
+                                                    <span>CORE Transitions</span>
+                                                    <?php if ($dateStrF): ?>
+                                                        <span>• <?= h($dateStrF) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <h4 class="news-feature__title">
+                                                    <a href="<?= $hrefF ?>"><?= h($feature->title) ?></a>
+                                                </h4>
+                                                <?php if ($summaryF !== ''): ?>
+                                                    <p class="news-feature__summary"><?= h($summaryF) ?></p>
+                                                <?php endif; ?>
+                                                <a href="<?= $hrefF ?>" class="news-feature__link">
+                                                    <?= __('Read news') ?> →
+                                                </a>
+                                            </div>
                                         </article>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
+
+                                        <!-- TWO SMALL CARDS ON THE RIGHT -->
+                                        <?php if (!empty($slide)): ?>
+                                            <div class="news-side">
+                                                <?php foreach ($slide as $n): ?>
+                                                    <?php
+                                                    $href = $this->Url->build([
+                                                        'controller' => 'NewsEvents',
+                                                        'action'     => 'view',
+                                                        $n->slug,
+                                                    ]);
+                                                    $src = $n->image_path
+                                                        ? ltrim((string)$n->image_path, '/')
+                                                        : 'placeholder-news.png';
+                                                    $alt       = $n->image_alt ?: $n->title;
+                                                    $typeLabel = ($n->kind === 'event') ? __('Event') : __('News');
+                                                    $dateObj   = $n->event_date ?? $n->created ?? null;
+                                                    $dateStr   = $dateObj ? $dateObj->i18nFormat('d MMM y') : '';
+                                                    ?>
+                                                    <article class="news-mini">
+                                                        <a href="<?= $href ?>" class="news-mini__link">
+                                                            <div class="news-mini__img-wrap">
+                                                                <?= $this->Html->image($src, [
+                                                                    'alt'     => $alt,
+                                                                    'loading' => 'lazy',
+                                                                ]) ?>
+                                                                <span class="news-mini__tag"><?= h($typeLabel) ?></span>
+                                                            </div>
+                                                            <div class="news-mini__body">
+                                                                <div class="news-mini__meta">
+                                                                    <span>CORE Transitions</span>
+                                                                    <?php if ($dateStr): ?>
+                                                                        <span>• <?= h($dateStr) ?></span>
+                                                                    <?php endif; ?>
+                                                                </div>
+                                                                <h5 class="news-mini__title"><?= h($n->title) ?></h5>
+                                                                <span class="news-mini__read">
+                                                        <?= __('Read news') ?> →
+                                                    </span>
+                                                            </div>
+                                                        </a>
+                                                    </article>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
                     <?php endif; ?>
-                </div>
             </aside>
+
+
+
+
             <!-- Upcoming Activities (unchanged content, just moved) -->
             <section class="upcoming-section">
                 <div class="section-head section-head--inline">
@@ -645,218 +702,51 @@ $participantEntry = '/';
     </div>
 </div>
 <style>
-
+        /* Main 2-column layout */
     .pdb-grid{
         display:grid;
         grid-template-columns: 340px minmax(0, 1fr);
         gap:12px;
+        align-items:flex-start;
     }
 
-    /* left column */
+    /* Left column stack: profile, support, news */
     .profile-card,
-    .support-section{
-        grid-column: 1;
+    .support-section,
+    .news-section{
+        grid-column:1;
     }
 
-    /* right column (goals + the row that holds upcoming + news) */
+    /* Right column stack: goals, upcoming */
     .goals-section,
-    .upcoming-news-row{
-        grid-column: 2;
+    .upcoming-section{
+        grid-column:2;
     }
 
-    /* === Upcoming + News row (use FLEX, n*
+    .news-section,
+    .upcoming-section{
+        margin-top:10px;
+    }
 
-        /* ===== News & Events header ===== */
-        .news-header{
-            display:flex;
-            align-items:center;
-            justify-content:space-between;
-            gap:10px;
-        }
-        .news-header h3{
-            margin:0;
-            font-size:1.15rem;
-            font-weight:700;
-        }
+    /* Support team scroll behaviour stays the same */
+    .support-card .sw-viewport{
+        overflow:auto;
+    }
 
-        /* Small card */
-        .news-mini{
-            background:#fff;
-            border-radius:18px;
-            overflow:hidden;
-            box-shadow:0 12px 26px rgba(15,23,42,.1);
-        }
-        .news-mini__link{
-            display:flex;
-            text-decoration:none;
-            color:inherit;
-        }
-        .news-mini__img-wrap{
-            position:relative;
-            width:120px;
-            flex-shrink:0;
-            overflow:hidden;
-            background:#020617;
-        }
-        .news-mini__img-wrap img{
-            width:100%;
-            height:100%;
-            min-height:90px;
-            object-fit:cover;
-            display:block;
-        }
-        .news-mini__tag{
-            position:absolute;
-            top:8px;
-            left:8px;
-            padding:3px 8px;
-            border-radius:999px;
-            background:rgba(15,23,42,.92);
-            color:#f9fafb;
-            font-size:.75rem;
-            font-weight:600;
-        }
-        .news-mini__body{
-            padding:8px 10px;
-            display:flex;
-            flex-direction:column;
-            justify-content:center;
-            gap:3px;
-        }
-        .news-mini__meta{
-            display:flex;
-            flex-wrap:wrap;
-            gap:4px;
-            font-size:.75rem;
-            color:#6b7280;
-        }
-        .news-mini__title{
-            margin:0;
-            font-size:.9rem;
-            font-weight:700;
-            color:#111827;
-        }
-        .news-mini__read{
-            margin-top:4px;
-            font-size:.8rem;
-            font-weight:500;
-            color:#2563eb;
-        }
-        .news-mini__read:hover{
-            text-decoration:underline;
-        }
-        /* ===== RIGHT COLUMN: TWO SMALL CARDS STACKED ===== */
-        .news-side{
-            display:flex;
-            flex-direction:column;
-            gap:12px;
-        }
-        @media (max-width:900px){
-            .news-side{
-                flex-direction:row;
-                overflow-x:auto;
-            }
+    /* Mobile: stack everything */
+    @media (max-width:900px){
+        .pdb-grid{
+            grid-template-columns:1fr;
         }
 
-
-        /* ===== BIG FEATURE CARD (left) ===== */
-
-        .news-feature{
-            background:#fff;
-            border-radius:20px;
-            overflow:hidden;
-            box-shadow:0 18px 38px rgba(15,23,42,.12);
-            display:flex;
-            flex-direction:column;
+        .profile-card,
+        .support-section,
+        .goals-section,
+        .news-section,
+        .upcoming-section{
+            grid-column:1;
+            margin-top:10px;
         }
-        .news-feature__image-link{ display:block; }
-        .news-feature__image-wrap{
-            position:relative;
-            overflow:hidden;
-            background:#020617;
-        }
-        .news-feature__image-wrap img{
-            width:100%;
-            height:240px;
-            object-fit:cover;
-            display:block;
-            transform:scale(1);
-            transition:transform .4s ease;
-        }
-        .news-feature__badge{
-            position:absolute;
-            top:12px;
-            left:12px;
-            padding:4px 10px;
-            border-radius:999px;
-            background:rgba(15,23,42,.92);
-            color:#f9fafb;
-            font-size:.8rem;
-            font-weight:600;
-        }
-        .news-feature__body{
-            padding:14px 18px 16px;
-        }
-        .news-feature__meta{
-            display:flex;
-            flex-wrap:wrap;
-            gap:6px;
-            align-items:center;
-            font-size:.8rem;
-            color:#6b7280;
-            margin-bottom:4px;
-        }
-        .news-feature__title{
-            margin:2px 0 4px;
-            font-size:1.2rem;
-            font-weight:700;
-            color:#111827;
-        }
-        .news-feature__title a{
-            color:inherit;
-            text-decoration:none;
-        }
-        .news-feature__title a:hover{
-            text-decoration:underline;
-        }
-        .news-feature__summary{
-            margin:0 0 8px;
-            font-size:.92rem;
-            color:#374151;
-        }
-        .news-feature__link{
-            font-size:.85rem;
-            font-weight:600;
-            color:#2563eb;
-            text-decoration:none;
-        }
-        .news-feature__link:hover{
-            text-decoration:underline;
-        }
-        .news-feature:hover .news-feature__image-wrap img{
-            transform:scale(1.05);
-        }
-
-        /* ===== Horizontal scrolling wrapper ===== */
-        .news-strip-wrapper{
-            margin-top:12px;
-            overflow-x:auto;
-            padding-bottom:6px;
-        }
-        .news-strip-wrapper::-webkit-scrollbar{
-            height:8px;
-        }
-        .news-strip-wrapper::-webkit-scrollbar-thumb{
-            background:rgba(148,163,184,.8);
-            border-radius:999px;
-        }
-        .news-strip-wrapper::-webkit-scrollbar-track{
-            background:transparent;
-        }
-        .news-strip{
-            display:flex;
-            gap:18px;
-            min-width:0;
-        }
+    }
 </style>
 

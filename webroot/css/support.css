@@ -304,7 +304,13 @@
 .goal-title{margin:8px 0 0;;font:700 24px/1.3 var(--font-heading,"Poppins",system-ui);color:#2B2B2B}
 
 /* Description */
-.goal-desc{margin:0;color:#959494;font-size:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.goal-desc{
+    margin:0;color:#959494;
+    font-size:1.2rem;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden}
 
 /* Participant + right column */
 .meta-row{
@@ -557,6 +563,11 @@
     gap:8px;
     margin-bottom:8px;
 }
+.goal-acts-empty{
+    font-size: 1.2rem;
+    margin: 10px 0 18px;
+    line-height: 1.4;
+}
 .goal-acts-head .sub-title{
     margin:0;
     font-weight:600;
@@ -665,12 +676,12 @@
     display:inline-flex;
     align-items:center;
     justify-content:center;
-    width:22px;
-    height:22px;
+    width:32px;
+    height:32px;
     border-radius:999px;
     background:#E5E7EB;
     margin-right:6px;
-    font-size:.8rem;
+    font-size:1.2rem;
 }
 .wrap-ellipsis-lg{
     white-space:nowrap;

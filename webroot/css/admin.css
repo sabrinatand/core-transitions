@@ -595,8 +595,6 @@ html, body {
 .qa-btn.dark   { background: #6b6b6b; color: #fff; border-color: #6b6b6b; }
 .qa-btn:hover { filter: brightness(1.04); }
 
-/* Reuse */
-.muted { color: var(--muted); }
 
 /** Add NDIS Goals **/
 
@@ -1685,7 +1683,6 @@ html, body {
 }
 
 /** View News **/
-/* Newspaper-style article layout */
 .accv-shell {
     height: auto;
     min-height: calc(100vh - 80px); /* optional, just to keep some height */
@@ -1755,14 +1752,23 @@ html, body {
 }
 
 .news-article-body {
-    font-size: 1rem;
+    font-size: 1.2rem;
     line-height: 1.7;
     color: #374151;
     max-width: 62rem;
 }
-
 .news-article-body p {
     margin: 0 0 1em;
+}
+
+.news-article-body,
+.news-article-body p {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.accv-meta .meta-value {
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 /* tidy separator before admin meta */

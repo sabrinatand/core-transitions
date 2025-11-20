@@ -84,6 +84,7 @@ $getProp = function($obj, string $path, $fallback = null) {
 };
 
 ?>
+
 <section class="gdb-shell container">
     <div class="page-heading">
         <h1 class="page-heading__title">Guardian Dashboard</h1>
@@ -134,7 +135,7 @@ $getProp = function($obj, string $path, $fallback = null) {
                         ]);
                         $srcF = $feature->image_path
                             ? ltrim((string)$feature->image_path, '/')
-                            : 'placeholder-news.png';
+                            : 'placeholder.png';
                         $altF = $feature->image_alt ?: $feature->title;
                         $typeLabelF = ($feature->kind === 'event') ? __('Event') : __('News');
                         $dateObjF = $feature->event_date ?? $feature->created ?? null;
@@ -587,7 +588,210 @@ $getProp = function($obj, string $path, $fallback = null) {
     </div>
 </section>
 
+
+
+<script>
+    (() => {
+        function msOpen(el){
+            if (!el) return;
+            const MS = window.ModalStack || {};
+            if (typeof MS.show === 'function') { MS.show(el); return; }
+            if (typeof MS.open === 'function') { MS.open(el); return; }
+            el.style.display = 'flex';
+        }
+        function msClose(el){
+            if (!el) return;
+            const MS = window.ModalStack || {};
+            if (typeof MS.close === 'function') { MS.close(el); return; }
+            if (typeof MS.hide  === 'function') { MS.hide(el);  return; }
+            el.style.display = 'none';
+        }
+
+        function activatePVTab(root, tab){
+            if (!root || !tab) return;
+            const t = tab.toLowerCase();
+            const tabs   = root.querySelectorAll('.pvm-tab');
+            const panels = root.querySelectorAll('.pvm-panel');
+
+            tabs.forEach(btn => {
+                const isTarget = (btn.getAttribute('data-tab') || '').toLowerCase() === t;
+                btn.classList.toggle('is-active', isTarget);
+                btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+            });
+            panels.forEach(panel => {
+                const shouldShow = (panel.id || '').toLowerCase() === ('pv-' + t);
+                if (shouldShow) { panel.removeAttribute('hidden'); panel.style.display = ''; }
+                else { panel.setAttribute('hidden', ''); panel.style.display = 'none'; }
+            });
+
+            root.querySelector('[data-tab="'+t+'"]')?.click?.();
+            root.querySelector('[data-pv-tab="'+t+'"]')?.click?.();
+        }
+        function restrictPVTo(root, only){
+            if (!root || !only) return;
+            const keep = only.toLowerCase();
+            root.querySelectorAll('.pvm-tab').forEach(btn => {
+                const t = (btn.getAttribute('data-tab') || '').toLowerCase();
+                if (t !== keep) btn.remove();
+                else { btn.classList.add('is-active'); btn.setAttribute('aria-selected','true'); }
+            });
+            root.querySelectorAll('.pvm-panel').forEach(panel => {
+                const isKeep = (panel.id || '').toLowerCase() === ('pv-' + keep);
+                if (!isKeep) panel.remove();
+                else { panel.hidden = false; panel.style.display = ''; }
+            });
+        }
+
+        const PV_STORE_KEY = 'gd_pv_state';
+
+        function writePVToSession(pv){ try { sessionStorage.setItem(PV_STORE_KEY, JSON.stringify(pv || {})); } catch{} }
+        function readPVFromSession(){
+            try { const v = JSON.parse(sessionStorage.getItem(PV_STORE_KEY) || '{}'); return v && v.id ? v : null; } catch { return null; }
+        }
+        function clearPVSession(){ try { sessionStorage.removeItem(PV_STORE_KEY); } catch{} }
+
+        function urlWithPV(url, pv){
+            const u = new URL(url, location.origin);
+            if (pv && pv.id){
+                u.searchParams.set('pv', String(pv.id));
+                if (pv.tab)  u.searchParams.set('tab', pv.tab);
+                if (pv.only) u.searchParams.set('only', pv.only);
+            }
+            return u.pathname + u.search + u.hash;
+        }
+        function removePVFromUrl(url){
+            const u = new URL(url, location.origin);
+            u.searchParams.delete('pv'); u.searchParams.delete('tab'); u.searchParams.delete('only');
+            return u.pathname + u.search + u.hash;
+        }
+        function readPVFromUrl(){
+            const u = new URL(location.href);
+            const id = u.searchParams.get('pv');
+            if (!id) return null;
+            return {
+                id,
+                tab: (u.searchParams.get('tab') || '').toLowerCase() || 'overview',
+                only: (u.searchParams.get('only') || '').toLowerCase() || ''
+            };
+        }
+
+        function setPVState(pv, push=true){
+            writePVToSession(pv);
+            const href = urlWithPV(location.href, pv);
+            const state = Object.assign({}, history.state || {}, { pv });
+            if (push) history.pushState(state, '', href);
+            else history.replaceState(state, '', href);
+        }
+        function clearPVState(){
+            clearPVSession();
+            const href = removePVFromUrl(location.href);
+            const state = Object.assign({}, history.state || {});
+            delete state.pv;
+            history.pushState(state, '', href);
+        }
+
+        let pvFetchCtl = null;
+        function openPVById(pid, tab, only, {remember=true, pushState=true} = {}){
+            const body  = document.getElementById('pvModalBody');
+            const shell = document.getElementById('pvModal');
+            if (!body || !shell || !pid) return;
+
+            if (remember){
+                setPVState({ id: String(pid), tab: (tab||'').toLowerCase(), only: (only||'').toLowerCase() }, pushState);
+            }
+
+            try { pvFetchCtl?.abort(); } catch {}
+            body.innerHTML = '<div style="padding:16px;">Loading…</div>';
+            msOpen(shell);
+
+            let url = '<?= $this->Url->build(['controller' => 'Participants', 'action' => 'view', '__ID__']) ?>'
+                .replace('__ID__', String(pid)) + '?modal=1';
+            if (tab) url += '&tab=' + encodeURIComponent(tab);
+
+            pvFetchCtl = new AbortController();
+            const ctl = pvFetchCtl;
+
+            fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                signal: ctl.signal,
+                credentials: 'same-origin'
+            })
+                .then(async (r) => {
+                    const html = await r.text().catch(()=>'');
+
+                    if (!r.ok) {
+                        const detail = html ? (' — ' + html.slice(0, 400)) : '';
+                        throw new Error('HTTP ' + r.status + ' ' + r.statusText + detail);
+                    }
+                    return html;
+                })
+                .then((html) => {
+                    if (ctl !== pvFetchCtl) return;
+                    if (!html || !/<\w+/i.test(html)) throw new Error('Empty PV response.');
+                    body.innerHTML = html;
+                    if (only) restrictPVTo(body, only);
+                    if (tab)  activatePVTab(body, tab);
+                })
+                .catch((err) => {
+                    if (ctl !== pvFetchCtl) return;
+                    console.error('[PV] load failed:', err);
+                    body.innerHTML = '<div style="padding:16px;color:#b91c1c;"><?= h(__('Couldn’t load participant.')) ?></div>';
+                });
+        }
+
+        function closePV(){
+            msClose(document.getElementById('pvModal'));
+            clearPVState();
+        }
+
+        window.__openPVById = openPVById;
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-pv-open]');
+            if (!btn) return;
+            e.preventDefault();
+            const id   = btn.getAttribute('data-pv-id');
+            const tab  = (btn.getAttribute('data-pv-tab')  || '').toLowerCase();
+            const only = (btn.getAttribute('data-pv-only') || '').toLowerCase();
+            openPVById(id, tab, only, {remember:true, pushState:true});
+        });
+
+        document.addEventListener('click', (e) => {
+            const closer = e.target.closest('[data-close-modal="pvModal"]');
+            if (closer) closePV();
+            const overlay = document.getElementById('pvModal');
+            if (e.target === overlay && overlay?.classList.contains('modal-overlay')) closePV();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closePV();
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const fromUrl = readPVFromUrl();
+            const fromStore = readPVFromSession();
+            const pv = fromUrl || fromStore;
+            if (pv && pv.id){
+                openPVById(pv.id, pv.tab, pv.only, {remember:true, pushState:!!fromUrl});
+            }
+        });
+
+        window.addEventListener('popstate', () => {
+            const pv = readPVFromUrl();
+            if (pv && pv.id){
+                openPVById(pv.id, pv.tab, pv.only, {remember:false, pushState:false});
+                writePVToSession(pv);
+            } else {
+                msClose(document.getElementById('pvModal'));
+                clearPVSession();
+            }
+        });
+    })();
+</script>
+
 <style>
+
+    /* === ORIGINAL BLOCK (kept as-is) === */
+
     .gdb-shell{
         display:flex;
         flex-direction:column;
@@ -627,9 +831,23 @@ $getProp = function($obj, string $path, $fallback = null) {
     .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
 
     /* Buttons (compact) */
-    .btn{display:inline-block;border:1px solid #e5e7eb;border-radius:10px;padding:6px 10px;
-        text-decoration:none;line-height:1.1;height:auto;min-height:0}
-    .btn-sm{padding:4px 8px;font-size:.9rem;line-height:1.1;height:auto;min-height:0}
+    .btn{
+        display:inline-block;
+        border:1px solid #e5e7eb;
+        border-radius:10px;
+        padding:6px 10px;
+        text-decoration:none;
+        line-height:1.1;
+        height:auto;
+        min-height:0
+    }
+    .btn-sm{
+        padding:4px 8px;
+        font-size:.9rem;
+        line-height:1.1;
+        height:auto;
+        min-height:0
+    }
     .outline{background:#fff;color:#111;border:1px solid #e5e7eb}
     .brown{background:#8B5E3C;border-color:#8B5E3C;color:#fff}
     .brown:hover{filter:brightness(0.96)}
@@ -837,9 +1055,20 @@ $getProp = function($obj, string $path, $fallback = null) {
         gap:12px; margin-top:10px;
     }
 
-    .update-meta{ margin-top:.25rem; font-size:.9rem; color:#6b7280; display:flex; gap:6px; align-items:center; }
+    .update-meta{
+        margin-top:.25rem;
+        font-size:.9rem;
+        color:#6b7280;
+        display:flex;
+        gap:6px;
+        align-items:center;
+    }
 
-    .update-desc{ margin:.6rem 0 0; font-size:1rem; color:#111827; }
+    .update-desc{
+        margin:.6rem 0 0;
+        font-size:1rem;
+        color:#111827;
+    }
 
     .update-notes{
         margin-top:.6rem; background:#f8fafc; border:1px solid #eef2f7;
@@ -854,11 +1083,28 @@ $getProp = function($obj, string $path, $fallback = null) {
         .section-heading{ flex-direction:column; align-items:flex-start; gap:8px; }
     }
 
-
-
-    .progress{display:flex;align-items:center;gap:8px;margin-top:2px}
-    .progress .bar{position:relative;flex:1;height:8px;background:#f1f5f9;border-radius:999px;overflow:hidden}
-    .progress .bar>span{position:absolute;left:0;top:0;bottom:0;background:#10b981;border-radius:999px}
+    .progress{
+        display:flex;
+        align-items:center;
+        gap:8px;
+        margin-top:2px
+    }
+    .progress .bar{
+        position:relative;
+        flex:1;
+        height:8px;
+        background:#f1f5f9;
+        border-radius:999px;
+        overflow:hidden
+    }
+    .progress .bar>span{
+        position:absolute;
+        left:0;
+        top:0;
+        bottom:0;
+        background:#10b981;
+        border-radius:999px
+    }
     .progress .percent{font-size:.9rem;color:#374151}
 
     .gdb-shell{
@@ -1222,9 +1468,6 @@ $getProp = function($obj, string $path, $fallback = null) {
         font-size: .85rem;
     }
 
-
-
-
     /* hover */
     .news-card:hover{
         transform:translateY(-3px);
@@ -1246,10 +1489,13 @@ $getProp = function($obj, string $path, $fallback = null) {
         }
     }
 
-
-
-
-    .g-news-thumb img{width:84px;height:64px;object-fit:cover;border-radius:8px;display:block}
+    .g-news-thumb img{
+        width:84px;
+        height:64px;
+        object-fit:cover;
+        border-radius:8px;
+        display:block
+    }
 
     .pill{
         background: transparent;
@@ -1285,204 +1531,81 @@ $getProp = function($obj, string $path, $fallback = null) {
         background:#e5e7eb !important; color:#374151 !important; border-color:#d1d5db !important;
     }
 
+
+    /* === EXTRA UNIQUE RULES FROM SECOND BLOCK (NO DUPLICATES) === */
+
+    /* Wrap container — keeps it small + right aligned */
+    .gdb-search-wrap {
+        display: flex;
+        justify-content: flex-end;
+        margin: 12px 0 16px;
+    }
+
+    /* Search pill */
+    .gdb-search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: clamp(200px, 30vw, 360px);  /* smaller, doesn’t span whole page */
+        padding: 6px 12px;
+        border: 1px solid #e0e0e0;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0,0,0,.05);
+    }
+
+    /* Icon */
+    .gdb-search__icon {
+        width: 27px;
+        height: 27px;
+        object-fit: contain;
+        opacity: .7;
+    }
+
+    /* Input */
+    .gdb-search__input {
+        flex: 1;
+        border: none;
+        outline: none;
+        font-size: 15px;
+        color: #333;
+        background: transparent;
+    }
+    .gdb-search__input::placeholder {
+        color: #999;
+    }
+
+    /* Layout grid (separate from .gdb-shell) */
+    .gdb-grid {
+        display:grid;
+        grid-template-columns: 1fr;
+        gap: clamp(12px, 2vw, 18px);
+    }
+    @media (min-width: 980px) {
+        .gdb-grid {
+            grid-template-columns: 1fr 1fr;
+            align-items:start;
+        }
+    }
+
+    /* Left card content inside card */
+    .gdb-person {
+        display:flex;
+        gap:12px;
+        align-items:center;
+        margin-bottom:12px;
+    }
+    .gdb-person__avatar img {
+        width:52px;
+        height:52px;
+        border-radius:50%;
+        display:block;
+    }
+    .gdb-person__name {
+        font-weight:700;
+        font-size: clamp(1.05rem,.9rem + .5vw,1.25rem);
+    }
+    .gdb-goal__title {
+        margin: 6px 0;
+    }
 </style>
-
-<script>
-    (() => {
-        function msOpen(el){
-            if (!el) return;
-            const MS = window.ModalStack || {};
-            if (typeof MS.show === 'function') { MS.show(el); return; }
-            if (typeof MS.open === 'function') { MS.open(el); return; }
-            el.style.display = 'flex';
-        }
-        function msClose(el){
-            if (!el) return;
-            const MS = window.ModalStack || {};
-            if (typeof MS.close === 'function') { MS.close(el); return; }
-            if (typeof MS.hide  === 'function') { MS.hide(el);  return; }
-            el.style.display = 'none';
-        }
-
-        function activatePVTab(root, tab){
-            if (!root || !tab) return;
-            const t = tab.toLowerCase();
-            const tabs   = root.querySelectorAll('.pvm-tab');
-            const panels = root.querySelectorAll('.pvm-panel');
-
-            tabs.forEach(btn => {
-                const isTarget = (btn.getAttribute('data-tab') || '').toLowerCase() === t;
-                btn.classList.toggle('is-active', isTarget);
-                btn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
-            });
-            panels.forEach(panel => {
-                const shouldShow = (panel.id || '').toLowerCase() === ('pv-' + t);
-                if (shouldShow) { panel.removeAttribute('hidden'); panel.style.display = ''; }
-                else { panel.setAttribute('hidden', ''); panel.style.display = 'none'; }
-            });
-
-            root.querySelector('[data-tab="'+t+'"]')?.click?.();
-            root.querySelector('[data-pv-tab="'+t+'"]')?.click?.();
-        }
-        function restrictPVTo(root, only){
-            if (!root || !only) return;
-            const keep = only.toLowerCase();
-            root.querySelectorAll('.pvm-tab').forEach(btn => {
-                const t = (btn.getAttribute('data-tab') || '').toLowerCase();
-                if (t !== keep) btn.remove();
-                else { btn.classList.add('is-active'); btn.setAttribute('aria-selected','true'); }
-            });
-            root.querySelectorAll('.pvm-panel').forEach(panel => {
-                const isKeep = (panel.id || '').toLowerCase() === ('pv-' + keep);
-                if (!isKeep) panel.remove();
-                else { panel.hidden = false; panel.style.display = ''; }
-            });
-        }
-
-        const PV_STORE_KEY = 'gd_pv_state';
-
-        function writePVToSession(pv){ try { sessionStorage.setItem(PV_STORE_KEY, JSON.stringify(pv || {})); } catch{} }
-        function readPVFromSession(){
-            try { const v = JSON.parse(sessionStorage.getItem(PV_STORE_KEY) || '{}'); return v && v.id ? v : null; } catch { return null; }
-        }
-        function clearPVSession(){ try { sessionStorage.removeItem(PV_STORE_KEY); } catch{} }
-
-        function urlWithPV(url, pv){
-            const u = new URL(url, location.origin);
-            if (pv && pv.id){
-                u.searchParams.set('pv', String(pv.id));
-                if (pv.tab)  u.searchParams.set('tab', pv.tab);
-                if (pv.only) u.searchParams.set('only', pv.only);
-            }
-            return u.pathname + u.search + u.hash;
-        }
-        function removePVFromUrl(url){
-            const u = new URL(url, location.origin);
-            u.searchParams.delete('pv'); u.searchParams.delete('tab'); u.searchParams.delete('only');
-            return u.pathname + u.search + u.hash;
-        }
-        function readPVFromUrl(){
-            const u = new URL(location.href);
-            const id = u.searchParams.get('pv');
-            if (!id) return null;
-            return {
-                id,
-                tab: (u.searchParams.get('tab') || '').toLowerCase() || 'overview',
-                only: (u.searchParams.get('only') || '').toLowerCase() || ''
-            };
-        }
-
-        function setPVState(pv, push=true){
-            writePVToSession(pv);
-            const href = urlWithPV(location.href, pv);
-            const state = Object.assign({}, history.state || {}, { pv });
-            if (push) history.pushState(state, '', href);
-            else history.replaceState(state, '', href);
-        }
-        function clearPVState(){
-            clearPVSession();
-            const href = removePVFromUrl(location.href);
-            const state = Object.assign({}, history.state || {});
-            delete state.pv;
-            history.pushState(state, '', href);
-        }
-
-        let pvFetchCtl = null;
-        function openPVById(pid, tab, only, {remember=true, pushState=true} = {}){
-            const body  = document.getElementById('pvModalBody');
-            const shell = document.getElementById('pvModal');
-            if (!body || !shell || !pid) return;
-
-            if (remember){
-                setPVState({ id: String(pid), tab: (tab||'').toLowerCase(), only: (only||'').toLowerCase() }, pushState);
-            }
-
-            try { pvFetchCtl?.abort(); } catch {}
-            body.innerHTML = '<div style="padding:16px;">Loading…</div>';
-            msOpen(shell);
-
-            let url = '<?= $this->Url->build(['controller' => 'Participants', 'action' => 'view', '__ID__']) ?>'
-                .replace('__ID__', String(pid)) + '?modal=1';
-            if (tab) url += '&tab=' + encodeURIComponent(tab);
-
-            pvFetchCtl = new AbortController();
-            const ctl = pvFetchCtl;
-
-            fetch(url, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
-                signal: ctl.signal,
-                credentials: 'same-origin'
-            })
-                .then(async (r) => {
-                    const html = await r.text().catch(()=>'');
-
-                    if (!r.ok) {
-                        const detail = html ? (' — ' + html.slice(0, 400)) : '';
-                        throw new Error('HTTP ' + r.status + ' ' + r.statusText + detail);
-                    }
-                    return html;
-                })
-                .then((html) => {
-                    if (ctl !== pvFetchCtl) return;
-                    if (!html || !/<\w+/i.test(html)) throw new Error('Empty PV response.');
-                    body.innerHTML = html;
-                    if (only) restrictPVTo(body, only);
-                    if (tab)  activatePVTab(body, tab);
-                })
-                .catch((err) => {
-                    if (ctl !== pvFetchCtl) return;
-                    console.error('[PV] load failed:', err);
-                    body.innerHTML = '<div style="padding:16px;color:#b91c1c;"><?= h(__('Couldn’t load participant.')) ?></div>';
-                });
-        }
-
-        function closePV(){
-            msClose(document.getElementById('pvModal'));
-            clearPVState();
-        }
-
-        window.__openPVById = openPVById;
-
-        document.addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-pv-open]');
-            if (!btn) return;
-            e.preventDefault();
-            const id   = btn.getAttribute('data-pv-id');
-            const tab  = (btn.getAttribute('data-pv-tab')  || '').toLowerCase();
-            const only = (btn.getAttribute('data-pv-only') || '').toLowerCase();
-            openPVById(id, tab, only, {remember:true, pushState:true});
-        });
-
-        document.addEventListener('click', (e) => {
-            const closer = e.target.closest('[data-close-modal="pvModal"]');
-            if (closer) closePV();
-            const overlay = document.getElementById('pvModal');
-            if (e.target === overlay && overlay?.classList.contains('modal-overlay')) closePV();
-        });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closePV();
-        });
-
-        window.addEventListener('DOMContentLoaded', () => {
-            const fromUrl = readPVFromUrl();
-            const fromStore = readPVFromSession();
-            const pv = fromUrl || fromStore;
-            if (pv && pv.id){
-                openPVById(pv.id, pv.tab, pv.only, {remember:true, pushState:!!fromUrl});
-            }
-        });
-
-        window.addEventListener('popstate', () => {
-            const pv = readPVFromUrl();
-            if (pv && pv.id){
-                openPVById(pv.id, pv.tab, pv.only, {remember:false, pushState:false});
-                writePVToSession(pv);
-            } else {
-                msClose(document.getElementById('pvModal'));
-                clearPVSession();
-            }
-        });
-    })();
-</script>
-
-

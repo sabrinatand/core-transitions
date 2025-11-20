@@ -13,6 +13,12 @@ $chipClass = $isEvent ? 'chip chip-blue' : 'chip chip-grey';
 $isAdmin     = (string)($this->Identity?->get('role') ?? '') === 'admin';
 $defaultBack = $isAdmin ? ['action' => 'manage'] : ['action' => 'index'];
 $backUrl     = $this->request->referer(true) ?: $defaultBack;
+
+$heroSrc = !empty($item->image_path)
+    ? ltrim((string)$item->image_path, '/')
+    : 'placeholder.png';
+
+$heroAlt = $item->image_alt ?: $item->title;
 ?>
 
 <link rel="stylesheet"
@@ -53,17 +59,16 @@ $backUrl     = $this->request->referer(true) ?: $defaultBack;
     <!-- Main article -->
     <article class="accv-card news-article-card">
         <div class="news-hero">
-            <?php if (!empty($item->image_path)): ?>
-                <figure class="news-hero-media">
-                    <?= $this->Html->image(
-                        $item->image_path,
-                        [
-                            'alt'   => $item->image_alt ?: $item->title,
-                            'class' => 'news-hero-image'
-                        ]
-                    ) ?>
-                </figure>
-            <?php endif; ?>
+            <figure class="news-hero-media">
+                <?= $this->Html->image(
+                    $heroSrc,
+                    [
+                        'alt'   => $heroAlt,
+                        'class' => 'news-hero-image',
+                    ]
+                ) ?>
+            </figure>
+
 
             <div class="news-hero-text">
             <span class="news-tag <?= h($chipClass) ?>">
