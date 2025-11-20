@@ -209,7 +209,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->control('support_provided', [
                     'type'=>'textarea','label'=>false,'rows'=>4,'class'=>'rf-textarea','maxlength'=>400,
                     'pattern'=>'^[^<>]*$','title'=>__('Angle brackets are not allowed.'),'spellcheck'=>'true',
-                    'required'=>true,'data-min'=>15,'data-words'=>3,
+                    'required'=>true,'data-min'=>15,'data-words'=>0,
                 ]) ?>
                 <small class="char-hint" data-for="support_provided"></small>
                 <small class="rf-error" data-error-for="support_provided" style="display:none;"></small>
@@ -218,7 +218,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->control('overall_wellbeing', [
                     'type'=>'textarea','label'=>false,'rows'=>4,'class'=>'rf-textarea','maxlength'=>400,
                     'pattern'=>'^[^<>]*$','title'=>__('Angle brackets are not allowed.'),'spellcheck'=>'true',
-                    'required'=>true,'data-min'=>15,'data-words'=>3,
+                    'required'=>true,'data-min'=>15,'data-words'=>0,
                 ]) ?>
                 <small class="char-hint" data-for="overall_wellbeing"></small>
                 <small class="rf-error" data-error-for="overall_wellbeing" style="display:none;"></small>
@@ -227,7 +227,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->control('progress_toward_goals', [
                     'type'=>'textarea','label'=>false,'rows'=>4,'class'=>'rf-textarea','maxlength'=>400,
                     'pattern'=>'^[^<>]*$','title'=>__('Angle brackets are not allowed.'),'spellcheck'=>'true',
-                    'required'=>true,'data-min'=>15,'data-words'=>3,
+                    'required'=>true,'data-min'=>15,'data-words'=>0,
                 ]) ?>
                 <small class="char-hint" data-for="progress_toward_goals"></small>
                 <small class="rf-error" data-error-for="progress_toward_goals" style="display:none;"></small>
@@ -236,7 +236,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->control('concerns', [
                     'type'=>'textarea','label'=>false,'rows'=>4,'class'=>'rf-textarea','maxlength'=>400,
                     'pattern'=>'^[^<>]*$','title'=>__('Angle brackets are not allowed.'),'spellcheck'=>'true',
-                    'required'=>true,'data-min'=>15,'data-words'=>3,
+                    'required'=>true,'data-min'=>15,'data-words'=>0,
                 ]) ?>
                 <small class="char-hint" data-for="concerns"></small>
                 <small class="rf-error" data-error-for="concerns" style="display:none;"></small>
@@ -245,7 +245,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->control('action_taken', [
                     'type'=>'textarea','label'=>false,'rows'=>4,'class'=>'rf-textarea','maxlength'=>400,
                     'pattern'=>'^[^<>]*$','title'=>__('Angle brackets are not allowed.'),'spellcheck'=>'true',
-                    'required'=>true,'data-min'=>15,'data-words'=>3,
+                    'required'=>true,'data-min'=>15,'data-words'=>0,
                 ]) ?>
                 <small class="char-hint" data-for="action_taken"></small>
                 <small class="rf-error" data-error-for="action_taken" style="display:none;"></small>
@@ -254,7 +254,7 @@ $this->Form->setTemplates([
                 <?= $this->Form->control('next_steps', [
                     'type'=>'textarea','label'=>false,'rows'=>4,'class'=>'rf-textarea','maxlength'=>400,
                     'pattern'=>'^[^<>]*$','title'=>__('Angle brackets are not allowed.'),'spellcheck'=>'true',
-                    'required'=>true,'data-min'=>15,'data-words'=>3,
+                    'required'=>true,'data-min'=>15,'data-words'=>0,
                 ]) ?>
                 <small class="char-hint" data-for="next_steps"></small>
                 <small class="rf-error" data-error-for="next_steps" style="display:none;"></small>
